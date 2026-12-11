@@ -214,11 +214,11 @@ export class LightDirector {
         if (opts.second) {
             // The one difference at the ending: the glow keeps spreading, a little past chapter 1's edge.
             const s = opts.second;
-            this.second.setPosition(s.pos.x, s.pos.y + 1.2, s.pos.z);
+            this.second.setPosition(s.pos.x + 0.35, s.pos.y + 1.0, s.pos.z + 0.35);
             await this.clock.tween(3.5, k => {
                 this.radius = lerp(R.radiusFinal, R.radiusFinal * 1.15, k);
-                this.second.light.intensity = k * 1.4 * this.intensityScale;
-                this.second.light.range = s.radius * k;
+                this.second.light.intensity = k * 2.4 * this.intensityScale;
+                this.second.light.range = s.radius * 1.4 * k;
             }, ease.inOutCubic);
         }
         this.revealing = false;
