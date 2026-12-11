@@ -109,7 +109,7 @@ export async function chapter8(game) {
             const cycle = 5.2;
             const phase = t % cycle;
             const c = phase < 2.4 ? Math.sin((Math.PI * phase) / 2.4) : 0;
-            if (phase < dt) contractions++;
+            contractions = Math.floor(t / cycle) + 1;
             labouring.figure.target.pitch = -45 + 18 * c;
             labouring.figure.target.headTilt = -10 + 22 * c;
             labouring.figure.target.bob = Math.sin(t * (2 + 3 * c)) * 0.01;

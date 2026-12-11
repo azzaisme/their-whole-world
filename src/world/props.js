@@ -234,7 +234,8 @@ export function hospitalBed(parent, pos, rot = 0) {
     const frame = new Color(0.82, 0.84, 0.86);
     prim(r, 'box', { pos: [0, 0.32, 0], scale: [0.9, 0.16, 1.9], color: frame });
     prim(r, 'box', { name: 'mattress', pos: [0, 0.46, 0.15], scale: [0.84, 0.12, 1.5], color: COLORS.white });
-    prim(r, 'box', { name: 'backrest', pos: [0, 0.68, -0.68], rot: [-35, 0, 0], scale: [0.84, 0.1, 0.65], color: COLORS.white });
+    prim(r, 'box', { name: 'backrest', pos: [0, 0.6, -0.7], rot: [-35, 0, 0], scale: [0.84, 0.06, 0.55], color: frame });
+    prim(r, 'box', { name: 'pillow', pos: [0, 0.78, -0.82], rot: [-35, 0, 0], scale: [0.46, 0.1, 0.26], color: COLORS.white });
     prim(r, 'box', { name: 'blanket', pos: [0, 0.54, 0.35], scale: [0.88, 0.06, 1.0], color: new Color(0.62, 0.74, 0.8) });
     for (const [x, z] of [[-0.4, -0.85], [0.4, -0.85], [-0.4, 0.85], [0.4, 0.85]]) prim(r, 'cylinder', { pos: [x, 0.13, z], scale: [0.05, 0.26, 0.05], color: frame });
     prim(r, 'box', { pos: [0, 0.75, -0.98], scale: [0.95, 0.6, 0.05], color: frame });
