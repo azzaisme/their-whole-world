@@ -25,7 +25,7 @@ export class Input {
         this._touchMove = null;
         this._keys = new Set();
 
-        // Inside the OpenGame frame, keys the game consumes must not scroll the page, Tab must not
+        // When embedded in a page (itch.io), keys the game consumes must not scroll the page, Tab must not
         // walk focus out, and a key held while focus leaves is released (its keyup goes elsewhere).
         const control = t => t instanceof Element && !!t.closest('input, select, textarea, button, a[href], dialog');
         const CONSUMED = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
