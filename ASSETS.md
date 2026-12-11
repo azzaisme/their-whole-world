@@ -15,6 +15,7 @@ The house structure, characters, sofa, beds, rugs, the era-growing garden tree, 
 | `public/models/kaykit/mixed1/` (plushie, boxes, guitar, camera, hydrant, skates, comics) | Soft toy, moving boxes, teen room, street | KayKit Mixed Bag 1 (free) | CC0 | Kay Lousberg, www.kaylousberg.com (optional) |
 | `public/models/kaykit/mixed2/` (gamer chair, handheld console, bike helmet, frames) | Teen room, garden | KayKit Mixed Bag 2 (free) | CC0 | Kay Lousberg, www.kaylousberg.com (optional) |
 | `public/models/kaykit/forest/` (trees, bushes, rocks, grass) | Park, street and garden scenery | KayKit Forest Nature Pack 1.0 (free) | CC0 | Kay Lousberg, www.kaylousberg.com (optional) |
+| `public/textures/` (wood, wallpaper, weave, grass, stone) | Fine surface detail, multiplied over the base colours | Painted with [klad](https://github.com/klad-app/klad) by `tools/textures/paint.py` (fixed seeds) | Ours | None needed |
 | Sound effects | Footsteps, cloth, creaks, blocks, crayon, door, bike wheels, birds, giggles, room tone | Synthesised in code (`src/sfx.js`) | Ours | None needed |
 | `public/audio/narration/<id>.mp3` | Narrator lines | Not recorded yet. `node tools/export-script.mjs` lists the files and lines | Check the TTS tool's licence | Depends on the tool |
 
