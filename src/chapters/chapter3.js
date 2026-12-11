@@ -11,6 +11,10 @@ import { transition, setChild, atHome, frameBoth, lightBetween, until, dist, arc
 import { rand } from '../util.js';
 
 const TOWER = new Vec3(0.2, 0, 0.75);
+// Across the tower from each other, side by side on screen: the child to the right with the
+// block pile between them and the tower, the parent to the left.
+const CHILD_SEAT = new Vec3(TOWER.x + 0.45, 0, TOWER.z - 0.5);
+const PARENT_SEAT = new Vec3(TOWER.x - 0.36, 0, TOWER.z + 0.36);
 const BLOCK = 0.12;
 const BLOCK_COLORS = [P.COLORS.red, P.COLORS.blue, P.COLORS.yellow, P.COLORS.green, P.COLORS.red, P.COLORS.blue];
 
@@ -25,7 +29,7 @@ export async function chapter3(game) {
         atHome(game, 3, 'day', 3);
         parent.place([2.0, 0, 1.4], 250);
         child = setChild(game, 'small');
-        child.place([TOWER.x + 0.45, 0, TOWER.z + 0.15], 250);
+        child.place([CHILD_SEAT.x, 0, CHILD_SEAT.z], (Math.atan2(TOWER.x - CHILD_SEAT.x, TOWER.z - CHILD_SEAT.z) * 180) / Math.PI);
         child.figure.sitPose(0.08);
         child.figure.snap();
         // The block pile on the rug.
@@ -47,6 +51,7 @@ export async function chapter3(game) {
     child.figure.setArm('right', -150, 10); // holding up a block: come and play
     let placed = 0;
     let tick = 0;
+    let seated = false;
     const tower = new Moment({
         id: 'tower',
         range: 1.0,
@@ -57,33 +62,59 @@ export async function chapter3(game) {
             child.figure.setArm('right', -150, 10);
         },
         onHoldStart: () => {
+            // Line up first: across the tower from them, then down onto the rug.
             parent.canWalk = false;
-            parent.faceTo(TOWER);
-            parent.figure.sitPose(0.1);
-            parent.armsBusy = true;
+            seated = false;
+            parent.walkTo(PARENT_SEAT, 0.8).then(() => {
+                if (tower.state !== 'holding') return;
+                parent.faceTo(TOWER);
+                parent.figure.sitPose(0.1);
+                parent.armsBusy = true;
+                audio.sfx.cloth(0.6);
+                seated = true;
+                tick = 0.3;
+            });
             child.figure.armsDown();
             child.figure.lookTarget = () => TOWER.clone().add(new Vec3(0, placed * BLOCK, 0));
             light.gatherTarget = 0.6;
-            tick = 0.5;
         },
         onHold: dt => {
+            if (!seated) return false;
             tick += dt;
-            if (tick >= 0.85 && placed < 5) {
+            // Turns: you place one, then they copy you and place the next, a little crooked.
+            const theirs = placed % 2 === 1;
+            if (tick >= (theirs ? 1.05 : 0.85) && placed < 5) {
                 tick = 0;
                 const b = blocks[placed];
-                const to = TOWER.clone().add(new Vec3(0, BLOCK / 2 + placed * BLOCK, 0));
+                const level = placed;
+                const to = TOWER.clone().add(new Vec3(theirs ? rand(-0.012, 0.012) : 0, BLOCK / 2 + level * BLOCK, theirs ? rand(-0.012, 0.012) : 0));
                 b.reparent(game.app.root);
-                parent.figure.reachFor('right', () => b.getPosition().clone());
-                arc(game, b, to, 0.45, 0.25).then(() => {
-                    audio.sfx.clack(0.7, 1 + placed * 0.05);
-                    b.setEulerAngles(0, rand(-8, 8), 0);
+                const who = theirs ? child : parent;
+                (theirs ? parent : child).figure.reachFor('right', null);
+                if (theirs) {
+                    parent.figure.armsDown();
+                    child.figure.lookTarget = () => b.getPosition().clone();
+                } else child.figure.lookTarget = () => TOWER.clone().add(new Vec3(0, level * BLOCK, 0));
+                who.figure.reachFor('right', () => b.getPosition().clone());
+                arc(game, b, to, theirs ? 0.55 : 0.45, theirs ? 0.18 : 0.25).then(() => {
+                    audio.sfx.clack(theirs ? 0.6 : 0.7, 1 + level * 0.05);
+                    b.setEulerAngles(0, theirs ? rand(-22, 22) : rand(-8, 8), 0);
+                    who.figure.reachFor('right', null);
+                    if (theirs) {
+                        // So proud of that one. A bounce, and a look up at you.
+                        child.figure.armsDown();
+                        bounce(game, child, 1);
+                        audio.sfx.giggle(1.3, 0.35);
+                        child.figure.lookTarget = () => parent.headPosition();
+                    }
                 });
                 placed++;
-                if (placed % 2 === 0) clap(game, child, 2);
             }
             return placed >= 5 && tick > 0.6;
         },
         onRelease: () => {
+            parent.stop();
+            seated = false;
             parent.canWalk = true;
             parent.figure.standPose();
             parent.figure.reachFor('right', null);
@@ -248,7 +279,7 @@ export async function chapter3(game) {
 
     // Later: a tower of their own, built alone on the rug while the parent watches or wanders.
     child.figure.lookTarget = null;
-    await child.walkTo(TOWER.clone().add(new Vec3(0.4, 0, 0.2)), 0.8);
+    await child.walkTo(CHILD_SEAT, 0.8);
     child.faceTo(TOWER);
     child.figure.sitPose(0.08);
     child.armsBusy = true;
@@ -265,8 +296,21 @@ export async function chapter3(game) {
     child.figure.reachFor('right', null);
     child.figure.armsDown();
     clap(game, child, 3);
+    // Look what I did. They look round to find you and wait for you to come and see (not forever),
+    // then hold the last block up to show you.
     child.figure.lookTarget = () => parent.headPosition();
-    await clock.wait(4);
+    await until(game, () => dist(parent.position, child.position) < 2.2, 8);
+    await clock.wait(0.6);
+    const show = blocks[4];
+    child.figure.reachFor('right', () => show.getPosition().clone());
+    await clock.wait(0.35);
+    show.reparent(child.figure.parts.arms.right.hand);
+    show.setLocalPosition(0, -0.04, 0.03);
+    child.figure.reachFor('right', null);
+    child.figure.setArm('right', -165, 10);
+    bounce(game, child, 2);
+    await clock.wait(3);
+    child.figure.armsDown();
     child.armsBusy = false;
     for (const b of blocks) b.destroy();
 }
