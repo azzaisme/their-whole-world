@@ -11,6 +11,7 @@
     "shot": "node tools/screenshot.mjs"
   },
   "dependencies": {
+    "@opengamehq/sdk": "^0.5.1",
     "playcanvas": "2.24.4"
   },
   "devDependencies": {

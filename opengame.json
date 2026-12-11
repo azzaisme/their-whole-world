@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opengame.io/schema/opengame.json",
+  "title": "Their Whole World",
+  "tagline": "auto",
+  "description": "A wordless, isometric story about the tiny world a parent builds around their child, from the first night home to the day the child carries it on. One action, hold and release, across eight chapters and three generations.",
+  "genre": "auto",
+  "kind": "game",
+  "build": {
+    "command": "npm run build",
+    "output": "dist"
+  },
+  "controls": "auto",
+  "players": "auto"
+}

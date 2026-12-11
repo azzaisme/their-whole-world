@@ -1,6 +1,7 @@
 // Their Whole World: boot, the game loop, the candle menu, and the chapter runner.
 
 import { EventHandler } from 'playcanvas';
+import { platform } from './platform.js';
 import { createApp, createCamera } from './engine.js';
 import { Input } from './input.js';
 import { LightDirector, REVEAL } from './light.js';
@@ -94,8 +95,14 @@ function tick(dt) {
 }
 
 let manualTime = !!flags.manualTime; // tests drive time with game.step() instead of the frame clock
+// The OpenGame page pauses the game under its poster, when the tab hides and behind its overlays.
+// A pause stops the story clock and the sound; resuming does not replay the missed time.
 app.on('update', dt => {
-    if (!manualTime) tick(Math.min(dt, 1 / 20) * (flags.speed ?? 1));
+    if (!manualTime && !platform.paused) tick(Math.min(dt, 1 / 20) * (flags.speed ?? 1));
+});
+platform.onChange(({ paused, hostMuted }) => {
+    game.audio.setHostState?.({ paused, hostMuted });
+    if (paused) game.input.releaseAll?.();
 });
 
 /** Advance game time by `seconds` in fixed steps, for screenshots and tests. */
@@ -123,6 +130,7 @@ function afterNewborn() {
 async function journey(from, { continued = false } = {}) {
     for (let c = from; c <= 8; c++) {
         memory.checkpoint(c);
+        platform.track('chapter_started', { level: c, step: game.gen });
         if (c === 2) afterNewborn();
         else if (c > 2 && game.baby) {
             game.baby.destroy();
@@ -132,6 +140,7 @@ async function journey(from, { continued = false } = {}) {
     }
     // The ending carries straight on as the next generation's chapter 1. A time loop without a reset.
     await ending(game);
+    platform.track('journey_completed', { step: game.gen });
     memory.hospitalVariant = Math.random() < 0.5 ? 'mother' : 'father';
     return journey(1, { continued: true });
 }
@@ -194,6 +203,7 @@ async function start() {
     wakeAudio();
     const loaded = Promise.race([game.audio.ready, clock.wait(4)]);
     menu.classList.add('hidden');
+    document.activeElement?.blur?.(); // the game hears Space and Enter, not the hidden Start button
     const from = resumed || flags.chapter ? memory.chapter : 1;
 
     // The player blows the candle out. The narrator is not impressed.
@@ -221,4 +231,6 @@ async function start() {
 
 document.getElementById('start').addEventListener('click', start);
 showMenu();
+// The candle menu is the first frame the player can act in.
+app.once('frameend', () => platform.ready());
 if (flags.skipMenu) start();

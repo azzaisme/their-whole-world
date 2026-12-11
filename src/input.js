@@ -25,16 +25,29 @@ export class Input {
         this._touchMove = null;
         this._keys = new Set();
 
+        // Inside the OpenGame frame, keys the game consumes must not scroll the page, Tab must not
+        // walk focus out, and a key held while focus leaves is released (its keyup goes elsewhere).
+        const control = t => t instanceof Element && !!t.closest('input, select, textarea, button, a[href], dialog');
+        const CONSUMED = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
         window.addEventListener('keydown', e => {
+            if (control(e.target)) return; // the menu's own buttons keep their keys
+            if (CONSUMED.has(e.code) || e.key === 'Tab') e.preventDefault();
             if (e.repeat) return;
             this._keys.add(e.code);
-            if (e.code === 'Space') e.preventDefault();
         });
         window.addEventListener('keyup', e => this._keys.delete(e.code));
-        window.addEventListener('blur', () => {
+        const release = () => {
             this._keys.clear();
             this._mouseHold = false;
+            this._touchHold = null;
+            this._touchMove = null;
+        };
+        this.releaseAll = release;
+        window.addEventListener('blur', release);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) release();
         });
+        canvas.addEventListener('wheel', e => e.preventDefault(), { passive: false });
 
         canvas.addEventListener('mousedown', e => {
             if (e.button === 0) this._mouseHold = true;

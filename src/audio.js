@@ -15,7 +15,7 @@ export class AudioDirector {
     /** Must be called from a user gesture (the Start button). */
     unlock() {
         if (this.ctx) {
-            this.ctx.resume?.();
+            if (!this._hostPaused) this.ctx.resume?.();
             return this.ready;
         }
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -36,6 +36,7 @@ export class AudioDirector {
         this.narratorBus = ctx.createGain();
         this.narratorBus.connect(this.master);
         this.applyVolumes();
+        if (this._hostPaused) ctx.suspend?.();
 
         this.music = new Music(ctx, this.musicDuck);
         this.music.bpm = this.bpm;
@@ -44,9 +45,19 @@ export class AudioDirector {
         return this.ready;
     }
 
+    /** The OpenGame page's pause and mute. Paused suspends the context, muted silences the master. */
+    setHostState({ paused, hostMuted }) {
+        this._hostPaused = paused;
+        this._hostMuted = hostMuted;
+        if (!this.ctx) return;
+        if (paused) this.ctx.suspend?.();
+        else this.ctx.resume?.();
+        this.applyVolumes();
+    }
+
     applyVolumes() {
         if (!this.ctx) return;
-        this.master.gain.value = settings.masterVolume;
+        this.master.gain.value = this._hostMuted ? 0 : settings.masterVolume;
         this.narratorBus.gain.value = settings.narratorVolume;
     }
 
