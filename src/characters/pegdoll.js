@@ -8,9 +8,15 @@ import { lathe, shape } from './shapes.js';
 import { PALETTE } from '../look.js';
 import { damp, lerp } from '../util.js';
 
-const EYE = new Color(0.12, 0.08, 0.06);
-const GREY = new Color(0.78, 0.77, 0.75);
-const SHOE = new Color(0.2, 0.15, 0.13);
+const EYE = new Color(0.1, 0.07, 0.05);
+const GREY = new Color(0.8, 0.79, 0.77);
+const SHOE = new Color(0.22, 0.16, 0.13);
+const SOLE = new Color(0.86, 0.82, 0.75);
+const SOLE_SHOE = new Color(0.5, 0.4, 0.32);
+const BUTTON = new Color(0.45, 0.3, 0.2);
+const DEG = Math.PI / 180;
+
+const shade = (c, k) => new Color(Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k));
 
 // Side profiles (radius, y) at adult scale. The torso is the top half of a soft pear: a narrow
 // waist and rounded shoulders; the hips are a separate piece in the trouser colour, so the
@@ -23,24 +29,95 @@ const PROFILES = {
     shin: [[0, 0.02], [0.056, 0], [0.054, -0.5], [0.047, -0.92], [0.05, -0.98], [0, -1]],
     sleeve: [[0, 0.06], [0.04, 0.05], [0.058, 0.0], [0.054, -0.35], [0.046, -0.8], [0.05, -0.86], [0.047, -0.9], [0, -0.9]],
     neck: [[0, 0], [0.045, 0], [0.042, 0.06], [0.044, 0.1], [0, 0.1]],
-    shoe: [[0, -0.04], [0.035, -0.04], [0.05, -0.025], [0.05, 0.0], [0.03, 0.025], [0, 0.03]]
+    shoe: [[0, -0.04], [0.035, -0.04], [0.05, -0.025], [0.05, 0.0], [0.03, 0.025], [0, 0.03]],
+    // A lock of hair: round at the root, tapering to a soft point. Unit length along +y, unit width.
+    lock: [[0, -0.1], [0.28, -0.07], [0.45, 0.08], [0.5, 0.26], [0.42, 0.5], [0.25, 0.76], [0.08, 0.95], [0, 1]]
 };
+
+/** The jumper's front surface at height y (chest space, adult scale): where buttons and pockets sit. */
+function frontZ(y) {
+    const p = PROFILES.jumper;
+    for (let i = 1; i < p.length; i++) {
+        if (p[i][1] >= y) {
+            const k = (y - p[i - 1][1]) / (p[i][1] - p[i - 1][1]);
+            return lerp(p[i - 1][0], p[i][0], k) * 0.74;
+        }
+    }
+    return 0;
+}
+
+/** A slice of a body profile between y0 and y1, puffed out a little: a knitted stripe or band. */
+function band(device, name, y0, y1, puff) {
+    const p = PROFILES[name];
+    const pts = [];
+    for (let i = 0; i <= 6; i++) {
+        const y = lerp(y0, y1, i / 6);
+        pts.push([radiusAt(p, y) * puff, y]);
+    }
+    return lathe(device, `band-${name}-${y0}-${y1}-${puff}`, pts, { sz: 0.74, steps: 2 });
+}
+function radiusAt(p, y) {
+    for (let i = 1; i < p.length; i++) {
+        if (p[i][1] >= y) return lerp(p[i - 1][0], p[i][0], (y - p[i - 1][1]) / (p[i][1] - p[i - 1][1]));
+    }
+    return 0;
+}
+
+const knitCache = new Map();
+/** Knitted cloth: the painted weave, plus a soft sheen at grazing angles like real wool. */
+function knit(color, tiling = [5, 3]) {
+    const key = `${color.toString()}|${tiling}`;
+    if (knitCache.has(key)) return knitCache.get(key);
+    const m = texMat(color, 'weave', tiling, { gloss: 0.12 }).clone();
+    m.useSheen = true;
+    m.sheen = new Color(0.25 + color.r * 0.35, 0.25 + color.g * 0.35, 0.25 + color.b * 0.35);
+    m.sheenGloss = 0.3;
+    m.update();
+    knitCache.set(key, m);
+    return m;
+}
+
+let _snood = null;
+/** A fat unit ring for the scarf: ring radius 1, tube 0.5. */
+function snoodMesh(device) {
+    return (_snood ??= Mesh.fromGeometry(device, new TorusGeometry({ tubeRadius: 0.5, ringRadius: 1, segments: 28, sides: 14 })));
+}
+
+let _torus = null;
+/** A unit ring for collars, cuffs, hems and the scarf: ring radius 1, tube 0.12, lying flat. */
+function ringMesh(device) {
+    return (_torus ??= Mesh.fromGeometry(device, new TorusGeometry({ tubeRadius: 0.12, ringRadius: 1, segments: 28, sides: 10 })));
+}
+function ring(parent, device, material, { pos, radius, tube, sz = 1, sy = 1, rot = [0, 0, 0], name = 'rib' }) {
+    const e = new Entity(name);
+    e.addComponent('render', { meshInstances: [new MeshInstance(ringMesh(device), material)], castShadows: true, receiveShadows: true });
+    e.setLocalPosition(...pos);
+    e.setLocalEulerAngles(...rot);
+    // The tube is 0.12 of the ring radius across; y scale sets its height.
+    e.setLocalScale(radius, (tube / 0.12) * sy, radius * sz);
+    parent.addChild(e);
+    return e;
+}
 
 /**
  * A figure of any age.
- * opts: height (metres; adult 1.15), headScale (bigger heads read younger), skin, top, bottom,
- *       hair, hairStyle ('bun' | 'short' | 'bob' | 'tuft' | 'crop'), scarf (signature colour or null)
+ * opts: height (metres; adult 1.15), headScale (bigger heads read younger; adults are 0.86),
+ *       skin, top, bottom, hair, hairStyle ('bun' | 'bob' | 'tuft' | 'crop'),
+ *       scarf (signature colour or null), garment ('jumper' | 'cardigan' | 'hoodie' | 'shirt'),
+ *       stripe (a colour band across a jumper, or null)
  */
 export function createFigure(app, opts = {}) {
     const o = {
         height: 1.15,
-        headScale: 1,
+        headScale: 0.86,
         skin: PALETTE.skin[0],
         top: PALETTE.parentTop,
         bottom: new Color(0.3, 0.28, 0.32),
         hair: PALETTE.parentHair,
         hairStyle: 'bun',
         scarf: null,
+        garment: 'jumper',
+        stripe: null,
         name: 'figure',
         ...opts
     };
@@ -48,13 +125,14 @@ export function createFigure(app, opts = {}) {
     const L = name => lathe(d, `figure-${name}`, PROFILES[name], { sz: name === 'jumper' || name === 'hips' ? 0.74 : 1 });
     const s = o.height / 1.15; // proportions are tuned at adult height 1.15
     const hs = o.headScale;
-    // Children have shorter legs relative to their body.
-    const legLen = 0.36 * s * (hs > 1 ? 1 / Math.sqrt(hs) : 1);
-    // Knitted clothes: the painted weave, a little finer on smaller people.
-    const knit = c => texMat(c, 'weave', [5, 3], { gloss: 0.12 });
-    const topM = knit(o.top), bottomM = knit(o.bottom);
-    const skinM = mat(o.skin, { gloss: 0.38 });
-    const shoeM = mat(SHOE, { gloss: 0.45 });
+    // Children have short legs and big heads; grown-ups have long legs and smaller heads.
+    const legLen = (0.36 * s) / (hs > 1 ? Math.sqrt(hs) : hs);
+    const armLen = 0.42 * s * (hs < 1 ? 1.05 : 1);
+    const topM = knit(o.top), bottomM = knit(o.bottom, [4, 4]);
+    const ribM = knit(shade(o.top, 0.82), [10, 2]);
+    const skinM = mat(o.skin, { gloss: 0.4 });
+    const shoeM = mat(SHOE, { gloss: 0.5 });
+    const soleM = mat(SOLE_SHOE, { gloss: 0.2 });
 
     const root = new Entity(o.name);
     app.root.addChild(root);
@@ -73,14 +151,21 @@ export function createFigure(app, opts = {}) {
         shape(leg, L('thigh'), bottomM, { name: 'thigh', scale: [s, legLen * 0.5, s] });
         const knee = node(leg, 'knee', [0, -legLen * 0.5, 0]);
         shape(knee, L('shin'), bottomM, { name: 'shin', scale: [s, legLen * 0.47, s] });
-        // A rounded shoe, longer than it is wide, toes forward.
-        shape(knee, L('shoe'), shoeM, { name: 'shoe', pos: [0, -legLen * 0.47, 0.03 * s], scale: [s * 1.25, s, s * 2.0] });
+        ring(knee, d, bottomM, { name: 'turn-up', pos: [0, -legLen * 0.44, 0], radius: 0.052 * s, tube: 0.012 * s });
+        // A rounded shoe on a pale sole, toes forward.
+        const foot = -legLen * 0.47;
+        shape(knee, L('shoe'), shoeM, { name: 'shoe', pos: [0, foot, 0.03 * s], scale: [s * 1.25, s, s * 2.0] });
+        shape(knee, L('shoe'), soleM, { name: 'sole', pos: [0, foot - 0.03 * s, 0.03 * s], scale: [s * 1.28, s * 0.28, s * 2.04] });
         legs.push(leg);
         knees.push(knee);
     }
 
     const chest = node(hips, 'chest', [0, 0.02 * s, 0]);
     shape(chest, L('jumper'), topM, { name: 'torso', scale: [s, s, s] });
+    // Ribbed hem and collar: the line that makes it a knitted jumper and not a tube.
+    ring(chest, d, ribM, { name: 'hem', pos: [0, 0.07 * s, 0], radius: 0.148 * s, tube: 0.02 * s, sz: 0.74 });
+    if (o.stripe) shape(chest, band(d, 'jumper', 0.245, 0.3, 1.012), knit(o.stripe, [10, 1]), { name: 'stripe', scale: [s, s, s] });
+    buildGarment(chest, d, o, s, ribM, skinM);
 
     const neck = node(chest, 'neck', [0, 0.47 * s, 0]);
     shape(neck, L('neck'), skinM, { name: 'neck-skin', pos: [0, -0.04 * s, 0], scale: [s, s * hs, s] });
@@ -90,18 +175,20 @@ export function createFigure(app, opts = {}) {
     prim(head, 'sphere', { name: 'face', scale: [0.25 * s, 0.27 * s, 0.245 * s], material: skinM });
     prim(head, 'sphere', { name: 'cheeks', pos: [0, -0.04 * s, 0.01 * s], scale: [0.235 * s, 0.19 * s, 0.23 * s], material: skinM });
     for (const side of [-1, 1]) prim(head, 'sphere', { name: 'ear', pos: [side * 0.122 * s, -0.01 * s, -0.005 * s], scale: [0.04 * s, 0.06 * s, 0.035 * s], material: skinM });
-    const eyes = [-1, 1].map(side => prim(head, 'sphere', { name: 'eye', pos: [side * 0.048 * s, -0.005 * s, 0.116 * s], scale: [0.026 * s, 0.034 * s, 0.02 * s], color: EYE, shadows: false }));
-    const hair = buildHair(head, o.hairStyle, o.hair, s);
+    // Two glossy dots: they catch the light, which is most of what makes them look alive.
+    const eyeM = mat(EYE, { gloss: 0.92 });
+    const eyes = [-1, 1].map(side => prim(head, 'sphere', { name: 'eye', pos: [side * 0.048 * s, -0.005 * s, 0.116 * s], scale: [0.026 * s, 0.034 * s, 0.02 * s], material: eyeM, shadows: false }));
+    const hair = buildHair(head, d, o.hairStyle, o.hair, s);
 
-    if (o.scarf) {
-        // A knitted ring round the neck and one tail falling over the chest.
-        const scarfM = texMat(o.scarf, 'weave', [8, 1], { gloss: 0.1 });
-        const ring = new Entity('scarf');
-        ring.addComponent('render', { meshInstances: [new MeshInstance(scarfMesh(d), scarfM)], castShadows: true, receiveShadows: true });
-        ring.setLocalPosition(0, -0.02 * s, 0.005 * s);
-        ring.setLocalScale(s, s * 1.1, s * 0.9);
-        neck.addChild(ring);
-        shape(neck, L('thigh'), scarfM, { name: 'scarf-tail', pos: [0.045 * s, -0.035 * s, 0.128 * s], rot: [9, 0, -7], scale: [s * 0.62, 0.2 * s, s * 0.3] });
+        if (o.scarf) {
+        // A chunky knitted snood resting on the shoulders: big enough to read from the camera.
+        const scarfM = knit(o.scarf, [10, 2]);
+        const e = new Entity('scarf');
+        e.addComponent('render', { meshInstances: [new MeshInstance(snoodMesh(d), scarfM)], castShadows: true, receiveShadows: true });
+        e.setLocalPosition(0, -0.035 * s, 0.004 * s);
+        e.setLocalEulerAngles(-6, 0, 0);
+        e.setLocalScale(0.074 * s, 0.085 * s, 0.07 * s);
+        neck.addChild(e);
     }
 
     // Arms: a pivot at each shoulder, the arm hangs down -y, a mitten hand at its end.
@@ -109,8 +196,9 @@ export function createFigure(app, opts = {}) {
     for (const side of ['left', 'right']) {
         const sx = side === 'left' ? 1 : -1;
         const shoulder = node(chest, `shoulder-${side}`, [sx * 0.172 * s, 0.4 * s, 0]);
-        shape(shoulder, L('sleeve'), topM, { name: 'arm', scale: [s, 0.42 * s, s] });
-        const hand = node(shoulder, 'hand', [0, -0.42 * s, 0]);
+        shape(shoulder, L('sleeve'), topM, { name: 'arm', scale: [s, armLen, s] });
+        ring(shoulder, d, ribM, { name: 'cuff', pos: [0, -armLen * 0.86, 0], radius: 0.047 * s, tube: 0.011 * s });
+        const hand = node(shoulder, 'hand', [0, -armLen, 0]);
         prim(hand, 'sphere', { name: 'mitten', pos: [0, -0.012 * s, 0.004 * s], scale: [0.066 * s, 0.088 * s, 0.058 * s], material: skinM });
         prim(hand, 'sphere', { name: 'thumb', pos: [-sx * 0.012 * s, 0.0, 0.026 * s], scale: [0.03 * s, 0.045 * s, 0.03 * s], material: skinM });
         arms[side] = { shoulder, hand };
@@ -119,33 +207,142 @@ export function createFigure(app, opts = {}) {
     return new Figure(root, { body, hips, legPivot, legs, knees, knee: knees[0], chest, neck, head, eyes, hair, arms, scale: s, legLen, opts: o });
 }
 
-let _scarf = null;
-function scarfMesh(device) {
-    return (_scarf ??= Mesh.fromGeometry(device, new TorusGeometry({ tubeRadius: 0.032, ringRadius: 0.068, segments: 24, sides: 10 })));
+/** What makes each person's top theirs: a cardigan's buttons, a hoodie's pocket, a shirt's collar. */
+function buildGarment(chest, d, o, s, ribM, skinM) {
+    const front = y => (frontZ(y) + 0.004) * s;
+    if (o.garment === 'cardigan') {
+        // A V of skin at the neck, a placket and wooden buttons.
+        prim(chest, 'cone', { name: 'v-neck', pos: [0, 0.43 * s, front(0.43) - 0.012 * s], rot: [180 - 12, 0, 0], scale: [0.07 * s, 0.1 * s, 0.02 * s], material: skinM, shadows: false });
+        ring(chest, d, ribM, { name: 'collar', pos: [0, 0.455 * s, 0], radius: 0.072 * s, tube: 0.018 * s, sz: 0.8 });
+        for (const y of [0.13, 0.21, 0.29, 0.37]) {
+            prim(chest, 'box', { name: 'placket', pos: [0, (y + 0.04) * s, front(y + 0.04) - 0.002 * s], scale: [0.03 * s, 0.085 * s, 0.006 * s], material: ribM, shadows: false });
+            prim(chest, 'sphere', { name: 'button', pos: [0, y * s, front(y) + 0.003 * s], scale: [0.02 * s, 0.02 * s, 0.01 * s], material: mat(BUTTON, { gloss: 0.6 }), shadows: false });
+        }
+    } else if (o.garment === 'hoodie') {
+        ring(chest, d, ribM, { name: 'collar', pos: [0, 0.455 * s, 0], radius: 0.075 * s, tube: 0.02 * s, sz: 0.8 });
+        // The hood bunched behind the neck (under a scarf, there's no room for it).
+        if (!o.scarf) prim(chest, 'sphere', { name: 'hood', pos: [0, 0.45 * s, -0.075 * s], rot: [20, 0, 0], scale: [0.21 * s, 0.11 * s, 0.11 * s], material: knit(o.top) });
+        prim(chest, 'sphere', { name: 'pocket', pos: [0, 0.15 * s, front(0.15) - 0.008 * s], scale: [0.19 * s, 0.09 * s, 0.03 * s], material: ribM });
+        for (const x of [-0.03, 0.03]) prim(chest, 'cylinder', { name: 'drawstring', pos: [x * s, 0.4 * s, front(0.4) + 0.004 * s], rot: [-8, 0, 0], scale: [0.008 * s, 0.09 * s, 0.008 * s], color: SOLE, shadows: false });
+    } else if (o.garment === 'shirt') {
+        // Two collar points over a crew neck, and small pale buttons.
+        for (const x of [-1, 1]) prim(chest, 'box', { name: 'collar-point', pos: [x * 0.04 * s, 0.445 * s, front(0.445) - 0.004 * s], rot: [-20, 0, x * 35], scale: [0.06 * s, 0.04 * s, 0.01 * s], material: knit(shade(o.top, 1.08)) });
+        ring(chest, d, knit(shade(o.top, 1.08)), { name: 'collar', pos: [0, 0.46 * s, 0], radius: 0.07 * s, tube: 0.016 * s, sz: 0.8 });
+        for (const y of [0.16, 0.26, 0.36]) prim(chest, 'sphere', { name: 'button', pos: [0, y * s, front(y) + 0.002 * s], scale: [0.014 * s, 0.014 * s, 0.008 * s], color: SOLE, shadows: false });
+    } else {
+        ring(chest, d, ribM, { name: 'collar', pos: [0, 0.455 * s, 0], radius: 0.075 * s, tube: 0.022 * s, sz: 0.8 });
+    }
 }
 
-function buildHair(head, style, color, s) {
-    const m = mat(color, { gloss: 0.4 });
+// ---- Hair: sculpted from locks, each a soft teardrop laid on the scalp. ----
+
+const HEAD = new Vec3(0.125, 0.135, 0.1225); // the face sphere's radii at adult scale
+const _m = new Mat4(), _x = new Vec3(), _y = new Vec3(), _z = new Vec3();
+
+/** A point on the scalp. az: 0 is the front, +90 the figure's left; el: 0 the equator, 90 the crown. */
+function scalp(az, el, k = 0.94) {
+    const a = az * DEG, e = el * DEG;
+    return new Vec3(HEAD.x * Math.cos(e) * Math.sin(a) * k, HEAD.y * Math.sin(e) * k, HEAD.z * Math.cos(e) * Math.cos(a) * k);
+}
+function normalAt(p) {
+    return new Vec3(p.x / (HEAD.x * HEAD.x), p.y / (HEAD.y * HEAD.y), p.z / (HEAD.z * HEAD.z)).normalize();
+}
+/** Direction along the scalp from p toward `toward`, lifted off the surface by `lift`. */
+function along(p, toward, lift = 0.25) {
+    const n = normalAt(p);
+    const t = toward.clone().sub(p);
+    t.sub(n.clone().mulScalar(t.dot(n))).normalize();
+    return t.add(n.mulScalar(lift)).normalize();
+}
+
+/**
+ * Lay one lock. root: where it grows from; dir: the way it falls; len and wid in metres;
+ * flat: how flat it lies against the head (0..1 of its width).
+ */
+function lock(head, d, m, s, root, dir, len, wid, flat = 0.55) {
+    const e = new Entity('hair-lock');
+    e.addComponent('render', { meshInstances: [new MeshInstance(lathe(d, 'figure-lock', PROFILES.lock, { segments: 12 }), m)], castShadows: true, receiveShadows: true });
+    // Its own frame: y along the lock, z out from the scalp, so it lies flat on the head.
+    _y.copy(dir).normalize();
+    _z.copy(normalAt(root));
+    _z.sub(_y.clone().mulScalar(_z.dot(_y))).normalize();
+    _x.cross(_y, _z);
+    const md = _m.data;
+    md[0] = _x.x; md[1] = _x.y; md[2] = _x.z; md[3] = 0;
+    md[4] = _y.x; md[5] = _y.y; md[6] = _y.z; md[7] = 0;
+    md[8] = _z.x; md[9] = _z.y; md[10] = _z.z; md[11] = 0;
+    md[12] = 0; md[13] = 0; md[14] = 0; md[15] = 1;
+    e.setLocalRotation(new Quat().setFromMat4(_m));
+    e.setLocalPosition(root.x * s, root.y * s, root.z * s);
+    e.setLocalScale(wid * s, len * s, wid * flat * s);
+    head.addChild(e);
+    return e;
+}
+
+const range = (a, b, n) => Array.from({ length: n }, (_, i) => (n === 1 ? (a + b) / 2 : a + ((b - a) * i) / (n - 1)));
+
+/** Push a point onto the head's surface, k times out (1 = on the skin). */
+function onHead(p, k) {
+    const f = Math.hypot(p.x / HEAD.x, p.y / HEAD.y, p.z / HEAD.z) || 1;
+    return p.clone().mulScalar(k / f);
+}
+
+/** Points along the scalp from a to b (head space), lying k out from the skin. */
+function overHead(a, b, n, k = 1.03) {
+    return range(0, 1, n).map(t => onHead(new Vec3().lerp(a, b, t), k));
+}
+
+function buildHair(head, d, style, color, s) {
+    const m = mat(color, { gloss: 0.55 });
     const parts = [];
     const add = (type, name, pos, scale, rot = [0, 0, 0]) => parts.push(prim(head, type, { name, pos: pos.map(v => v * s), rot, scale: scale.map(v => v * s), material: m }));
-    // A cap over the back and top of the head, shared by every style. It sits high at the front
-    // so the hairline clears the eyes.
-    add('sphere', 'hair', [0, 0.04, -0.03], [0.268, 0.262, 0.262]);
+    /** A strand: overlapping locks along a path, tapering from w0 to w1. */
+    const strand = (pts, w0, w1, flat = 0.4) => {
+        for (let i = 0; i < pts.length - 1; i++) {
+            const a = pts[i], dir = pts[i + 1].clone().sub(a);
+            const len = dir.length();
+            const root = a.clone().sub(dir.clone().mulScalar(0.12));
+            parts.push(lock(head, d, m, s, root, dir, len * 1.5, lerp(w0, w1, i / Math.max(1, pts.length - 2)), flat));
+        }
+    };
+    // A cap over the back and top of the head, under the strands, so no scalp shows between them.
+    add('sphere', 'hair', [0, 0.035, -0.028], [0.262, 0.258, 0.258]);
+
     if (style === 'bun') {
-        add('sphere', 'fringe', [-0.015, 0.088, 0.072], [0.2, 0.075, 0.11], [-18, 0, 10]);
-        add('sphere', 'bun', [0, 0.13, -0.1], [0.125, 0.12, 0.125]);
+        // Combed back from a soft hairline into a bun high on the back of the head.
+        const bun = new Vec3(0, 0.125, -0.105);
+        for (const az of range(-84, 84, 9)) strand(overHead(scalp(az, 24 + Math.abs(az) * 0.08, 1), bun, 5), 0.085, 0.06);
+        for (const az of range(105, 255, 6)) strand(overHead(scalp(az, -12, 1), bun, 4), 0.09, 0.07);
+        add('sphere', 'bun', [0, 0.135, -0.11], [0.12, 0.115, 0.12]);
+        parts.push(ring(head, d, m, { name: 'bun-wrap', pos: [0, 0.12 * s, -0.1 * s], rot: [-50, 0, 0], radius: 0.058 * s, tube: 0.018 * s, sy: 1.6 }));
+        // One loose strand by the ear.
+        strand([scalp(-70, 22, 1.03), scalp(-78, 0, 1.08), scalp(-80, -25, 1.12)], 0.04, 0.03, 0.6);
     } else if (style === 'bob') {
         // Full at the sides and back down to the jaw, open at the face, a straight fringe.
-        add('sphere', 'bob', [0, -0.005, -0.04], [0.3, 0.27, 0.27]);
-        add('sphere', 'bob-side', [0.118, -0.04, 0.02], [0.07, 0.17, 0.12]);
-        add('sphere', 'bob-side', [-0.118, -0.04, 0.02], [0.07, 0.17, 0.12]);
-        add('sphere', 'fringe', [0, 0.085, 0.075], [0.23, 0.08, 0.1], [-15, 0, 0]);
+        add('sphere', 'bob', [0, 0.0, -0.035], [0.28, 0.255, 0.258]);
+        for (const az of range(58, 302, 13)) {
+            const pts = overHead(scalp(az, 78), scalp(az, 5), 4, 1.04);
+            pts.push(scalp(az, -22, 1.12), scalp(az * 0.97, -38, 1.1));
+            strand(pts, 0.1, 0.085, 0.45);
+        }
+        for (const az of range(-50, 50, 6)) strand([scalp(az * 0.3, 84, 1.03), scalp(az * 0.8, 66, 1.04), scalp(az, 48, 1.07), scalp(az, 36, 1.08)], 0.085, 0.07);
     } else if (style === 'tuft') {
-        add('sphere', 'fringe', [0.02, 0.09, 0.07], [0.18, 0.065, 0.1], [-20, 0, -12]);
-        add('sphere', 'tuft', [0.02, 0.15, 0.01], [0.075, 0.12, 0.065], [10, 0, -22]);
+        // Short and tousled from a whorl at the crown, a fringe pushed to one side and a cowlick.
+        const whorl = scalp(170, 72, 1.0);
+        for (const az of range(-170, 170, 14)) {
+            const jag = ((az * 37) % 11) - 5; // fixed, uneven lengths
+            strand(overHead(whorl, scalp(az + 12, 34 + jag, 1), 4, 1.035), 0.085, 0.065, 0.45);
+        }
+        for (const az of range(-45, 45, 5)) strand([scalp(az - 10, 60, 1.04), scalp(az + 5, 48, 1.06), scalp(az + 18, 40, 1.08)], 0.07, 0.055);
+        parts.push(lock(head, d, m, s, scalp(150, 78, 1.0), new Vec3(-0.25, 1, -0.4), 0.1, 0.05, 0.6));
+        parts.push(lock(head, d, m, s, scalp(185, 76, 1.0), new Vec3(0.3, 1, -0.3), 0.08, 0.045, 0.6));
     } else if (style === 'crop') {
-        add('sphere', 'crop', [0, 0.065, 0.0], [0.262, 0.17, 0.255]);
-        add('sphere', 'quiff', [0.03, 0.1, 0.075], [0.17, 0.05, 0.08], [-28, 0, -14]);
+        // Close to the head, a side parting, the front swept across.
+        // The front sweep stays above the brow, so the eyes are always clear.
+        const part = 40;
+        for (const el of range(52, 82, 5)) strand(overHead(scalp(part, el, 1), scalp(-75, 46 + (el - 52) * 0.6, 1), 5, 1.03), 0.085, 0.07, 0.35);
+        for (const az of range(-95, -70, 2)) strand(overHead(scalp(az + 30, 70, 1), scalp(az, 10, 1), 4, 1.025), 0.085, 0.075, 0.35);
+        for (const az of range(part + 12, 265, 10)) strand(overHead(scalp(az, 82, 1), scalp(az, 6, 1), 4, 1.025), 0.09, 0.08, 0.35);
     }
     return parts;
 }
