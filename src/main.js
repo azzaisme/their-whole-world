@@ -104,6 +104,7 @@ game.step = (seconds, dt = 1 / 60) => {
 
 // Exposed for playtests and automated screenshots. Not a player feature.
 window.game = game;
+window.addEventListener('unhandledrejection', e => console.error('[story]', e.reason?.stack ?? e.reason));
 
 // ---- The journey ----
 
