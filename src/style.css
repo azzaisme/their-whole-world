@@ -143,6 +143,12 @@ html, body {
     opacity: 0.92;
 }
 
+/* Paused: the menu owns the screen, the line waits underneath. */
+body.paused .subtitle {
+    opacity: 0;
+    transition-duration: 0.15s;
+}
+
 /* The end title: on the left, over the two pools of light. */
 .end {
     position: fixed;

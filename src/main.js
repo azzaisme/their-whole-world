@@ -313,6 +313,7 @@ function setPaused(on) {
     game.input.releaseAll?.();
     game.audio.setHostState?.({ paused: on || platform.paused, hostMuted: false });
     menu.classList.toggle('paused', on);
+    document.body.classList.toggle('paused', on);
     menu.classList.toggle('hidden', !on);
     menu.inert = !on;
     startBtn.textContent = on ? 'Continue' : 'Start';
