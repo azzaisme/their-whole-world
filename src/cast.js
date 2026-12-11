@@ -1,0 +1,61 @@
+// The family, across generations. Each person keeps a signature colour and hair shape for life,
+// so the adult is recognisable as the toddler, and the new parent at the end is your child.
+
+import { Color } from 'playcanvas';
+import { PALETTE } from './look.js';
+import { Actor } from './characters/actor.js';
+import { Parent } from './parent.js';
+import { createNewborn } from './characters/pegdoll.js';
+
+// Generation 0 is the player's first parent; each child becomes the next generation's parent.
+const PEOPLE = [
+    { top: PALETTE.parentTop, bottom: new Color(0.3, 0.28, 0.32), hair: PALETTE.parentHair, hairStyle: 'bun', skin: PALETTE.skin[0], scarf: null },
+    { top: new Color(0.3, 0.55, 0.62), bottom: new Color(0.28, 0.3, 0.4), hair: PALETTE.childHair, hairStyle: 'tuft', skin: PALETTE.skin[0], scarf: PALETTE.childSignature },
+    { top: new Color(0.86, 0.5, 0.42), bottom: new Color(0.35, 0.3, 0.3), hair: new Color(0.16, 0.11, 0.09), hairStyle: 'bob', skin: PALETTE.skin[1], scarf: new Color(0.5, 0.84, 0.7) },
+    { top: new Color(0.55, 0.45, 0.72), bottom: new Color(0.3, 0.3, 0.34), hair: new Color(0.5, 0.32, 0.18), hairStyle: 'crop', skin: PALETTE.skin[1], scarf: new Color(0.95, 0.6, 0.7) }
+];
+
+export const person = gen => PEOPLE[gen % PEOPLE.length];
+
+/** Ages: height and head size. Age is never stated, only shown. */
+export const AGES = {
+    toddler: { height: 0.5, headScale: 1.75 },
+    small: { height: 0.62, headScale: 1.5 },
+    school: { height: 0.72, headScale: 1.38 },
+    bike: { height: 0.78, headScale: 1.3 },
+    teen: { height: 1.08, headScale: 1.06 },
+    adult: { height: 1.16, headScale: 1 }
+};
+
+export function makeParent(app, gen) {
+    const p = person(gen);
+    return new Parent(app, { ...p, name: `parent-${gen}` });
+}
+
+export function makeChild(app, gen, age) {
+    const p = person(gen + 1);
+    const a = AGES[age];
+    const actor = new Actor(app, { ...p, height: a.height, headScale: a.headScale, name: `child-${gen + 1}-${age}` });
+    actor.speed = { toddler: 0.35, small: 0.8, school: 0.95, bike: 1, teen: 0.9, adult: 1.0 }[age];
+    actor.age = age;
+    return actor;
+}
+
+export function makeNewborn(app, gen) {
+    const p = person(gen + 1);
+    return createNewborn(app, { skin: p.skin, hair: p.hair, swaddle: p.scarf });
+}
+
+/** The partner in the father variant of the hospital scene. */
+export function makePartner(app) {
+    return new Actor(app, { top: new Color(0.85, 0.82, 0.76), bottom: new Color(0.62, 0.74, 0.8), hair: new Color(0.2, 0.13, 0.1), hairStyle: 'bob', skin: PALETTE.skin[2], name: 'partner' });
+}
+
+/** The parent ages: greying hair, a slight stoop, a slower walk. */
+export function ageParent(parent, chapter) {
+    const grey = [0, 0, 0, 0, 0.08, 0.18, 0.32, 0.5, 0.95][chapter] ?? 0;
+    parent.figure.setGrey(grey);
+    parent.stoop = chapter >= 8 ? 12 : chapter >= 7 ? 4 : 0;
+    parent.figure.target.lean = parent.stoop;
+    parent.speed = chapter >= 8 ? 0.62 : chapter >= 7 ? 0.95 : 1.05;
+}

@@ -1,0 +1,157 @@
+// Shared helpers for chapters: transitions, framing, waiting, and putting people in places.
+// Time passes through in-world transitions, never loading screens: the same camera on the same
+// room at a later age, behind a short soft fade.
+
+import { Vec3 } from 'playcanvas';
+import { makeChild, ageParent } from './cast.js';
+import { clamp, lerp } from './util.js';
+
+const fadeEl = () => document.getElementById('fade');
+
+export function fade(game, to, seconds = 1) {
+    const el = fadeEl();
+    const from = +(el.style.opacity || 0);
+    return game.clock.tween(seconds, k => {
+        el.style.opacity = String(lerp(from, to, k));
+    });
+}
+
+/** Fade out, rebuild the scene in the dark, fade back in. */
+export async function transition(game, setup, { out = 1.1, inn = 1.6 } = {}) {
+    game.input.enabled = false;
+    game.hint.hide();
+    await fade(game, 1, out);
+    game.audio.sfx?.wheels(0);
+    // One-off clean-up that must happen out of sight (e.g. the grandparent after the ending).
+    const dark = game.onDark;
+    game.onDark = null;
+    dark?.();
+    await setup();
+    game.step?.(0); // settle poses before the picture comes back
+    await game.clock.wait(0.25);
+    await fade(game, 0, inn);
+    game.input.enabled = true;
+}
+
+/** Replace the child with a figure of a new age. */
+export function setChild(game, age) {
+    game.child?.destroy();
+    game.child = age ? makeChild(game.app, game.gen, age) : null;
+    return game.child;
+}
+
+/** Remove the extra actors a chapter added (friends, partner). */
+export function clearExtras(game) {
+    for (const a of game.extras) a.destroy();
+    game.extras.clear();
+    game.tickers.clear();
+}
+
+/** Standard house setup for a chapter. */
+export function atHome(game, era, preset, chapter) {
+    const { stage, parent } = game;
+    stage.show('house');
+    stage.house.setEra(era, game.memory);
+    stage.light(preset, 0);
+    parent.walkable = stage.house.walkable;
+    parent.obstacles = stage.house.obstacles;
+    parent.releaseBaby();
+    parent.figure.standPose();
+    parent.faceLocked = false;
+    parent.canWalk = true;
+    parent.speedScale = 1;
+    ageParent(parent, chapter);
+    game.audio.sfx?.setAmbience('room');
+}
+
+/** The camera frames the parent and the child together, always keeping the parent on screen. */
+export function frameBoth(game, weight = 0.5, height = 0.6) {
+    return () => {
+        const p = game.parent.position;
+        const c = game.child?.position;
+        const f = c ? new Vec3().lerp(p, c, weight) : p.clone();
+        const off = f.clone().sub(p);
+        const max = game.camera.height * 0.75;
+        if (off.length() > max) f.copy(p).add(off.normalize().mulScalar(max));
+        f.y = height;
+        return f;
+    };
+}
+
+/** The relationship light gathers between parent and child. */
+export function lightBetween(game, weight = 0.5) {
+    return () => {
+        const p = game.parent.position;
+        const c = game.child?.position;
+        const base = c && p.distance(c) < 3 ? new Vec3().lerp(p, c, weight) : p.clone();
+        if (game.light.gather > 0.01) {
+            const h = game.parent.handsPosition();
+            h.y = 0;
+            base.lerp(base, h, game.light.gather * 0.5);
+        }
+        return base;
+    };
+}
+
+export const near = (a, b, r) => Math.hypot(a.x - b.x, a.z - b.z) <= r;
+export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+export function until(game, fn, timeout = Infinity) {
+    let t = 0;
+    return game.clock.every(dt => {
+        t += dt;
+        return fn() || t >= timeout;
+    });
+}
+
+/** Tween an entity along an arc from its position to a target, in world space. */
+export function arc(game, entity, to, seconds = 0.5, height = 0.2, spin = 0) {
+    const from = entity.getPosition().clone();
+    const r0 = entity.getEulerAngles().clone();
+    return game.clock.tween(seconds, k => {
+        const p = new Vec3().lerp(from, to, k);
+        p.y += Math.sin(Math.PI * k) * height;
+        entity.setPosition(p);
+        if (spin) entity.setEulerAngles(r0.x + spin * k, r0.y + spin * 0.6 * k, r0.z);
+    });
+}
+
+/** Direction from a to b on the floor, normalised. */
+export function dir(a, b) {
+    const d = new Vec3(b.x - a.x, 0, b.z - a.z);
+    return d.lengthSq() > 1e-8 ? d.normalize() : new Vec3(0, 0, 1);
+}
+
+export const yawTo = (a, b) => (Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI;
+
+/** A short clap: both hands meet in front a few times. */
+export async function clap(game, actor, times = 3) {
+    const f = actor.figure;
+    actor.armsBusy = true;
+    for (let i = 0; i < times; i++) {
+        f.setArm('left', -70, -30);
+        f.setArm('right', -70, 30);
+        await game.clock.wait(0.14);
+        f.setArm('left', -70, 10);
+        f.setArm('right', -70, -10);
+        await game.clock.wait(0.14);
+    }
+    f.armsDown();
+    actor.armsBusy = false;
+}
+
+/** A little bounce of joy. */
+export function bounce(game, actor, times = 2) {
+    let t = 0;
+    return game.clock.every(dt => {
+        t += dt;
+        actor.figure.target.bob = Math.abs(Math.sin(t * 9)) * 0.06 * actor.figure.scale;
+        if (t > times * 0.35) {
+            actor.figure.target.bob = 0;
+            return true;
+        }
+        return false;
+    });
+}
+
+export { clamp, lerp };

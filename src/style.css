@@ -20,9 +20,10 @@ html, body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 2.5rem;
-    background: radial-gradient(circle at 50% 55%, #2a1a0c 0%, #0b0704 45%, #000 75%);
+    justify-content: space-between;
+    padding: 9vh 0 10vh;
+    box-sizing: border-box;
+    background: transparent;
     color: #f3dcb6;
     font-family: Georgia, 'Times New Roman', serif;
     transition: opacity 1.2s ease;
@@ -101,4 +102,74 @@ html, body {
     background: #000;
     opacity: 0;
     pointer-events: none;
+}
+
+.settings .slider {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.begin-again {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 1px solid rgba(243, 220, 182, 0.3);
+    border-radius: 999px;
+    padding: 0.35rem 1rem;
+    cursor: pointer;
+    margin-top: 0.6rem;
+}
+
+/* Narrator subtitles: quiet, low, never covering the middle of the picture. */
+.subtitle {
+    position: fixed;
+    left: 50%;
+    bottom: 6vh;
+    transform: translateX(-50%);
+    max-width: min(80vw, 40rem);
+    text-align: center;
+    color: #f3dcb6;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(1rem, 2.2vw, 1.3rem);
+    text-shadow: 0 0 8px #000, 0 0 2px #000;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+    pointer-events: none;
+    z-index: 5;
+}
+
+.subtitle.show {
+    opacity: 0.92;
+}
+
+/* The end title: on the left, over the two pools of light. */
+.end {
+    position: fixed;
+    left: 7vw;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2rem;
+    color: #f3dcb6;
+    font-family: Georgia, 'Times New Roman', serif;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 3s ease;
+    z-index: 4;
+}
+
+.end.show {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.end h1 {
+    margin: 0;
+    font-weight: normal;
+    font-size: clamp(1.8rem, 5vw, 3.4rem);
+    letter-spacing: 0.06em;
+    text-shadow: 0 0 24px rgba(255, 170, 80, 0.35);
 }

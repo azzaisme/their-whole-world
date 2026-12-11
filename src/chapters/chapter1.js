@@ -6,49 +6,78 @@
 
 import { Vec3 } from 'playcanvas';
 import { Moment } from '../interaction.js';
-import { MARKS } from '../world/nursery.js';
+import { MARKS } from '../world/house.js';
 import { LOOK } from '../look.js';
 import { lerp } from '../util.js';
+import { atHome } from '../story.js';
+import { ageParent } from '../cast.js';
 
-const CHEST_HEIGHT = 0.62;
+export const CHEST_HEIGHT = 0.62;
 
-/** Put the characters on their marks and frame the opening. Shared with the ending (chapter 8). */
+/**
+ * Put the parent and newborn on their marks and frame the opening. Shared with the ending,
+ * which calls it with the next generation on the same marks.
+ */
 export function stageOpening(game, { parent = game.parent, baby = game.baby } = {}) {
     const m = MARKS.parent;
     parent.place(m.pos, m.yaw);
     parent.cradleBaby(baby);
-    parent.figure.update(10); // settle the pose instantly, so nothing moves in the dark
+    parent.figure.snap(); // settle the pose instantly, so nothing moves in the dark
+    baby.restless = baby.restlessTarget = 0.6;
+    baby.reach = baby.reachTarget = 0;
+    baby.eyesClosed = baby.eyesClosedTarget = 0;
     baby.update(0);
     const focus = new Vec3(m.pos[0], CHEST_HEIGHT, m.pos[2]);
+    game.camera.follow = null;
     game.camera.snap(focus, LOOK.camera.orthoHeightTight);
     return focus;
 }
 
-export async function chapter1(game) {
-    const { light, camera, parent, baby, input, audio, clock, interactions } = game;
+/** Music cue shared by the opening and the ending: the first notes start as the light grows. */
+export function revealMusic(game, arrangement = 'birth') {
+    return phase => {
+        game.events.fire('reveal', phase);
+        if (phase === 'flicker1' || phase === 'flicker2') game.audio.sfx?.flick(0.6);
+        if (phase === 'grow') {
+            game.audio.arrange(arrangement, 0.01);
+            game.audio.music?.start(0);
+        }
+    };
+}
 
-    input.enabled = false;
-    stageOpening(game);
-    baby.restlessTarget = baby.restless = 0.6;
+export async function chapter1(game, { continued = false } = {}) {
+    const { light, camera, parent, baby, input, audio, clock, interactions, narrator } = game;
 
-    const anchor = new Vec3(...MARKS.lightAnchor);
-    await light.birthLightReveal({ anchor }, { onPhase: phase => game.events.fire('reveal', phase) });
+    if (!continued) {
+        input.enabled = false;
+        atHome(game, 1, 'night', 1);
+        audio.sfx?.setAmbience('night');
+        stageOpening(game);
+        const anchor = new Vec3(...MARKS.lightAnchor);
+        await light.birthLightReveal({ anchor }, { onPhase: revealMusic(game, 'birth') });
+    } else {
+        // Carried straight on from the ending: the light is already up, the new parent holds the baby.
+        ageParent(parent, 1);
+    }
 
     // Play begins. The light and camera stay with the parent; the world is only as big as the pool.
-    parent.bounds.center.set(...MARKS.parent.pos);
-    parent.bounds.radius = 1.3;
+    parent.walkable = [{ x0: MARKS.parent.pos[0] - 1.25, x1: MARKS.parent.pos[0] + 1.25, z0: MARKS.parent.pos[2] - 1.2, z1: MARKS.parent.pos[2] + 1.25 }];
+    parent.obstacles = game.stage.house.obstacles;
     light.follow = () => {
         const hands = parent.handsPosition();
         hands.y = 0;
         return new Vec3().lerp(parent.position, hands, light.gather * 0.6);
     };
     camera.follow = () => parent.position.clone().add(new Vec3(0, CHEST_HEIGHT, 0));
+    camera.heightTarget = LOOK.camera.orthoHeightTight;
     light.unsteadyTarget = 1;
     input.enabled = true;
 
-    await clock.wait(2.5);
+    if (!continued) narrator.say('c1_reveal', { delay: 0.8 });
+    await clock.wait(continued ? 1.5 : 3.5);
 
     let comfort = 0;
+    let saidFinger = false;
     const moment = new Moment({
         id: 'finger-hold',
         lingerMax: 8,
@@ -69,6 +98,7 @@ export async function chapter1(game) {
                 light.pulse(level);
                 input.rumble(0.18 * level, 90);
             });
+            audio.sfx?.cloth();
             input.rumble(0.35, 140);
         },
         onHold: (dt, { move }) => {
@@ -83,8 +113,8 @@ export async function chapter1(game) {
             baby.restlessTarget = 0;
             baby.eyesClosedTarget = 1;
             light.unsteadyTarget = 0;
-            audio.startPad();
-            audio.music(1, 6);
+            audio.arrange('birth', 6);
+            audio.musicLevel(1, 6);
             game.events.fire('milestone', 'finger-hold');
         },
         onRelease: early => {
@@ -95,12 +125,16 @@ export async function chapter1(game) {
             camera.heightTarget = LOOK.camera.orthoHeightTight;
             audio.stopHeartbeat();
             if (!early) baby.reachTarget = 0;
+            if (!saidFinger) {
+                saidFinger = true;
+                narrator.say('c1_finger', { delay: 0.3 });
+            }
         },
         memory: { key: 'finger-hold', value: true }
     });
 
     await interactions.run(moment);
-
-    game.memory.checkpoint(2);
-    game.events.fire('chapter-end', 1);
+    narrator.say('c1_asleep', { delay: 2.5 });
+    // A quiet moment with the sleeping baby before time moves on.
+    await clock.wait(9);
 }

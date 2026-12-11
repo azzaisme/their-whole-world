@@ -126,6 +126,21 @@ export class LightDirector {
         if (!settings.reducedFlicker) this.beat = Math.max(this.beat, strength);
     }
 
+    /** Ease the relationship light to a level and radius: used between chapters as the world grows. */
+    setRelationship(level, radius, seconds = 2) {
+        const l0 = this.level, r0 = this.radius;
+        return this.clock.tween(seconds, k => {
+            this.level = lerp(l0, level, k);
+            this.radius = lerp(r0, radius, k);
+        });
+    }
+
+    /** Snap the relationship light (e.g. in the dark between scenes). */
+    snapRelationship(level, radius) {
+        this.level = level;
+        this.radius = radius;
+    }
+
     setAnchor(v, snap = false) {
         this.anchorTarget.copy(v);
         if (snap) this.anchor.copy(v);

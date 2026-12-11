@@ -1,0 +1,117 @@
+// The ending. A time loop without a reset.
+// The whole room fades to black. Chapter 1's opening plays again exactly: the same black, the same
+// two flickers, the same settle and growth, the same camera, framing and light radius, and the same
+// first notes. The light reveals the new parent holding their newborn on the same marks. Then the one
+// difference: the glow keeps spreading, a little further, and finds the grandparent close by.
+// The title fades in with one option, Continue your journey, which carries straight on into
+// chapter 1 as the new parent.
+
+import { Vec3 } from 'playcanvas';
+import { MARKS } from '../world/house.js';
+import * as P from '../world/props.js';
+import { fade, atHome, setChild, clearExtras } from '../story.js';
+import { stageOpening, revealMusic, CHEST_HEIGHT } from './chapter1.js';
+import { makeParent, makeNewborn } from '../cast.js';
+import { REVEAL } from '../light.js';
+
+export async function ending(game) {
+    const { light, camera, clock, audio, stage, narrator, input } = game;
+    input.enabled = false;
+
+    // The whole room fades to black, not just the edges. The music thins to stillness.
+    audio.arrange('silent', 2.5);
+    await Promise.all([fade(game, 1, 2.8), light.setRelationship(0, light.radius, 2.6), stage.light('night', 2.6)]);
+    audio.sfx.setAmbience(null);
+    audio.music?.stop();
+    await clock.wait(0.6);
+
+    // In the dark, the next generation steps onto the marks. The black hides the swap completely.
+    const grandparent = game.parent;
+    clearExtras(game);
+    setChild(game, null);
+    game.baby?.destroy();
+    const newParent = makeParent(game.app, game.gen + 1);
+    newParent.input = input;
+    newParent.onStep = () => audio.sfx?.step(0.5);
+    game.parent = newParent;
+    game.baby = makeNewborn(game.app, game.gen + 1);
+    atHome(game, 1, 'night', 1);
+    audio.sfx.setAmbience('night');
+
+    // The grandparent waits in a chair just past where the light stopped in chapter 1.
+    const g = MARKS.grandparent;
+    const chair = P.chair(game.app.root, [g.pos[0], 0, g.pos[2]], g.yaw, { h: 0.44 });
+    game.extras.add(chair);
+    grandparent.input = null;
+    grandparent.walkable = [];
+    grandparent.obstacles = [];
+    grandparent.place(g.pos, g.yaw);
+    grandparent.driven = true;
+    grandparent.armsBusy = true;
+    grandparent.figure.reachFor('right', null);
+    grandparent.figure.sitPose(0.46);
+    grandparent.figure.setArm('left', -50, -20);
+    grandparent.figure.setArm('right', -50, 20);
+    grandparent.figure.lookTarget = () => newParent.headPosition();
+    grandparent.figure.snap();
+    game.extras.add(grandparent);
+
+    stageOpening(game);
+    light.snapRelationship(0, REVEAL.radiusFlicker);
+    document.getElementById('fade').style.opacity = '0';
+
+    // Chapter 1's opening, shot for shot, from the same code. Then the glow spreads further.
+    const anchor = new Vec3(...MARKS.lightAnchor);
+    await light.birthLightReveal(
+        { anchor },
+        {
+            onPhase: phase => {
+                revealMusic(game, 'birth')(phase);
+                if (phase === 'done') {
+                    // Ease out just enough to hold both pools of light in frame.
+                    const mid = new Vec3().lerp(newParent.position, grandparent.position, 0.42);
+                    mid.y = CHEST_HEIGHT * 0.8;
+                    camera.rate = 0.7;
+                    camera.frameOn(mid, 1.95);
+                    audio.arrange('second', 4);
+                }
+            },
+            second: { pos: grandparent.position.clone(), radius: 1.5 }
+        }
+    );
+    narrator.say('end_final', { delay: 1.2 });
+    await clock.wait(3.5);
+
+    // The title, on the left, with one option beneath it. The lullaby resolves warmer and fuller.
+    audio.music?.resolve();
+    const end = document.getElementById('end');
+    end.classList.add('show');
+    await new Promise(resolve => {
+        const go = () => {
+            document.getElementById('continue').removeEventListener('click', go);
+            clearInterval(poll);
+            resolve();
+        };
+        document.getElementById('continue').addEventListener('click', go);
+        // The hold button chooses it too, but only a fresh press: a hold carried over doesn't count.
+        input.enabled = true;
+        newParent.canWalk = false;
+        let up = false;
+        const poll = setInterval(() => {
+            if (!input.holding) up = true;
+            else if (up) go();
+        }, 50);
+    });
+    end.classList.remove('show');
+    input.forceRelease();
+    newParent.canWalk = true;
+    camera.rate = 2.2;
+
+    // Carry straight on, no cut: the new parent's chapter 1.
+    game.gen += 1;
+    game.memory.reset();
+    game.memory.gen = game.gen;
+    narrator.reset();
+    return { grandparent };
+}
+

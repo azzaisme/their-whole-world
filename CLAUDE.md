@@ -10,12 +10,12 @@ PlayCanvas engine 2.24 used from code (no cloud editor), Vite, plain JavaScript 
 - One action for every milestone: hold and release.
 - The camera is orthographic at a fixed angle (`LOOK.camera`). No orbiting, sudden zooms or perspective changes.
 - `LightDirector.birthLightReveal()` is shared by chapter 1 and the ending and must stay deterministic: no randomness.
-- Characters stand on the fixed `MARKS` in `src/world/nursery.js` for the opening; the ending reuses them.
+- Characters stand on the fixed `MARKS` in `src/world/house.js` for the opening; the ending reuses them.
 - Keep the architecture small: no general-purpose narrative engine.
 
 ## Working
 
 - `npm run dev`, `npm run build`.
-- Look checks: `node tools/screenshot.mjs "<url>?skipMenu=1&manualTime=1" <dir> "<steps>"` (see README). Headless Chromium renders at about 1 fps, so always use `manualTime` and `t<seconds>` steps.
+- Look checks: `node tools/screenshot.mjs "<url>?skipMenu=1&manualTime=1" <dir> "<steps>"` (see README). Headless Chromium renders at about 1 fps, so always use `manualTime` and `t<seconds>` steps; `?chapter=N` jumps to a chapter.
 - PlayCanvas primitives: capsule is 2 units tall (scale y = height / 2); cylinder and cone are 1 tall; sphere and box are 1 across.
 - All look values belong in `src/look.js`.

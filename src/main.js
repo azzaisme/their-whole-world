@@ -1,26 +1,42 @@
-// Their Whole World: boot, the game loop, and the menu.
+// Their Whole World: boot, the game loop, the candle menu, and the chapter runner.
 
 import { EventHandler } from 'playcanvas';
 import { createApp, createCamera } from './engine.js';
-import { buildNursery } from './world/nursery.js';
-import { createNewborn } from './characters/pegdoll.js';
-import { Parent } from './parent.js';
 import { Input } from './input.js';
-import { LightDirector } from './light.js';
+import { LightDirector, REVEAL } from './light.js';
 import { CameraDirector } from './camera.js';
 import { AudioDirector } from './audio.js';
 import { InteractionSystem } from './interaction.js';
 import { Memory } from './memory.js';
+import { Stage } from './stage.js';
+import { Hint } from './hint.js';
+import { Narrator } from './narration.js';
 import { Clock } from './util.js';
 import { settings, saveSettings, flags } from './settings.js';
-import { chapter1, stageOpening } from './chapters/chapter1.js';
-import { PALETTE } from './look.js';
+import { makeParent, makeNewborn } from './cast.js';
+import { clearExtras } from './story.js';
+import { chapter1 } from './chapters/chapter1.js';
+import { chapter2 } from './chapters/chapter2.js';
+import { chapter3 } from './chapters/chapter3.js';
+import { chapter4 } from './chapters/chapter4.js';
+import { chapter5 } from './chapters/chapter5.js';
+import { chapter6 } from './chapters/chapter6.js';
+import { chapter7 } from './chapters/chapter7.js';
+import { chapter8 } from './chapters/chapter8.js';
+import { ending } from './chapters/ending.js';
+
+const CHAPTERS = [null, chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7, chapter8];
 
 const canvas = document.getElementById('game');
 const app = createApp(canvas);
 const { camera, frame } = createCamera(app);
 
 const clock = new Clock();
+const memory = new Memory();
+const resumed = memory.load();
+if (flags.chapter) memory.chapter = flags.chapter; // tests jump straight to a chapter
+if (flags.variant) memory.hospitalVariant = flags.variant;
+
 const game = {
     app,
     clock,
@@ -29,24 +45,49 @@ const game = {
     light: new LightDirector(app, clock),
     camera: new CameraDirector(camera, frame),
     audio: new AudioDirector(),
-    memory: new Memory(),
-    room: buildNursery(app),
+    memory,
+    stage: null,
+    hint: new Hint(app),
+    interactions: null,
+    narrator: null,
+    gen: memory.gen,
     parent: null,
     baby: null,
-    interactions: null
+    child: null,
+    extras: new Set(), // extra actors and props a chapter adds (friends, the partner, the grandparent)
+    tickers: new Set(), // per-frame functions a chapter adds
+    dt: 0,
+    onDark: null
 };
-game.parent = new Parent(app, { hairStyle: 'bun' });
-game.baby = createNewborn(app, { skin: PALETTE.skin[0] });
+game.stage = new Stage(app, clock, camera);
 game.interactions = new InteractionSystem(game);
-stageOpening(game);
+game.narrator = new Narrator(game, settings);
+// The hospital variant is chosen once per journey, at random, and kept in the save.
+memory.hospitalVariant ??= Math.random() < 0.5 ? 'mother' : 'father';
+
+function setupParent() {
+    game.parent?.destroy();
+    game.parent = makeParent(app, game.gen);
+    game.parent.input = game.input;
+    game.parent.onStep = () => game.audio.sfx?.step(0.5);
+    game.baby?.destroy();
+    game.baby = makeNewborn(app, game.gen);
+}
+setupParent();
 
 function tick(dt) {
+    game.dt = dt;
     game.input.update();
     clock.update(dt);
     game.interactions.update(dt);
-    game.parent.update(dt, game.input);
-    game.baby.update(dt);
+    game.parent.update(dt);
+    game.child?.update(dt);
+    for (const a of game.extras) a.update?.(dt);
+    for (const f of game.tickers) f(dt);
+    game.stage.update(dt);
+    game.baby?.update(dt);
     game.light.update(dt);
+    game.hint.update(dt);
     game.camera.update(dt);
 }
 
@@ -57,33 +98,124 @@ app.on('update', dt => {
 
 /** Advance game time by `seconds` in fixed steps, for screenshots and tests. */
 game.step = (seconds, dt = 1 / 60) => {
-    manualTime = true;
+    if (!flags.manualTime) return; // in real play the frame clock already runs
     for (let t = 0; t < seconds - 1e-6; t += dt) tick(dt);
 };
 
 // Exposed for playtests and automated screenshots. Not a player feature.
 window.game = game;
 
-// ---- Menu (placeholder for the candle menu, Day 6) ----
+// ---- The journey ----
+
+/** Clean-up between the newborn chapter and chapter 2: the newborn becomes the toddler. */
+function afterNewborn() {
+    game.onDark = () => {
+        game.baby?.destroy();
+        game.baby = null;
+        clearExtras(game); // the grandparent's chair and the grandparent, after the ending
+        game.light.second.light.intensity = 0;
+    };
+}
+
+async function journey(from, { continued = false } = {}) {
+    for (let c = from; c <= 8; c++) {
+        memory.checkpoint(c);
+        if (c === 2) afterNewborn();
+        else if (c > 2 && game.baby) {
+            game.baby.destroy();
+            game.baby = null;
+        }
+        await CHAPTERS[c](game, c === 1 ? { continued } : undefined);
+    }
+    // The ending carries straight on as the next generation's chapter 1. A time loop without a reset.
+    await ending(game);
+    memory.hospitalVariant = Math.random() < 0.5 ? 'mother' : 'father';
+    return journey(1, { continued: true });
+}
+
+// ---- The candle menu ----
+
 const menu = document.getElementById('menu');
 const settingsDialog = document.getElementById('settings');
-for (const box of settingsDialog.querySelectorAll('input[data-setting]')) {
-    box.checked = !!settings[box.dataset.setting];
-    box.addEventListener('change', () => {
-        settings[box.dataset.setting] = box.checked;
-        saveSettings();
+
+function bindSettings() {
+    for (const el of settingsDialog.querySelectorAll('[data-setting]')) {
+        const key = el.dataset.setting;
+        if (el.type === 'checkbox') el.checked = !!settings[key];
+        else el.value = settings[key];
+        el.addEventListener('input', () => {
+            settings[key] = el.type === 'checkbox' ? el.checked : +el.value;
+            saveSettings();
+            game.audio.applyVolumes?.();
+        });
+    }
+    document.getElementById('settings-open').addEventListener('click', () => settingsDialog.showModal());
+    document.getElementById('begin-again').addEventListener('click', () => {
+        memory.clear();
+        location.reload();
     });
 }
-document.getElementById('settings-open').addEventListener('click', () => settingsDialog.showModal());
+bindSettings();
+
+function showMenu() {
+    const { stage } = game;
+    stage.show('candle');
+    stage.light('menu', 0);
+    stage.candle.relight();
+    game.camera.menuMode(stage.candle.cameraPos, stage.candle.lookAt);
+    game.light.snapRelationship(0, REVEAL.radiusFlicker);
+    game.input.enabled = false;
+}
+
+// Audio can only start after a gesture. The first touch anywhere wakes it, and the narrator
+// greets whoever is lingering on the menu.
+let menuOpen = true;
+let audioWoken = false;
+function wakeAudio() {
+    if (audioWoken) return;
+    audioWoken = true;
+    game.audio.unlock();
+    game.narrator.load().then(() => {
+        clock.wait(6).then(() => {
+            if (menuOpen) game.narrator.say('menu_idle');
+        });
+    });
+}
+for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, wakeAudio);
 
 let started = false;
 async function start() {
     if (started) return;
     started = true;
-    game.audio.unlock();
+    menuOpen = false;
+    wakeAudio();
+    const loaded = Promise.race([game.audio.ready, clock.wait(4)]);
     menu.classList.add('hidden');
-    // The candle blow-out lands here on Day 6; its black is chapter 1's black.
-    await chapter1(game);
+    const from = resumed || flags.chapter ? memory.chapter : 1;
+
+    // The player blows the candle out. The narrator is not impressed.
+    await clock.wait(0.5);
+    game.audio.sfx?.puff();
+    await game.stage.candle.blowOut();
+    game.narrator.say('menu_blowout', { delay: 0.2 });
+    await loaded;
+    await clock.wait(1.6);
+
+    // Total darkness. Its black is chapter 1's black.
+    const fadeEl = document.getElementById('fade');
+    fadeEl.style.opacity = '1';
+    game.camera.isoMode();
+    game.stage.show('house');
+    game.stage.light('night', 0);
+    game.step(0);
+    fadeEl.style.opacity = from === 1 ? '0' : '1';
+    if (from === 1) {
+        game.narrator.say('dark_open');
+        await clock.wait(1.2);
+    }
+    await journey(from);
 }
+
 document.getElementById('start').addEventListener('click', start);
+showMenu();
 if (flags.skipMenu) start();

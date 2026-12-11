@@ -1,0 +1,275 @@
+// Chapter 3 (internal label: The Little Things). Enjoyment, family chaos.
+// The home and garden open up. Stack a few blocks; the child gleefully knocks them over.
+// One messy beat: a mural on the kitchen wall. Then pick crayon colours for a drawing together,
+// which goes on the fridge. Later they build a tower of their own.
+
+import { Vec3 } from 'playcanvas';
+import { Moment } from '../interaction.js';
+import { SPOTS } from '../world/house.js';
+import * as P from '../world/props.js';
+import { transition, setChild, atHome, frameBoth, lightBetween, until, dist, arc, clap, bounce } from '../story.js';
+import { rand } from '../util.js';
+
+const TOWER = new Vec3(0.2, 0, 0.75);
+const BLOCK = 0.12;
+const BLOCK_COLORS = [P.COLORS.red, P.COLORS.blue, P.COLORS.yellow, P.COLORS.green, P.COLORS.red, P.COLORS.blue];
+
+export async function chapter3(game) {
+    const { parent, light, camera, clock, narrator, audio, interactions, stage, memory } = game;
+    const house = stage.house;
+    let child;
+    let blocks = [];
+    let paper, crayons = [];
+
+    await transition(game, async () => {
+        atHome(game, 3, 'day', 3);
+        parent.place([2.0, 0, 1.4], 250);
+        child = setChild(game, 'small');
+        child.place([TOWER.x + 0.45, 0, TOWER.z + 0.15], 250);
+        child.figure.sitPose(0.08);
+        child.figure.snap();
+        // The block pile on the rug.
+        for (const c of [...house.blockPile.children]) c.destroy();
+        blocks = BLOCK_COLORS.map((c, i) => P.block(house.blockPile, [((i % 3) - 1) * 0.15, BLOCK / 2, Math.floor(i / 3) * 0.15], c, BLOCK));
+        blocks.forEach(b => b.setLocalEulerAngles(0, i2r(b), 0));
+        light.snapRelationship(0.6, 1.7);
+        light.follow = lightBetween(game);
+        light.setAnchor(parent.position, true);
+        camera.follow = frameBoth(game, 0.45);
+        camera.snap(camera.follow(), 2.3);
+        audio.arrange('play', 3);
+    });
+    narrator.say('c3_open', { delay: 1.2 });
+
+    // --- The tower ---
+    child.figure.lookTarget = () => parent.headPosition();
+    child.armsBusy = true;
+    child.figure.setArm('right', -150, 10); // holding up a block: come and play
+    let placed = 0;
+    let tick = 0;
+    const tower = new Moment({
+        id: 'tower',
+        range: 1.0,
+        where: () => TOWER,
+        hint: () => TOWER,
+        lingerMax: 2.5,
+        onSignal: () => {
+            child.figure.setArm('right', -150, 10);
+        },
+        onHoldStart: () => {
+            parent.canWalk = false;
+            parent.faceTo(TOWER);
+            parent.figure.sitPose(0.1);
+            parent.armsBusy = true;
+            child.figure.armsDown();
+            child.figure.lookTarget = () => TOWER.clone().add(new Vec3(0, placed * BLOCK, 0));
+            light.gatherTarget = 0.6;
+            tick = 0.5;
+        },
+        onHold: dt => {
+            tick += dt;
+            if (tick >= 0.85 && placed < 5) {
+                tick = 0;
+                const b = blocks[placed];
+                const to = TOWER.clone().add(new Vec3(0, BLOCK / 2 + placed * BLOCK, 0));
+                b.reparent(game.app.root);
+                parent.figure.reachFor('right', () => b.getPosition().clone());
+                arc(game, b, to, 0.45, 0.25).then(() => {
+                    audio.sfx.clack(0.7, 1 + placed * 0.05);
+                    b.setEulerAngles(0, rand(-8, 8), 0);
+                });
+                placed++;
+                if (placed % 2 === 0) clap(game, child, 2);
+            }
+            return placed >= 5 && tick > 0.6;
+        },
+        onRelease: () => {
+            parent.canWalk = true;
+            parent.figure.standPose();
+            parent.figure.reachFor('right', null);
+            parent.figure.armsDown();
+            parent.armsBusy = false;
+            light.gatherTarget = 0;
+        },
+        memory: { key: 'tower', value: true }
+    });
+    await interactions.run(tower);
+
+    // Gleeful destruction.
+    child.figure.lookTarget = () => TOWER.clone().add(new Vec3(0, 0.3, 0));
+    await clock.wait(0.5);
+    child.figure.setArm('right', -80, 50);
+    await clock.wait(0.2);
+    child.figure.setArm('right', -80, -40);
+    audio.sfx.clatter(6);
+    for (let i = 0; i < 5; i++) {
+        const b = blocks[i];
+        const a = rand(0, Math.PI * 2), r = rand(0.3, 0.7);
+        arc(game, b, TOWER.clone().add(new Vec3(Math.cos(a) * r, BLOCK / 2, Math.sin(a) * r)), rand(0.4, 0.7), rand(0.15, 0.35), rand(90, 300));
+    }
+    await clock.wait(0.4);
+    audio.sfx.giggle(1.2);
+    child.figure.armsDown();
+    clap(game, child, 4);
+    bounce(game, child, 3);
+    narrator.say('c3_tower', { delay: 1.0 });
+    await clock.wait(2.5);
+
+    // --- The messy beat: a mural ---
+    child.figure.standPose();
+    child.figure.lookTarget = null;
+    child.armsBusy = false;
+    await clock.wait(0.6);
+    const wallSpot = new Vec3(SPOTS.scribbleWall.x, 0, -2.0);
+    await child.walkTo(wallSpot, 0.95);
+    child.faceYaw(180);
+    child.armsBusy = true;
+    const scribble = house.root.findByName('scribble');
+    for (let i = 0; i < 6; i++) {
+        child.figure.setArm('right', -120 + (i % 2) * 30, -10 + (i % 3) * 15);
+        audio.sfx.scribble();
+        await clock.wait(0.22);
+        if (i === 2 && scribble) scribble.enabled = true;
+    }
+    memory.record('scribble');
+    child.figure.armsDown();
+    child.figure.lookTarget = () => parent.headPosition();
+    audio.sfx.giggle(1.2, 0.7);
+    narrator.say('c3_wall', { delay: 0.5 });
+    await until(game, () => dist(parent.position, child.position) < 1.6, 7);
+
+    // --- The drawing at the table ---
+    child.armsBusy = false;
+    await child.walkTo(SPOTS.tableChairChild.clone().add(new Vec3(0, 0, -0.05)), 0.8);
+    child.faceYaw(0);
+    child.figure.sitPose(0.44);
+    paper = P.drawing(game.app.root, [6.9, 0.65, -0.7], [0, 0, 0], []);
+    const crayonSpots = [[6.5, -0.32], [6.75, -0.22], [7.05, -0.22], [7.3, -0.32]];
+    const names = ['red', 'blue', 'yellow', 'green'];
+    crayons = crayonSpots.map(([x, z], i) => {
+        const c = P.crayon(game.app.root, [x, 0.66, z], P.COLORS[names[i]]);
+        c.colorName = names[i];
+        return c;
+    });
+    const chosen = [];
+    const nearestCrayon = () => {
+        let best = null, bd = 9;
+        for (const c of crayons) {
+            if (c.taken) continue;
+            const d = dist(parent.position, c.getPosition());
+            if (d < bd) {
+                bd = d;
+                best = c;
+            }
+        }
+        return best;
+    };
+    child.figure.lookTarget = () => parent.headPosition();
+    for (let pick = 0; pick < 2; pick++) {
+        let crayon = null;
+        let t = 0;
+        const m = new Moment({
+            id: `crayon-${pick}`,
+            range: 0.95,
+            where: () => {
+                const c = nearestCrayon();
+                return c ? floor(c.getPosition()) : null;
+            },
+            hint: () => floor(nearestCrayon()?.getPosition() ?? new Vec3(6.9, 0, -0.2)),
+            hintSize: 0.5,
+            lingerMax: 1.5,
+            onHoldStart: () => {
+                crayon = nearestCrayon();
+                crayon.taken = true;
+                t = 0;
+                parent.armsBusy = true;
+                parent.faceTo(crayon.getPosition());
+                parent.figure.reachFor('right', () => crayon.getPosition().clone());
+            },
+            onHold: dt => {
+                t += dt;
+                if (t > 0.45 && !crayon.given) {
+                    crayon.given = true;
+                    parent.figure.reachFor('right', () => child.handPosition('right'));
+                    arc(game, crayon, child.handPosition('right'), 0.4, 0.1).then(() => {
+                        crayon.reparent(child.figure.parts.arms.right.hand);
+                        crayon.setLocalPosition(0, -0.03, 0.03);
+                    });
+                    child.figure.lookTarget = () => paper.getPosition();
+                }
+                if (t > 0.9 && !crayon.drawn) {
+                    crayon.drawn = true;
+                    chosen.push(crayon.colorName);
+                    paper.setColors(chosen.map(n => P.COLORS[n]));
+                    audio.sfx.scribble();
+                    child.armsBusy = true;
+                    child.figure.setArm('right', -75, 15);
+                }
+                return t > 1.4;
+            },
+            onRelease: early => {
+                parent.figure.reachFor('right', null);
+                parent.figure.armsDown();
+                parent.armsBusy = false;
+                if (early && crayon && !crayon.drawn) {
+                    // Put back: nothing lost.
+                    crayon.taken = false;
+                    crayon.given = false;
+                }
+            }
+        });
+        await interactions.run(m);
+        child.figure.armsDown();
+        child.armsBusy = false;
+        crayon?.destroy();
+        crayons = crayons.filter(c => c !== crayon);
+    }
+    memory.record('crayonColours', chosen);
+    for (const c of crayons) c.destroy();
+
+    // Up on the fridge, in the colours picked.
+    child.figure.standPose();
+    paper.reparent(child.figure.parts.arms.right.hand);
+    paper.setLocalPosition(0, -0.05, 0.05);
+    paper.setLocalEulerAngles(90, 0, 0);
+    child.armsBusy = true;
+    child.figure.setArm('right', -110, -10);
+    await child.walkTo(SPOTS.fridge.clone().add(new Vec3(-0.15, 0, 0.35)), 0.8);
+    child.faceYaw(180);
+    child.figure.setArm('right', -160, 0);
+    await clock.wait(0.6);
+    paper.destroy();
+    house.setFridgeDrawing(chosen.map(n => P.COLORS[n]));
+    child.figure.armsDown();
+    child.armsBusy = false;
+    clap(game, child, 3);
+    narrator.say('c3_fridge', { delay: 0.6 });
+    await clock.wait(2.5);
+
+    // Later: a tower of their own, built alone on the rug while the parent watches or wanders.
+    child.figure.lookTarget = null;
+    await child.walkTo(TOWER.clone().add(new Vec3(0.4, 0, 0.2)), 0.8);
+    child.faceTo(TOWER);
+    child.figure.sitPose(0.08);
+    child.armsBusy = true;
+    const own = new Vec3(TOWER.x, 0, TOWER.z);
+    for (let i = 0; i < 4; i++) {
+        const b = blocks[i];
+        child.figure.reachFor('right', () => b.getPosition().clone());
+        await clock.wait(0.35);
+        await arc(game, b, own.clone().add(new Vec3(0, BLOCK / 2 + i * BLOCK, 0)), 0.45, 0.2);
+        b.setEulerAngles(0, rand(-6, 6), 0);
+        audio.sfx.clack(0.6, 1.1);
+        await clock.wait(0.5);
+    }
+    child.figure.reachFor('right', null);
+    child.figure.armsDown();
+    clap(game, child, 3);
+    child.figure.lookTarget = () => parent.headPosition();
+    await clock.wait(4);
+    child.armsBusy = false;
+    for (const b of blocks) b.destroy();
+}
+
+const floor = p => new Vec3(p.x, 0, p.z);
+const i2r = b => (b.getLocalPosition().x * 300) % 40;

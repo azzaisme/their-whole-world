@@ -28,17 +28,31 @@ Settings (the gear on the title screen): toggle-to-hold, reduced flicker, reduce
 
 | System | File | What it does |
 |---|---|---|
+| Boot and loop | `src/main.js` | Builds everything, the candle menu, the chapter runner and checkpoints |
 | The look | `src/look.js` | Every value that decides how the game looks: camera angle, warm light colour, bloom, tilt-shift, vignette, palette |
 | Engine | `src/engine.js` | PlayCanvas app, clustered lighting and shadows, the CameraFrame post-processing chain |
+| Stage | `src/stage.js` | The sets (house, outdoors, hospital, candle) and world-light presets (night, evening, day, sunset, ...) |
 | Light director | `src/light.js` | The relationship light and `birthLightReveal()`, the shared opening and ending sequence |
-| Camera director | `src/camera.js` | Fixed-angle orthographic framing, follow and ease-in. Never orbits |
-| Parent controller | `src/parent.js` | Camera-relative movement; moving while holding a baby rocks them |
-| Characters | `src/characters/pegdoll.js` | Peg-doll figures and the newborn, built from primitives and posed by tweens |
+| Camera director | `src/camera.js` | Fixed-angle orthographic framing, follow and ease-in. Never orbits. A perspective close-up only for the menu candle |
+| Characters | `src/characters/` | Peg-doll figures, the newborn, and `Actor` (walking, facing, following) |
+| Parent | `src/parent.js` | Camera-relative movement; moving while holding a baby rocks them |
+| Cast | `src/cast.js` | The family across generations: signature colours, ages, ageing the parent |
 | Interaction system | `src/interaction.js` | The steps every milestone follows: signal, approach, align, hold, respond, resolve |
-| Memory state | `src/memory.js` | Chapter, milestones, a few memory choices, the hospital variant. Saved at each chapter boundary |
-| Audio director | `src/audio.js` | Heartbeat pulse and a placeholder pad. The lullaby comes in as note data on Day 2 |
-| Chapters | `src/chapters/` | One async function per chapter. `stageOpening()` puts characters on the marks the ending reuses |
-| World | `src/world/` | The nursery diorama and the primitive helpers that kit models will replace |
+| Hint | `src/hint.js` | The faint ring of light that marks an opportunity |
+| Memory state | `src/memory.js` | Chapter, generation, milestones, memory choices, the hospital variant. Saved at each chapter start |
+| Story helpers | `src/story.js` | Fades, transitions, framing, waits shared by the chapters |
+| Chapters | `src/chapters/` | One async function per chapter, chapters 1–8 and the ending |
+| World | `src/world/` | House (with eras), outdoors, hospital, candle, props, all built from primitives |
+| Audio | `src/audio.js`, `src/music.js`, `src/sfx.js` | Buses, heartbeat, the lullaby as note data on piano samples, synthesised sound effects |
+| Narrator | `src/narration.js` | The script and playback; shows a subtitle when a line has no voice file yet |
+
+## Playtest flags
+
+`?skipMenu=1` starts straight away. `?chapter=N` jumps to chapter N (1–8). `?variant=mother` or `?variant=father` picks the hospital scene. Settings has **Begin again**, which clears the saved journey.
+
+## Narration
+
+`node tools/export-script.mjs > narration.tsv` lists every line and the file name the game looks for in `public/audio/narration/`. Until a file exists, the line shows as a subtitle.
 
 ## Screenshots and playtest hooks
 
@@ -51,15 +65,6 @@ node tools/screenshot.mjs "http://localhost:5173/?skipMenu=1&manualTime=1" shots
 
 Steps are separated by `|`: `w2` waits 2 s real time, `t3` steps game time 3 s, `s:name` saves a PNG, `hold`/`release` press Space, `rock`/`stop` hold D, `eval:<js>` runs JavaScript in the page.
 
-## Build plan status
+## Status
 
-Day 1 (Fri 11):
-
-- [x] Repo, brief and reference screenshot
-- [x] One lit room with the look locked (warm light, shadows, bloom, tilt-shift, vignette, grading)
-- [x] Peg-doll parent and newborn
-- [x] Movement, hold and release (keyboard, mouse, gamepad, touch, toggle-to-hold)
-- [x] BirthLightReveal with the timings from the doc, reduced-flicker variant
-- [x] Chapter 1 playable: reveal, the baby reaches, finger-hold, rock to settle, release
-- [ ] Apply the jam restriction (narrator lines, Day 2 test line)
-- [ ] Asset packs: download blocked from this environment, see [ASSETS.md](ASSETS.md)
+The whole game is built end to end: candle menu, chapters 1–8, the ending, and the loop into the next generation. Everything is made from primitives; the narrator has no recorded voice yet.

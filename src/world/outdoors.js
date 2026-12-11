@@ -1,0 +1,118 @@
+// The neighbourhood: the street from the front gate to the school, and the park with its
+// fixed bicycle path. A compact diorama, placed away from the house; chapters move between
+// them with transitions, never one large map.
+
+import { Entity, Color, Vec3 } from 'playcanvas';
+import { prim, node } from './build.js';
+import { PALETTE } from '../look.js';
+import * as P from './props.js';
+import { createFigure } from '../characters/pegdoll.js';
+
+export const OUTDOOR_ORIGIN = new Vec3(40, 0, 0);
+
+const L = (x, z) => new Vec3(OUTDOOR_ORIGIN.x + x, 0, OUTDOOR_ORIGIN.z + z);
+
+export const OUT = {
+    homeGate: L(1.6, 0.7),
+    gate: L(12.6, 0.55), // the school gate, on the pavement side
+    gateInside: L(12.6, -1.0),
+    yard: L(13.4, -2.0),
+    // The park loop the bicycle follows: an ellipse.
+    park: { c: L(23.5, 0), rx: 4.2, rz: 1.7 },
+    // Walkable areas by chapter.
+    streetWalk: [{ x0: L(0.6, 0).x, x1: L(13.4, 0).x, z0: 0.3, z1: 1.1 }],
+    parkWalk: [{ x0: L(18.2, 0).x, x1: L(29.2, 0).x, z0: -2.6, z1: 2.6 }]
+};
+
+/** Point on the park loop at parameter t (radians), and the direction of travel. */
+export function parkPath(t) {
+    const p = OUT.park;
+    const pos = new Vec3(p.c.x + Math.cos(t) * p.rx, 0, p.c.z + Math.sin(t) * p.rz);
+    const tan = new Vec3(-Math.sin(t) * p.rx, 0, Math.cos(t) * p.rz).normalize();
+    return { pos, tan };
+}
+
+export function buildOutdoors(app) {
+    const root = new Entity('outdoors');
+    root.setPosition(OUTDOOR_ORIGIN);
+    app.root.addChild(root);
+
+    const slab = 0.35;
+    prim(root, 'box', { name: 'ground', pos: [15, -slab / 2, -0.3], scale: [30.4, slab, 6.6], color: P.COLORS.grass });
+    prim(root, 'box', { name: 'pavement', pos: [7, 0.01, 0.7], scale: [14.2, 0.02, 0.9], color: P.COLORS.stone, shadows: false });
+    for (let i = 0; i < 28; i++) prim(root, 'box', { pos: [0.25 + i * 0.5, 0.022, 0.7], scale: [0.01, 0.005, 0.9], color: new Color(0.6, 0.58, 0.55), shadows: false });
+    prim(root, 'box', { name: 'kerb', pos: [7, 0.04, 1.18], scale: [14.2, 0.08, 0.08], color: new Color(0.78, 0.76, 0.72) });
+    prim(root, 'box', { name: 'road', pos: [15, 0.005, 2.25], scale: [30.4, 0.01, 2.0], color: P.COLORS.road, shadows: false });
+    for (let i = 0; i < 15; i++) prim(root, 'box', { pos: [1 + i * 2, 0.012, 2.25], scale: [0.9, 0.005, 0.06], color: P.COLORS.white, shadows: false });
+
+    // Home: the front of the house, the same colours as inside, with the garden gate.
+    const home = node(root, 'home');
+    prim(home, 'box', { pos: [1.8, 1.1, -1.6], scale: [3.4, 2.2, 1.6], color: PALETTE.wall });
+    prim(home, 'box', { pos: [1.8, 2.4, -1.6], rot: [0, 0, 0], scale: [3.6, 0.4, 1.8], color: P.COLORS.brick });
+    prim(home, 'box', { pos: [1.2, 0.8, -0.79], scale: [0.6, 1.6, 0.04], color: PALETTE.woodDark });
+    prim(home, 'box', { pos: [2.5, 1.3, -0.79], scale: [0.8, 0.6, 0.04], color: new Color(0.6, 0.75, 0.85) });
+    P.fence(home, [0.05, 0.15], [1.25, 0.15]);
+    P.fence(home, [2.0, 0.15], [3.6, 0.15]);
+    const homeTree = P.tree(home, [3.3, 0, -0.4]);
+    homeTree.setGrowth(0.5);
+
+    // Neighbours: simple facades along the street.
+    const colors = [new Color(0.85, 0.78, 0.66), new Color(0.72, 0.8, 0.82), new Color(0.88, 0.72, 0.68)];
+    for (let i = 0; i < 2; i++) {
+        const n = node(root, 'neighbour', [5.2 + i * 2.6, 0, -1.7]);
+        prim(n, 'box', { pos: [0, 0.9, 0], scale: [2.2, 1.8, 1.4], color: colors[i] });
+        prim(n, 'box', { pos: [0, 1.95, 0], scale: [2.4, 0.3, 1.6], color: P.COLORS.brick });
+        prim(n, 'box', { pos: [-0.5, 0.7, 0.71], scale: [0.5, 1.4, 0.03], color: PALETTE.woodDark });
+        prim(n, 'box', { pos: [0.5, 1.1, 0.71], scale: [0.6, 0.5, 0.03], color: new Color(0.6, 0.75, 0.85) });
+        P.fence(n, [-1.1, 1.85], [1.1, 1.85], { h: 0.4 });
+    }
+
+    // School: a low building behind a fence, a gate on the pavement, a yard with friends.
+    const school = node(root, 'school');
+    prim(school, 'box', { pos: [14.2, 1.0, -2.6], scale: [4.4, 2.0, 1.4], color: new Color(0.9, 0.84, 0.7) });
+    prim(school, 'box', { pos: [14.2, 2.1, -2.6], scale: [4.6, 0.25, 1.6], color: new Color(0.5, 0.58, 0.68) });
+    for (let i = 0; i < 4; i++) prim(school, 'box', { pos: [12.6 + i * 1.05, 1.2, -1.89], scale: [0.6, 0.5, 0.03], color: new Color(0.6, 0.75, 0.85) });
+    prim(school, 'box', { pos: [14.2, 0.01, -1.0], scale: [4.4, 0.02, 1.8], color: new Color(0.78, 0.74, 0.66), shadows: false });
+    P.fence(school, [10.6, 0.1], [12.15, 0.1], { h: 0.75, color: new Color(0.3, 0.42, 0.36) });
+    P.fence(school, [13.05, 0.1], [16.2, 0.1], { h: 0.75, color: new Color(0.3, 0.42, 0.36) });
+    // Gate posts and an open gate leaf.
+    for (const x of [12.15, 13.05]) prim(school, 'box', { pos: [x, 0.5, 0.1], scale: [0.1, 1.0, 0.1], color: new Color(0.3, 0.42, 0.36) });
+    prim(school, 'box', { pos: [12.25, 0.4, -0.3], rot: [0, 75, 0], scale: [0.8, 0.6, 0.03], color: new Color(0.3, 0.42, 0.36) });
+    prim(school, 'box', { pos: [12.6, 1.05, 0.1], scale: [1.0, 0.08, 0.08], color: new Color(0.3, 0.42, 0.36) });
+
+    const friends = [];
+    const fColors = [P.COLORS.red, P.COLORS.green, new Color(0.6, 0.45, 0.75)];
+    for (let i = 0; i < 3; i++) {
+        const f = createFigure(app, { name: 'friend', height: 0.72, headScale: 1.35, top: fColors[i], hair: [PALETTE.parentHair, new Color(0.15, 0.1, 0.08), new Color(0.75, 0.55, 0.3)][i], hairStyle: ['bob', 'crop', 'tuft'][i], skin: PALETTE.skin[i] });
+        f.root.reparent(root);
+        f.root.setLocalPosition(13.2 + i * 0.7, 0, -1.3 - (i % 2) * 0.5);
+        f.root.setLocalEulerAngles(0, 200 - i * 40, 0);
+        f.snap();
+        friends.push(f);
+    }
+
+    // Park: lawn, trees, the oval path, a bench.
+    const park = node(root, 'park');
+    const segments = 48;
+    for (let i = 0; i < segments; i++) {
+        const t = (i / segments) * Math.PI * 2;
+        const { pos, tan } = parkPath(t);
+        const rot = (Math.atan2(tan.x, tan.z) * 180) / Math.PI;
+        const seg = prim(park, 'box', { scale: [0.7, 0.012, 0.62], color: new Color(0.82, 0.74, 0.6), shadows: false });
+        seg.setPosition(pos.x, 0.012, pos.z);
+        seg.setEulerAngles(0, rot, 0);
+    }
+    for (const [x, z, g] of [[19, -2.5, 0.8], [28.6, -2.3, 0.9], [23.5, -2.8, 0.6], [27.8, 2.4, 0.5], [19.2, 2.3, 0.55]]) {
+        const t = P.tree(park, [x, 0, z]);
+        t.setGrowth(g);
+    }
+    const bench = node(park, 'bench', [23.5, 0, -0.1]);
+    prim(bench, 'box', { pos: [0, 0.4, 0], scale: [1.2, 0.06, 0.35], color: PALETTE.wood });
+    prim(bench, 'box', { pos: [0, 0.65, -0.16], scale: [1.2, 0.35, 0.05], color: PALETTE.wood });
+    for (const x of [-0.5, 0.5]) prim(bench, 'box', { pos: [x, 0.2, 0], scale: [0.06, 0.4, 0.3], color: PALETTE.woodDark });
+    const pond = prim(park, 'cylinder', { pos: [23.5, 0.008, 0.35], scale: [2.4, 0.01, 1.0], color: new Color(0.45, 0.62, 0.72), shadows: false });
+
+    const bike = P.bicycle(root, [0, 0, 0], P.COLORS.red);
+
+    return { root, friends, bike, homeTree, pond };
+}

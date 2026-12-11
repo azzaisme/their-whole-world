@@ -1,7 +1,7 @@
 // The camera director. Orthographic, fixed angle, no orbiting or perspective change.
 // It frames a focus point and eases the zoom; that is all it may ever do.
 
-import { Vec3 } from 'playcanvas';
+import { Vec3, PROJECTION_ORTHOGRAPHIC, PROJECTION_PERSPECTIVE } from 'playcanvas';
 import { LOOK } from './look.js';
 import { settings } from './settings.js';
 import { damp } from './util.js';
@@ -22,6 +22,30 @@ export class CameraDirector {
         this._apply();
     }
 
+    /** The menu's own close-up camera: perspective, looking at the candle. */
+    menuMode(pos, lookAt) {
+        this.menu = true;
+        const cam = this.camera;
+        cam.camera.projection = PROJECTION_PERSPECTIVE;
+        cam.camera.fov = 32;
+        cam.camera.nearClip = 0.05;
+        cam.setPosition(pos);
+        cam.lookAt(lookAt);
+        this.frame.dof.focusDistance = pos.distance(lookAt);
+        this.frame.dof.focusRange = 0.5;
+        this.frame.update();
+    }
+
+    /** Back to the game camera: orthographic, fixed angle. */
+    isoMode() {
+        this.menu = false;
+        const cam = this.camera;
+        cam.camera.projection = PROJECTION_ORTHOGRAPHIC;
+        cam.camera.nearClip = 1;
+        cam.setEulerAngles(LOOK.camera.pitch, LOOK.camera.yaw, 0);
+        this._apply();
+    }
+
     /** Snap to a framing, used by the reveal so the opening is identical every time. */
     snap(focus, height) {
         this.focus.copy(focus);
@@ -36,6 +60,7 @@ export class CameraDirector {
     }
 
     update(dt) {
+        if (this.menu) return;
         if (this.follow) this.focusTarget.copy(this.follow());
         const r = settings.reducedMotion ? this.rate * 2.5 : this.rate;
         this.focus.x = damp(this.focus.x, this.focusTarget.x, r, dt);

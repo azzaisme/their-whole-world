@@ -9,8 +9,8 @@
 <body>
     <canvas id="game"></canvas>
 
-    <!-- Placeholder title screen. The candle main menu replaces it on Day 6.
-         These are the only words allowed on screen: the title and its one option. -->
+    <!-- The candle menu. The scene behind is a real 3D candle; these are the only words allowed
+         on screen: the title and its one option. -->
     <div id="menu" class="menu">
         <h1>Their Whole World</h1>
         <button id="start" class="start">Start</button>
@@ -22,9 +22,23 @@
             <label><input type="checkbox" data-setting="toggleHold" /> Toggle to hold</label>
             <label><input type="checkbox" data-setting="reducedFlicker" /> Reduced flicker</label>
             <label><input type="checkbox" data-setting="reducedMotion" /> Reduced motion</label>
+            <label><input type="checkbox" data-setting="narration" /> Narrator</label>
+            <label><input type="checkbox" data-setting="subtitles" /> Subtitles</label>
+            <label class="slider">Volume <input type="range" min="0" max="1" step="0.05" data-setting="masterVolume" /></label>
+            <label class="slider">Narrator volume <input type="range" min="0" max="1" step="0.05" data-setting="narratorVolume" /></label>
+            <button type="button" id="begin-again" class="begin-again">Begin again</button>
             <button class="icon" aria-label="Close">&#10005;</button>
         </form>
     </dialog>
+
+    <!-- Narrator subtitles, only if switched on (or while a line has no recorded voice yet). -->
+    <div id="subtitle" class="subtitle"></div>
+
+    <!-- The end: the title on the left, one option beneath it. -->
+    <div id="end" class="end">
+        <h1>Their Whole World</h1>
+        <button id="continue" class="start">Continue your journey</button>
+    </div>
 
     <div id="fade" class="fade"></div>
 

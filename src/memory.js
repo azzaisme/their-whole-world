@@ -6,6 +6,7 @@ const KEY = 'twww.memory.v1';
 
 export class Memory {
     constructor() {
+        this.gen = 0; // which generation is the parent; survives reset()
         this.reset();
     }
 
@@ -27,7 +28,14 @@ export class Memory {
 
     checkpoint(chapter) {
         this.chapter = chapter;
-        localStorage.setItem(KEY, JSON.stringify({ chapter, milestones: [...this.milestones], choices: this.choices, hospitalVariant: this.hospitalVariant }));
+        localStorage.setItem(KEY, JSON.stringify({ chapter, milestones: [...this.milestones], choices: this.choices, hospitalVariant: this.hospitalVariant, gen: this.gen }));
+    }
+
+    /** Forget the saved journey entirely (Begin again). */
+    clear() {
+        localStorage.removeItem(KEY);
+        this.gen = 0;
+        this.reset();
     }
 
     load() {
@@ -38,6 +46,7 @@ export class Memory {
             this.milestones = new Set(d.milestones);
             this.choices = d.choices ?? {};
             this.hospitalVariant = d.hospitalVariant ?? null;
+            this.gen = d.gen ?? 0;
             return true;
         } catch {
             return false;
