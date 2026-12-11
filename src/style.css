@@ -1,0 +1,104 @@
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+#game {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.menu {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2.5rem;
+    background: radial-gradient(circle at 50% 55%, #2a1a0c 0%, #0b0704 45%, #000 75%);
+    color: #f3dcb6;
+    font-family: Georgia, 'Times New Roman', serif;
+    transition: opacity 1.2s ease;
+}
+
+.menu.hidden {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.menu h1 {
+    margin: 0;
+    font-weight: normal;
+    font-size: clamp(1.8rem, 5vw, 3.4rem);
+    letter-spacing: 0.06em;
+    text-shadow: 0 0 24px rgba(255, 170, 80, 0.35);
+}
+
+.start {
+    font: inherit;
+    font-size: 1.3rem;
+    color: inherit;
+    background: none;
+    border: 1px solid rgba(243, 220, 182, 0.35);
+    border-radius: 999px;
+    padding: 0.6rem 2.2rem;
+    cursor: pointer;
+}
+
+.start:hover, .start:focus-visible {
+    border-color: rgba(243, 220, 182, 0.9);
+    outline: none;
+}
+
+.icon {
+    position: absolute;
+    right: 1.2rem;
+    bottom: 1.2rem;
+    font-size: 1.5rem;
+    color: rgba(243, 220, 182, 0.6);
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.settings {
+    background: #120c07;
+    color: #f3dcb6;
+    border: 1px solid rgba(243, 220, 182, 0.3);
+    border-radius: 12px;
+    font-family: Georgia, serif;
+    padding: 1.6rem 2.4rem 1.6rem 1.6rem;
+}
+
+.settings::backdrop {
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.settings form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.settings .icon {
+    top: 0.4rem;
+    right: 0.4rem;
+    bottom: auto;
+    font-size: 1rem;
+}
+
+/* Full-screen black used for chapter transitions and the ending's fade. */
+.fade {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+}

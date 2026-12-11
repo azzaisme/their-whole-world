@@ -1,0 +1,37 @@
+// Take screenshots of the running game for look checks.
+// Usage: node tools/screenshot.mjs [url] [outDir] [script]
+//   "t3" steps game time by 3 s (needs ?manualTime=1 for exact timing on slow machines).
+//   script: '|'-separated steps. "w2.5" waits 2.5 s of real time, "s:name" saves shots/name.png,
+//   "hold" / "release" press and release Space, "rock" holds D, "stop" releases D.
+// Start the dev server first (npm run dev), or point it at a preview build.
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+
+// Use the project's playwright if installed, otherwise the machine's global one.
+const require = createRequire(import.meta.url);
+let pw;
+try { pw = require('playwright'); } catch { pw = require(`${execSync('npm root -g').toString().trim()}/playwright`); }
+const { chromium } = pw;
+
+const url = process.argv[2] ?? 'http://localhost:5173/?skipMenu=1';
+const outDir = process.argv[3] ?? 'shots';
+const script = (process.argv[4] ?? 'w1|s:black|w9|s:reveal').split('|');
+fs.mkdirSync(outDir, { recursive: true });
+
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log(`[${m.type()}]`, m.text()); });
+page.on('pageerror', e => console.log('[pageerror]', e.message));
+await page.goto(url);
+for (const step of script) {
+    if (step.startsWith('w')) await page.waitForTimeout(parseFloat(step.slice(1)) * 1000);
+    else if (step.startsWith('s:')) { await page.screenshot({ path: `${outDir}/${step.slice(2)}.png` }); console.log('saved', step.slice(2)); }
+    else if (step === 'hold') await page.keyboard.down('Space');
+    else if (step === 'release') await page.keyboard.up('Space');
+    else if (step === 'rock') await page.keyboard.down('KeyD');
+    else if (step === 'stop') await page.keyboard.up('KeyD');
+    else if (step.startsWith('t')) { await page.evaluate(sec => window.game.step(sec), parseFloat(step.slice(1))); await page.waitForTimeout(1500); }
+    else if (step.startsWith('eval:')) console.log(await page.evaluate(step.slice(5)));
+}
+await browser.close();

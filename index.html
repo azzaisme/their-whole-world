@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>Their Whole World</title>
+    <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+    <canvas id="game"></canvas>
+
+    <!-- Placeholder title screen. The candle main menu replaces it on Day 6.
+         These are the only words allowed on screen: the title and its one option. -->
+    <div id="menu" class="menu">
+        <h1>Their Whole World</h1>
+        <button id="start" class="start">Start</button>
+        <button id="settings-open" class="icon" aria-label="Settings">&#9881;</button>
+    </div>
+
+    <dialog id="settings" class="settings">
+        <form method="dialog">
+            <label><input type="checkbox" data-setting="toggleHold" /> Toggle to hold</label>
+            <label><input type="checkbox" data-setting="reducedFlicker" /> Reduced flicker</label>
+            <label><input type="checkbox" data-setting="reducedMotion" /> Reduced motion</label>
+            <button class="icon" aria-label="Close">&#10005;</button>
+        </form>
+    </dialog>
+
+    <div id="fade" class="fade"></div>
+
+    <script type="module" src="./src/main.js"></script>
+</body>
+</html>

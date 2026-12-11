@@ -1,0 +1,55 @@
+// THE LOOK. Every value that decides how the game looks lives here, so it can be
+// tuned in one place and locked against the reference screenshot (docs/reference/lit-room.png).
+// The painterly feel comes from lighting and post-processing, not textures.
+
+import { Color } from 'playcanvas';
+
+export const LOOK = {
+    // Orthographic camera at a fixed angle. Never orbit or change perspective:
+    // the ending must match the opening exactly.
+    camera: {
+        pitch: -35, // degrees down
+        yaw: 45, // degrees around
+        distance: 30,
+        orthoHeightTight: 1.45, // chapter 1: parent and newborn fill the frame
+        orthoHeightHold: 1.3, // eases in slightly while holding
+        orthoHeightRoom: 2.6
+    },
+
+    // The relationship light: one warm colour shared by the menu candle and the birth reveal.
+    warm: new Color(1.0, 0.8, 0.6),
+    warmCore: new Color(1.0, 0.88, 0.74),
+
+    // Soft darkness everything floats in.
+    background: new Color(0, 0, 0),
+    ambient: new Color(0.004, 0.003, 0.003),
+
+    post: {
+        toneMapping: 'neutral',
+        exposure: 1.0,
+        bloom: { intensity: 0.022, blurLevel: 16 },
+        vignette: { intensity: 0.55, inner: 0.35, outer: 1.25, curvature: 0.6 },
+        // Tilt-shift: the depth of field keeps a band around the focus point sharp, so the
+        // top and bottom of the isometric view go soft and the room reads as a miniature.
+        dof: { focusRange: 2.6, blurRadius: 5, nearBlur: true },
+        grading: { saturation: 1.08, contrast: 1.06, brightness: 1.0 }
+    }
+};
+
+// Palette. Each character keeps a signature colour and hair shape for life.
+export const PALETTE = {
+    wood: new Color(0.55, 0.36, 0.22),
+    woodDark: new Color(0.36, 0.22, 0.13),
+    floor: new Color(0.56, 0.43, 0.33),
+    wall: new Color(0.86, 0.76, 0.64),
+    wallTrim: new Color(0.95, 0.9, 0.82),
+    rug: new Color(0.42, 0.5, 0.55), // dusty blue: a cool note so the warm light has something to glow against
+    rugInner: new Color(0.6, 0.6, 0.56),
+    fabric: new Color(0.55, 0.62, 0.7),
+    blanket: new Color(0.95, 0.88, 0.74),
+    skin: [new Color(0.96, 0.8, 0.66), new Color(0.82, 0.6, 0.45), new Color(0.55, 0.38, 0.27)],
+    parentTop: new Color(0.42, 0.5, 0.42), // sage jumper
+    parentHair: new Color(0.24, 0.16, 0.11),
+    childSignature: new Color(1.0, 0.84, 0.2), // the child's yellow scarf, from swaddle to adult
+    childHair: new Color(0.36, 0.22, 0.12)
+};

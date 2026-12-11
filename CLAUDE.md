@@ -1,0 +1,21 @@
+# Their Whole World
+
+Jam game (Jamference 6, theme Tiny Worlds, build week 11–18 Dec 2026). Brief: `docs/design.md`. Art target: `docs/reference/lit-room.png`.
+PlayCanvas engine 2.24 used from code (no cloud editor), Vite, plain JavaScript modules.
+
+## Rules from the brief that code must never break
+
+- No on-screen text during play. The only words are the title and its one option (menu and end), plus narrator subtitles if switched on.
+- No fail states, meters, scores or punishment. Releasing is always safe. The game never waits forever on a hold.
+- One action for every milestone: hold and release.
+- The camera is orthographic at a fixed angle (`LOOK.camera`). No orbiting, sudden zooms or perspective changes.
+- `LightDirector.birthLightReveal()` is shared by chapter 1 and the ending and must stay deterministic: no randomness.
+- Characters stand on the fixed `MARKS` in `src/world/nursery.js` for the opening; the ending reuses them.
+- Keep the architecture small: no general-purpose narrative engine.
+
+## Working
+
+- `npm run dev`, `npm run build`.
+- Look checks: `node tools/screenshot.mjs "<url>?skipMenu=1&manualTime=1" <dir> "<steps>"` (see README). Headless Chromium renders at about 1 fps, so always use `manualTime` and `t<seconds>` steps.
+- PlayCanvas primitives: capsule is 2 units tall (scale y = height / 2); cylinder and cone are 1 tall; sphere and box are 1 across.
+- All look values belong in `src/look.js`.

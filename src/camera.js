@@ -1,0 +1,59 @@
+// The camera director. Orthographic, fixed angle, no orbiting or perspective change.
+// It frames a focus point and eases the zoom; that is all it may ever do.
+
+import { Vec3 } from 'playcanvas';
+import { LOOK } from './look.js';
+import { settings } from './settings.js';
+import { damp } from './util.js';
+
+export class CameraDirector {
+    constructor(camera, frame) {
+        this.camera = camera;
+        this.frame = frame;
+        this.focus = new Vec3();
+        this.focusTarget = new Vec3();
+        this.height = LOOK.camera.orthoHeightTight;
+        this.heightTarget = this.height;
+        this.follow = null; // a function returning a Vec3 to keep framed
+        this.rate = 2.2;
+
+        camera.setEulerAngles(LOOK.camera.pitch, LOOK.camera.yaw, 0);
+        this._forward = camera.forward.clone();
+        this._apply();
+    }
+
+    /** Snap to a framing, used by the reveal so the opening is identical every time. */
+    snap(focus, height) {
+        this.focus.copy(focus);
+        this.focusTarget.copy(focus);
+        this.height = this.heightTarget = height;
+        this._apply();
+    }
+
+    frameOn(focus, height = this.heightTarget) {
+        this.focusTarget.copy(focus);
+        this.heightTarget = height;
+    }
+
+    update(dt) {
+        if (this.follow) this.focusTarget.copy(this.follow());
+        const r = settings.reducedMotion ? this.rate * 2.5 : this.rate;
+        this.focus.x = damp(this.focus.x, this.focusTarget.x, r, dt);
+        this.focus.y = damp(this.focus.y, this.focusTarget.y, r, dt);
+        this.focus.z = damp(this.focus.z, this.focusTarget.z, r, dt);
+        this.height = damp(this.height, this.heightTarget, settings.reducedMotion ? 6 : 1.6, dt);
+        this._apply();
+    }
+
+    _apply() {
+        const d = LOOK.camera.distance;
+        const p = this.focus.clone().sub(this._forward.clone().mulScalar(d));
+        this.camera.setPosition(p);
+        this.camera.camera.orthoHeight = this.height;
+        // Tilt-shift: keep a band around the focus sharp. Wider band when zoomed out.
+        const dof = this.frame.dof;
+        dof.focusDistance = d;
+        dof.focusRange = LOOK.post.dof.focusRange * (this.height / LOOK.camera.orthoHeightTight);
+        this.frame.update();
+    }
+}
