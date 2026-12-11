@@ -52,7 +52,10 @@ export const LOOK = {
         lamp: { table: 2.2, floor: 2.6, rangeTable: 3.6, rangeFloor: 4.6, shadowResolution: 512, color: new Color(1, 0.74, 0.44) },
         // Daylight through the windows: a spot with a window-frame cookie, landing on the floor.
         window: { tilt: -52, angle: 38, range: 6.5, shadowResolution: 1024 }
-    }
+    },
+
+    // The peg dolls' heads and hands: painted wood under a coat of varnish.
+    wood: { gloss: 0.42, clearCoat: 0.55, clearCoatGloss: 0.85 }
 };
 
 // Palette. Each character keeps a signature colour and hair shape for life.

@@ -19,5 +19,6 @@ PlayCanvas engine 2.24 used from code (no cloud editor), Vite, plain JavaScript 
 - Look checks: `node tools/screenshot.mjs "<url>?skipMenu=1&manualTime=1" <dir> "<steps>"` (see README). Headless Chromium renders at about 1 fps, so always use `manualTime` and `t<seconds>` steps; `?chapter=N` jumps to a chapter.
 - Character checks: add `|eval:import('/tools/lineup.js').then(m=>m.lineup())|t2|s:lineup` to a screenshot run to stand every generation at every age in a row.
 - Characters are lathed shapes (`src/characters/shapes.js`) on the pivots in `pegdoll.js`; keep the part names (hips, chest, neck, head, arms.*.hand), chapters attach props to them.
+- Heads and hands are varnished wooden beads; hair, cheeks and grain are painted into each head's texture (`src/characters/woodhead.js`, hairlines per style).
 - PlayCanvas primitives: capsule is 2 units tall (scale y = height / 2); cylinder and cone are 1 tall; sphere and box are 1 across.
 - All look values belong in `src/look.js`.
