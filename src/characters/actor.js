@@ -119,6 +119,7 @@ export class Actor {
             // Came to a stop: settle the walk cycle, then leave the pose to whoever is directing it.
             f.sway = 0;
             f.bob = 0;
+            f.stride = 0;
             if (!this.armsBusy) this.figure.armsDown();
         }
         this._wasMoving = moving;
@@ -126,6 +127,7 @@ export class Actor {
         if (this.figure.target.sit < 0.5 && this.figure.target.kneel < 0.5) {
             f.sway = Math.sin(this._walkPhase) * (3 + 7 * this.wobble) * w;
             f.bob = Math.abs(Math.sin(this._walkPhase)) * 0.03 * this.figure.scale * w;
+            f.stride = -Math.sin(this._walkPhase) * 26 * w;
             if (!this.armsBusy) {
                 this.figure.setArm('left', Math.sin(this._walkPhase) * 22 * w - this.wobble * 30, 4 + this.wobble * 25);
                 this.figure.setArm('right', -Math.sin(this._walkPhase) * 22 * w - this.wobble * 30, -4 - this.wobble * 25);

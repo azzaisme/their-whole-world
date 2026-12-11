@@ -2,13 +2,29 @@
 // faces at most two dots. Age is scale and proportion; signature colour and hair shape stay for life.
 // Every motion is a scripted tween on these pivots: no animation files.
 
-import { Entity, Color, Vec3, Quat, Mat4 } from 'playcanvas';
-import { prim, node, mat } from '../world/build.js';
+import { Entity, Color, Vec3, Quat, Mat4, MeshInstance, Mesh, TorusGeometry } from 'playcanvas';
+import { prim, node, mat, texMat } from '../world/build.js';
+import { lathe, shape } from './shapes.js';
 import { PALETTE } from '../look.js';
 import { damp, lerp } from '../util.js';
 
 const EYE = new Color(0.12, 0.08, 0.06);
 const GREY = new Color(0.78, 0.77, 0.75);
+const SHOE = new Color(0.2, 0.15, 0.13);
+
+// Side profiles (radius, y) at adult scale. The torso is the top half of a soft pear: a narrow
+// waist and rounded shoulders; the hips are a separate piece in the trouser colour, so the
+// jumper's hem reads as a line.
+const PROFILES = {
+    jumper: [[0, 0.05], [0.138, 0.055], [0.156, 0.09], [0.148, 0.17], [0.138, 0.25], [0.148, 0.33], [0.158, 0.385], [0.143, 0.43], [0.095, 0.465], [0.05, 0.478], [0, 0.48]],
+    hips: [[0, -0.07], [0.085, -0.065], [0.133, -0.03], [0.144, 0.03], [0.141, 0.1], [0, 0.12]],
+    // Legs and sleeves are unit length (y 0 to -1) and scaled to the limb; radii stay in metres.
+    thigh: [[0, 0.04], [0.05, 0.03], [0.068, 0], [0.064, -0.5], [0.058, -1], [0, -1.02]],
+    shin: [[0, 0.02], [0.056, 0], [0.054, -0.5], [0.047, -0.92], [0.05, -0.98], [0, -1]],
+    sleeve: [[0, 0.06], [0.04, 0.05], [0.058, 0.0], [0.054, -0.35], [0.046, -0.8], [0.05, -0.86], [0.047, -0.9], [0, -0.9]],
+    neck: [[0, 0], [0.045, 0], [0.042, 0.06], [0.044, 0.1], [0, 0.1]],
+    shoe: [[0, -0.04], [0.035, -0.04], [0.05, -0.025], [0.05, 0.0], [0.03, 0.025], [0, 0.03]]
+};
 
 /**
  * A figure of any age.
@@ -28,10 +44,17 @@ export function createFigure(app, opts = {}) {
         name: 'figure',
         ...opts
     };
+    const d = app.graphicsDevice;
+    const L = name => lathe(d, `figure-${name}`, PROFILES[name], { sz: name === 'jumper' || name === 'hips' ? 0.74 : 1 });
     const s = o.height / 1.15; // proportions are tuned at adult height 1.15
     const hs = o.headScale;
     // Children have shorter legs relative to their body.
     const legLen = 0.36 * s * (hs > 1 ? 1 / Math.sqrt(hs) : 1);
+    // Knitted clothes: the painted weave, a little finer on smaller people.
+    const knit = c => texMat(c, 'weave', [5, 3], { gloss: 0.12 });
+    const topM = knit(o.top), bottomM = knit(o.bottom);
+    const skinM = mat(o.skin, { gloss: 0.38 });
+    const shoeM = mat(SHOE, { gloss: 0.45 });
 
     const root = new Entity(o.name);
     app.root.addChild(root);
@@ -39,56 +62,90 @@ export function createFigure(app, opts = {}) {
     // body: bobs, sways and pitches (crawling, reclining). The root only moves and turns.
     const body = node(root, 'body');
     const hips = node(body, 'hips', [0, legLen, 0]);
+    shape(hips, L('hips'), bottomM, { name: 'pelvis', scale: [s, s, s] });
 
-    // Legs: thigh and shin as one rounded peg each, bending at the knee to sit or kneel.
+    // Legs: two of them, each a thigh and a shin, bending at the knee to sit, kneel and stride.
+    // legPivot turns both together (sitting); each leg also swings on its own hip (walking).
     const legPivot = node(hips, 'legs');
-    prim(legPivot, 'cylinder', { name: 'thigh', pos: [0, -legLen * 0.25, 0], scale: [0.3 * s, legLen * 0.5, 0.24 * s], color: o.bottom });
-    const knee = node(legPivot, 'knee', [0, -legLen * 0.5, 0]);
-    prim(knee, 'cylinder', { name: 'shin', pos: [0, -legLen * 0.25, 0], scale: [0.29 * s, legLen * 0.5, 0.23 * s], color: o.bottom });
-    prim(knee, 'sphere', { name: 'feet', pos: [0, -legLen * 0.48, 0.03 * s], scale: [0.3 * s, 0.07 * s, 0.3 * s], color: new Color(0.2, 0.16, 0.14) });
+    const legs = [], knees = [];
+    for (const side of [1, -1]) {
+        const leg = node(legPivot, side > 0 ? 'leg-left' : 'leg-right', [side * 0.07 * s, 0, 0]);
+        shape(leg, L('thigh'), bottomM, { name: 'thigh', scale: [s, legLen * 0.5, s] });
+        const knee = node(leg, 'knee', [0, -legLen * 0.5, 0]);
+        shape(knee, L('shin'), bottomM, { name: 'shin', scale: [s, legLen * 0.47, s] });
+        // A rounded shoe, longer than it is wide, toes forward.
+        shape(knee, L('shoe'), shoeM, { name: 'shoe', pos: [0, -legLen * 0.47, 0.03 * s], scale: [s * 1.25, s, s * 2.0] });
+        legs.push(leg);
+        knees.push(knee);
+    }
 
     const chest = node(hips, 'chest', [0, 0.02 * s, 0]);
-    prim(chest, 'capsule', { name: 'torso', pos: [0, 0.22 * s, 0], scale: [0.34 * s, 0.25 * s, 0.27 * s], color: o.top }); // capsules are 2 units tall: scale y = height / 2
+    shape(chest, L('jumper'), topM, { name: 'torso', scale: [s, s, s] });
 
     const neck = node(chest, 'neck', [0, 0.47 * s, 0]);
+    shape(neck, L('neck'), skinM, { name: 'neck-skin', pos: [0, -0.04 * s, 0], scale: [s, s * hs, s] });
     const head = node(neck, 'head', [0, 0.13 * s * hs, 0]);
     head.setLocalScale(hs, hs, hs);
-    prim(head, 'sphere', { name: 'face', scale: [0.25 * s, 0.27 * s, 0.25 * s], color: o.skin });
-    const eyes = [-1, 1].map(side => prim(head, 'sphere', { name: 'eye', pos: [side * 0.05 * s, 0.01 * s, 0.115 * s], scale: [0.028 * s, 0.034 * s, 0.02 * s], color: EYE, shadows: false }));
+    // A soft egg: a touch wider at the cheeks than the crown, small ears.
+    prim(head, 'sphere', { name: 'face', scale: [0.25 * s, 0.27 * s, 0.245 * s], material: skinM });
+    prim(head, 'sphere', { name: 'cheeks', pos: [0, -0.04 * s, 0.01 * s], scale: [0.235 * s, 0.19 * s, 0.23 * s], material: skinM });
+    for (const side of [-1, 1]) prim(head, 'sphere', { name: 'ear', pos: [side * 0.122 * s, -0.01 * s, -0.005 * s], scale: [0.04 * s, 0.06 * s, 0.035 * s], material: skinM });
+    const eyes = [-1, 1].map(side => prim(head, 'sphere', { name: 'eye', pos: [side * 0.048 * s, -0.005 * s, 0.116 * s], scale: [0.026 * s, 0.034 * s, 0.02 * s], color: EYE, shadows: false }));
     const hair = buildHair(head, o.hairStyle, o.hair, s);
 
     if (o.scarf) {
-        prim(neck, 'cylinder', { name: 'scarf', pos: [0, -0.02 * s, 0], scale: [0.24 * s, 0.07 * s, 0.22 * s], color: o.scarf });
-        prim(neck, 'box', { name: 'scarf-tail', pos: [0.06 * s, -0.09 * s, 0.1 * s], rot: [10, 0, -8], scale: [0.06 * s, 0.14 * s, 0.03 * s], color: o.scarf });
+        // A knitted ring round the neck and one tail falling over the chest.
+        const scarfM = texMat(o.scarf, 'weave', [8, 1], { gloss: 0.1 });
+        const ring = new Entity('scarf');
+        ring.addComponent('render', { meshInstances: [new MeshInstance(scarfMesh(d), scarfM)], castShadows: true, receiveShadows: true });
+        ring.setLocalPosition(0, -0.02 * s, 0.005 * s);
+        ring.setLocalScale(s, s * 1.1, s * 0.9);
+        neck.addChild(ring);
+        shape(neck, L('thigh'), scarfM, { name: 'scarf-tail', pos: [0.045 * s, -0.035 * s, 0.128 * s], rot: [9, 0, -7], scale: [s * 0.62, 0.2 * s, s * 0.3] });
     }
 
-    // Arms: a pivot at each shoulder, the arm hangs down -y, a hand at its end.
+    // Arms: a pivot at each shoulder, the arm hangs down -y, a mitten hand at its end.
     const arms = {};
     for (const side of ['left', 'right']) {
-        const x = (side === 'left' ? 1 : -1) * 0.19 * s;
-        const shoulder = node(chest, `shoulder-${side}`, [x, 0.4 * s, 0]);
-        prim(shoulder, 'capsule', { name: 'arm', pos: [0, -0.2 * s, 0], scale: [0.09 * s, 0.22 * s, 0.09 * s], color: o.top });
+        const sx = side === 'left' ? 1 : -1;
+        const shoulder = node(chest, `shoulder-${side}`, [sx * 0.172 * s, 0.4 * s, 0]);
+        shape(shoulder, L('sleeve'), topM, { name: 'arm', scale: [s, 0.42 * s, s] });
         const hand = node(shoulder, 'hand', [0, -0.42 * s, 0]);
-        prim(hand, 'sphere', { scale: [0.08 * s, 0.08 * s, 0.08 * s], color: o.skin });
+        prim(hand, 'sphere', { name: 'mitten', pos: [0, -0.012 * s, 0.004 * s], scale: [0.066 * s, 0.088 * s, 0.058 * s], material: skinM });
+        prim(hand, 'sphere', { name: 'thumb', pos: [-sx * 0.012 * s, 0.0, 0.026 * s], scale: [0.03 * s, 0.045 * s, 0.03 * s], material: skinM });
         arms[side] = { shoulder, hand };
     }
 
-    return new Figure(root, { body, hips, legPivot, knee, chest, neck, head, eyes, hair, arms, scale: s, legLen, opts: o });
+    return new Figure(root, { body, hips, legPivot, legs, knees, knee: knees[0], chest, neck, head, eyes, hair, arms, scale: s, legLen, opts: o });
+}
+
+let _scarf = null;
+function scarfMesh(device) {
+    return (_scarf ??= Mesh.fromGeometry(device, new TorusGeometry({ tubeRadius: 0.032, ringRadius: 0.068, segments: 24, sides: 10 })));
 }
 
 function buildHair(head, style, color, s) {
-    const m = mat(color, { gloss: 0.35 });
+    const m = mat(color, { gloss: 0.4 });
     const parts = [];
-    // A cap over the back and top of the head, shared by every style.
-    parts.push(prim(head, 'sphere', { name: 'hair', pos: [0, 0.035 * s, -0.025 * s], scale: [0.27 * s, 0.26 * s, 0.26 * s], material: m }));
+    const add = (type, name, pos, scale, rot = [0, 0, 0]) => parts.push(prim(head, type, { name, pos: pos.map(v => v * s), rot, scale: scale.map(v => v * s), material: m }));
+    // A cap over the back and top of the head, shared by every style. It sits high at the front
+    // so the hairline clears the eyes.
+    add('sphere', 'hair', [0, 0.04, -0.03], [0.268, 0.262, 0.262]);
     if (style === 'bun') {
-        parts.push(prim(head, 'sphere', { name: 'bun', pos: [0, 0.12 * s, -0.12 * s], scale: [0.12 * s, 0.12 * s, 0.12 * s], material: m }));
+        add('sphere', 'fringe', [-0.015, 0.088, 0.072], [0.2, 0.075, 0.11], [-18, 0, 10]);
+        add('sphere', 'bun', [0, 0.13, -0.1], [0.125, 0.12, 0.125]);
     } else if (style === 'bob') {
-        parts.push(prim(head, 'cylinder', { name: 'bob', pos: [0, -0.02 * s, -0.02 * s], scale: [0.29 * s, 0.16 * s, 0.27 * s], material: m }));
+        // Full at the sides and back down to the jaw, open at the face, a straight fringe.
+        add('sphere', 'bob', [0, -0.005, -0.04], [0.3, 0.27, 0.27]);
+        add('sphere', 'bob-side', [0.118, -0.04, 0.02], [0.07, 0.17, 0.12]);
+        add('sphere', 'bob-side', [-0.118, -0.04, 0.02], [0.07, 0.17, 0.12]);
+        add('sphere', 'fringe', [0, 0.085, 0.075], [0.23, 0.08, 0.1], [-15, 0, 0]);
     } else if (style === 'tuft') {
-        parts.push(prim(head, 'sphere', { name: 'tuft', pos: [0.02 * s, 0.14 * s, 0.02 * s], rot: [0, 0, -20], scale: [0.07 * s, 0.1 * s, 0.06 * s], material: m }));
+        add('sphere', 'fringe', [0.02, 0.09, 0.07], [0.18, 0.065, 0.1], [-20, 0, -12]);
+        add('sphere', 'tuft', [0.02, 0.15, 0.01], [0.075, 0.12, 0.065], [10, 0, -22]);
     } else if (style === 'crop') {
-        parts.push(prim(head, 'sphere', { name: 'crop', pos: [0, 0.07 * s, 0.01 * s], scale: [0.26 * s, 0.16 * s, 0.25 * s], material: m }));
+        add('sphere', 'crop', [0, 0.065, 0.0], [0.262, 0.17, 0.255]);
+        add('sphere', 'quiff', [0.03, 0.1, 0.075], [0.17, 0.05, 0.08], [-28, 0, -14]);
     }
     return parts;
 }
@@ -106,7 +163,7 @@ function fromTo(a, b) {
     return new Quat().setFromAxisAngle(_axis, (Math.acos(d) * 180) / Math.PI);
 }
 
-const POSE_KEYS = ['lean', 'sway', 'headTilt', 'headTurn', 'bob', 'sit', 'seatHeight', 'pitch', 'kneel'];
+const POSE_KEYS = ['lean', 'sway', 'headTilt', 'headTurn', 'bob', 'sit', 'seatHeight', 'pitch', 'kneel', 'stride'];
 
 /**
  * Pose control. Arm poses are Euler angles at the shoulder (x = forward swing, negative is forward;
@@ -128,7 +185,8 @@ export class Figure {
             sit: 0, // 0 standing .. 1 seated on seatHeight
             seatHeight: 0.45,
             pitch: 0, // whole-body tilt forward (+) or back (-), for crawling and reclining
-            kneel: 0 // 0 .. 1 knees bent under (crawling)
+            kneel: 0, // 0 .. 1 knees bent under (crawling)
+            stride: 0 // walking: the left leg swings forward (-) and back (+), the right leg opposite
         };
         this.target = {
             left: this.pose.left.clone(),
@@ -234,7 +292,14 @@ export class Figure {
         // Legs: forward at the hip to sit; under the body to kneel; flat along a bed when reclined.
         const recline = Math.min(1, Math.max(0, -p.pitch / 40));
         parts.legPivot.setLocalEulerAngles(p.sit * (-88 - Math.min(0, p.pitch)) - p.kneel * p.pitch, 0, 0);
-        parts.knee.setLocalEulerAngles(88 * p.sit * (1 - recline) + 90 * p.kneel, 0, 0);
+        const bend = 88 * p.sit * (1 - recline) + 90 * p.kneel;
+        const swing = p.stride * (1 - p.sit) * (1 - p.kneel);
+        for (let i = 0; i < 2; i++) {
+            const a = i === 0 ? swing : -swing;
+            parts.legs[i].setLocalEulerAngles(a, 0, 0);
+            // The leg behind bends at the knee, so the foot lifts as it comes through.
+            parts.knees[i].setLocalEulerAngles(bend + Math.max(0, a) * 0.9, 0, 0);
+        }
         parts.chest.setLocalEulerAngles(p.lean, 0, 0);
 
         // Head: optional look-at (yaw only, clamped), plus tilt and turn.
@@ -307,11 +372,14 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
     app.root.addChild(root);
     const body = node(root, 'body');
     const fold = new Color(Math.min(1, swaddle.r + 0.05), Math.min(1, swaddle.g + 0.05), Math.min(1, swaddle.b + 0.2));
-    prim(body, 'capsule', { name: 'swaddle', rot: [0, 0, 90], scale: [0.2, 0.19, 0.18], color: swaddle });
-    prim(body, 'sphere', { name: 'swaddle-fold', pos: [0.06, 0.04, 0.02], scale: [0.16, 0.1, 0.15], color: fold });
+    const wrap = texMat(swaddle, 'weave', [4, 3], { gloss: 0.1 });
+    prim(body, 'capsule', { name: 'swaddle', rot: [0, 0, 90], scale: [0.2, 0.19, 0.18], material: wrap });
+    prim(body, 'sphere', { name: 'swaddle-fold', pos: [0.06, 0.04, 0.02], scale: [0.16, 0.1, 0.15], material: texMat(fold, 'weave', [3, 2], { gloss: 0.1 }) });
     const head = node(body, 'head', [-0.2, 0.04, 0]);
     prim(head, 'sphere', { name: 'face', scale: [0.15, 0.15, 0.15], color: skin });
     prim(head, 'sphere', { name: 'hair', pos: [-0.03, 0.035, -0.035], scale: [0.11, 0.08, 0.1], material: mat(hair, { gloss: 0.35 }) });
+    // The swaddle's hood, round the back of the head so the face peeks out.
+    prim(head, 'sphere', { name: 'hood', pos: [-0.03, 0.012, -0.045], scale: [0.185, 0.18, 0.16], material: wrap });
     const eyes = [-1, 1].map(() => prim(head, 'sphere', { name: 'eye', scale: [0.014, 0.018, 0.012], color: EYE, shadows: false }));
     eyes[0].setLocalPosition(0.035, 0.01, 0.065);
     eyes[1].setLocalPosition(-0.01, 0.01, 0.07);
