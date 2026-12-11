@@ -62,6 +62,7 @@ export function atHome(game, era, preset, chapter) {
     parent.canWalk = true;
     parent.speedScale = 1;
     parent.pull = null;
+    parent.figure.lookTarget = null;
     ageParent(parent, chapter);
     game.audio.sfx?.setAmbience('room');
 }
