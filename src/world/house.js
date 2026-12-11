@@ -103,7 +103,8 @@ export function buildHouse(app) {
     prim(door, 'box', { pos: [0, 0.95, -0.45], scale: [0.05, 1.9, 0.08], color: PALETTE.wallTrim });
     prim(door, 'box', { pos: [0, 0.95, 0.45], scale: [0.05, 1.9, 0.08], color: PALETTE.wallTrim });
     prim(door, 'box', { pos: [0, 1.92, 0], scale: [0.05, 0.08, 0.98], color: PALETTE.wallTrim });
-    prim(door, 'box', { pos: [-0.02, 0.95, 0], scale: [0.02, 1.86, 0.82], color: new Color(0.2, 0.15, 0.12) });
+    // The wall runs solid behind it: the panel's back face sits on the wall, its front 2 cm proud.
+    prim(door, 'box', { pos: [0, 0.95, 0], scale: [0.02, 1.86, 0.82], color: new Color(0.2, 0.15, 0.12) });
     const marks = node(nursery, 'height-marks', [-2.5 + T + 0.015, 0, 0.62]);
 
     const win = node(nursery, 'window', [-0.6, 1.35, -2.5 + T + 0.01]);
