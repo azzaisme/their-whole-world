@@ -134,6 +134,7 @@ export class AudioDirector {
         if (!this.ctx) return;
         if (this._heart) {
             this._heart.target = 1;
+            this._heart.quick = 0;
             this._heart.onBeat = onBeat;
             return;
         }
@@ -142,6 +143,8 @@ export class AudioDirector {
             h.level += (h.target - h.level) * 0.6;
             if (h.level > 0.03) {
                 this._thump(time, h.level * 0.45);
+                // Quickening: an extra beat between beats, as the heart races at a parting.
+                if (h.quick > 0.5) this._thump(time + 30 / this.bpm, h.level * 0.3);
                 setTimeout(() => h.onBeat?.(h.level), Math.max(0, (time - this.now) * 1000));
             } else if (h.target === 0) {
                 h.off?.();
@@ -162,6 +165,18 @@ export class AudioDirector {
                 }
             }, 50);
         }
+    }
+
+    /** How hard the heart is beating while holding: level 1 is calm, up to about 1.8; quick > 0.5 doubles the beat. */
+    heartbeat(level = 1, quick = 0) {
+        if (!this._heart || this._heart.target === 0) return;
+        this._heart.target = level;
+        this._heart.quick = quick;
+    }
+
+    /** The lift when a child sets off on their own. */
+    flourish(level = 1) {
+        this.music?.flourish?.(level);
     }
 
     stopHeartbeat() {

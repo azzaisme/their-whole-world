@@ -150,7 +150,7 @@ export function buildHouse(app) {
     // Toddler and childhood toys on the rug.
     const toys = node(nursery, 'toys');
     const softToy = P.softToy(toys, [0.95, 0.02, 0.9], [0, -40, 0]);
-    prim(toys, 'sphere', { name: 'ball', pos: [-0.6, 0.1, 1.4], scale: [0.2, 0.2, 0.2], color: P.COLORS.red });
+    const ball = prim(toys, 'sphere', { name: 'ball', pos: [-0.6, 0.1, 1.4], scale: [0.2, 0.2, 0.2], color: P.COLORS.red });
     const blockPile = node(toys, 'block-pile', [0.55, 0.02, 0.45]);
 
     // Teen things: posters, a guitar, a desk.
@@ -227,7 +227,7 @@ export function buildHouse(app) {
     const house = {
         root,
         // Pieces that move, grow, swap material or are rebuilt: never merged into a static batch.
-        dynamic: [pane, pane2, shade, shade2, marks, blockPile, softToy, treeEnt, gardenBike, rocking, cot, boxes, scribble],
+        dynamic: [pane, pane2, shade, shade2, marks, blockPile, softToy, ball, treeEnt, gardenBike, rocking, cot, boxes, scribble],
         nursery,
         markEntities: [],
         windows: [pane, pane2],
@@ -275,6 +275,7 @@ export function buildHouse(app) {
         },
         blockPile,
         softToy,
+        ball,
         fridgeSpot,
         tree: treeEnt,
         gardenGround,
@@ -290,6 +291,8 @@ export function buildHouse(app) {
             childBed.enabled = era >= 3 && era <= 5;
             teenBed.enabled = era >= 6;
             toys.enabled = era >= 2 && era <= 4;
+            ball.setLocalPosition(-0.6, 0.1, 1.4); // a chapter may have rolled it
+            ball.setLocalEulerAngles(0, 0, 0);
             softToy.enabled = era >= 2 && era <= 7;
             shelfToys.enabled = era <= 5;
             shelfTeen.enabled = era >= 6;

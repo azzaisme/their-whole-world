@@ -61,6 +61,7 @@ export function atHome(game, era, preset, chapter) {
     parent.faceLocked = false;
     parent.canWalk = true;
     parent.speedScale = 1;
+    parent.pull = null;
     ageParent(parent, chapter);
     game.audio.sfx?.setAmbience('room');
 }
@@ -152,6 +153,76 @@ export function bounce(game, actor, times = 2) {
             return true;
         }
         return false;
+    });
+}
+
+/**
+ * The pull of a child who is ready to go. While you keep holding, it builds: you are drawn a step
+ * after them, your heart beats harder and then quickens, the warm light and the rumble swell, and
+ * the camera leans in a little. Let go and they surge off with a lift in the music. Hold on long
+ * enough and they slip free by themselves (the moment's lingerMax). Chapters pose the child from
+ * tug.e (0..1, eased).
+ *   away(): direction the child pulls toward, on the floor (normalised), or null for no drag.
+ */
+export function tug(game, { away = null, build = 3.2, drag = 0.22 } = {}) {
+    const { parent, light, audio, input, camera } = game;
+    const s = { t: 0, e: 0, active: false, _rumble: 0, _height: null };
+    s.start = () => {
+        s.t = s.e = 0;
+        s.active = true;
+        s._height = camera.heightTarget;
+    };
+    s.update = dt => {
+        if (!s.active) return;
+        s.t = Math.min(1, s.t + dt / build);
+        const e = (s.e = s.t * s.t * (3 - 2 * s.t));
+        const d = away?.();
+        parent.pull = d && drag ? new Vec3(d.x, 0, d.z).mulScalar(drag * e) : null;
+        audio.heartbeat(1 + 0.75 * e, e);
+        light.gatherTarget = 0.75 + 0.25 * e;
+        camera.heightTarget = s._height * (1 - 0.07 * e);
+        s._rumble -= dt;
+        if (s._rumble <= 0) {
+            s._rumble = 0.22;
+            input.rumble(0.06 + 0.3 * e, 120);
+        }
+    };
+    /** End the pull. surge: they set off (the lift); false: the moment ended some other way. */
+    s.end = (surge = true) => {
+        if (!s.active) return;
+        s.active = false;
+        parent.pull = null;
+        if (s._height !== null) camera.heightTarget = s._height;
+        if (surge) {
+            light.pulse(1.5);
+            audio.flourish(0.7 + 0.4 * s.e);
+            input.rumble(0.55, 240);
+        }
+    };
+    return s;
+}
+
+/**
+ * The hand that was holding on stays where the other hand was for a beat after it has gone, then
+ * slowly comes down, while the eyes follow them. Used when a child slips free or lets go first.
+ *   watch: the actor whose going the parent watches; lean: keep leaning toward where they were.
+ */
+export async function emptyHand(game, actor, side = 'right', seconds = 1.1, { watch = null, lean = null } = {}) {
+    const at = actor.handPosition(side);
+    actor.armsBusy = true;
+    actor.figure.reachFor(side, () => at);
+    if (lean !== null) actor.figure.target.lean = lean;
+    if (watch) actor.figure.lookTarget = () => watch.headPosition();
+    await game.clock.wait(seconds);
+    actor.figure.reachFor(side, null);
+    actor.figure.rate = 2.5; // the arm comes down slowly, and the body straightens
+    actor.figure.armsDown();
+    if (lean !== null) actor.figure.target.lean = actor.stoop ?? 0;
+    await game.clock.wait(1.0);
+    actor.figure.rate = 6;
+    actor.armsBusy = false;
+    if (watch) game.clock.wait(1.5).then(() => {
+        if (actor.figure.lookTarget && !actor.armsBusy) actor.figure.lookTarget = null;
     });
 }
 

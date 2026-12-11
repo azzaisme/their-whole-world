@@ -253,6 +253,24 @@ export class Music {
         }
     }
 
+    /**
+     * A rising phrase on the chord of the moment: the lift when a child sets off on their own.
+     * Its own gain, so it sounds in every arrangement, and always in the key of what is playing.
+     */
+    flourish(level = 1) {
+        const ctx = this.ctx;
+        if (!this.layers.flourish) {
+            this.layers.flourish = ctx.createGain();
+            this.layers.flourish.gain.value = 0.55;
+            this.layers.flourish.connect(this.out);
+        }
+        const ch = CHORDS[(this.bar ?? 0) % 16];
+        const t = ctx.currentTime + 0.03;
+        const notes = [`${ch[0]}4`, `${ch[1]}4`, `${ch[2]}4`, `${ch[0]}5`, `${ch[1]}5`].map(midi);
+        for (let i = 1; i < notes.length; i++) while (notes[i] <= notes[i - 1]) notes[i] += 12;
+        notes.forEach((n, i) => this.piano(n, t + i * 0.11, 0.6 + i * 0.15, (0.28 + 0.05 * i) * level, 'flourish'));
+    }
+
     /** The lullaby resolves warmer and fuller: one held final chord. */
     resolve() {
         const t = this.ctx.currentTime + 0.1;

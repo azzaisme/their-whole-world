@@ -13,8 +13,10 @@ export class Moment {
      *   id, range (metres), where(): Vec3 | null (the opportunity's position; null = not available now),
      *   hint(): Vec3 (where the faint ring of light sits while waiting), hintSize,
      *   onSignal(), onHoldStart(), onHold(dt, ctx) -> true when complete, onComplete(),
-     *   onRelease(early: bool), onResolve(), memory: { key, value } | null,
-     *   lingerMax: seconds the game waits at most once complete before resolving by itself
+     *   onLinger(dt, lingered) while still held after completing,
+     *   onRelease(early: bool, outlasted: bool), onResolve(), memory: { key, value } | null,
+     *   lingerMax: seconds the game waits at most once complete before resolving by itself.
+     *     Then the moment ends on its own (outlasted = true): the child slips free, or lets go first.
      * }
      */
     constructor(spec) {
@@ -84,9 +86,9 @@ export class InteractionSystem {
             if (!input.holding) {
                 if (m.complete) {
                     m.state = 'resolving';
-                    s.onRelease?.(false);
+                    s.onRelease?.(false, false);
                 } else {
-                    s.onRelease?.(true);
+                    s.onRelease?.(true, false);
                     this._signal(m); // the child invites another try
                 }
             } else {
@@ -96,12 +98,14 @@ export class InteractionSystem {
                     s.onComplete?.();
                 }
                 if (m.complete) {
-                    // Holding longer just lets the moment linger. The game never waits forever on a hold.
+                    // Holding longer lets the moment linger, but the game never waits forever on a hold:
+                    // in the end the moment lets go of you.
                     m.lingered += dt;
+                    s.onLinger?.(dt, m.lingered);
                     if (m.lingered >= s.lingerMax) {
                         m.state = 'resolving';
                         input.forceRelease();
-                        s.onRelease?.(false);
+                        s.onRelease?.(false, true);
                     }
                 }
             }

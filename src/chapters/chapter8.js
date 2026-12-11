@@ -36,6 +36,7 @@ export async function chapter8(game) {
         parent.canWalk = true;
         parent.faceLocked = false;
         parent.speedScale = 1;
+        parent.pull = null;
         parent.walkable = HOSP.walk;
         parent.obstacles = [];
         ageParent(parent, 8);

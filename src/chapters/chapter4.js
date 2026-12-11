@@ -20,6 +20,7 @@ function outside(game, chapter, preset) {
     parent.faceLocked = false;
     parent.canWalk = true;
     parent.speedScale = 1;
+    parent.pull = null;
     parent.obstacles = [];
     ageParent(parent, chapter);
     game.audio.sfx?.setAmbience('outdoor');

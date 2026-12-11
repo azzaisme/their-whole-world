@@ -42,6 +42,7 @@ export class Parent extends Actor {
         this.rockAmount = 0; // 0..1 how hard the player is rocking right now
         this.input = null;
         this._rockPhase = 0;
+        this.pull = null; // Vec3 velocity a child pulling on your hand adds to your own
         this.cradle = new Entity('cradle');
         this.figure.parts.chest.addChild(this.cradle);
     }
@@ -86,6 +87,13 @@ export class Parent extends Actor {
     }
 
     desiredVelocity() {
+        const v = this._desired();
+        // A child who is ready to go draws you a step after them (see tug in story.js).
+        if (this.pull) v.add(this.pull);
+        return v;
+    }
+
+    _desired() {
         const v = super.desiredVelocity();
         const input = this.input;
         if (!input || this._goal || this._follow || !this.canWalk) return v;
