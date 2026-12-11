@@ -10,6 +10,7 @@ import { Entity, Color, Vec3 } from 'playcanvas';
 import { prim, node, mat } from './build.js';
 import { PALETTE } from '../look.js';
 import * as P from './props.js';
+import { model } from './models.js';
 
 export const ROOM = { half: 2.5, wallHeight: 2.3, wallThick: 0.14, slabThick: 0.35 };
 
@@ -153,7 +154,10 @@ export function buildHouse(app) {
     P.poster(teen, [-2.5 + T + 0.02, 1.4, -0.3], [0, 90, 0], new Color(0.2, 0.4, 0.35), PALETTE.childSignature);
     P.guitar(teen, [1.05, 0.0, -1.9], [-10, -20, 0]);
     P.table(teen, [0.0, 0, -1.95], { w: 0.9, d: 0.5, h: 0.65 });
-    P.chair(teen, [0.0, 0, -1.45], 180);
+    if (!model('gamerChair', teen, { pos: [0.0, 0, -1.4], rot: 180, height: 0.95 })) P.chair(teen, [0.0, 0, -1.45], 180);
+    model('comics', teen, { pos: [-0.25, 0.65, -2.0], rot: 15, height: 0.1 });
+    model('console', teen, { pos: [-1.7, 0.5, -0.95], rot: -30, height: 0.05 });
+    model('skates', teen, { pos: [-0.9, 0, -2.1], rot: 70, height: 0.16 });
 
     // Moving out.
     const boxes = node(nursery, 'boxes');
@@ -207,6 +211,8 @@ export function buildHouse(app) {
     P.fence(garden, [8.6, 2.45], [12.95, 2.45]);
     const gardenBike = P.bicycle(garden, [12.5, 0, -1.9], P.COLORS.red);
     gardenBike.setLocalEulerAngles(0, 80, 0);
+    model('helmet', gardenBike, { pos: [0, 0, 0.45], rot: 30, height: 0.16 });
+    P.scatter(garden, [['bush2', 8.95, -2.1, 0.45], ['bush1', 9.5, -2.15, 0.35, 40], ['bush4', 12.55, 2.05, 0.4], ['bush2', 12.6, 1.55, 0.35, 80], ['rock1', 10.2, 2.1, 0.22], ['grass1', 9.7, 1.25, 0.2], ['grass2', 11.8, -0.4, 0.2, 60]]);
     const flowers = node(garden, 'flowers');
     for (let i = 0; i < 9; i++) prim(flowers, 'sphere', { pos: [9 + (i % 3) * 0.25, 0.08, 1.6 + Math.floor(i / 3) * 0.22], scale: [0.1, 0.1, 0.1], color: [P.COLORS.red, PALETTE.childSignature, P.COLORS.white][i % 3] });
 

@@ -31,7 +31,10 @@ for (const step of script) {
     else if (step === 'release') await page.keyboard.up('Space');
     else if (step === 'rock') await page.keyboard.down('KeyD');
     else if (step === 'stop') await page.keyboard.up('KeyD');
-    else if (step.startsWith('t')) { // Step in short chunks and yield between them, so promise chains in the story keep up.
+    else if (step.startsWith('t')) {
+        // Wait for the game to boot (it loads its models first), then step in short chunks and
+        // yield between them, so promise chains in the story keep up.
+        await page.waitForFunction(() => typeof window.game?.step === 'function', null, { timeout: 180000 });
         await page.evaluate(async sec => { for (let t = 0; t < sec - 1e-6; t += 1 / 60) { window.game.step(Math.min(1 / 60, sec - t)); for (let k = 0; k < 30; k++) await null; } }, parseFloat(step.slice(1))); await page.waitForTimeout(1500); }
     else if (step.startsWith('eval:')) console.log(await page.evaluate(step.slice(5)));
 }

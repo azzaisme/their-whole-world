@@ -4,6 +4,7 @@
 import { Color, Entity } from 'playcanvas';
 import { prim, node, mat } from './build.js';
 import { PALETTE } from '../look.js';
+import { model } from './models.js';
 
 export const COLORS = {
     red: new Color(0.86, 0.32, 0.28),
@@ -47,7 +48,12 @@ export function table(parent, pos, { w = 1.1, d = 0.7, h = 0.62, color = PALETTE
     return r;
 }
 
-export function chair(parent, pos, rot = 0, { h = 0.42, color = PALETTE.wood } = {}) {
+export function chair(parent, pos, rot = 0, { h = 0.42, color = null } = {}) {
+    if (!color) {
+        const k = model('chair', parent, { pos, rot, height: h * 2.1 });
+        if (k) return k;
+    }
+    color ??= PALETTE.wood;
     const r = node(parent, 'chair', pos, [0, rot, 0]);
     prim(r, 'box', { name: 'seat', pos: [0, h, 0], scale: [0.42, 0.05, 0.42], color });
     prim(r, 'box', { name: 'back', pos: [0, h + 0.3, -0.19], scale: [0.42, 0.55, 0.04], color });
@@ -56,6 +62,11 @@ export function chair(parent, pos, rot = 0, { h = 0.42, color = PALETTE.wood } =
 }
 
 export function fridge(parent, pos, rot = 0) {
+    const k = model('fridge', parent, { pos, rot, height: 1.75 });
+    if (k) {
+        node(k, 'drawing-spot', [-0.05, 0.95, k.size.z / 2 + 0.012]);
+        return k;
+    }
     const r = node(parent, 'fridge', pos, [0, rot, 0]);
     prim(r, 'box', { pos: [0, 0.85, 0], scale: [0.7, 1.7, 0.62], color: COLORS.white, material: mat(COLORS.white, { gloss: 0.6 }) });
     prim(r, 'box', { pos: [0, 1.2, 0.315], scale: [0.66, 0.015, 0.01], color: new Color(0.7, 0.7, 0.7) });
@@ -67,6 +78,9 @@ export function fridge(parent, pos, rot = 0) {
 
 export function counter(parent, pos, length = 1.6, rot = 0) {
     const r = node(parent, 'counter', pos, [0, rot, 0]);
+    const half = length / 2;
+    if (model('counterSink', r, { pos: [-half / 2, 0, 0], dims: [half, 0.9, 0.62] }) && model('counter', r, { pos: [half / 2, 0, 0], dims: [half, 0.9, 0.62] })) return r;
+    for (const c of [...r.children]) c.destroy();
     prim(r, 'box', { pos: [0, 0.42, 0], scale: [length, 0.84, 0.6], color: new Color(0.82, 0.8, 0.74) });
     prim(r, 'box', { pos: [0, 0.86, 0], scale: [length + 0.04, 0.05, 0.64], color: PALETTE.woodDark });
     // Kettle.
@@ -141,6 +155,8 @@ export function block(parent, pos, color, size = 0.12) {
 }
 
 export function box(parent, pos, rot = 0, size = [0.45, 0.35, 0.4]) {
+    const k = model('box', parent, { pos, rot, dims: size });
+    if (k) return k;
     const r = node(parent, 'box', pos, [0, rot, 0]);
     prim(r, 'box', { pos: [0, size[1] / 2, 0], scale: size, color: new Color(0.72, 0.56, 0.38) });
     prim(r, 'box', { pos: [0, size[1] + 0.005, 0], scale: [size[0] + 0.01, 0.01, 0.06], color: new Color(0.82, 0.72, 0.55) });
@@ -187,6 +203,8 @@ export function photo(parent, pos, rot = [0, 0, 0], tint = COLORS.blue) {
 }
 
 export function softToy(parent, pos, rot = [0, 0, 0]) {
+    const k = model('plushie', parent, { pos, rot, height: 0.3 });
+    if (k) return k;
     const r = node(parent, 'soft-toy', pos, rot);
     const fur = new Color(0.72, 0.55, 0.42);
     prim(r, 'sphere', { pos: [0, 0.07, 0], scale: [0.16, 0.15, 0.13], color: fur });
@@ -197,6 +215,8 @@ export function softToy(parent, pos, rot = [0, 0, 0]) {
 }
 
 export function guitar(parent, pos, rot = [0, 0, 0]) {
+    const k = model('guitar', parent, { pos, rot, height: 0.9 });
+    if (k) return k;
     const r = node(parent, 'guitar', pos, rot);
     prim(r, 'sphere', { pos: [0, 0.16, 0], scale: [0.3, 0.32, 0.1], color: new Color(0.7, 0.4, 0.2) });
     prim(r, 'sphere', { pos: [0, 0.36, 0], scale: [0.22, 0.22, 0.09], color: new Color(0.7, 0.4, 0.2) });
@@ -248,4 +268,19 @@ export function ringMesh(parent) {
     const m = mat(new Color(1, 0.85, 0.6), { emissive: new Color(1, 0.75, 0.45), emissiveIntensity: 1.2, opacity: 0.35 });
     prim(r, 'cylinder', { scale: [0.5, 0.004, 0.5], material: m, shadows: false });
     return r;
+}
+
+/** A deep, worn armchair: where the grandparent sits at the end. */
+export function armchair(parent, pos, rot = 0) {
+    return model('armchair', parent, { pos, rot, height: 0.95 }) ?? chair(parent, pos, rot, { h: 0.44, color: PALETTE.wood });
+}
+
+/** A kit tree for the street and the park (the garden tree stays procedural: it grows with the eras). */
+export function kitTree(parent, pos, kind = 'tree1', height = 3, rot = 0) {
+    return model(kind, parent, { pos, rot, height }) ?? tree(parent, pos);
+}
+
+/** Small scenery: bushes, rocks, tufts of grass. Silently skipped if the kit isn't loaded. */
+export function scatter(parent, items) {
+    for (const [kind, x, z, size, rot = 0] of items) model(kind, parent, { pos: [x, 0, z], rot, height: size });
 }

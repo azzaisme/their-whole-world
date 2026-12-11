@@ -6,6 +6,7 @@ import { Entity, Color, Vec3 } from 'playcanvas';
 import { prim, node } from './build.js';
 import { PALETTE } from '../look.js';
 import * as P from './props.js';
+import { model } from './models.js';
 import { createFigure } from '../characters/pegdoll.js';
 
 export const OUTDOOR_ORIGIN = new Vec3(40, 0, 0);
@@ -55,6 +56,7 @@ export function buildOutdoors(app) {
     P.fence(home, [2.0, 0.15], [3.6, 0.15]);
     const homeTree = P.tree(home, [3.3, 0, -0.4]);
     homeTree.setGrowth(0.5);
+    P.scatter(home, [['bush2', 0.4, -0.5, 0.45], ['bush1', 2.3, -0.45, 0.35]]);
 
     // Neighbours: simple facades along the street.
     const colors = [new Color(0.85, 0.78, 0.66), new Color(0.72, 0.8, 0.82), new Color(0.88, 0.72, 0.68)];
@@ -66,6 +68,9 @@ export function buildOutdoors(app) {
         prim(n, 'box', { pos: [0.5, 1.1, 0.71], scale: [0.6, 0.5, 0.03], color: new Color(0.6, 0.75, 0.85) });
         P.fence(n, [-1.1, 1.85], [1.1, 1.85], { h: 0.4 });
     }
+
+    P.scatter(root, [['bush4', 4.6, 0.05, 0.4], ['bush2', 7.2, 0.0, 0.42], ['bush1', 9.8, 0.0, 0.35], ['grass1', 6.1, -0.2, 0.2]]);
+    model('hydrant', root, { pos: [9.2, 0.02, 1.0], rot: 20, height: 0.42 });
 
     // School: a low building behind a fence, a gate on the pavement, a yard with friends.
     const school = node(root, 'school');
@@ -103,9 +108,9 @@ export function buildOutdoors(app) {
         seg.setEulerAngles(0, rot, 0);
     }
     for (const [x, z, g] of [[19, -2.5, 0.8], [28.6, -2.3, 0.9], [23.5, -2.8, 0.6], [27.8, 2.4, 0.5], [19.2, 2.3, 0.55]]) {
-        const t = P.tree(park, [x, 0, z]);
-        t.setGrowth(g);
+        P.kitTree(park, [x, 0, z], ['tree1', 'tree2', 'tree3', 'tree4', 'tree1'][Math.round(x * 3) % 5], 2.2 + 1.6 * g, x * 37);
     }
+    P.scatter(park, [['bush2', 20.2, -2.2, 0.5], ['bush4', 26.6, -2.5, 0.45], ['bush1', 21.6, 2.4, 0.4], ['rock3', 25.7, 2.5, 0.3], ['rock1', 18.8, 0.4, 0.25], ['grass1', 22.3, -2.0, 0.22], ['grass2', 27.4, 1.0, 0.22], ['grass1', 29.0, -0.6, 0.22], ['bush4', 29.4, 2.1, 0.4]]);
     const bench = node(park, 'bench', [23.5, 0, -0.1]);
     prim(bench, 'box', { pos: [0, 0.4, 0], scale: [1.2, 0.06, 0.35], color: PALETTE.wood });
     prim(bench, 'box', { pos: [0, 0.65, -0.16], scale: [1.2, 0.35, 0.05], color: PALETTE.wood });

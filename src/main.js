@@ -9,6 +9,7 @@ import { AudioDirector } from './audio.js';
 import { InteractionSystem } from './interaction.js';
 import { Memory } from './memory.js';
 import { Stage } from './stage.js';
+import { loadModels } from './world/models.js';
 import { Hint } from './hint.js';
 import { Narrator } from './narration.js';
 import { Clock } from './util.js';
@@ -59,6 +60,7 @@ const game = {
     dt: 0,
     onDark: null
 };
+await loadModels(app); // kit models first: the world is built from them
 game.stage = new Stage(app, clock, camera);
 game.interactions = new InteractionSystem(game);
 game.narrator = new Narrator(game, settings);

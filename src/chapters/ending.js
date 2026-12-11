@@ -40,7 +40,7 @@ export async function ending(game) {
 
     // The grandparent waits in a chair just past where the light stopped in chapter 1.
     const g = MARKS.grandparent;
-    const chair = P.chair(game.app.root, [g.pos[0], 0, g.pos[2]], g.yaw, { h: 0.44 });
+    const chair = P.armchair(game.app.root, [g.pos[0], 0, g.pos[2]], g.yaw);
     game.extras.add(chair);
     grandparent.input = null;
     grandparent.walkable = [];

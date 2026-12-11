@@ -3,13 +3,18 @@
 Every file the game ships that we did not write ourselves, with what it is for, its licence and the credit line for the itch.io page.
 Confirm each licence before it goes in, and check that the jam's rules allow assets made before the jam.
 
-Pick one family of kits and use it everywhere: Kenney, KayKit or Quaternius. Choose before finalising the house, street and school gate props.
+The kit family is **KayKit** (Kay Lousberg), CC0. Kit models live in `public/models/kaykit/<pack>/`, are listed by short name in `src/world/models.js`, and are fitted to size on load. Every prop that uses one keeps its primitive version as a fallback.
 
-Right now every prop is built from primitives in `src/world/` (house, outdoors, hospital, candle, props). Kit downloads are blocked from the build environment, so any swap for kit models happens one prop at a time with the same positions, because the house layout must stay the same across eras.
+The house structure, characters, sofa, beds, rugs, the era-growing garden tree, the bike, the hospital and the candle are still built from primitives. Swap more props one at a time and keep the same positions, because the house layout must stay the same across eras.
 
 | File path | What it is for | Source | Licence | Credit line |
 |---|---|---|---|---|
 | `public/audio/piano/*.mp3` (A, C, D#, F# from C2 to C7) | Every note of the lullaby | Salamander Grand Piano V3, via the npm package `@audio-samples/piano-mp3-velocity8` | CC-BY 3.0 | Piano: Salamander Grand Piano V3 by Alexander Holm (CC-BY 3.0) |
+| `public/models/kaykit/restaurant/` (fridge, counters, chair, round table) | Kitchen | KayKit Restaurant Bits 1.0 (free) | CC0 | Kay Lousberg, www.kaylousberg.com (optional) |
+| `public/models/kaykit/holiday/` (armchair, footstool, lantern) | The grandparent's armchair at the end | KayKit Holiday Bits 1.0 (free) | CC0 | Kay Lousberg, www.kaylousberg.com (optional) |
+| `public/models/kaykit/mixed1/` (plushie, boxes, guitar, camera, hydrant, skates, comics) | Soft toy, moving boxes, teen room, street | KayKit Mixed Bag 1 (free) | CC0 | Kay Lousberg, www.kaylousberg.com (optional) |
+| `public/models/kaykit/mixed2/` (gamer chair, handheld console, bike helmet, frames) | Teen room, garden | KayKit Mixed Bag 2 (free) | CC0 | Kay Lousberg, www.kaylousberg.com (optional) |
+| `public/models/kaykit/forest/` (trees, bushes, rocks, grass) | Park, street and garden scenery | KayKit Forest Nature Pack 1.0 (free) | CC0 | Kay Lousberg, www.kaylousberg.com (optional) |
 | Sound effects | Footsteps, cloth, creaks, blocks, crayon, door, bike wheels, birds, giggles, room tone | Synthesised in code (`src/sfx.js`) | Ours | None needed |
 | `public/audio/narration/<id>.mp3` | Narrator lines | Not recorded yet. `node tools/export-script.mjs` lists the files and lines | Check the TTS tool's licence | Depends on the tool |
 
@@ -17,13 +22,12 @@ Right now every prop is built from primitives in `src/world/` (house, outdoors, 
 
 | Need | Source | Notes |
 |---|---|---|
-| Furniture, cot, bed, rocking chair, toys, sofa, boxes | Kenney Furniture Kit, or KayKit or Quaternius furniture packs | One family everywhere |
-| House, garden tree, street, school gate | Kenney City Kit, or the matching KayKit or Quaternius packs | |
-| Hospital room | Same family, or simple shapes | No signs or readable equipment |
-| Bicycle | Kit model if one fits, otherwise simple shapes | Must match character scale |
-| Parent, child, partner, newborn | Built in code (`src/characters/pegdoll.js`) | No asset needed |
-| Piano and instruments | Salamander Grand Piano samples (CC-BY, needs credit) plus free instrument samples | The melody is note data in code |
-| Sound effects | Kenney audio packs, Freesound (CC0 filter) | Soft laughter and giggles fine; no speech |
+| Sofa, beds, cot, rocking chair, rugs, bicycle | More KayKit packs if they fit, otherwise custom models made with Sculta (below) | Keep one look |
+| Hospital room | KayKit or Sculta, or simple shapes | No signs or readable equipment |
 | Narrator voice | One warm, dry AI text-to-speech voice, pre-rendered | Check the tool's licence allows use in a published game |
+
+## Custom models with Sculta
+
+[Sculta](https://github.com/wrong-nebula/sculta) is a command-line 3D modeller (GPL-3.0) for making props that no kit has. Only its output `.glb` files go in the repo, never the tool itself, so the GPL doesn't reach the game. Put them in `public/models/custom/` with the `.sculta` script next to them, and add a row above.
 
 Put downloaded models in `public/models/<kit>/`, samples in `public/audio/`, and add a row above for each file you use.
