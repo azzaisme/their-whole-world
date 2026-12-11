@@ -42,6 +42,9 @@ export async function ending(game) {
     const g = MARKS.grandparent;
     const chair = P.armchair(game.app.root, [g.pos[0], 0, g.pos[2]], g.yaw);
     game.extras.add(chair);
+    // The grandparent's armchair takes the old rocking chair's corner: two chairs side by side crowd it.
+    const rocker = stage.house.rocking;
+    rocker.enabled = false;
     grandparent.input = null;
     grandparent.walkable = [];
     grandparent.obstacles = [];
@@ -86,23 +89,27 @@ export async function ending(game) {
     audio.music?.resolve();
     const end = document.getElementById('end');
     end.classList.add('show');
-    await new Promise(resolve => {
-        const go = () => {
-            document.getElementById('continue').removeEventListener('click', go);
-            clearInterval(poll);
-            resolve();
-        };
-        document.getElementById('continue').addEventListener('click', go);
+    {
+        let chosen = false;
+        const go = () => (chosen = true);
+        const btn = document.getElementById('continue');
+        btn.addEventListener('click', go);
+        btn.focus({ preventScroll: true });
         // The hold button chooses it too, but only a fresh press: a hold carried over doesn't count.
+        // Polled on the game clock, so it pauses with the game and steps with captures.
         input.enabled = true;
         newParent.canWalk = false;
         let up = false;
-        const poll = setInterval(() => {
+        await clock.every(() => {
             if (!input.holding) up = true;
-            else if (up) go();
-        }, 50);
-    });
+            else if (up) chosen = true;
+            return chosen;
+        });
+        btn.removeEventListener('click', go);
+        btn.blur();
+    }
     end.classList.remove('show');
+    rocker.enabled = true;
     input.forceRelease();
     newParent.canWalk = true;
     camera.rate = 2.2;

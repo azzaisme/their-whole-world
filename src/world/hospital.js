@@ -48,5 +48,5 @@ export function buildHospital(app) {
     P.chair(root, [-1.9, 0, 1.2], 90, { color: new Color(0.55, 0.6, 0.65) });
     prim(root, 'box', { pos: [-1.9, 0.46, 1.2], scale: [0.34, 0.06, 0.3], color: PALETTE.childSignature });
 
-    return { root, bed, chair, lamp, pane, setWindowLight };
+    return { root, bed, chair, lamp, pane, setWindowLight, dynamic: [pane] };
 }

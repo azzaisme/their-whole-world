@@ -1,7 +1,7 @@
 // Props built from primitives. Each returns its root entity. Placeholders for kit models:
 // swap one at a time and keep the same origins (floor level, centred, facing +z).
 
-import { Color, Entity } from 'playcanvas';
+import { Color, Entity, SHADOWUPDATE_THISFRAME } from 'playcanvas';
 import { prim, node, mat } from './build.js';
 import { PALETTE, LOOK } from '../look.js';
 import { model } from './models.js';
@@ -13,7 +13,7 @@ export const COLORS = {
     green: new Color(0.38, 0.7, 0.4),
     white: new Color(0.95, 0.93, 0.88),
     leaf: new Color(0.36, 0.58, 0.3),
-    grass: new Color(0.42, 0.6, 0.34),
+    grass: new Color(0.33, 0.45, 0.26), // under the full sun this still reads as fresh green; brighter went lime
     stone: new Color(0.7, 0.68, 0.64),
     road: new Color(0.32, 0.32, 0.35),
     brick: new Color(0.68, 0.4, 0.32)
@@ -240,8 +240,11 @@ export function lampLight(parent, pos, color, intensity = 1, range = 3, { shadow
         castShadows: shadows,
         shadowResolution: LOOK.light.lamp.shadowResolution,
         shadowBias: 0.2,
-        normalOffsetBias: 0.05
+        normalOffsetBias: 0.05,
+        // A lamp never moves: its shadow of the room is drawn once per scene, not every frame.
+        shadowUpdateMode: SHADOWUPDATE_THISFRAME
     });
+    if (shadows) e.tags.add('static-shadow');
     e.setLocalPosition(...pos);
     parent.addChild(e);
     return e;
@@ -288,5 +291,6 @@ export function kitTree(parent, pos, kind = 'tree1', height = 3, rot = 0) {
 
 /** Small scenery: bushes, rocks, tufts of grass. Silently skipped if the kit isn't loaded. */
 export function scatter(parent, items) {
-    for (const [kind, x, z, size, rot = 0] of items) model(kind, parent, { pos: [x, 0, z], rot, height: size });
+    // Tufts and pebbles under a quarter metre cast nothing worth a shadow draw.
+    for (const [kind, x, z, size, rot = 0] of items) model(kind, parent, { pos: [x, 0, z], rot, height: size, shadows: size >= 0.25 });
 }

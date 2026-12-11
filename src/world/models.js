@@ -45,7 +45,7 @@ export const MODELS = {
 const loaded = new Map(); // name -> { asset, size: Vec3, center: Vec3 }
 let app = null;
 
-function loadOne(name, path) {
+function loadOne(name, path, attempt = 0) {
     return new Promise(resolve => {
         // A stalled file never holds up the game: the props fall back to the built shapes.
         const stall = setTimeout(() => {
@@ -57,7 +57,14 @@ function loadOne(name, path) {
             clearTimeout(stall);
             done();
         };
-        app.assets.loadFromUrl(`${BASE}${path}.gltf`, 'container', (err, asset) => {
+        const url = `${BASE}${path}.gltf${attempt ? `?retry=${attempt}` : ''}`;
+        app.assets.loadFromUrl(url, 'container', (err, asset) => {
+            if ((err || !asset) && attempt === 0) {
+                // One more try after a moment (a dropped connection, a busy server).
+                clearTimeout(stall);
+                setTimeout(() => loadOne(name, path, 1).then(done), 800);
+                return;
+            }
             if (err || !asset) {
                 console.warn('[models] could not load', path, err);
                 return resolve();

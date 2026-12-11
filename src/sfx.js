@@ -151,7 +151,7 @@ export class Sfx {
         this._wheelSpeed = speed;
         if (speed > 0.05 && !this._wheelTimer) {
             this._wheelTimer = setInterval(() => {
-                if (this._wheelSpeed > 0.05) this._noise(this.now, 0.03, { type: 'highpass', freq: 5000, gain: 0.02 * this._wheelSpeed });
+                if (this._wheelSpeed > 0.05 && this.ctx.state === 'running') this._noise(this.now, 0.03, { type: 'highpass', freq: 5000, gain: 0.02 * this._wheelSpeed });
             }, 90);
         } else if (speed <= 0.05 && this._wheelTimer) {
             clearInterval(this._wheelTimer);
@@ -185,7 +185,8 @@ export class Sfx {
         src.start();
         g.gain.setTargetAtTime(level, this.now, 1.5);
         let timer = null;
-        if (kind === 'outdoor') timer = setInterval(() => Math.random() < 0.45 && this.bird(), 1400);
+        // Birds only while the sound runs: a suspended (paused) context must not queue up a flock.
+        if (kind === 'outdoor') timer = setInterval(() => this.ctx.state === 'running' && Math.random() < 0.45 && this.bird(), 1400);
         this.ambience[kind] = { src, g, timer };
     }
 }

@@ -26,6 +26,10 @@ export const LOOK = {
 
     // Most pixels the 3D scene renders per frame before it is scaled to the screen (1080p is 2.07 M).
     pixelBudget: 2.2e6,
+    // Parts smaller than this (metres, largest side) don't cast shadows unless asked to.
+    shadowMinSize: 0.12,
+    // Static batches are cut into cells this many metres across, so off-screen parts still cull.
+    batchCell: 6,
 
     post: {
         toneMapping: 'neutral',
@@ -75,6 +79,6 @@ export const PALETTE = {
     skin: [new Color(0.96, 0.8, 0.66), new Color(0.82, 0.6, 0.45), new Color(0.55, 0.38, 0.27)],
     parentTop: new Color(0.42, 0.5, 0.42), // sage jumper
     parentHair: new Color(0.24, 0.16, 0.11),
-    childSignature: new Color(1.0, 0.84, 0.2), // the child's yellow scarf, from swaddle to adult
+    childSignature: new Color(0.84, 0.64, 0.13), // the child's yellow scarf, from swaddle to adult (a real dye, not albedo 1: it burnt out under the warm light)
     childHair: new Color(0.36, 0.22, 0.12)
 };

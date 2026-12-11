@@ -52,6 +52,7 @@ export function atHome(game, era, preset, chapter) {
     const { stage, parent } = game;
     stage.show('house');
     stage.house.setEra(era, game.memory);
+    stage.refreshShadows();
     stage.light(preset, 0);
     parent.walkable = stage.house.walkable;
     parent.obstacles = stage.house.obstacles;

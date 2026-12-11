@@ -3,6 +3,7 @@
 //   "t3" steps game time by 3 s (needs ?manualTime=1 for exact timing on slow machines).
 //   script: '|'-separated steps. "w2.5" waits 2.5 s of real time, "s:name" saves shots/name.png,
 //   "hold" / "release" press and release Space, "rock" holds D, "stop" releases D.
+//   Each saved frame also writes name.json with game.state() at that moment.
 // Start the dev server first (npm run dev), or point it at a preview build.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -26,7 +27,13 @@ page.on('pageerror', e => console.log('[pageerror]', e.message));
 await page.goto(url);
 for (const step of script) {
     if (step.startsWith('w')) await page.waitForTimeout(parseFloat(step.slice(1)) * 1000);
-    else if (step.startsWith('s:')) { await page.screenshot({ path: `${outDir}/${step.slice(2)}.png` }); console.log('saved', step.slice(2)); }
+    else if (step.startsWith('s:')) {
+        // Each capture carries the state it was taken in, so a frame can be checked against its label.
+        const state = await page.evaluate(() => window.game?.state?.() ?? null);
+        await page.screenshot({ path: `${outDir}/${step.slice(2)}.png` });
+        fs.writeFileSync(`${outDir}/${step.slice(2)}.json`, JSON.stringify(state, null, 1));
+        console.log('saved', step.slice(2), JSON.stringify(state));
+    }
     else if (step === 'hold') await page.keyboard.down('Space');
     else if (step === 'release') await page.keyboard.up('Space');
     else if (step === 'rock') await page.keyboard.down('KeyD');
@@ -34,7 +41,7 @@ for (const step of script) {
     else if (step.startsWith('t')) {
         // Wait for the game to boot (it loads its models first), then step in short chunks and
         // yield between them, so promise chains in the story keep up.
-        await page.waitForFunction(() => typeof window.game?.step === 'function', null, { timeout: 180000 });
+        await page.waitForFunction(() => window.game?.ready === true, null, { timeout: 180000 });
         await page.evaluate(async sec => { for (let t = 0; t < sec - 1e-6; t += 1 / 60) { window.game.step(Math.min(1 / 60, sec - t)); for (let k = 0; k < 30; k++) await null; } }, parseFloat(step.slice(1))); await page.waitForTimeout(1500); }
     else if (step.startsWith('eval:')) console.log(await page.evaluate(step.slice(5)));
 }

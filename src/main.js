@@ -124,7 +124,8 @@ let manualTime = !!flags.manualTime; // tests drive time with game.step() instea
 // The game pauses while the tab is hidden.
 // A pause stops the story clock and the sound; resuming does not replay the missed time.
 app.on('update', dt => {
-    if (manualTime || platform.paused || userPaused) return;
+    // While the graphics context is lost nothing can be seen, so the story waits for it to return.
+    if (manualTime || platform.paused || userPaused || app.graphicsDevice.contextLost) return;
     try {
         tick(Math.min(dt, 1 / 10) * Math.max(0.1, flags.speed ?? 1));
     } catch (err) {
@@ -143,7 +144,23 @@ game.step = (seconds, dt = 1 / 60) => {
 };
 
 // Exposed for playtests and automated screenshots. Not a player feature.
-if (import.meta.env.DEV) window.game = game;
+if (import.meta.env.DEV) {
+    window.game = game;
+    /** What a test or capture is looking at right now: proves a screenshot shows what it claims. */
+    game.state = () => ({
+        chapter: memory.chapter,
+        gen: game.gen,
+        moment: game.interactions.active?.spec.id ?? null,
+        momentState: game.interactions.active?.state ?? null,
+        set: game.stage.current,
+        menu: menuOpen,
+        paused: userPaused,
+        time: +clock.time.toFixed(2),
+        build: import.meta.env.MODE,
+        renderer: app.graphicsDevice.isWebGL2 ? 'webgl2' : app.graphicsDevice.deviceType,
+        pixels: [app.graphicsDevice.width, app.graphicsDevice.height]
+    });
+}
 window.addEventListener('unhandledrejection', e => console.error('[story]', e.reason?.stack ?? e.reason));
 
 // ---- The journey ----
@@ -166,12 +183,20 @@ async function journey(from, { continued = false } = {}) {
             game.baby.destroy();
             game.baby = null;
         }
-        try {
-            await CHAPTERS[c](game, c === 1 ? { continued } : undefined);
-        } catch (err) {
-            // A fault in one chapter never ends the journey: note it, then carry on to the next.
-            crashed(`chapter ${c}`, err);
-            game.input.enabled = true;
+        // A fault in one chapter never ends the journey. Chapters 2 to 8 rebuild their own set,
+        // so a failed one is played once more from its start; if it fails again, the story moves on.
+        for (let attempt = 0; attempt < (c === 1 ? 1 : 2); attempt++) {
+            try {
+                await CHAPTERS[c](game, c === 1 ? { continued } : undefined);
+                break;
+            } catch (err) {
+                crashed(`chapter ${c}`, err);
+                game.interactions.cancel();
+                game.tickers.clear();
+                game.hint.hide();
+                game.input.forceRelease();
+                game.input.enabled = true;
+            }
         }
     }
     // The ending carries straight on as the next generation's chapter 1. A time loop without a reset.
@@ -197,7 +222,22 @@ function bindSettings() {
         });
     }
     document.getElementById('settings-open').addEventListener('click', () => settingsDialog.showModal());
-    document.getElementById('begin-again').addEventListener('click', () => {
+    // Begin again wipes the journey, so it takes two presses: the first arms it (it glows and
+    // a screen reader hears why), the second within a few seconds does it.
+    const again = document.getElementById('begin-again');
+    let armed = null;
+    again.addEventListener('click', () => {
+        if (!armed) {
+            again.classList.add('armed');
+            again.setAttribute('aria-label', 'Begin again: press once more to erase this journey');
+            armed = setTimeout(() => {
+                armed = null;
+                again.classList.remove('armed');
+                again.removeAttribute('aria-label');
+            }, 4000);
+            return;
+        }
+        clearTimeout(armed);
         memory.clear();
         location.reload();
     });
@@ -294,6 +334,7 @@ app.on('update', () => {
 
 startBtn.onclick = () => (started ? setPaused(false) : start());
 showMenu();
+game.ready = true; // boot is done: the world is built and the menu can act (tests wait on this)
 if (flags.skipMenu || window.__startPressed) start(); // a click made while loading still counts
 else document.getElementById('start').focus({ preventScroll: true });
 

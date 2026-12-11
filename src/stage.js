@@ -2,11 +2,12 @@
 // At first only the warm relationship light exists. As the child grows, the wider world gets
 // its own natural light; the parent's warmth remains, but the child's world no longer depends on it.
 
-import { Entity, Color, SHADOW_PCF5_32F, SHADOWUPDATE_NONE, SHADOWUPDATE_REALTIME } from 'playcanvas';
+import { Entity, Color, SHADOW_PCF5_32F, SHADOWUPDATE_NONE, SHADOWUPDATE_REALTIME, SHADOWUPDATE_THISFRAME } from 'playcanvas';
 import { buildHouse } from './world/house.js';
 import { buildOutdoors } from './world/outdoors.js';
 import { buildHospital } from './world/hospital.js';
 import { buildCandle } from './world/candle.js';
+import { batchStatics } from './world/build.js';
 import { LOOK } from './look.js';
 import { lerp } from './util.js';
 
@@ -41,6 +42,8 @@ export class Stage {
         this.hospital = buildHospital(app);
         this.candle = buildCandle(app, clock);
         this.sets = { house: this.house.root, outdoors: this.outdoors.root, hospital: this.hospital.root, candle: this.candle.root };
+        // The candle flickers and smokes, so it isn't batched; the three sets are.
+        for (const k of ['house', 'outdoors', 'hospital']) batchStatics(app, k, this[k].root, this[k].dynamic);
 
         const L = LOOK.light;
         this.sun = new Entity('sun');
@@ -76,6 +79,17 @@ export class Stage {
     show(name) {
         for (const [k, e] of Object.entries(this.sets)) e.enabled = k === name;
         this.current = name;
+        this.refreshShadows();
+    }
+
+    /**
+     * Lamps and windows never move, so their shadow maps are drawn once and kept. Redraw them when
+     * the scene changes under them: a set shown, an era's furniture changed, the lamps switched.
+     */
+    refreshShadows() {
+        for (const e of this.app.root.findByTag('static-shadow')) {
+            if (e.light) e.light.shadowUpdateMode = SHADOWUPDATE_THISFRAME;
+        }
     }
 
     /** Apply a world-light preset, easing over `seconds` (0 = instantly). */
@@ -84,6 +98,7 @@ export class Stage {
         const from = this._cur;
         this.preset = to;
         this.house.setLamps(to.lamps);
+        this.refreshShadows();
         if (seconds <= 0) return this.apply(to);
         await this.clock.tween(seconds, k => this.apply(this._mix(from, to, k)));
     }

@@ -2,7 +2,7 @@
 // Placeholder geometry until the chosen low-poly kit (see ASSETS.md) is dropped in;
 // the kit models replace these calls one prop at a time.
 
-import { Entity, StandardMaterial, Color, Vec2, Texture, PIXELFORMAT_RGBA8, ADDRESS_CLAMP_TO_EDGE, SHADOW_PCF3_32F, LIGHTFALLOFF_INVERSESQUARED } from 'playcanvas';
+import { Entity, StandardMaterial, BLEND_NONE, Color, Vec2, Texture, PIXELFORMAT_RGBA8, ADDRESS_CLAMP_TO_EDGE, SHADOW_PCF3_32F, SHADOWUPDATE_THISFRAME, LIGHTFALLOFF_INVERSESQUARED } from 'playcanvas';
 import { LOOK } from '../look.js';
 import { texture } from './models.js';
 
@@ -57,12 +57,16 @@ export function texMat(color, name, tiling = [1, 1], { gloss = 0.2, offset = [0,
 }
 
 /** Add a primitive child: type is box | sphere | cylinder | capsule | cone | plane. */
-export function prim(parent, type, { pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], color = new Color(1, 1, 1), material = null, shadows = true, name = type } = {}) {
+export function prim(parent, type, { pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], color = new Color(1, 1, 1), material = null, shadows = 'auto', name = type } = {}) {
     const e = new Entity(name);
+    // Shadow casting costs a draw in every shadow pass (six for each lamp). Small pieces (a
+    // button, an eye, a book spine) cast nothing you could see, so by default only parts at least
+    // LOOK.shadowMinSize across cast. Pass shadows: true or false to decide explicitly.
+    const casts = shadows === 'auto' ? Math.max(...scale.map(Math.abs)) * worldScale(parent) >= LOOK.shadowMinSize : !!shadows;
     e.addComponent('render', {
         type,
         material: material ?? mat(color),
-        castShadows: shadows,
+        castShadows: casts,
         receiveShadows: true
     });
     e.setLocalPosition(...pos);
@@ -70,6 +74,35 @@ export function prim(parent, type, { pos = [0, 0, 0], rot = [0, 0, 0], scale = [
     e.setLocalScale(...scale);
     parent.addChild(e);
     return e;
+}
+
+/**
+ * Merge a set's still scenery into static batches, one draw per material per cell instead of one
+ * per piece (in every shadow pass too). Anything a chapter moves, grows, swaps or animates is
+ * listed in `keepOut` and stays a separate draw, as does anything see-through. Turning a batched
+ * piece on or off (eras, showing a set) rebuilds its batch, which happens behind the fades.
+ */
+export function batchStatics(app, name, root, keepOut = []) {
+    const group = app.batcher.addGroup(name, false, LOOK.batchCell);
+    const skip = new Set(keepOut.filter(Boolean).map(e => (e instanceof Entity ? e : e.root))); // figures carry .root
+    let n = 0;
+    const walk = e => {
+        if (skip.has(e)) return;
+        const r = e.render;
+        if (r && r.meshInstances?.length && r.meshInstances.every(mi => mi.material && mi.material.blendType === BLEND_NONE)) {
+            r.batchGroupId = group.id;
+            n++;
+        }
+        for (const c of e.children) walk(c);
+    };
+    walk(root);
+    return n;
+}
+
+/** The largest world scale of a node (parents can scale their children: the figures do). */
+function worldScale(parent) {
+    const s = parent.getWorldTransform().getScale();
+    return Math.max(Math.abs(s.x), Math.abs(s.y), Math.abs(s.z));
 }
 
 /** An empty transform node, used as a pivot (shoulders, hips, the baby's cradle). */
@@ -119,6 +152,7 @@ function windowCookie(device, cols, rows, aspect) {
 export function windowLight(app, parent, { cols = 2, rows = 2, aspect = 1.25 } = {}) {
     const W = LOOK.light.window;
     const e = new Entity('window-light');
+    e.tags.add('static-shadow');
     e.addComponent('light', {
         type: 'spot',
         color: new Color(0, 0, 0),
@@ -128,6 +162,8 @@ export function windowLight(app, parent, { cols = 2, rows = 2, aspect = 1.25 } =
         outerConeAngle: W.angle,
         falloffMode: LIGHTFALLOFF_INVERSESQUARED,
         castShadows: true,
+        // The window never moves: its shadow is drawn once per scene (Stage.refreshShadows).
+        shadowUpdateMode: SHADOWUPDATE_THISFRAME,
         shadowType: SHADOW_PCF3_32F,
         shadowResolution: W.shadowResolution,
         shadowBias: 0.2,

@@ -56,7 +56,7 @@ Settings (the gear on the title screen): toggle-to-hold, reduced flicker, reduce
 
 ## Screenshots and playtest hooks
 
-`window.game` is exposed for testing. `?skipMenu=1` starts straight into chapter 1. `?manualTime=1` together with `game.step(seconds)` advances game time exactly, which is how the screenshot script gets repeatable frames on slow machines.
+`window.game` is exposed for testing in dev builds only (the public build ignores every URL flag). `game.ready` turns true once the menu can act; `game.state()` reports chapter, moment, set and time, and each screenshot writes it beside the frame. `?skipMenu=1` starts straight into chapter 1. `?manualTime=1` together with `game.step(seconds)` advances game time exactly, which is how the screenshot script gets repeatable frames on slow machines.
 
 ```sh
 npm run dev &

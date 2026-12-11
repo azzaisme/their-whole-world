@@ -225,13 +225,15 @@ export function buildHouse(app) {
     // ---- Eras ----
     const house = {
         root,
+        // Pieces that move, grow, swap material or are rebuilt: never merged into a static batch.
+        dynamic: [pane, pane2, shade, shade2, marks, blockPile, softToy, treeEnt, gardenBike, rocking, cot, boxes, scribble],
         nursery,
         markEntities: [],
         windows: [pane, pane2],
         setLamps(on) {
             lampLight.light.intensity = on ? LOOK.light.lamp.table : 0;
             livingLight.light.intensity = on ? LOOK.light.lamp.floor : 0;
-            lampLight.light.enabled = livingLight.light.enabled = on;
+            // Kept enabled: switching a light on or off recompiles every lit shader mid-play.
             shade.render.meshInstances[0].material = on ? shadeOn : shadeOff;
             shade2.render.meshInstances[0].material = on ? shadeOn : shadeOff;
         },

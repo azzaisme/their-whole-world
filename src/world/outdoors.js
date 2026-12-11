@@ -48,8 +48,11 @@ export function buildOutdoors(app) {
 
     // Home: the front of the house, the same colours as inside, with the garden gate.
     const home = node(root, 'home');
-    prim(home, 'box', { pos: [1.8, 1.1, -1.6], scale: [3.4, 2.2, 1.6], color: PALETTE.wall });
-    prim(home, 'box', { pos: [1.8, 2.4, -1.6], rot: [0, 0, 0], scale: [3.6, 0.4, 1.8], color: P.COLORS.brick });
+    // Facades are painted render (the stone texture), with a dark eave line under each roof so
+    // the roof reads as sitting on the wall instead of a block stacked on a block.
+    prim(home, 'box', { pos: [1.8, 1.1, -1.6], scale: [3.4, 2.2, 1.6], material: texMat(PALETTE.wall, 'stone', [3, 2]) });
+    prim(home, 'box', { pos: [1.8, 2.22, -1.6], scale: [3.5, 0.06, 1.7], color: PALETTE.woodDark });
+    prim(home, 'box', { pos: [1.8, 2.4, -1.6], rot: [0, 0, 0], scale: [3.6, 0.4, 1.8], material: texMat(P.COLORS.brick, 'wood', [4, 1]) });
     prim(home, 'box', { pos: [1.2, 0.8, -0.79], scale: [0.6, 1.6, 0.04], color: PALETTE.woodDark });
     prim(home, 'box', { pos: [2.5, 1.3, -0.79], scale: [0.8, 0.6, 0.04], color: new Color(0.6, 0.75, 0.85) });
     P.fence(home, [0.05, 0.15], [1.25, 0.15]);
@@ -62,8 +65,9 @@ export function buildOutdoors(app) {
     const colors = [new Color(0.85, 0.78, 0.66), new Color(0.72, 0.8, 0.82), new Color(0.88, 0.72, 0.68)];
     for (let i = 0; i < 2; i++) {
         const n = node(root, 'neighbour', [5.2 + i * 2.6, 0, -1.7]);
-        prim(n, 'box', { pos: [0, 0.9, 0], scale: [2.2, 1.8, 1.4], color: colors[i] });
-        prim(n, 'box', { pos: [0, 1.95, 0], scale: [2.4, 0.3, 1.6], color: P.COLORS.brick });
+        prim(n, 'box', { pos: [0, 0.9, 0], scale: [2.2, 1.8, 1.4], material: texMat(colors[i], 'stone', [2, 1.6]) });
+        prim(n, 'box', { pos: [0, 1.83, 0], scale: [2.3, 0.06, 1.5], color: PALETTE.woodDark });
+        prim(n, 'box', { pos: [0, 1.95, 0], scale: [2.4, 0.3, 1.6], material: texMat(P.COLORS.brick, 'wood', [3, 1]) });
         prim(n, 'box', { pos: [-0.5, 0.7, 0.71], scale: [0.5, 1.4, 0.03], color: PALETTE.woodDark });
         prim(n, 'box', { pos: [0.5, 1.1, 0.71], scale: [0.6, 0.5, 0.03], color: new Color(0.6, 0.75, 0.85) });
         P.fence(n, [-1.1, 1.85], [1.1, 1.85], { h: 0.4 });
@@ -74,7 +78,8 @@ export function buildOutdoors(app) {
 
     // School: a low building behind a fence, a gate on the pavement, a yard with friends.
     const school = node(root, 'school');
-    prim(school, 'box', { pos: [14.2, 1.0, -2.6], scale: [4.4, 2.0, 1.4], color: new Color(0.9, 0.84, 0.7) });
+    prim(school, 'box', { pos: [14.2, 1.0, -2.6], scale: [4.4, 2.0, 1.4], material: texMat(new Color(0.9, 0.84, 0.7), 'stone', [4, 2]) });
+    prim(school, 'box', { pos: [14.2, 1.985, -2.6], scale: [4.5, 0.05, 1.5], color: PALETTE.woodDark });
     prim(school, 'box', { pos: [14.2, 2.1, -2.6], scale: [4.6, 0.25, 1.6], color: new Color(0.5, 0.58, 0.68) });
     for (let i = 0; i < 4; i++) prim(school, 'box', { pos: [12.6 + i * 1.05, 1.2, -1.89], scale: [0.6, 0.5, 0.03], color: new Color(0.6, 0.75, 0.85) });
     prim(school, 'box', { pos: [14.2, 0.01, -1.0], scale: [4.4, 0.02, 1.8], color: new Color(0.78, 0.74, 0.66), shadows: false });
@@ -119,5 +124,5 @@ export function buildOutdoors(app) {
 
     const bike = P.bicycle(root, [0, 0, 0], P.COLORS.red);
 
-    return { root, friends, bike, homeTree, pond };
+    return { root, friends, bike, homeTree, pond, dynamic: [...friends, bike, homeTree] };
 }

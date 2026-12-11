@@ -38,8 +38,13 @@ export function createApp(canvas) {
     // Phones and tablets get a lower pixel ratio before the first frame; the pixel budget below
     // then caps what the post chain renders at any size.
     const coarse = matchMedia('(pointer: coarse)').matches;
-    app.graphicsDevice.maxPixelRatio = Math.min(window.devicePixelRatio, coarse ? 1.25 : 2);
-    window.addEventListener('resize', () => app.resizeCanvas());
+    const pixelRatio = () => (app.graphicsDevice.maxPixelRatio = Math.min(window.devicePixelRatio, coarse ? 1.25 : 2));
+    pixelRatio();
+    // A window dragged to a screen with another pixel ratio fires resize too: re-read it then.
+    window.addEventListener('resize', () => {
+        pixelRatio();
+        app.resizeCanvas();
+    });
 
     const scene = app.scene;
     scene.ambientLight = LOOK.ambient.clone();
