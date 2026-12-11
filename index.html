@@ -15,7 +15,13 @@
         <h1>Their Whole World</h1>
         <button id="start" class="start">Start</button>
         <button id="settings-open" class="icon" aria-label="Settings">&#9881;</button>
+        <p id="nogl" class="nogl" hidden>This browser can't draw the game. Try turning on hardware acceleration, or another browser.</p>
     </div>
+    <script>
+        // A press on Start while the game is still loading is kept and acted on once it has loaded.
+        window.__startPressed = false;
+        document.getElementById('start').onclick = () => (window.__startPressed = true);
+    </script>
 
     <dialog id="settings" class="settings">
         <form method="dialog">

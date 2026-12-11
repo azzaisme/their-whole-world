@@ -1,7 +1,7 @@
 // One input surface for the whole game: a move vector and a single hold.
 // Keyboard: WASD or arrows to move; Space or left mouse button to hold.
-// Gamepad: left stick to move; any face button to hold.
-// Touch: drag on the left half to move; touch and hold on the right half to hold.
+// Gamepad: left stick to move; any face button, bumper or trigger to hold. E and F hold too.
+// Touch: drag on the left half to move; touch and hold anywhere else (or keep still on the left) to hold.
 // Toggle-to-hold (settings) turns a press into hold-on, press again to let go.
 
 import { Vec2 } from 'playcanvas';
@@ -16,6 +16,7 @@ export class Input {
         this.pressed = false; // hold went down this frame
         this.released = false; // hold went up this frame
         this.enabled = true;
+        this.pressId = 0; // counts presses, so a moment can tell a carried-over hold from a fresh one
 
         this._rawHold = false;
         this._prevRaw = false;
@@ -68,12 +69,14 @@ export class Input {
         const w = this.canvas.clientWidth;
         for (const t of e.changedTouches) {
             if (phase === 'start') {
-                if (t.clientX < w / 2 && !this._touchMove) this._touchMove = { id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY };
+                if (t.clientX < w / 2 && !this._touchMove) this._touchMove = { id: t.identifier, x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY, t0: performance.now(), dragged: false };
                 else if (!this._touchHold) this._touchHold = { id: t.identifier };
             } else if (phase === 'move') {
                 if (this._touchMove?.id === t.identifier) {
-                    this._touchMove.x = t.clientX;
-                    this._touchMove.y = t.clientY;
+                    const m = this._touchMove;
+                    m.x = t.clientX;
+                    m.y = t.clientY;
+                    if (Math.hypot(m.x - m.x0, m.y - m.y0) > 12) m.dragged = true;
                 }
             } else {
                 if (this._touchMove?.id === t.identifier) this._touchMove = null;
@@ -102,7 +105,10 @@ export class Input {
         if (k.has('KeyW') || k.has('ArrowUp')) y += 1;
         if (k.has('KeyS') || k.has('ArrowDown')) y -= 1;
 
-        let hold = this._mouseHold || k.has('Space') || k.has('Enter') || !!this._touchHold;
+        let hold = this._mouseHold || k.has('Space') || k.has('Enter') || k.has('KeyE') || k.has('KeyF') || !!this._touchHold;
+        // A touch on the move side that stays put is a hold too: a tap and hold works anywhere.
+        const tm = this._touchMove;
+        if (tm && !tm.dragged && performance.now() - tm.t0 > 180) hold = true;
 
         const pad = this._gamepad();
         if (pad) {
@@ -112,7 +118,7 @@ export class Input {
                 x += ax;
                 y -= ay;
             }
-            for (let i = 0; i < 4; i++) if (pad.buttons[i]?.pressed) hold = true;
+            for (let i = 0; i < 8; i++) if (pad.buttons[i]?.pressed) hold = true; // face buttons, bumpers, triggers
             if (pad.buttons[12]?.pressed) y += 1;
             if (pad.buttons[13]?.pressed) y -= 1;
             if (pad.buttons[14]?.pressed) x -= 1;
@@ -133,6 +139,7 @@ export class Input {
 
         // Resolve press, release and toggle-to-hold.
         const rawPressed = hold && !this._prevRaw;
+        if (rawPressed) this.pressId++; // a real press edge; re-enabling input doesn't make a new one
         this._prevRaw = hold;
         let resolved = hold;
         if (settings.toggleHold) {

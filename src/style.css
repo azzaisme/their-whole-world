@@ -172,3 +172,10 @@ html, body {
     letter-spacing: 0.06em;
     text-shadow: 0 0 24px rgba(255, 170, 80, 0.35);
 }
+
+.nogl {
+    max-width: 28em;
+    text-align: center;
+    opacity: 0.8;
+    line-height: 1.5;
+}

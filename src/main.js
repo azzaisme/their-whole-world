@@ -30,7 +30,16 @@ import { ending } from './chapters/ending.js';
 const CHAPTERS = [null, chapter1, chapter2, chapter3, chapter4, chapter5, chapter6, chapter7, chapter8];
 
 const canvas = document.getElementById('game');
-const app = createApp(canvas);
+let app;
+try {
+    app = createApp(canvas);
+} catch (err) {
+    // Tell a visitor who can't play why, in the menu's own look, instead of a dead Start on black.
+    document.getElementById('start').hidden = true;
+    document.getElementById('settings-open').hidden = true;
+    document.getElementById('nogl').hidden = false;
+    throw err;
+}
 const { camera, frame } = createCamera(app);
 
 const clock = new Clock();
@@ -98,7 +107,7 @@ let manualTime = !!flags.manualTime; // tests drive time with game.step() instea
 // The game pauses while the tab is hidden.
 // A pause stops the story clock and the sound; resuming does not replay the missed time.
 app.on('update', dt => {
-    if (!manualTime && !platform.paused) tick(Math.min(dt, 1 / 20) * (flags.speed ?? 1));
+    if (!manualTime && !platform.paused) tick(Math.min(dt, 1 / 10) * (flags.speed ?? 1));
 });
 platform.onChange(({ paused, hostMuted }) => {
     game.audio.setHostState?.({ paused, hostMuted });
@@ -201,16 +210,16 @@ async function start() {
     wakeAudio();
     const loaded = Promise.race([game.audio.ready, clock.wait(4)]);
     menu.classList.add('hidden');
+    menu.inert = true; // the hidden menu can't take focus or keys during play
     document.activeElement?.blur?.(); // the game hears Space and Enter, not the hidden Start button
     const from = resumed || flags.chapter ? memory.chapter : 1;
 
-    // The player blows the candle out. The narrator is not impressed.
-    await clock.wait(0.5);
+    // The player blows the candle out, on the press itself. The narrator is not impressed.
     game.audio.sfx?.puff();
     await game.stage.candle.blowOut();
     game.narrator.say('menu_blowout', { delay: 0.2 });
     await loaded;
-    await clock.wait(1.6);
+    await clock.wait(0.8);
 
     // Total darkness. Its black is chapter 1's black.
     const fadeEl = document.getElementById('fade');
@@ -227,6 +236,19 @@ async function start() {
     await journey(from);
 }
 
-document.getElementById('start').addEventListener('click', start);
+document.getElementById('start').onclick = start;
 showMenu();
-if (flags.skipMenu) start();
+if (flags.skipMenu || window.__startPressed) start(); // a click made while loading still counts
+else document.getElementById('start').focus({ preventScroll: true });
+
+// Keyboard, pad and touch start the game from the menu too: any fresh hold press while it is up
+// (the hold that later plays the game). The settings dialog keeps its own keys.
+let menuPress = game.input.pressId;
+app.on('update', () => {
+    if (!menuOpen || started) return;
+    if (settingsDialog.open) {
+        menuPress = game.input.pressId;
+        return;
+    }
+    if (game.input.pressId !== menuPress) start();
+});

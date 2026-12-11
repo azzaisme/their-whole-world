@@ -12,12 +12,12 @@ import { clamp, damp, ease, invLerp, lerp } from './util.js';
  * Deterministic on purpose: no randomness, so the ending matches the opening exactly.
  */
 export const REVEAL = {
-    black: 2.0,
+    black: 1.6,
     flicker1: 0.22,
     gap: 0.65,
     flicker2: 0.4,
     settle: 0.95,
-    grow: 4.0,
+    grow: 3.5,
     // Light radius (the range of the warm pool, metres) at each stage.
     radiusFlicker: 0.35,
     radiusSettle: 0.6,

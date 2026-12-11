@@ -74,7 +74,7 @@ export async function chapter1(game, { continued = false } = {}) {
     input.enabled = true;
 
     if (!continued) narrator.say('c1_reveal', { delay: 0.8 });
-    await clock.wait(continued ? 1.5 : 3.5);
+    await clock.wait(1.5); // the moment opens while the narrator is still talking
 
     let comfort = 0;
     let saidFinger = false;
@@ -104,7 +104,7 @@ export async function chapter1(game, { continued = false } = {}) {
         onHold: (dt, { move }) => {
             // Rocking soothes fastest; just holding soothes too, so the game never waits forever.
             const rocking = Math.min(1, move.length());
-            comfort += dt * (0.06 + 0.24 * rocking);
+            comfort += dt * (0.12 + 0.22 * rocking); // about 8 s holding still, 3 s rocking
             baby.restlessTarget = lerp(0.6, 0.05, Math.min(1, comfort));
             light.unsteadyTarget = 1 - Math.min(1, comfort);
             return comfort >= 1;

@@ -44,8 +44,10 @@ export class InteractionSystem {
     _signal(m) {
         m.state = 'signal';
         m.heldFor = 0;
-        // A hold that was already down when the moment opened doesn't count: it needs a fresh press.
-        m.needFresh = this.game.input.holding;
+        // A hold carried over from the moment before doesn't count: it needs a fresh press.
+        // A press made early, while the scene was still settling, is kept: no input is dropped.
+        const input = this.game.input;
+        m.needFresh = input.holding && input.pressId === this._spentPress;
         m.spec.onSignal?.();
         if (m.spec.hint) this.game.hint.show(m.spec.hint, m.spec.hintSize);
     }
@@ -62,8 +64,15 @@ export class InteractionSystem {
 
     update(dt) {
         const m = this.active;
-        if (!m) return;
         const { input } = this.game;
+        // Every press is answered, even when there is nothing to hold yet or it is out of reach:
+        // the warm light gathers for a beat and cloth rustles. Press means reach, taught without words.
+        const takes = m && m.state === 'signal' && !m.needFresh && this.isNear(m);
+        if (input.pressed && !takes && input.enabled) {
+            this.game.light.pulse(0.35);
+            this.game.audio.sfx?.cloth(0.5);
+        }
+        if (!m) return;
         const s = m.spec;
 
         if (!input.holding) m.needFresh = false;
@@ -100,6 +109,7 @@ export class InteractionSystem {
 
         if (m.state === 'resolving') {
             m.state = 'done';
+            this._spentPress = input.holding ? input.pressId : -1;
             this.game.hint.hide();
             s.onResolve?.();
             if (s.memory) this.game.memory.record(s.memory.key, s.memory.value);
