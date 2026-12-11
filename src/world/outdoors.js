@@ -3,7 +3,7 @@
 // them with transitions, never one large map.
 
 import { Entity, Color, Vec3 } from 'playcanvas';
-import { prim, node } from './build.js';
+import { prim, node, texMat } from './build.js';
 import { PALETTE } from '../look.js';
 import * as P from './props.js';
 import { model } from './models.js';
@@ -39,8 +39,8 @@ export function buildOutdoors(app) {
     app.root.addChild(root);
 
     const slab = 0.35;
-    prim(root, 'box', { name: 'ground', pos: [15, -slab / 2, -0.3], scale: [30.4, slab, 6.6], color: P.COLORS.grass });
-    prim(root, 'box', { name: 'pavement', pos: [7, 0.01, 0.7], scale: [14.2, 0.02, 0.9], color: P.COLORS.stone, shadows: false });
+    prim(root, 'box', { name: 'ground', pos: [15, -slab / 2, -0.3], scale: [30.4, slab, 6.6], material: texMat(P.COLORS.grass, 'grass', [20, 4.4]) });
+    prim(root, 'box', { name: 'pavement', pos: [7, 0.01, 0.7], scale: [14.2, 0.02, 0.9], material: texMat(P.COLORS.stone, 'stone', [15.8, 1]), shadows: false });
     for (let i = 0; i < 28; i++) prim(root, 'box', { pos: [0.25 + i * 0.5, 0.022, 0.7], scale: [0.01, 0.005, 0.9], color: new Color(0.6, 0.58, 0.55), shadows: false });
     prim(root, 'box', { name: 'kerb', pos: [7, 0.04, 1.18], scale: [14.2, 0.08, 0.08], color: new Color(0.78, 0.76, 0.72) });
     prim(root, 'box', { name: 'road', pos: [15, 0.005, 2.25], scale: [30.4, 0.01, 2.0], color: P.COLORS.road, shadows: false });
@@ -107,10 +107,10 @@ export function buildOutdoors(app) {
         seg.setPosition(pos.x, 0.012, pos.z);
         seg.setEulerAngles(0, rot, 0);
     }
-    for (const [x, z, g] of [[19, -2.5, 0.8], [28.6, -2.3, 0.9], [23.5, -2.8, 0.6], [27.8, 2.4, 0.5], [19.2, 2.3, 0.55]]) {
+    for (const [x, z, g] of [[19, -2.5, 0.8], [28.6, -2.3, 0.9], [23.5, -2.8, 0.6], [28.9, -1.4, 0.5], [18.3, -1.5, 0.55]]) {
         P.kitTree(park, [x, 0, z], ['tree1', 'tree2', 'tree3', 'tree4', 'tree1'][Math.round(x * 3) % 5], 2.2 + 1.6 * g, x * 37);
     }
-    P.scatter(park, [['bush2', 20.2, -2.2, 0.5], ['bush4', 26.6, -2.5, 0.45], ['bush1', 21.6, 2.4, 0.4], ['rock3', 25.7, 2.5, 0.3], ['rock1', 18.8, 0.4, 0.25], ['grass1', 22.3, -2.0, 0.22], ['grass2', 27.4, 1.0, 0.22], ['grass1', 29.0, -0.6, 0.22], ['bush4', 29.4, 2.1, 0.4]]);
+    P.scatter(park, [['bush2', 20.2, -2.2, 0.5], ['bush4', 26.6, -2.5, 0.45], ['bush1', 21.6, -2.6, 0.4], ['rock3', 25.7, -2.2, 0.3], ['rock1', 18.8, 0.4, 0.25], ['grass1', 22.3, -2.0, 0.22], ['grass2', 27.4, 1.0, 0.22], ['grass1', 29.0, -0.6, 0.22], ['bush4', 29.4, -2.2, 0.4]]);
     const bench = node(park, 'bench', [23.5, 0, -0.1]);
     prim(bench, 'box', { pos: [0, 0.4, 0], scale: [1.2, 0.06, 0.35], color: PALETTE.wood });
     prim(bench, 'box', { pos: [0, 0.65, -0.16], scale: [1.2, 0.35, 0.05], color: PALETTE.wood });

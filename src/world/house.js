@@ -7,7 +7,7 @@
 //   far walls on -x and -z only: a cutaway diorama.
 
 import { Entity, Color, Vec3 } from 'playcanvas';
-import { prim, node, mat } from './build.js';
+import { prim, node, mat, texMat } from './build.js';
 import { PALETTE } from '../look.js';
 import * as P from './props.js';
 import { model } from './models.js';
@@ -63,19 +63,21 @@ export function buildHouse(app) {
     for (let i = 0; i < 22; i++) {
         const w = 0.5;
         const tone = 0.92 + ((i * 37) % 9) / 100;
-        prim(boards, 'box', { pos: [-2.5 + w * (i + 0.5), 0.005, 0], scale: [w - 0.012, 0.01, 5], color: new Color(PALETTE.floor.r * tone, PALETTE.floor.g * tone, PALETTE.floor.b * tone), shadows: false });
+        // Each board shows a different stretch of the grain.
+        const c = new Color(PALETTE.floor.r * tone, PALETTE.floor.g * tone, PALETTE.floor.b * tone);
+        prim(boards, 'box', { pos: [-2.5 + w * (i + 0.5), 0.005, 0], scale: [w - 0.012, 0.01, 5], material: texMat(c, 'wood', [0.5, 3.3], { offset: [(i * 0.37) % 1, (i * 0.61) % 1] }), shadows: false });
     }
-    const gardenGround = prim(root, 'box', { name: 'garden', pos: [10.75, -ROOM.slabThick / 2 + 0.01, 0], scale: [4.5, ROOM.slabThick, 5], color: P.COLORS.grass });
-    prim(root, 'box', { name: 'path', pos: [10.75, 0.012, 0.5], scale: [4.4, 0.01, 0.6], color: P.COLORS.stone, shadows: false });
+    const gardenGround = prim(root, 'box', { name: 'garden', pos: [10.75, -ROOM.slabThick / 2 + 0.01, 0], scale: [4.5, ROOM.slabThick, 5], material: texMat(P.COLORS.grass, 'grass', [3, 3.3]) });
+    prim(root, 'box', { name: 'path', pos: [10.75, 0.012, 0.5], scale: [4.4, 0.01, 0.6], material: texMat(P.COLORS.stone, 'stone', [4.9, 0.7]), shadows: false });
 
     // Walls: nursery on -x, the long far wall on -z.
     const wallX = node(root, 'wall-x', [-2.5 + T / 2, 0, 0]);
-    prim(wallX, 'box', { pos: [0, H / 2, 0], scale: [T, H, 5], color: PALETTE.wall });
+    prim(wallX, 'box', { pos: [0, H / 2, 0], scale: [T, H, 5], material: texMat(PALETTE.wall, 'wallpaper', [6, H / 0.85]) });
     prim(wallX, 'box', { pos: [T * 0.6, 0.06, 0], scale: [0.04, 0.12, 5], color: PALETTE.wallTrim });
     prim(wallX, 'box', { pos: [0, H + 0.03, 0], scale: [T + 0.04, 0.06, 5.04], color: PALETTE.wallTrim });
 
     const wallZ = node(root, 'wall-z', [3, 0, -2.5 + T / 2]);
-    prim(wallZ, 'box', { pos: [0, H / 2, 0], scale: [11, H, T], color: PALETTE.wall });
+    prim(wallZ, 'box', { pos: [0, H / 2, 0], scale: [11, H, T], material: texMat(PALETTE.wall, 'wallpaper', [13, H / 0.85]) });
     prim(wallZ, 'box', { pos: [0, 0.06, T * 0.6], scale: [11, 0.12, 0.04], color: PALETTE.wallTrim });
     prim(wallZ, 'box', { pos: [0, H + 0.03, 0], scale: [11.04, 0.06, T + 0.04], color: PALETTE.wallTrim });
     // The living room is a softer colour than the nursery.
@@ -83,7 +85,7 @@ export function buildHouse(app) {
 
     // Partial wall and doorway between nursery and living room.
     const div = node(root, 'divider', [2.5, 0, 0]);
-    prim(div, 'box', { pos: [0, H / 2, -1.9], scale: [T, H, 1.2], color: PALETTE.wall });
+    prim(div, 'box', { pos: [0, H / 2, -1.9], scale: [T, H, 1.2], material: texMat(PALETTE.wall, 'wallpaper', [1.4, H / 0.85]) });
     prim(div, 'box', { pos: [0, 1.95, -0.6], scale: [T + 0.02, 0.12, 1.6], color: PALETTE.wallTrim });
     prim(div, 'box', { pos: [0, 1.0, 0.2], scale: [T + 0.02, 2.0, 0.08], color: PALETTE.wallTrim });
 
@@ -111,8 +113,8 @@ export function buildHouse(app) {
     prim(win, 'box', { pos: [0, 0.42, 0.02], scale: [1.1, 0.06, 0.06], color: PALETTE.wallTrim });
     prim(win, 'box', { pos: [0, -0.43, 0.04], scale: [1.16, 0.05, 0.12], color: PALETTE.wallTrim });
 
-    prim(nursery, 'cylinder', { name: 'rug', pos: [0.1, 0.012, 0.25], scale: [2.4, 0.012, 1.8], color: PALETTE.rug, shadows: false });
-    prim(nursery, 'cylinder', { name: 'rug-inner', pos: [0.1, 0.02, 0.25], scale: [1.9, 0.01, 1.35], color: PALETTE.rugInner, shadows: false });
+    prim(nursery, 'cylinder', { name: 'rug', pos: [0.1, 0.012, 0.25], scale: [2.4, 0.012, 1.8], material: texMat(PALETTE.rug, 'weave', [5, 4]), shadows: false });
+    prim(nursery, 'cylinder', { name: 'rug-inner', pos: [0.1, 0.02, 0.25], scale: [1.9, 0.01, 1.35], material: texMat(PALETTE.rugInner, 'weave', [4, 3]), shadows: false });
 
     const cot = buildCot(node(nursery, 'cot', [-1.75, 0, -1.6]));
     const childBed = P.bed(nursery, [-1.85, 0, -1.45], 90, { length: 1.5, width: 0.8, cover: PALETTE.childSignature });
@@ -167,7 +169,7 @@ export function buildHouse(app) {
 
     // ---- Living room and kitchen ----
     const living = node(root, 'living');
-    prim(living, 'cylinder', { name: 'living-rug', pos: [5.3, 0.012, 0.2], scale: [2.6, 0.012, 1.8], color: new Color(0.7, 0.55, 0.38), shadows: false });
+    prim(living, 'cylinder', { name: 'living-rug', pos: [5.3, 0.012, 0.2], scale: [2.6, 0.012, 1.8], material: texMat(new Color(0.7, 0.55, 0.38), 'weave', [5, 4]), shadows: false });
     P.sofa(living, [5.2, 0, -1.95], 0);
     const fridge = P.fridge(living, [7.85, 0, -2.05]);
     P.counter(living, [6.75, 0, -2.08], 1.4);
@@ -282,7 +284,7 @@ export function buildHouse(app) {
             const leaf = { winter: new Color(0.55, 0.6, 0.5), spring: new Color(0.5, 0.72, 0.38), summer: COLORS_LEAF, autumn: new Color(0.85, 0.5, 0.22) }[seasons[era] ?? 'summer'];
             treeEnt.setGrowth(Math.min(1, 0.1 + era * 0.12), leaf);
             const grass = { winter: new Color(0.55, 0.6, 0.52), spring: new Color(0.45, 0.65, 0.34), summer: P.COLORS.grass, autumn: new Color(0.52, 0.55, 0.32) }[seasons[era] ?? 'summer'];
-            gardenGround.render.meshInstances[0].material = mat(grass, { gloss: 0.1 });
+            gardenGround.render.meshInstances[0].material = texMat(grass, 'grass', [3, 3.3]);
             const colors = memory?.choices?.crayonColours;
             house.setFridgeDrawing(era >= 4 && colors ? colors.map(c => P.COLORS[c]) : null);
             // Height marks: one per year that has passed since the first steps.

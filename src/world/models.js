@@ -3,7 +3,7 @@
 // it drops into the same spot as the primitive prop it replaces. If a model fails to load, the
 // props fall back to their primitive versions.
 
-import { Entity, BoundingBox, Vec3 } from 'playcanvas';
+import { Entity, BoundingBox, Vec3, ADDRESS_REPEAT } from 'playcanvas';
 
 const BASE = './models/kaykit/';
 
@@ -73,10 +73,32 @@ function loadOne(name, path) {
     });
 }
 
-/** Load every kit model. Never throws: a missing model just keeps its primitive stand-in. */
+/** Tiling detail textures painted with klad (tools/textures/paint.py). */
+export const TEXTURES = ['wood', 'wallpaper', 'weave', 'grass', 'stone'];
+const textures = new Map();
+
+function loadTexture(name) {
+    return new Promise(resolve => {
+        app.assets.loadFromUrl(`./textures/${name}.png`, 'texture', (err, asset) => {
+            if (err || !asset) {
+                console.warn('[textures] could not load', name, err);
+                return resolve();
+            }
+            const t = asset.resource;
+            t.addressU = t.addressV = ADDRESS_REPEAT;
+            t.anisotropy = 4;
+            textures.set(name, t);
+            resolve();
+        });
+    });
+}
+
+export const texture = name => textures.get(name) ?? null;
+
+/** Load every kit model and texture. Never throws: anything missing keeps its plain stand-in. */
 export async function loadModels(application) {
     app = application;
-    await Promise.all(Object.entries(MODELS).map(([n, p]) => loadOne(n, p)));
+    await Promise.all([...Object.entries(MODELS).map(([n, p]) => loadOne(n, p)), ...TEXTURES.map(loadTexture)]);
 }
 
 export const hasModel = name => loaded.has(name);

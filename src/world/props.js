@@ -50,7 +50,7 @@ export function table(parent, pos, { w = 1.1, d = 0.7, h = 0.62, color = PALETTE
 
 export function chair(parent, pos, rot = 0, { h = 0.42, color = null } = {}) {
     if (!color) {
-        const k = model('chair', parent, { pos, rot, height: h * 2.1 });
+        const k = model('chair', parent, { pos, rot, height: h * 1.9 });
         if (k) return k;
     }
     color ??= PALETTE.wood;
@@ -62,7 +62,7 @@ export function chair(parent, pos, rot = 0, { h = 0.42, color = null } = {}) {
 }
 
 export function fridge(parent, pos, rot = 0) {
-    const k = model('fridge', parent, { pos, rot, height: 1.75 });
+    const k = model('fridge', parent, { pos, rot, dims: [0.72, 1.75, 0.62] });
     if (k) {
         node(k, 'drawing-spot', [-0.05, 0.95, k.size.z / 2 + 0.012]);
         return k;
