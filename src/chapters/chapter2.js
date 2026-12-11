@@ -90,7 +90,7 @@ export async function chapter2(game) {
             child.velocity.copy(parent.velocity);
             child.faceYaw(parent.yaw + 180);
             parent.faceTo(child.position);
-            progress += Math.hypot(parent.velocity.x, parent.velocity.z) * dt + dt * 0.05;
+            progress += Math.hypot(parent.velocity.x, parent.velocity.z) * dt + dt * 0.15;
             if (stage2 === 0 && progress > 0.9) {
                 // Now one hand: the other goes out for balance.
                 stage2 = 1;

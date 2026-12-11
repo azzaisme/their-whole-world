@@ -42,11 +42,12 @@ export class Memory {
         try {
             const d = JSON.parse(localStorage.getItem(KEY));
             if (!d) return false;
-            this.chapter = d.chapter;
+            // A save from anywhere else (an old build, a hand edit) can't strand the player.
+            this.chapter = Number.isInteger(d.chapter) && d.chapter >= 1 && d.chapter <= 8 ? d.chapter : 1;
             this.milestones = new Set(d.milestones);
             this.choices = d.choices ?? {};
             this.hospitalVariant = d.hospitalVariant ?? null;
-            this.gen = d.gen ?? 0;
+            this.gen = Number.isInteger(d.gen) && d.gen >= 0 ? d.gen : 0;
             return true;
         } catch {
             return false;

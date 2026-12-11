@@ -110,10 +110,11 @@ export async function chapter5(game) {
         },
         onHold: dt => {
             const { tan } = parkPath(t);
-            // Forward along the path is any push in the direction of travel. No input, no movement.
+            // Forward along the path is any push in the direction of travel. Holding still still rolls
+            // the bike on slowly: the game never waits forever on a hold.
             const mv = input.move;
             const world = SCREEN_RIGHT.clone().mulScalar(mv.x).add(SCREEN_UP.clone().mulScalar(mv.y));
-            const push = Math.max(0, world.dot(tan));
+            const push = Math.max(0.3, world.dot(tan));
             speed = damp(speed, push * 0.75, 4, dt);
             t += (speed * dt) / perimeterScale;
             travelled += speed * dt;

@@ -52,7 +52,7 @@ Settings (the gear on the title screen): toggle-to-hold, reduced flicker, reduce
 
 ## Narration
 
-`node tools/export-script.mjs > narration.tsv` lists every line and the file name the game looks for in `public/audio/narration/`. Until a file exists, the line shows as a subtitle.
+`node tools/export-script.mjs > narration.tsv` lists every line and the file name the game looks for in `src/voice/`. Only recorded lines are loaded. Subtitles are on by default until the voice is recorded.
 
 ## Screenshots and playtest hooks
 

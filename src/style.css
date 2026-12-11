@@ -179,3 +179,8 @@ html, body {
     opacity: 0.8;
     line-height: 1.5;
 }
+
+/* Paused: the title and its one option over the dimmed, still frame. */
+.menu.paused {
+    background: rgba(8, 6, 5, 0.62);
+}

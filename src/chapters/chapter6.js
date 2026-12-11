@@ -26,7 +26,7 @@ export async function chapter6(game) {
     narrator.say('c6_room', { delay: 2.0 });
 
     // The house is yours for a while. They come home when you have looked around, or soon after.
-    await until(game, () => parent.position.x > 2.7, 12);
+    await until(game, () => parent.position.x > 2.7, 6);
     await clock.wait(1.5);
 
     teen = setChild(game, 'teen');

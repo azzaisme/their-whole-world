@@ -3,7 +3,7 @@
 // it drops into the same spot as the primitive prop it replaces. If a model fails to load, the
 // props fall back to their primitive versions.
 
-import { Entity, BoundingBox, Vec3, ADDRESS_REPEAT } from 'playcanvas';
+import { Entity, BoundingBox, Vec3, Color, ADDRESS_REPEAT } from 'playcanvas';
 
 const BASE = './models/kaykit/';
 
@@ -45,8 +45,33 @@ export const MODELS = {
 const loaded = new Map(); // name -> { asset, size: Vec3, center: Vec3 }
 let app = null;
 
+// The forest kit ships lime leaves, orange bark and a glossy finish. Grade it once at load toward
+// the game's muted greens and matte surfaces (no per-frame cost).
+const FOLIAGE_TINT = new Color(0.66, 0.7, 0.6); // the kit colours live in vertex colours and a palette map; this tints both
+function gradeFoliage(asset) {
+    for (const m of asset.resource.materials ?? []) {
+        const mat = m.resource ?? m;
+        if (!mat?.diffuse) continue;
+        const d = mat.diffuse;
+        d.set(d.r * FOLIAGE_TINT.r, d.g * FOLIAGE_TINT.g, d.b * FOLIAGE_TINT.b);
+        mat.gloss = Math.min(mat.gloss ?? 0, 0.18);
+        mat.metalness = 0;
+        mat.update();
+    }
+}
+
 function loadOne(name, path) {
     return new Promise(resolve => {
+        // A stalled file never holds up the game: the props fall back to the built shapes.
+        const stall = setTimeout(() => {
+            console.warn('[models] gave up waiting for', path);
+            resolve();
+        }, 20000);
+        const done = resolve;
+        resolve = () => {
+            clearTimeout(stall);
+            done();
+        };
         app.assets.loadFromUrl(`${BASE}${path}.gltf`, 'container', (err, asset) => {
             if (err || !asset) {
                 console.warn('[models] could not load', path, err);
@@ -66,6 +91,13 @@ function loadOne(name, path) {
             }
             probe.destroy();
             if (first) return resolve();
+            if (path.startsWith('forest/')) {
+                try {
+                    gradeFoliage(asset);
+                } catch (e) {
+                    console.warn('[models] could not grade', path, e); // never stop the load over a tint
+                }
+            }
             const size = box.halfExtents.clone().mulScalar(2);
             loaded.set(name, { asset, size, center: box.center.clone(), min: box.getMin().clone() });
             resolve();

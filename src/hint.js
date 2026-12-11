@@ -3,6 +3,7 @@
 
 import { Entity, Color, StandardMaterial, BLEND_ADDITIVE } from 'playcanvas';
 import { damp } from './util.js';
+import { settings } from './settings.js';
 
 export class Hint {
     constructor(app) {
@@ -47,10 +48,12 @@ export class Hint {
             const p = this.target();
             this.root.setPosition(p.x, p.y ?? 0, p.z);
         }
-        const s = this.size * (0.85 + 0.08 * Math.sin(this.t * 2.2));
-        this.root.setLocalScale(s, 1, s);
-        this.mat.emissiveIntensity = this.level * (0.35 + 0.15 * Math.sin(this.t * 2.2));
-        this.mat.update();
         this.root.enabled = this.level > 0.01;
+        if (!this.root.enabled) return; // nothing to write while it is hidden
+        const wave = settings.reducedMotion ? 0 : Math.sin(this.t * 2.2); // still under reduced motion
+        const s = this.size * (0.85 + 0.08 * wave);
+        this.root.setLocalScale(s, 1, s);
+        this.mat.emissiveIntensity = this.level * (0.35 + 0.15 * wave);
+        this.mat.update();
     }
 }

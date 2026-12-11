@@ -153,7 +153,7 @@ export class LightDirector {
         this.anchor.y = damp(this.anchor.y, this.anchorTarget.y, 3, dt);
         this.anchor.z = damp(this.anchor.z, this.anchorTarget.z, 3, dt);
 
-        this.gather = damp(this.gather, this.gatherTarget, 2.5, dt);
+        this.gather = damp(this.gather, this.gatherTarget, 5, dt);
         this.unsteady = damp(this.unsteady, this.unsteadyTarget, 1.0, dt);
 
         // A slow breathing waver (two incommensurate sines), never fast enough to read as a flicker.
@@ -172,7 +172,7 @@ export class LightDirector {
         this.key.light.intensity = level * (2.0 + 0.5 * g);
         this.key.light.range = radius * 1.5;
 
-        this.fill.setPosition(a.x + 0.2 * k, a.y + 0.7, a.z + 0.3 * k + 0.12);
+        this.fill.setPosition(a.x + 0.2 * k + 0.35, a.y + 1.45, a.z + 0.3 * k + 0.5); // high and camera-side, so the pair isn't burnt out
         this.fill.light.intensity = level * (0.9 + 0.4 * g);
         this.fill.light.range = radius * 1.1;
     }

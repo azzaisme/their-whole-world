@@ -45,7 +45,7 @@ const { camera, frame } = createCamera(app);
 const clock = new Clock();
 const memory = new Memory();
 const resumed = memory.load();
-if (flags.chapter) memory.chapter = flags.chapter; // tests jump straight to a chapter
+if (flags.chapter >= 1 && flags.chapter <= 8) memory.chapter = flags.chapter; // tests jump straight to a chapter
 if (flags.variant) memory.hospitalVariant = flags.variant;
 
 const game = {
@@ -87,6 +87,22 @@ function setupParent() {
 }
 setupParent();
 
+/** Keep the last few faults where a playtester can read them back after a reload. */
+const reported = new Set();
+function crashed(where, err) {
+    const msg = `${where}: ${err?.message ?? err}`;
+    if (reported.has(msg)) return;
+    reported.add(msg);
+    console.error('[crash]', msg, err?.stack);
+    try {
+        const log = JSON.parse(localStorage.getItem('twww.crashes') || '[]');
+        log.push({ at: new Date().toISOString(), where, message: String(err?.message ?? err), stack: String(err?.stack ?? '').slice(0, 800) });
+        localStorage.setItem('twww.crashes', JSON.stringify(log.slice(-10)));
+    } catch {
+        /* storage full or blocked: the console line is enough */
+    }
+}
+
 function tick(dt) {
     game.dt = dt;
     game.input.update();
@@ -103,14 +119,20 @@ function tick(dt) {
     game.camera.update(dt);
 }
 
+let userPaused = false; // the player's own pause (Escape, P, pad Start)
 let manualTime = !!flags.manualTime; // tests drive time with game.step() instead of the frame clock
 // The game pauses while the tab is hidden.
 // A pause stops the story clock and the sound; resuming does not replay the missed time.
 app.on('update', dt => {
-    if (!manualTime && !platform.paused) tick(Math.min(dt, 1 / 10) * (flags.speed ?? 1));
+    if (manualTime || platform.paused || userPaused) return;
+    try {
+        tick(Math.min(dt, 1 / 10) * Math.max(0.1, flags.speed ?? 1));
+    } catch (err) {
+        crashed('frame', err); // reported once; the next frame tries again
+    }
 });
 platform.onChange(({ paused, hostMuted }) => {
-    game.audio.setHostState?.({ paused, hostMuted });
+    game.audio.setHostState?.({ paused: paused || userPaused, hostMuted });
     if (paused) game.input.releaseAll?.();
 });
 
@@ -121,7 +143,7 @@ game.step = (seconds, dt = 1 / 60) => {
 };
 
 // Exposed for playtests and automated screenshots. Not a player feature.
-window.game = game;
+if (import.meta.env.DEV) window.game = game;
 window.addEventListener('unhandledrejection', e => console.error('[story]', e.reason?.stack ?? e.reason));
 
 // ---- The journey ----
@@ -144,7 +166,13 @@ async function journey(from, { continued = false } = {}) {
             game.baby.destroy();
             game.baby = null;
         }
-        await CHAPTERS[c](game, c === 1 ? { continued } : undefined);
+        try {
+            await CHAPTERS[c](game, c === 1 ? { continued } : undefined);
+        } catch (err) {
+            // A fault in one chapter never ends the journey: note it, then carry on to the next.
+            crashed(`chapter ${c}`, err);
+            game.input.enabled = true;
+        }
     }
     // The ending carries straight on as the next generation's chapter 1. A time loop without a reset.
     await ending(game);
@@ -236,7 +264,35 @@ async function start() {
     await journey(from);
 }
 
-document.getElementById('start').onclick = start;
+// ---- Pause: Escape, P or the pad's Start. The title, its one option (carry on) and the gear. ----
+const startBtn = document.getElementById('start');
+function setPaused(on) {
+    if (!started || userPaused === on) return;
+    if (on && document.getElementById('end').classList.contains('show')) return; // the end has its own option
+    userPaused = on;
+    game.input.releaseAll?.();
+    game.audio.setHostState?.({ paused: on || platform.paused, hostMuted: false });
+    menu.classList.toggle('paused', on);
+    menu.classList.toggle('hidden', !on);
+    menu.inert = !on;
+    startBtn.textContent = on ? 'Continue' : 'Start';
+    if (on) startBtn.focus({ preventScroll: true });
+    else document.activeElement?.blur?.();
+}
+game.isPaused = () => userPaused;
+window.addEventListener('keydown', e => {
+    if (settingsDialog.open) return;
+    if (e.code === 'Escape' || e.code === 'KeyP') setPaused(!userPaused);
+});
+let padStart = false;
+app.on('update', () => {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const down = [...pads].some(p => p?.connected && p.buttons[9]?.pressed);
+    if (down && !padStart) setPaused(!userPaused);
+    padStart = down;
+});
+
+startBtn.onclick = () => (started ? setPaused(false) : start());
 showMenu();
 if (flags.skipMenu || window.__startPressed) start(); // a click made while loading still counts
 else document.getElementById('start').focus({ preventScroll: true });

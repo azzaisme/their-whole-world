@@ -149,8 +149,12 @@ export async function chapter7(game) {
     carried.ent.destroy();
     for (const o of objects) if (o !== carried) o.ent.destroy();
     const boxes = house.root.findByName('boxes');
-    const carryBox = boxes.children[0];
-    carryBox.reparent(child.figure.parts.chest);
+    // A copy of the top box leaves with them: the house's own boxes stay for the next generation.
+    const top = boxes.children[boxes.children.length - 1];
+    top.enabled = false;
+    const carryBox = top.clone();
+    carryBox.enabled = true;
+    child.figure.parts.chest.addChild(carryBox);
     carryBox.setLocalPosition(0, 0.05, 0.3);
     carryBox.setLocalEulerAngles(0, 0, 0);
     child.figure.setArm('left', -70, -30);
@@ -240,7 +244,7 @@ export async function chapter7(game) {
         spots.forEach((s, i) => {
             if (dist(parent.position, s) < 1.0) visited.add(i);
         });
-        return (visited.size >= 3 && walked > 10) || walked > 30;
+        return (visited.size >= 3 && walked > 8) || walked > 20;
     });
 
     // A warm light at the gate. No phone, no message: just somewhere to go.

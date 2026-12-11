@@ -2,7 +2,7 @@
 // At first only the warm relationship light exists. As the child grows, the wider world gets
 // its own natural light; the parent's warmth remains, but the child's world no longer depends on it.
 
-import { Entity, Color, SHADOW_PCF5_32F } from 'playcanvas';
+import { Entity, Color, SHADOW_PCF5_32F, SHADOWUPDATE_NONE, SHADOWUPDATE_REALTIME } from 'playcanvas';
 import { buildHouse } from './world/house.js';
 import { buildOutdoors } from './world/outdoors.js';
 import { buildHospital } from './world/hospital.js';
@@ -18,14 +18,16 @@ import { lerp } from './util.js';
 // not only in brightness. Night and menu stay fully black outside the warm light.
 export const PRESETS = {
     night: { sun: 0, ambient: [0.004, 0.003, 0.003], sky: [0, 0, 0], ground: [0, 0, 0], bg: [0, 0, 0], lamps: false, window: [0.05, 0.07, 0.13], windowLight: [0, 0, 0] },
-    evening: { sun: 0, ambient: [0.012, 0.012, 0.02], sky: [0.03, 0.045, 0.1], ground: [0.02, 0.012, 0.008], bg: [0.008, 0.01, 0.022], lamps: true, window: [0.07, 0.1, 0.24], windowLight: [0.05, 0.08, 0.2], sunColor: [1, 0.7, 0.45], sunAngle: [40, 60] },
-    morning: { sun: 1.5, ambient: [0.05, 0.055, 0.07], sky: [0.2, 0.27, 0.42], ground: [0.12, 0.09, 0.06], bg: [0.035, 0.045, 0.075], lamps: false, window: [0.75, 0.86, 0.95], windowLight: [1.5, 1.4, 1.2], sunColor: [1, 0.88, 0.72], sunAngle: [42, 40] },
-    day: { sun: 1.75, ambient: [0.05, 0.055, 0.07], sky: [0.22, 0.3, 0.46], ground: [0.14, 0.1, 0.06], bg: [0.04, 0.05, 0.08], lamps: false, window: [0.8, 0.9, 1.0], windowLight: [1.8, 1.75, 1.6], sunColor: [1, 0.93, 0.8], sunAngle: [52, 30] },
-    sunset: { sun: 1.1, ambient: [0.03, 0.028, 0.045], sky: [0.12, 0.13, 0.3], ground: [0.09, 0.045, 0.03], bg: [0.03, 0.02, 0.04], lamps: true, window: [1.0, 0.62, 0.38], windowLight: [1.5, 0.85, 0.42], sunColor: [1, 0.64, 0.4], sunAngle: [20, 65] },
-    afternoon: { sun: 1.5, ambient: [0.045, 0.045, 0.055], sky: [0.2, 0.24, 0.38], ground: [0.15, 0.1, 0.05], bg: [0.04, 0.035, 0.045], lamps: false, window: [1.0, 0.85, 0.6], windowLight: [2.0, 1.6, 1.0], sunColor: [1, 0.8, 0.56], sunAngle: [32, 55] },
-    hospital: { sun: 0.9, ambient: [0.07, 0.075, 0.085], sky: [0.2, 0.23, 0.28], ground: [0.08, 0.07, 0.06], bg: [0.03, 0.035, 0.045], lamps: true, window: [0.8, 0.88, 0.95], windowLight: [0.55, 0.6, 0.66], sunColor: [0.92, 0.95, 1.0], sunAngle: [40, 20] },
+    evening: { sun: 0, ambient: [0.036, 0.034, 0.05], sky: [0.05, 0.065, 0.13], ground: [0.06, 0.036, 0.024], bg: [0.012, 0.01, 0.012], lamps: true, window: [0.07, 0.1, 0.24], windowLight: [0.05, 0.08, 0.2], sunColor: [1, 0.7, 0.45], sunAngle: [40, 60] },
+    morning: { sun: 1.5, ambient: [0.05, 0.055, 0.07], sky: [0.2, 0.27, 0.42], ground: [0.12, 0.09, 0.06], bg: [0.022, 0.02, 0.022], lamps: false, window: [0.75, 0.86, 0.95], windowLight: [1.5, 1.4, 1.2], sunColor: [1, 0.88, 0.72], sunAngle: [42, 40] },
+    day: { sun: 1.75, ambient: [0.05, 0.055, 0.07], sky: [0.22, 0.3, 0.46], ground: [0.14, 0.1, 0.06], bg: [0.024, 0.022, 0.022], lamps: false, window: [0.8, 0.9, 1.0], windowLight: [1.8, 1.75, 1.6], sunColor: [1, 0.93, 0.8], sunAngle: [52, 30] },
+    sunset: { sun: 1.1, ambient: [0.06, 0.05, 0.07], sky: [0.14, 0.14, 0.3], ground: [0.14, 0.07, 0.045], bg: [0.02, 0.014, 0.014], lamps: true, window: [1.0, 0.62, 0.38], windowLight: [1.5, 0.85, 0.42], sunColor: [1, 0.64, 0.4], sunAngle: [20, 65] },
+    afternoon: { sun: 1.5, ambient: [0.045, 0.045, 0.055], sky: [0.2, 0.24, 0.38], ground: [0.15, 0.1, 0.05], bg: [0.024, 0.02, 0.019], lamps: false, window: [1.0, 0.85, 0.6], windowLight: [2.0, 1.6, 1.0], sunColor: [1, 0.8, 0.56], sunAngle: [32, 55] },
+    hospital: { sun: 0.9, ambient: [0.07, 0.075, 0.085], sky: [0.2, 0.23, 0.28], ground: [0.08, 0.07, 0.06], bg: [0.02, 0.02, 0.022], lamps: true, window: [0.8, 0.88, 0.95], windowLight: [0.55, 0.6, 0.66], sunColor: [0.92, 0.95, 1.0], sunAngle: [40, 20] },
     menu: { sun: 0, ambient: [0.003, 0.002, 0.002], sky: [0, 0, 0], ground: [0, 0, 0], bg: [0, 0, 0], lamps: false, window: [0.05, 0.07, 0.13], windowLight: [0, 0, 0] }
 };
+
+const _col = new Color(); // scratch: the setters copy it
 
 const MIXED = ['sun', 'ambient', 'sky', 'ground', 'bg', 'window', 'windowLight', 'sunColor', 'sunAngle'];
 
@@ -100,20 +102,26 @@ export class Stage {
         const prev = this._cur ?? {};
         this._cur = { ...prev, ...p };
         const c = this._cur;
-        this.sun.light.intensity = c.sun;
-        this.sun.light.enabled = c.sun > 0.001;
-        if (c.sunColor) this.sun.light.color = new Color(...c.sunColor);
+        // Lights stay enabled and fade to zero instead of switching off: enabling a light changes
+        // every lit shader, which would compile mid-play. A dark sun just stops rendering its shadow.
+        const sun = this.sun.light;
+        sun.intensity = c.sun;
+        const sunOn = c.sun > 0.001;
+        if (sun.enabled !== true) sun.enabled = true;
+        const mode = sunOn ? SHADOWUPDATE_REALTIME : SHADOWUPDATE_NONE;
+        if (sun.shadowUpdateMode !== mode) sun.shadowUpdateMode = mode;
+        if (c.sunColor) sun.color = _col.set(...c.sunColor);
         const angle = c.sunAngle ?? [45, 40];
         this.sun.setEulerAngles(angle[0], angle[1], 0);
         const setFill = (e, col) => {
-            e.light.color = new Color(...col);
-            e.light.enabled = col[0] + col[1] + col[2] > 0.001;
+            if (!e.light.enabled) e.light.enabled = true;
+            e.light.color = _col.set(col[0], col[1], col[2]);
         };
         setFill(this.sky, c.sky);
         setFill(this.bounce, c.ground);
-        this.app.scene.ambientLight = new Color(...c.ambient);
-        this.camera.camera.clearColor = new Color(...c.bg);
-        this.house.setWindows(new Color(...c.window), c.windowLight);
+        this.app.scene.ambientLight.set(...c.ambient); // a plain field: write in place, never alias the scratch
+        this.camera.camera.clearColor = _col.set(...c.bg);
+        this.house.setWindows(_col.set(...c.window), c.windowLight);
         this.hospital.setWindowLight?.(c.windowLight);
     }
 

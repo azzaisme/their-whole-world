@@ -81,6 +81,13 @@ export async function chapter1(game, { continued = false } = {}) {
     const moment = new Moment({
         id: 'finger-hold',
         lingerMax: 8,
+        // The same soft floor ring every later moment uses, so the first one teaches it.
+        hint: () => {
+            const p = parent.position.clone();
+            p.y = 0;
+            return p;
+        },
+        hintSize: 0.6,
         onSignal: () => {
             // The tiny hand comes up and waves toward the parent's face: an invitation, not an instruction.
             baby.reachTo = () => parent.figure.parts.head.getPosition().clone().add(new Vec3(0, -0.12, 0));
@@ -134,7 +141,7 @@ export async function chapter1(game, { continued = false } = {}) {
     });
 
     await interactions.run(moment);
-    narrator.say('c1_asleep', { delay: 2.5 });
+    narrator.say('c1_asleep', { delay: 1.5 });
     // A quiet moment with the sleeping baby before time moves on.
-    await clock.wait(9);
+    await clock.wait(6);
 }

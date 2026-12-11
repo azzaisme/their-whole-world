@@ -32,7 +32,8 @@ export const SCRIPT = {
     end_final: "Every time, they think they're the first."
 };
 
-const VOICE_BASE = './audio/narration/';
+// The recorded voice lines, found at build time (none yet). Each is fingerprinted by the build.
+const VOICES = import.meta.glob('./voice/*.mp3', { eager: true, query: '?url', import: 'default' });
 
 export class Narrator {
     /**
@@ -52,10 +53,12 @@ export class Narrator {
     /** Try to load every voice file. Missing ones fall back to subtitles. */
     async load() {
         const ctx = this.game.audio.ctx;
+        if (!ctx) return;
+        // Only lines that were actually recorded are fetched: drop <id>.mp3 into src/voice/.
         await Promise.all(
-            Object.keys(SCRIPT).map(async id => {
+            Object.keys(SCRIPT).filter(id => VOICES[`./voice/${id}.mp3`]).map(async id => {
                 try {
-                    const res = await fetch(`${VOICE_BASE}${id}.mp3`);
+                    const res = await fetch(VOICES[`./voice/${id}.mp3`]);
                     if (!res.ok || !(res.headers.get('content-type') || '').includes('audio')) return;
                     this.buffers.set(id, await ctx.decodeAudioData(await res.arrayBuffer()));
                     this.available.add(id);
@@ -97,10 +100,11 @@ export class Narrator {
         const buf = this.buffers.get(id);
         const words = text.split(/\s+/).length;
         const dur = buf ? buf.duration : 0.9 + words * 0.36;
-        // Subtitles: when switched on, or as the fallback when the voice file isn't recorded yet.
-        const showText = this.settings.subtitles || !buf;
+        // Subtitles only when switched on (the brief's one exception to no text in play). They are on
+        // by default while the voice isn't recorded; switched off, an unvoiced line passes silently.
+        const showText = this.settings.subtitles;
         if (showText) this._subtitle(text);
-        audio.duck(true);
+        if (buf) audio.duck(true);
         if (buf && audio.ctx) {
             const src = audio.ctx.createBufferSource();
             src.buffer = buf;
@@ -108,7 +112,7 @@ export class Narrator {
             src.start();
         }
         await this.game.clock.wait(dur);
-        audio.duck(false);
+        if (buf) audio.duck(false);
         if (showText) this._subtitle(null);
     }
 

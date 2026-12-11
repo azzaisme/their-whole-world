@@ -77,16 +77,22 @@ function knit(color, tiling = [5, 3]) {
     return m;
 }
 
+/** A cached mesh is shared by every figure: hold a reference so destroying one figure can't free it. */
+function keep(mesh) {
+    mesh.incRefCount();
+    return mesh;
+}
+
 let _snood = null;
 /** A fat unit ring for the scarf: ring radius 1, tube 0.5. */
 function snoodMesh(device) {
-    return (_snood ??= Mesh.fromGeometry(device, new TorusGeometry({ tubeRadius: 0.5, ringRadius: 1, segments: 28, sides: 14 })));
+    return (_snood ??= keep(Mesh.fromGeometry(device, new TorusGeometry({ tubeRadius: 0.5, ringRadius: 1, segments: 28, sides: 14 }))));
 }
 
 let _torus = null;
 /** A unit ring for collars, cuffs, hems and the scarf: ring radius 1, tube 0.12, lying flat. */
 function ringMesh(device) {
-    return (_torus ??= Mesh.fromGeometry(device, new TorusGeometry({ tubeRadius: 0.12, ringRadius: 1, segments: 28, sides: 10 })));
+    return (_torus ??= keep(Mesh.fromGeometry(device, new TorusGeometry({ tubeRadius: 0.12, ringRadius: 1, segments: 28, sides: 10 }))));
 }
 function ring(parent, device, material, { pos, radius, tube, sz = 1, sy = 1, rot = [0, 0, 0], name = 'rib' }) {
     const e = new Entity(name);

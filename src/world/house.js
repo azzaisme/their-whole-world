@@ -83,11 +83,11 @@ export function buildHouse(app) {
     // The living room is a softer colour than the nursery.
     prim(root, 'box', { pos: [5.5, H / 2, -2.5 + T + 0.006], scale: [6, H - 0.01, 0.01], color: new Color(0.8, 0.82, 0.74), shadows: false });
 
-    // Partial wall and doorway between nursery and living room.
+    // Partial wall between nursery and living room.
     const div = node(root, 'divider', [2.5, 0, 0]);
     prim(div, 'box', { pos: [0, H / 2, -1.9], scale: [T, H, 1.2], material: texMat(PALETTE.wall, 'wallpaper', [1.4, H / 0.85]) });
-    prim(div, 'box', { pos: [0, 1.95, -0.6], scale: [T + 0.02, 0.12, 1.6], color: PALETTE.wallTrim });
-    prim(div, 'box', { pos: [0, 1.0, 0.2], scale: [T + 0.02, 2.0, 0.08], color: PALETTE.wallTrim });
+    // The wall ends in a trimmed edge. (A lintel and lone post here read as a goalpost in the cutaway.)
+    prim(div, 'box', { pos: [0, H / 2, -1.3], scale: [T + 0.02, H, 0.06], color: PALETTE.wallTrim });
 
     // Garden doorway (open frame) at x 8.5.
     const gd = node(root, 'garden-door', [8.5, 0, 0]);
@@ -171,7 +171,7 @@ export function buildHouse(app) {
 
     // ---- Living room and kitchen ----
     const living = node(root, 'living');
-    prim(living, 'cylinder', { name: 'living-rug', pos: [5.3, 0.012, 0.2], scale: [2.6, 0.012, 1.8], material: texMat(new Color(0.7, 0.55, 0.38), 'weave', [5, 4]), shadows: false });
+    prim(living, 'cylinder', { name: 'living-rug', pos: [5.3, 0.012, 0.2], scale: [2.6, 0.012, 1.8], material: texMat(new Color(0.5, 0.38, 0.27), 'weave', [5, 4]), shadows: false });
     P.sofa(living, [5.2, 0, -1.95], 0);
     const fridge = P.fridge(living, [7.85, 0, -2.05]);
     P.counter(living, [6.75, 0, -2.08], 1.4);
@@ -236,8 +236,17 @@ export function buildHouse(app) {
             shade2.render.meshInstances[0].material = on ? shadeOn : shadeOff;
         },
         setWindows(color, light = [0, 0, 0]) {
-            const m = mat(color, { emissive: color, emissiveIntensity: 0.6 });
-            for (const p of [pane, pane2]) p.render.meshInstances[0].material = m;
+            // One glass material, written in place: called every frame while the light changes.
+            if (!house._glass) {
+                house._glass = mat(color, { emissive: color, emissiveIntensity: 0.6 }).clone();
+                for (const p of [pane, pane2]) p.render.meshInstances[0].material = house._glass;
+            }
+            const g = house._glass;
+            if (!g.diffuse.equals(color)) {
+                g.diffuse.copy(color);
+                g.emissive.copy(color);
+                g.update();
+            }
             for (const set of windowLights) set(light);
         },
         /** Add an unlabelled height mark on the doorframe wall. */
@@ -283,6 +292,7 @@ export function buildHouse(app) {
             shelfTeen.enabled = era >= 6;
             teen.enabled = era >= 6 && era <= 7;
             boxes.enabled = era === 7;
+            for (const b of boxes.children) b.enabled = true; // chapter 7 hides the one that is carried out
             scribble.enabled = era >= 4 || memory?.has('scribble');
             gardenBike.enabled = era >= 5 && era <= 6;
             photoList.forEach((p, i) => (p.enabled = era >= 3 + i));

@@ -35,7 +35,10 @@ export function createApp(canvas) {
 
     app.setCanvasFillMode(FILLMODE_FILL_WINDOW);
     app.setCanvasResolution(RESOLUTION_AUTO);
-    app.graphicsDevice.maxPixelRatio = Math.min(window.devicePixelRatio, 2);
+    // Phones and tablets get a lower pixel ratio before the first frame; the pixel budget below
+    // then caps what the post chain renders at any size.
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    app.graphicsDevice.maxPixelRatio = Math.min(window.devicePixelRatio, coarse ? 1.25 : 2);
     window.addEventListener('resize', () => app.resizeCanvas());
 
     const scene = app.scene;
@@ -105,7 +108,7 @@ export function createCamera(app) {
     frame.dof.nearBlur = p.dof.nearBlur;
     frame.dof.focusRange = p.dof.focusRange;
     frame.dof.blurRadius = p.dof.blurRadius;
-    frame.dof.highQuality = true;
+    frame.dof.highQuality = false; // the tilt-shift is soft anyway; half-resolution costs far less
     frame.dof.focusDistance = LOOK.camera.distance;
 
     const ao = p.ssao;
@@ -128,5 +131,18 @@ export function createCamera(app) {
     // The orthographic SSAO patch needs the view height in world units.
     const orthoSize = app.graphicsDevice.scope.resolve('uOrthoSize');
     app.on('prerender', () => orthoSize.setValue(2 * camera.camera.orthoHeight));
+    // Pixel budget: the scene and its post effects render at most LOOK.pixelBudget pixels and are
+    // scaled up to the screen, so a 1440p or ultrawide display costs about what 1080p does.
+    const budget = () => {
+        const { width, height } = app.graphicsDevice;
+        const scale = Math.min(1, Math.sqrt(LOOK.pixelBudget / Math.max(1, width * height)));
+        const r = Math.round(scale * 100) / 100;
+        if (frame.rendering.renderTargetScale !== r) {
+            frame.rendering.renderTargetScale = r;
+            frame.update();
+        }
+    };
+    budget();
+    app.graphicsDevice.on('resizecanvas', budget);
     return { camera, frame };
 }

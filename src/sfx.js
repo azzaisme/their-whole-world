@@ -58,7 +58,7 @@ export class Sfx {
     }
 
     cloth(vol = 1) {
-        this._noise(this.now, 0.35, { type: 'bandpass', freq: 2500, q: 0.6, gain: 0.05 * vol, attack: 0.12 });
+        this._noise(this.now, 0.35, { type: 'bandpass', freq: 2500, q: 0.6, gain: 0.08 * vol, attack: 0.015 });
     }
 
     creak() {

@@ -12,7 +12,7 @@ const PEOPLE = [
     { top: PALETTE.parentTop, bottom: new Color(0.3, 0.28, 0.32), hair: PALETTE.parentHair, hairStyle: 'bun', skin: PALETTE.skin[0], scarf: null, garment: 'cardigan' },
     { top: new Color(0.3, 0.55, 0.62), bottom: new Color(0.28, 0.3, 0.4), hair: PALETTE.childHair, hairStyle: 'tuft', skin: PALETTE.skin[0], scarf: PALETTE.childSignature, garment: 'jumper', stripe: new Color(0.92, 0.9, 0.84) },
     { top: new Color(0.86, 0.5, 0.42), bottom: new Color(0.35, 0.3, 0.3), hair: new Color(0.16, 0.11, 0.09), hairStyle: 'bob', skin: PALETTE.skin[1], scarf: new Color(0.5, 0.84, 0.7), garment: 'hoodie' },
-    { top: new Color(0.55, 0.45, 0.72), bottom: new Color(0.3, 0.3, 0.34), hair: new Color(0.5, 0.32, 0.18), hairStyle: 'crop', skin: PALETTE.skin[1], scarf: new Color(0.95, 0.6, 0.7), garment: 'cardigan' }
+    { top: new Color(0.55, 0.45, 0.72), bottom: new Color(0.3, 0.3, 0.34), hair: new Color(0.3, 0.18, 0.1), hairStyle: 'crop', skin: PALETTE.skin[1], scarf: new Color(0.95, 0.6, 0.7), garment: 'cardigan' }
 ];
 
 export const person = gen => PEOPLE[gen % PEOPLE.length];

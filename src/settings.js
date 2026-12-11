@@ -8,7 +8,7 @@ const defaults = {
     reducedFlicker: false,
     reducedMotion: false,
     narration: true,
-    subtitles: false,
+    subtitles: true, // on until the narrator's voice is recorded (src/voice/)
     masterVolume: 1,
     narratorVolume: 1
 };
@@ -35,6 +35,8 @@ export function saveSettings() {
 
 /** Debug and test flags read from the URL. Never shown to players. */
 export const flags = (() => {
+    // Test hooks only exist in development: a public build ignores the address bar entirely.
+    if (!import.meta.env.DEV) return {};
     const p = new URLSearchParams(location.search);
     const f = {};
     for (const [k, v] of p) f[k] = v === '' ? true : isNaN(+v) ? v : +v;

@@ -19,9 +19,29 @@ export class AudioDirector {
             return this.ready;
         }
         const AC = window.AudioContext || window.webkitAudioContext;
-        const ctx = (this.ctx = new AC());
+        let ctx;
+        try {
+            ctx = new AC();
+        } catch (err) {
+            // No Web Audio (or too many contexts): the game plays on in silence.
+            console.warn('[audio] unavailable', err);
+            const silent = new Proxy({}, { get: () => () => {} });
+            this.sfx = silent;
+            this.music = silent;
+            this.ready = Promise.resolve();
+            return this.ready;
+        }
+        this.ctx = ctx;
         this.master = ctx.createGain();
-        this.master.connect(ctx.destination);
+        // A brick-wall limiter at the very end: nothing the game plays (voice included) can clip.
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -2;
+        limiter.knee.value = 0;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.12;
+        this.master.connect(limiter);
+        limiter.connect(ctx.destination);
         const comp = ctx.createDynamicsCompressor();
         comp.threshold.value = -18;
         comp.ratio.value = 3;
@@ -129,6 +149,7 @@ export class AudioDirector {
                 if (this._heart === h) this._heart = null;
             }
         };
+        fire(this.now + 0.02); // the first thump answers the press at once; then onto the beat
         if (this.music?.playing) {
             // On every beat of the lullaby: a slow, calm pulse that stays in time with the music.
             h.off = this.music.onBeat((beat, time) => fire(time));

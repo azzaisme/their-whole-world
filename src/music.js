@@ -214,6 +214,8 @@ export class Music {
 
     _schedule() {
         const ctx = this.ctx;
+        // After a throttled background tab, skip the missed beats instead of playing them all at once.
+        if (this.nextTime < ctx.currentTime - 0.1) this.nextTime = ctx.currentTime + 0.05;
         while (this.nextTime < ctx.currentTime + 0.15) {
             const time = this.nextTime;
             const a = ARRANGEMENTS[this.arrangement] ?? {};

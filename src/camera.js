@@ -72,13 +72,17 @@ export class CameraDirector {
 
     _apply() {
         const d = LOOK.camera.distance;
-        const p = this.focus.clone().sub(this._forward.clone().mulScalar(d));
+        const p = (this._p ??= this.focus.clone()).copy(this._forward).mulScalar(-d).add(this.focus);
         this.camera.setPosition(p);
         this.camera.camera.orthoHeight = this.height;
         // Tilt-shift: keep a band around the focus sharp. Wider band when zoomed out.
+        // Only rebuild the post chain when the band actually changes.
         const dof = this.frame.dof;
-        dof.focusDistance = d;
-        dof.focusRange = LOOK.post.dof.focusRange * (this.height / LOOK.camera.orthoHeightTight);
-        this.frame.update();
+        const range = Math.round(LOOK.post.dof.focusRange * (this.height / LOOK.camera.orthoHeightTight) * 1000) / 1000;
+        if (dof.focusDistance !== d || dof.focusRange !== range) {
+            dof.focusDistance = d;
+            dof.focusRange = range;
+            this.frame.update();
+        }
     }
 }

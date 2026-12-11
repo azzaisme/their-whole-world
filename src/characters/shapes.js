@@ -67,6 +67,7 @@ export function lathe(device, name, profile, { segments = 20, steps = 4, sx = 1,
     mesh.setUvs(0, uvs);
     mesh.setIndices(indices);
     mesh.update();
+    mesh.incRefCount(); // shared by every figure: never freed when one figure is destroyed
     cache.set(name, mesh);
     return mesh;
 }
