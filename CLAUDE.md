@@ -22,3 +22,6 @@ PlayCanvas engine 2.24 used from code (no cloud editor), Vite, plain JavaScript 
 - Heads and hands are varnished wooden beads; hair, cheeks and grain are painted into each head's texture (`src/characters/woodhead.js`, hairlines per style).
 - PlayCanvas primitives: capsule is 2 units tall (scale y = height / 2); cylinder and cone are 1 tall; sphere and box are 1 across.
 - All look values belong in `src/look.js`.
+- Each set's still scenery is merged into static batches (`batchStatics` in `src/world/build.js`). Anything a chapter moves, grows, reparents or swaps the material of must be listed in that set's `dynamic` array, or it will not move on screen.
+- Lamp and window shadows are drawn once per scene change (`Stage.refreshShadows`); characters cast shadows from the warm key light and the sun only. Lights are never switched off (intensity 0 instead): enabling a light recompiles shaders.
+- Tests wait on `game.ready` and read `game.state()`; both, `window.game` and every URL flag exist in dev builds only.

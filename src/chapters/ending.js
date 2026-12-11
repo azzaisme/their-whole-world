@@ -13,6 +13,7 @@ import { fade, atHome, setChild, clearExtras } from '../story.js';
 import { stageOpening, revealMusic, CHEST_HEIGHT } from './chapter1.js';
 import { makeParent, makeNewborn } from '../cast.js';
 import { REVEAL } from '../light.js';
+import { SCREEN_RIGHT } from '../parent.js';
 
 export async function ending(game) {
     const { light, camera, clock, audio, stage, narrator, input } = game;
@@ -86,6 +87,17 @@ export async function ending(game) {
     await clock.wait(3.5);
 
     // The title, on the left, with one option beneath it. The lullaby resolves warmer and fuller.
+    // The family drifts to the right of the frame as it fades in, so the words never sit on them.
+    {
+        const aspect = game.app.graphicsDevice.width / Math.max(1, game.app.graphicsDevice.height);
+        const shift = 0.27 * 2 * camera.heightTarget * aspect; // about a quarter of the view's width
+        const focus = new Vec3().lerp(newParent.position, grandparent.position, 0.42);
+        focus.y = CHEST_HEIGHT * 0.8;
+        focus.sub(SCREEN_RIGHT.clone().mulScalar(shift));
+        camera.rate = 1.4;
+        camera.frameOn(focus);
+        await clock.wait(1.4); // most of the drift happens before the words fade in
+    }
     audio.music?.resolve();
     const end = document.getElementById('end');
     end.classList.add('show');
