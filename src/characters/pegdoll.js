@@ -510,6 +510,9 @@ export class Newborn {
 
         const w = this.restless;
         this.parts.body.setLocalEulerAngles(Math.sin(this.t * 2.3) * 6 * w, 0, Math.sin(this.t * 1.7) * 4 * w);
+        // Asleep, they breathe: a slow rise and fall of the swaddle, and a soft settle of the head.
+        const breath = Math.sin(this.t * 1.7) * this.eyesClosed;
+        this.parts.body.setLocalPosition(0, 0.006 * breath, 0);
         this.parts.head.setLocalEulerAngles(0, Math.sin(this.t * 1.3) * 12 * w, Math.sin(this.t * 0.9) * 6 * w);
         const wave = Math.sin(this.t * 6) * 14 * w * this.reach * (1 - this.grip);
         // Tucked: the arm lies along the swaddle. Reaching: it points at the target.

@@ -78,6 +78,7 @@ export async function chapter1(game, { continued = false } = {}) {
 
     let comfort = 0;
     let saidFinger = false;
+    let letGo = 0; // counts releases, so a later one cancels the timers of an earlier one
     const moment = new Moment({
         id: 'finger-hold',
         lingerMax: 8,
@@ -90,12 +91,27 @@ export async function chapter1(game, { continued = false } = {}) {
         hintSize: 0.6,
         onSignal: () => {
             // The tiny hand comes up and waves toward the parent's face: an invitation, not an instruction.
-            baby.reachTo = () => parent.figure.parts.head.getPosition().clone().add(new Vec3(0, -0.12, 0));
-            baby.reachTarget = 1;
+            // After a release it first follows your hand a moment (see onRelease), then asks again.
+            const token = letGo;
+            const ask = () => {
+                if (token !== letGo || moment.state !== 'signal') return;
+                baby.reachTo = () => parent.figure.parts.head.getPosition().clone().add(new Vec3(0, -0.12, 0));
+                baby.reachTarget = 1;
+            };
+            if (letGo) clock.wait(1.3).then(ask);
+            else ask();
         },
         onHoldStart: () => {
+            letGo++; // a fresh hold cancels what a release had left to happen
+            // Finger and fist meet just above the baby's chest, toward your face, where you can see them.
+            const meet = () => {
+                const b = baby.parts.body.getPosition().clone();
+                const h = parent.figure.parts.head.getPosition();
+                return b.add(h.clone().sub(b).normalize().mulScalar(0.17));
+            };
             parent.fingerPose();
-            baby.reachTo = () => parent.figure.parts.arms.right.hand.getPosition().clone();
+            parent.figure.reachFor('right', meet);
+            baby.reachTo = meet;
             clock.wait(0.35).then(() => {
                 if (moment.state === 'holding') baby.gripTarget = 1;
             });
@@ -124,14 +140,38 @@ export async function chapter1(game, { continued = false } = {}) {
             audio.musicLevel(1, 6);
             game.events.fire('milestone', 'finger-hold');
         },
-        onRelease: early => {
-            // Letting go never drops the baby: the parent shifts their hold.
-            parent.cradlePose();
-            baby.gripTarget = 0;
+        onRelease: (early, outlasted) => {
+            // Letting go never drops the baby: the parent shifts their hold. But they hold on to you:
+            // the little fist keeps your finger as your hand draws back, and only then lets it go.
+            const token = ++letGo;
+            const later = (s, fn) => clock.wait(s).then(() => token === letGo && fn());
             light.gatherTarget = 0;
             camera.heightTarget = LOOK.camera.orthoHeightTight;
             audio.stopHeartbeat();
-            if (!early) baby.reachTarget = 0;
+            const hand = () => parent.figure.parts.arms.right.hand.getPosition().clone();
+            if (outlasted) {
+                // Asleep, the grip loosens by itself. Your finger stays where it was, a beat longer.
+                const at = hand();
+                parent.figure.reachFor('right', () => at);
+                baby.gripTarget = 0;
+                baby.reachTarget = 0; // the sleeping arm sinks back into the swaddle
+                later(1.4, () => parent.cradlePose());
+            } else {
+                // Your hand draws back toward your chest; theirs comes with it, then opens.
+                // A straight arm can only point: lift the hand up in front of your face, above the baby.
+                const lift = () => {
+                    const h = parent.figure.parts.head.getPosition().clone();
+                    const r = (parent.yaw * Math.PI) / 180;
+                    return h.add(new Vec3(Math.sin(r) * 0.32, -0.1, Math.cos(r) * 0.32));
+                };
+                parent.figure.reachFor('right', lift);
+                baby.reachTo = hand;
+                baby.reachTarget = 1;
+                const open = early ? 0.8 : 1.1;
+                later(open, () => (baby.gripTarget = 0));
+                later(open + 0.35, () => parent.cradlePose());
+                if (!early) later(open + 0.5, () => (baby.reachTarget = 0));
+            }
             if (!saidFinger) {
                 saidFinger = true;
                 narrator.say('c1_finger', { delay: 0.3 });
