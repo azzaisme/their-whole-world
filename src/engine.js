@@ -9,12 +9,17 @@ import {
     RESOLUTION_AUTO,
     PROJECTION_ORTHOGRAPHIC,
     SHADOW_PCF3_32F,
+    SSAOTYPE_COMBINE,
+    SSAOTYPE_LIGHTING,
+    SSAOTYPE_NONE,
     TONEMAP_ACES2,
     TONEMAP_NEUTRAL,
     TONEMAP_AGX,
     Mouse,
     Keyboard,
-    TouchDevice
+    TouchDevice,
+    ShaderChunks,
+    SHADERLANGUAGE_GLSL
 } from 'playcanvas';
 import { LOOK } from './look.js';
 
@@ -37,13 +42,37 @@ export function createApp(canvas) {
     scene.ambientLight = LOOK.ambient.clone();
     scene.exposure = LOOK.post.exposure;
     scene.lighting.shadowsEnabled = true;
-    scene.lighting.cookiesEnabled = false;
-    scene.lighting.shadowAtlasResolution = 2048;
+    scene.lighting.cookiesEnabled = true;
+    scene.lighting.cookieAtlasResolution = 1024;
+    scene.lighting.shadowAtlasResolution = 4096;
     scene.lighting.shadowType = SHADOW_PCF3_32F;
     scene.lighting.maxLightsPerCell = 8;
 
+    orthoSsao(app.graphicsDevice);
     app.start();
     return app;
+}
+
+/**
+ * The engine's SSAO rebuilds view-space positions for a perspective camera, so on our
+ * orthographic camera flat floors bend and occlude themselves (grain everywhere). Swap in the
+ * orthographic reconstruction whenever the engine installs its SSAO chunk. uOrthoSize is the
+ * view height in world units, set each frame by createCamera.
+ */
+function orthoSsao(device) {
+    const chunks = ShaderChunks.get(device, SHADERLANGUAGE_GLSL);
+    const set = chunks.set.bind(chunks);
+    chunks.set = (name, code) => {
+        if (name === 'ssaoPS') {
+            const fixed = code
+                .replace('uniform float uAspect;', 'uniform float uAspect;\n\tuniform float uOrthoSize;')
+                .replace('return vec3((0.5 - uv) * vec2(uAspect, 1.0) * linearDepth, linearDepth);', 'return vec3((0.5 - uv) * vec2(uAspect, 1.0) * uOrthoSize, linearDepth);')
+                .replace('float ssDiskRadius = -(uProjectionScaleRadius / origin.z);', 'float ssDiskRadius = uProjectionScaleRadius / (0.5 * uOrthoSize);');
+            if ((fixed.match(/uOrthoSize/g) ?? []).length === 3) code = fixed;
+            else console.warn('SSAO: orthographic patch did not apply; engine chunk changed');
+        }
+        return set(name, code);
+    };
 }
 
 export function createCamera(app) {
@@ -79,11 +108,25 @@ export function createCamera(app) {
     frame.dof.highQuality = true;
     frame.dof.focusDistance = LOOK.camera.distance;
 
+    const ao = p.ssao;
+    frame.ssao.type = { combine: SSAOTYPE_COMBINE, lighting: SSAOTYPE_LIGHTING }[ao.type] ?? SSAOTYPE_NONE;
+    frame.ssao.intensity = ao.intensity;
+    frame.ssao.radius = ao.radius;
+    frame.ssao.samples = ao.samples;
+    frame.ssao.power = ao.power;
+    frame.ssao.minAngle = ao.minAngle;
+    frame.ssao.scale = ao.scale;
+    frame.ssao.blurEnabled = ao.blur;
+
     frame.grading.enabled = true;
     frame.grading.saturation = p.grading.saturation;
     frame.grading.contrast = p.grading.contrast;
     frame.grading.brightness = p.grading.brightness;
 
     frame.update();
+
+    // The orthographic SSAO patch needs the view height in world units.
+    const orthoSize = app.graphicsDevice.scope.resolve('uOrthoSize');
+    app.on('prerender', () => orthoSize.setValue(2 * camera.camera.orthoHeight));
     return { camera, frame };
 }

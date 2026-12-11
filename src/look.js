@@ -32,7 +32,26 @@ export const LOOK = {
         // Tilt-shift: the depth of field keeps a band around the focus point sharp, so the
         // top and bottom of the isometric view go soft and the room reads as a miniature.
         dof: { focusRange: 2.6, blurRadius: 5, nearBlur: true },
-        grading: { saturation: 1.08, contrast: 1.06, brightness: 1.0 }
+        grading: { saturation: 1.08, contrast: 1.06, brightness: 1.0 },
+        // Screen-space ambient occlusion: contact shadows where things meet the floor and walls,
+        // so props sit in the room instead of floating on it. 'combine' darkens the whole image.
+        // radius is in world units (metres) thanks to the orthographic patch in engine.js.
+        ssao: { type: 'combine', intensity: 0.9, radius: 0.45, samples: 14, power: 3, minAngle: 10, scale: 1, blur: true }
+    },
+
+    // The world's light (the relationship light lives in src/light.js).
+    light: {
+        // The sun: soft shadows from a wide filter on a modest map. (PCSS was tried: on thin floor
+        // slabs it self-shadows into grain.)
+        sun: { shadowResolution: 1024, shadowDistance: 18, shadowBias: 0.25, normalOffsetBias: 0.06 },
+        // Sky fill from above and ground bounce from below: a cheap hemisphere, so faces that
+        // look up are cool and faces that look down pick up the warm floor. Colours per preset.
+        skyAngle: [70, 20],
+        bounceAngle: [-80, 200],
+        // Table and floor lamps: warm pools with their own soft shadows.
+        lamp: { table: 2.2, floor: 2.6, rangeTable: 3.6, rangeFloor: 4.6, shadowResolution: 512, color: new Color(1, 0.74, 0.44) },
+        // Daylight through the windows: a spot with a window-frame cookie, landing on the floor.
+        window: { tilt: -52, angle: 38, range: 6.5, shadowResolution: 1024 }
     }
 };
 

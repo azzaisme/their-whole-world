@@ -3,7 +3,7 @@
 
 import { Color, Entity } from 'playcanvas';
 import { prim, node, mat } from './build.js';
-import { PALETTE } from '../look.js';
+import { PALETTE, LOOK } from '../look.js';
 import { model } from './models.js';
 
 export const COLORS = {
@@ -233,9 +233,15 @@ export function poster(parent, pos, rot = [0, 0, 0], a = COLORS.blue, b = COLORS
     return r;
 }
 
-export function lampLight(parent, pos, color, intensity = 1, range = 3) {
+export function lampLight(parent, pos, color, intensity = 1, range = 3, { shadows = false } = {}) {
     const e = new Entity('lamp-light');
-    e.addComponent('light', { type: 'omni', color, intensity, range, falloffMode: 0, castShadows: false });
+    e.addComponent('light', {
+        type: 'omni', color, intensity, range, falloffMode: 0,
+        castShadows: shadows,
+        shadowResolution: LOOK.light.lamp.shadowResolution,
+        shadowBias: 0.2,
+        normalOffsetBias: 0.05
+    });
     e.setLocalPosition(...pos);
     parent.addChild(e);
     return e;

@@ -7,8 +7,8 @@
 //   far walls on -x and -z only: a cutaway diorama.
 
 import { Entity, Color, Vec3 } from 'playcanvas';
-import { prim, node, mat, texMat } from './build.js';
-import { PALETTE } from '../look.js';
+import { prim, node, mat, texMat, windowLight } from './build.js';
+import { PALETTE, LOOK } from '../look.js';
 import * as P from './props.js';
 import { model } from './models.js';
 
@@ -112,6 +112,7 @@ export function buildHouse(app) {
     prim(win, 'box', { pos: [0, 0, 0.02], scale: [0.05, 0.86, 0.05], color: PALETTE.wallTrim });
     prim(win, 'box', { pos: [0, 0.42, 0.02], scale: [1.1, 0.06, 0.06], color: PALETTE.wallTrim });
     prim(win, 'box', { pos: [0, -0.43, 0.04], scale: [1.16, 0.05, 0.12], color: PALETTE.wallTrim });
+    const windowLights = [windowLight(app, win, { cols: 2, rows: 2, aspect: 1.25 })];
 
     prim(nursery, 'cylinder', { name: 'rug', pos: [0.1, 0.012, 0.25], scale: [2.4, 0.012, 1.8], material: texMat(PALETTE.rug, 'weave', [5, 4]), shadows: false });
     prim(nursery, 'cylinder', { name: 'rug-inner', pos: [0.1, 0.02, 0.25], scale: [1.9, 0.01, 1.35], material: texMat(PALETTE.rugInner, 'weave', [4, 3]), shadows: false });
@@ -142,7 +143,8 @@ export function buildHouse(app) {
     const shadeOff = mat(new Color(0.95, 0.88, 0.72), { gloss: 0.1 });
     const shadeOn = mat(new Color(0.95, 0.88, 0.72), { gloss: 0.1, emissive: new Color(1, 0.8, 0.5), emissiveIntensity: 1.5 });
     const shade = prim(lamp, 'cone', { pos: [0, 0.34, 0], scale: [0.26, 0.18, 0.26], material: shadeOff });
-    const lampLight = P.lampLight(lamp, [0, 0.3, 0.15], new Color(1, 0.78, 0.5), 0, 3.2);
+    shade.render.castShadows = false;
+    const lampLight = P.lampLight(lamp, [0, 0.3, 0.3], LOOK.light.lamp.color, 0, LOOK.light.lamp.rangeTable, { shadows: true });
 
     // Toddler and childhood toys on the rug.
     const toys = node(nursery, 'toys');
@@ -181,11 +183,13 @@ export function buildHouse(app) {
     const pane2 = prim(win2, 'box', { name: 'pane', scale: [1.2, 0.9, 0.03], color: new Color(0.05, 0.07, 0.13) });
     prim(win2, 'box', { pos: [0, 0, 0.02], scale: [0.05, 0.96, 0.05], color: PALETTE.wallTrim });
     prim(win2, 'box', { pos: [0, -0.48, 0.04], scale: [1.3, 0.05, 0.12], color: PALETTE.wallTrim });
+    windowLights.push(windowLight(app, win2, { cols: 2, rows: 1, aspect: 1.33 }));
     const livingLamp = node(living, 'floor-lamp', [3.4, 0, -1.9]);
     prim(livingLamp, 'cylinder', { pos: [0, 0.02, 0], scale: [0.24, 0.04, 0.24], color: PALETTE.woodDark });
     prim(livingLamp, 'cylinder', { pos: [0, 0.7, 0], scale: [0.03, 1.4, 0.03], color: PALETTE.woodDark });
     const shade2 = prim(livingLamp, 'cone', { pos: [0, 1.45, 0], scale: [0.34, 0.24, 0.34], material: shadeOff });
-    const livingLight = P.lampLight(livingLamp, [0, 1.3, 0.2], new Color(1, 0.76, 0.48), 0, 4);
+    shade2.render.castShadows = false;
+    const livingLight = P.lampLight(livingLamp, [0, 1.3, 0.2], LOOK.light.lamp.color, 0, LOOK.light.lamp.rangeFloor, { shadows: true });
 
     // Photos on the wall above the sofa appear as the years go by.
     const photos = node(living, 'photos');
@@ -225,14 +229,16 @@ export function buildHouse(app) {
         markEntities: [],
         windows: [pane, pane2],
         setLamps(on) {
-            lampLight.light.intensity = on ? 1.1 : 0;
-            livingLight.light.intensity = on ? 1.3 : 0;
+            lampLight.light.intensity = on ? LOOK.light.lamp.table : 0;
+            livingLight.light.intensity = on ? LOOK.light.lamp.floor : 0;
+            lampLight.light.enabled = livingLight.light.enabled = on;
             shade.render.meshInstances[0].material = on ? shadeOn : shadeOff;
             shade2.render.meshInstances[0].material = on ? shadeOn : shadeOff;
         },
-        setWindows(color) {
+        setWindows(color, light = [0, 0, 0]) {
             const m = mat(color, { emissive: color, emissiveIntensity: 0.6 });
             for (const p of [pane, pane2]) p.render.meshInstances[0].material = m;
+            for (const set of windowLights) set(light);
         },
         /** Add an unlabelled height mark on the doorframe wall. */
         addHeightMark(height) {

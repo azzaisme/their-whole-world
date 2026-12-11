@@ -1,7 +1,7 @@
 // The hospital room: plain, soft and quiet. No signs, no readable equipment, nothing that beeps.
 
 import { Entity, Color, Vec3 } from 'playcanvas';
-import { prim, node } from './build.js';
+import { prim, node, windowLight } from './build.js';
 import { PALETTE } from '../look.js';
 import * as P from './props.js';
 
@@ -32,6 +32,7 @@ export function buildHospital(app) {
     const win = node(root, 'window', [1.2, 1.35, -2.3 + T + 0.01]);
     const pane = prim(win, 'box', { scale: [1.3, 0.95, 0.03], color: new Color(0.75, 0.85, 0.92) });
     prim(win, 'box', { pos: [0, 0, 0.02], scale: [0.05, 1.0, 0.05], color: PALETTE.wallTrim });
+    const setWindowLight = windowLight(app, win, { cols: 2, rows: 1, aspect: 1.37 });
     prim(root, 'box', { name: 'curtain', pos: [2.05, 1.25, -2.12], scale: [0.4, 2.0, 0.08], color: new Color(0.7, 0.78, 0.72) });
 
     const bed = P.hospitalBed(root, [0.2, 0, -0.7], 0);
@@ -41,11 +42,11 @@ export function buildHospital(app) {
     const plant = node(side, 'plant', [0.08, 0.64, 0]);
     prim(plant, 'cylinder', { pos: [0, 0.07, 0], scale: [0.14, 0.14, 0.14], color: P.COLORS.brick });
     prim(plant, 'sphere', { pos: [0, 0.22, 0], scale: [0.22, 0.2, 0.22], color: P.COLORS.leaf });
-    const lamp = P.lampLight(side, [0, 0.9, 0.2], new Color(1, 0.8, 0.6), 0.8, 2.6);
+    const lamp = P.lampLight(side, [0, 0.9, 0.2], new Color(1, 0.8, 0.6), 1.2, 2.8, { shadows: true });
 
     // A second, plain chair by the wall and a folded blanket: lived-in, not clinical.
     P.chair(root, [-1.9, 0, 1.2], 90, { color: new Color(0.55, 0.6, 0.65) });
     prim(root, 'box', { pos: [-1.9, 0.46, 1.2], scale: [0.34, 0.06, 0.3], color: PALETTE.childSignature });
 
-    return { root, bed, chair, lamp, pane };
+    return { root, bed, chair, lamp, pane, setWindowLight };
 }
