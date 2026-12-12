@@ -38,7 +38,7 @@ export const LOOK = {
 
     // Chapter 6, the sofa: how far the teen leans onto your shoulder (negative sway is toward you,
     // on their right), and how far further when they doze off there.
-    sofa: { sway: -12, headRoll: -16, headTilt: 10, dozeSway: -19, dozeRoll: -24, dozeTilt: 16, parentSway: 7, parentRoll: 8 },
+    sofa: { close: 0.27, sway: -14, headRoll: -16, headTilt: 10, dozeSway: -19, dozeRoll: -24, dozeTilt: 16, parentSway: 7, parentRoll: 8 },
     // The house: how low the camera-facing garden wall is cut, so the kitchen shows behind it.
     house: {
         cutWall: 0.5

@@ -4,6 +4,7 @@
 // pause, they lean on your shoulder, echoing a childhood gesture. There is nothing to solve.
 
 import { Vec3 } from 'playcanvas';
+import { damp } from '../util.js';
 import { Moment } from '../interaction.js';
 import { SPOTS } from '../world/house.js';
 import { LOOK } from '../look.js';
@@ -76,6 +77,10 @@ export async function chapter6(game) {
         teen.figure.target.lean = 10;
         teen.figure.target.headTilt = 30;
     };
+    // Once they reach for you they shuffle along the cushion to you, then lean in.
+    const closer = dt => {
+        if (reached) teen.position.x = damp(teen.position.x, seat.x + LOOK.sofa.close, 2.2, dt);
+    };
     const moment = new Moment({
         id: 'sofa',
         range: 1.25,
@@ -103,6 +108,7 @@ export async function chapter6(game) {
         },
         onHold: dt => {
             if (!seated) return false;
+            closer(dt);
             const was = quiet;
             quiet += dt;
             const at = s => quiet >= s && was < s;
@@ -141,6 +147,7 @@ export async function chapter6(game) {
             audio.arrange('birth', 6);
         },
         onLinger: (dt, lingered) => {
+            closer(dt);
             // Held long enough, they rest their eyes on your shoulder, as they once did in your arms.
             if (lingered > 3.5 && !dozing) {
                 dozing = true;
