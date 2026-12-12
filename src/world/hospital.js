@@ -7,6 +7,7 @@ import * as P from './props.js';
 import * as FUR from './furniture.js';
 import * as Yard from './yard.js';
 import { earth, plasterWall, skirting } from './diorama.js';
+import { fireflies, sunbeamDust } from './air.js';
 import { block, boxGeo, lathe, rod, carved, woodMat } from './carve.js';
 
 export const HOSPITAL_ORIGIN = new Vec3(-40, 0, 0);
@@ -38,6 +39,7 @@ export function buildHospital(app) {
     Yard.ground(root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3, top: 0.01, thick: 0.03, tex: 'lino', color: C.floor, seed: 81, name: 'floor', texSize: 1.8, ragged: 0.01 });
     Yard.ground(root, { x0: -2.52, x1: 2.52, z0: -2.32, z1: 2.32, top: -0.02, thick: 0.2, tex: 'paving', color: new Color(0.6, 0.6, 0.58), seed: 82, name: 'slab', texSize: 1.0, ragged: 0.05 });
     earth(root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3, seed: 83, top: -0.2, depth: 1.2 });
+    fireflies(app, root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3 });
     plasterWall(root, [-2.5 + T / 2, 2.3], [-2.5 + T / 2, -2.3], { height: H, thick: T, color: C.wall, seed: 84, brokenEnd: [true, false], name: 'wall-x' });
     plasterWall(root, [-2.5, -2.3 + T / 2], [2.5, -2.3 + T / 2], { height: H, thick: T, color: C.wall, seed: 85, brokenEnd: [false, true], name: 'wall-z' });
     skirting(root, [-2.5 + T, -2.3 + T + 0.012], [2.5, -2.3 + T + 0.012], { color: C.skirting, seed: 86 });
@@ -46,7 +48,12 @@ export function buildHospital(app) {
     // Window with soft daylight; a curtain pulled to one side.
     const win = node(root, 'window', [1.2, 1.35, -2.3 + T + 0.01]);
     const pane = FUR.windowFrame(win, { w: 1.3, h: 0.95, cols: 2, rows: 1, paneMaterial: mat(new Color(0.75, 0.85, 0.92)) });
-    const setWindowLight = windowLight(app, win, { cols: 2, rows: 1, aspect: 1.37 });
+    const setBeam = windowLight(app, win, { cols: 2, rows: 1, aspect: 1.37 });
+    const setDust = sunbeamDust(app, win, { width: 1.3, floorY: 1.35 });
+    const setWindowLight = light => {
+        setBeam(light);
+        setDust(light);
+    };
     // The curtain: a hanging cloth in soft folds, gathered at the rail.
     const cg = boxGeo(0.4, 2.0, 0.03, { cell: 0.04 });
     for (const p of cg.v) p[2] += Math.sin((p[0] / 0.4) * Math.PI * 5) * 0.035 * (0.6 + (p[1] + 1) * 0.25);

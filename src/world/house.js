@@ -10,11 +10,14 @@ import { Entity, Color, Vec3 } from 'playcanvas';
 import { prim, node, mat, texMat, windowLight } from './build.js';
 import { PALETTE, LOOK } from '../look.js';
 import * as P from './props.js';
-import { model } from './models.js';
 import * as FUR from './furniture.js';
 import * as Yard from './yard.js';
-import { woodMat } from './carve.js';
+import { woodMat, carved, block, boxGeo, lathe, merge, transform } from './carve.js';
+
+/** A carved board or block with knocked edges, base at y = 0. */
+const FUR_block = (w, h, d, seed, edge = 0.008) => block(w, h, d, { edge, rough: 0.002, cell: 0.3, seed });
 import { plankFloor, joists, earth, plasterWall, skirting, rug } from './diorama.js';
+import { fireflies, sunbeamDust } from './air.js';
 
 export const ROOM = { half: 2.5, wallHeight: 2.3, wallThick: 0.14, slabThick: 0.35 };
 
@@ -68,6 +71,7 @@ export function buildHouse(app) {
     plankFloor(root, { x0: -2.5 - T, x1: 8.5, z0: -2.5, z1: 2.5, seed: 11, ragged: { front: true } });
     joists(root, { x0: -2.5 - T, x1: 13, zs: [-2.2, -0.9, 0.4, 1.7, 2.35], seed: 12 });
     earth(root, { x0: -2.5 - T, x1: 13, z0: -2.5, z1: 2.5, seed: 13 });
+    fireflies(app, root, { x0: -2.5 - T, x1: 13, z0: -2.5, z1: 2.5 });
     const turf = F.thick + 0.02;
     const gardenGround = Yard.ground(root, { x0: 8.5, x1: 13.0, z0: -2.5, z1: 2.5, top: 0.01, thick: turf, color: lawnColor(P.COLORS.grass), seed: 14, name: 'garden' });
     // Stepping stones from the garden door to the gate, sunk into the lawn.
@@ -95,9 +99,13 @@ export function buildHouse(app) {
     // the fridge stay in view behind it.
     const gd = node(root, 'garden-door', [8.5, 0, 0]);
     const low = LOOK.house.cutWall;
-    prim(gd, 'box', { pos: [0, low / 2, -1.7], scale: [T, low, 1.6], color: PALETTE.wall });
-    prim(gd, 'box', { pos: [0, low + 0.015, -1.7], scale: [T + 0.03, 0.03, 1.62], color: PALETTE.wallTrim });
-    prim(gd, 'box', { pos: [0, low / 2, -0.88], scale: [T + 0.02, low, 0.06], color: PALETTE.wallTrim });
+    const trimMat = woodMat(PALETTE.wallTrim, { tex: 'worn', key: 'trim' });
+    const lowWall = (parent, z0, z1, seed, shadows = true) => {
+        plasterWall(parent, [0, z0], [0, z1], { height: low, thick: T, color: LOOK.diorama.wall.living, seed, brokenTop: false, name: 'low-wall' });
+        carved(parent, FUR_block(T + 0.03, 0.03, z1 - z0 + 0.02, seed), trimMat, { name: 'cap', pos: [0, low, (z0 + z1) / 2], grain: 'z', texSize: 0.6, shadows });
+    };
+    lowWall(gd, -2.5, -0.9, 27);
+    carved(gd, FUR_block(T + 0.02, low, 0.06, 28), trimMat, { name: 'edge', pos: [0, 0, -0.88], grain: 'y', texSize: 0.6 });
 
     // The door itself: a glazed leaf on a hinge at the doorway's near edge. Only the teen's night
     // brings it out (stood closed while you wait up, then swung open into the garden); the rest of
@@ -107,22 +115,22 @@ export function buildHouse(app) {
     // full-height frame round the leaf, so it reads as a door in the house and not a slab on its own.
     const doorway = node(root, 'garden-doorway');
     const d0 = GD.hinge - 0.04, d1 = GD.hinge + GD.width + 0.04;
-    for (const [z0, z1] of [[-0.85, d0], [d1, GD.wallEnd]]) {
-        prim(doorway, 'box', { pos: [8.5, low / 2, (z0 + z1) / 2], scale: [T, low, z1 - z0], color: PALETTE.wall, shadows: false });
-        prim(doorway, 'box', { pos: [8.5, low + 0.015, (z0 + z1) / 2], scale: [T + 0.03, 0.03, z1 - z0 + 0.02], color: PALETTE.wallTrim, shadows: false });
-    }
-    for (const z of [d0, d1]) prim(doorway, 'box', { pos: [8.5, (GD.height + 0.08) / 2, z], scale: [T + 0.04, GD.height + 0.08, 0.08], color: PALETTE.wallTrim, shadows: false });
-    prim(doorway, 'box', { pos: [8.5, GD.height + 0.04, (d0 + d1) / 2], scale: [T + 0.04, 0.08, d1 - d0 + 0.08], color: PALETTE.wallTrim, shadows: false });
+    const dw = node(doorway, 'walls', [8.5, 0, 0]);
+    [[-0.85, d0], [d1, GD.wallEnd]].forEach(([z0, z1], i) => lowWall(dw, z0, z1, 29 + i, false));
+    const frameParts = [d0, d1].map((z, i) => transform(FUR_block(T + 0.04, GD.height + 0.08, 0.08, 31 + i), { pos: [8.5, 0, z] }));
+    frameParts.push(transform(FUR_block(T + 0.04, 0.08, d1 - d0 + 0.08, 33), { pos: [8.5, GD.height, (d0 + d1) / 2] }));
+    carved(doorway, merge(...frameParts), trimMat, { name: 'frame', grain: 'y', texSize: 0.6, shadows: false });
     const doorLeaf = node(doorway, 'garden-door-leaf', [8.5, 0, GD.hinge]);
     const leafW = GD.width, leafH = GD.height, rail = 0.06;
-    for (const z of [rail / 2, leafW - rail / 2]) prim(doorLeaf, 'box', { pos: [0, leafH / 2, z], scale: [0.05, leafH, rail], color: PALETTE.wallTrim, shadows: false });
-    for (const y of [rail / 2, leafH * 0.42, leafH - rail / 2]) prim(doorLeaf, 'box', { pos: [0, y, leafW / 2], scale: [0.05, rail, leafW], color: PALETTE.wallTrim, shadows: false });
-    prim(doorLeaf, 'box', { pos: [0, leafH * 0.21, leafW / 2], scale: [0.03, leafH * 0.42 - rail, leafW - rail], color: PALETTE.wallTrim, shadows: false });
-    const doorPane = prim(doorLeaf, 'box', { name: 'pane', pos: [0, leafH * 0.71, leafW / 2], scale: [0.02, leafH * 0.58 - rail, leafW - rail], color: new Color(0.05, 0.07, 0.13), shadows: false });
-    prim(doorLeaf, 'sphere', { pos: [0.04, leafH * 0.48, leafW - 0.1], scale: [0.04, 0.04, 0.04], color: PALETTE.woodDark, shadows: false });
-    // The threshold, and a mat inside it to wipe your feet on (always there).
-    prim(root, 'box', { name: 'threshold', pos: [8.5, 0.006, GD.hinge + leafW / 2], scale: [0.12, 0.012, leafW], color: PALETTE.wallTrim, shadows: false });
-    prim(root, 'box', { name: 'doormat', pos: [8.12, 0.005, GD.hinge + leafW / 2], scale: [0.4, 0.01, 0.7], color: GD.mat, shadows: false });
+    const leafParts = [rail / 2, leafW - rail / 2].map((z, i) => transform(FUR_block(0.05, leafH, rail, 34 + i), { pos: [0, 0, z] }));
+    for (const [i, y] of [rail / 2, leafH * 0.42, leafH - rail / 2].entries()) leafParts.push(transform(FUR_block(0.05, rail, leafW, 36 + i), { pos: [0, y - rail / 2, leafW / 2] }));
+    leafParts.push(transform(FUR_block(0.03, leafH * 0.42 - rail, leafW - rail, 39), { pos: [0, rail, leafW / 2] }));
+    carved(doorLeaf, merge(...leafParts), trimMat, { name: 'leaf', grain: 'y', texSize: 0.6, shadows: false });
+    const doorPane = carved(doorLeaf, transform(boxGeo(0.02, leafH * 0.58 - rail, leafW - rail, { cell: 1 }), { pos: [0, leafH * 0.71, leafW / 2] }), mat(new Color(0.05, 0.07, 0.13)), { name: 'pane', shadows: false });
+    carved(doorLeaf, transform(lathe([[0.018, 0], [0.026, 0.02], [0.02, 0.04], [0, 0.045]], { sides: 8 }), { pos: [0.02, leafH * 0.48, leafW - 0.1], rotZ: -90 }), woodMat(PALETTE.woodDark, { tex: 'fine', gloss: 0.5 }), { name: 'knob', shadows: false });
+    // The threshold, and a coir mat inside it to wipe your feet on (always there).
+    carved(root, FUR_block(0.12, 0.014, leafW, 40), trimMat, { name: 'threshold', pos: [8.5, 0, GD.hinge + leafW / 2], grain: 'z', shadows: false });
+    carved(root, FUR_block(0.4, 0.012, 0.7, 41, 0.01), woodMat(GD.mat, { tex: 'weave', key: 'doormat', bump: 1.4 }), { name: 'doormat', pos: [8.12, 0, GD.hinge + leafW / 2], texSize: 0.15, shadows: false });
     doorway.enabled = false;
 
     // ---- Nursery / the child's room ----
@@ -134,7 +142,7 @@ export function buildHouse(app) {
 
     const win = node(nursery, 'window', [-0.6, 1.35, -2.5 + T + 0.01]);
     const pane = FUR.windowFrame(win, { w: 1.0, h: 0.8, cols: 2, rows: 2, paneMaterial: mat(new Color(0.05, 0.07, 0.13)) });
-    const windowLights = [windowLight(app, win, { cols: 2, rows: 2, aspect: 1.25 })];
+    const windowLights = [windowLight(app, win, { cols: 2, rows: 2, aspect: 1.25 }), sunbeamDust(app, win, { width: 1.0, floorY: 1.35 })];
 
     rug(nursery, [0.1, 0, 0.25], { w: 2.3, d: 1.45, seed: 31 });
 
@@ -194,7 +202,7 @@ export function buildHouse(app) {
     // The living room window.
     const win2 = node(living, 'window', [4.1, 1.4, -2.5 + T + 0.01]);
     const pane2 = FUR.windowFrame(win2, { w: 1.2, h: 0.9, cols: 2, rows: 1, paneMaterial: mat(new Color(0.05, 0.07, 0.13)) });
-    windowLights.push(windowLight(app, win2, { cols: 2, rows: 1, aspect: 1.33 }));
+    windowLights.push(windowLight(app, win2, { cols: 2, rows: 1, aspect: 1.33 }), sunbeamDust(app, win2, { width: 1.2, floorY: 1.4 }));
     const livingLamp = node(living, 'floor-lamp', [3.4, 0, -1.9]);
     const shade2 = FUR.lampStand(livingLamp, { height: 1.5, floor: true, shadeOff });
     const livingLight = P.lampLight(livingLamp, [0, 1.3, 0.2], LOOK.light.lamp.color, 0, LOOK.light.lamp.rangeFloor, { shadows: true });

@@ -338,7 +338,7 @@ export function hydrant(parent, pos, rot = 0) {
 /** A small pond: dark water in an oval of stones. Returns the water entity. */
 export function pond(parent, pos, rx, rz, { seed = 8 } = {}) {
     const root = node(parent, 'pond', pos);
-    const water = carved(root, lathe([[rx, 0], [rx * 0.98, 0.01], [0, 0.012]], { sides: 28, seed, rough: 0.002, sz: rz / rx }), woodMat(Y().water, { tex: 'plaster', key: 'water', gloss: 0.9, bump: 0.1 }), { name: 'water', texSize: 2, shadows: false });
+    const water = carved(root, orient(lathe([[rx, 0], [rx * 0.98, 0.01], [0, 0.012]], { sides: 28, seed, rough: 0.002, sz: rz / rx }), [0, -1, 0]), woodMat(Y().water, { tex: 'plaster', key: 'water', gloss: 0.9, bump: 0.1 }), { name: 'water', texSize: 2, shadows: false });
     const rr = rng(seed);
     const stones = [];
     const n = Math.round((rx + rz) * 7);

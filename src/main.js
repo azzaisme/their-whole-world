@@ -72,7 +72,7 @@ const game = {
     dt: 0,
     onDark: null
 };
-await loadModels(app); // kit models first: the world is built from them
+await loadModels(app); // textures first: the world is built over them
 // The family's detailed figures. Boot waits only for what the first chapter shows (the parent
 // and their newborn; everyone, if the game resumes later on); the rest of this generation and the
 // next child load behind play, and each chapter waits for them a little in its black (the peg

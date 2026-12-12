@@ -225,6 +225,12 @@ export const LOOK = {
     },
 
     // Carved furniture colours (src/world/furniture.js), multiplied over the grey wood scans.
+    // The air (src/world/air.js): fireflies round each floating chunk, dust in the sunbeams.
+    air: {
+        fireflies: { color: new Color(1.0, 0.82, 0.42), intensity: 3, size: 0.055, life: 7, perMetre: 1.1, margin: 1.4, height: 3.4, y: -0.4, drift: 0.06 },
+        dust: { color: new Color(1.0, 0.92, 0.78), intensity: 1.1, fullAt: 1.5, size: 0.022, life: 9, count: 90, depth: 1.6, drift: 0.035 }
+    },
+
     // The street, the school, the park and the garden (src/world/yard.js): worn, weathered outdoors.
     yard: {
         lawn: new Color(0.42, 0.52, 0.3),

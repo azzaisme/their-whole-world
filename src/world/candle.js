@@ -3,6 +3,8 @@
 
 import { Entity, Color, Vec3, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, LIGHTFALLOFF_LINEAR } from 'playcanvas';
 import { prim, node, mat } from './build.js';
+import { block, lathe, rod, curve, merge, transform, orient, carved, woodMat } from './carve.js';
+import { plasterWall } from './diorama.js';
 import { LOOK, PALETTE } from '../look.js';
 import { damp, ease, lerp } from '../util.js';
 
@@ -13,18 +15,31 @@ export function buildCandle(app, clock) {
     root.setPosition(CANDLE_ORIGIN);
     app.root.addChild(root);
 
-    // The table: the family's table, worn wood.
-    prim(root, 'box', { name: 'table', pos: [0, -0.05, 0], scale: [3, 0.1, 1.8], color: PALETTE.wood });
-    for (let i = 0; i < 6; i++) prim(root, 'box', { pos: [-1.5 + i * 0.5 + 0.25, 0.001, 0], scale: [0.006, 0.001, 1.8], color: PALETTE.woodDark, shadows: false });
-    prim(root, 'box', { name: 'wall', pos: [0, 1, -1.2], scale: [4, 2.4, 0.1], color: new Color(0.3, 0.22, 0.16) });
+    // The table: the family's table, worn boards; behind it a dark plaster wall.
+    const boards = [];
+    for (let i = 0; i < 6; i++) boards.push(transform(block(0.495, 0.1, 1.8, { edge: 0.012, rough: 0.004, cell: 0.3, seed: 200 + i }), { pos: [-1.5 + i * 0.5 + 0.25, -0.1 + (i % 2) * 0.003, 0] }));
+    carved(root, merge(...boards), woodMat(PALETTE.wood, { tex: 'grain', key: 'candle-table' }), { name: 'table', grain: 'z', texSize: 0.8 });
+    const wall = plasterWall(root, [-2, -1.2], [2, -1.2], { height: 2.4, thick: 0.1, color: new Color(0.3, 0.22, 0.16), seed: 210, brokenTop: false, name: 'wall' });
+    // Matt: a glossy wall threw the flame's highlight up behind the title's Start.
+    for (const mi of wall.findComponents('render').flatMap(r => r.meshInstances)) mi.material = woodMat(new Color(0.39, 0.29, 0.21), { tex: 'plaster', gloss: 0.02, bump: 0.6, key: 'matt-wall' });
 
     const holder = node(root, 'holder');
-    prim(holder, 'cylinder', { pos: [0, 0.015, 0], scale: [0.22, 0.03, 0.22], color: new Color(0.6, 0.48, 0.3), material: mat(new Color(0.6, 0.48, 0.3), { gloss: 0.6 }) });
+    // A dented brass dish with a rolled rim and a finger ring.
+    const brass = woodMat(new Color(0.75, 0.6, 0.38), { tex: 'fine', key: 'brass', gloss: 0.6, bump: 0.3 });
+    // Convex parts only: the kit turns every facet away from the centre, so a folded profile breaks.
+    const dish = [orient(lathe([[0, 0], [0.11, 0.003], [0.116, 0.016], [0.108, 0.026], [0, 0.02]], { sides: 18, seed: 211, rough: 0.001 }), [0, -1, 0]), lathe([[0.046, 0.018], [0.044, 0.05], [0.04, 0.054], [0, 0.054]], { sides: 14, seed: 213, rough: 0.001 })];
+    carved(holder, merge(...dish), brass, { name: 'dish', texSize: 0.2 });
+    const ringPts = [];
+    for (let i = 0; i <= 12; i++) ringPts.push([0.13 + Math.cos((i / 12) * Math.PI * 2) * 0.025, 0.02 + Math.sin((i / 12) * Math.PI * 2) * 0.025, 0]);
+    carved(holder, rod(ringPts, 0.006, { sides: 5, cap: false }), brass, { name: 'ring', shadows: false });
     // Its own material (not the shared cache): the wax's glow goes out with the flame.
     const waxMat = mat(new Color(0.96, 0.92, 0.84), { gloss: 0.4, emissive: new Color(1, 0.7, 0.4), emissiveIntensity: 0.08 }).clone();
-    prim(holder, 'cylinder', { pos: [0, 0.14, 0], scale: [0.075, 0.22, 0.075], material: waxMat });
+    // A candle burnt down unevenly, its rim slumped and a few drips run down one side.
+    const wax = [lathe([[0.038, 0.03], [0.038, 0.2], [0.036, 0.245], [0.03, 0.25], [0.012, 0.242], [0, 0.24]], { sides: 12, seed: 212, rough: 0.0015 })];
+    for (const [a, len] of [[0.4, 0.09], [2.1, 0.14], [2.6, 0.05]]) wax.push(rod(curve([[Math.cos(a) * 0.038, 0.245, Math.sin(a) * 0.038], [Math.cos(a) * 0.041, 0.245 - len * 0.5, Math.sin(a) * 0.041], [Math.cos(a) * 0.04, 0.245 - len, Math.sin(a) * 0.04]], 4), s => 0.008 * (1 - s * 0.4), { sides: 5 }));
+    carved(holder, merge(...wax), waxMat, { name: 'wax' });
     let waxLit = 1;
-    prim(holder, 'cylinder', { pos: [0, 0.26, 0], scale: [0.006, 0.03, 0.006], color: new Color(0.1, 0.08, 0.06) });
+    carved(holder, rod(curve([[0, 0.24, 0], [0.002, 0.26, 0], [0.006, 0.275, 0]], 3), 0.003, { sides: 4 }), woodMat(new Color(0.1, 0.08, 0.06), { tex: 'fine', key: 'wick' }), { name: 'wick', shadows: false });
 
     const flameMat = new StandardMaterial();
     flameMat.diffuse = new Color(0, 0, 0);

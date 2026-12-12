@@ -6,6 +6,7 @@ import { Entity, Color, Vec3 } from 'playcanvas';
 import { node } from './build.js';
 import * as Y from './yard.js';
 import { earth } from './diorama.js';
+import { fireflies } from './air.js';
 import { block, rod, curve, merge, transform, carved, woodMat } from './carve.js';
 import { chalky } from './furniture.js';
 import { PALETTE, LOOK } from '../look.js';
@@ -46,6 +47,7 @@ export function buildOutdoors(app) {
     const Yd = LOOK.yard;
     // The ground: a lawn over a chunk of earth with roots, the street along its front edge.
     earth(root, { x0: -0.4, x1: 30.4, z0: -3.7, z1: 3.3, seed: 41, top: -0.08 });
+    fireflies(app, root, { x0: -0.4, x1: 30.4, z0: -3.7, z1: 3.3 });
     Y.ground(root, { x0: -0.2, x1: 30.2, z0: -3.6, z1: 1.26, color: Yd.lawn, seed: 42, name: 'ground' });
     Y.slabs(root, { x0: -0.1, x1: 14.1, z0: 0.25, z1: 1.13, size: 0.5, seed: 43 });
     Y.kerb(root, { x0: -0.1, x1: 14.1, z: 1.19 });
