@@ -106,7 +106,7 @@ function loadTexture(name) {
 export const texture = name => textures.get(name) ?? null;
 
 /** Surface scans for the carved world (tools/env/surfaces.py): colour in sRGB, the rest linear. */
-export const WOOD = ['grain', 'fine', 'worn', 'weave', 'plaster', 'rock', 'rug', 'rug2', 'quilt'];
+export const WOOD = ['grain', 'fine', 'worn', 'weave', 'plaster', 'rock', 'rug', 'rug2', 'quilt', 'asphalt', 'paving', 'lino', 'lawn', 'leaves', 'brick', 'roof', 'bark'];
 
 function loadImage(url, srgb) {
     return new Promise(resolve => {

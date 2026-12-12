@@ -65,9 +65,9 @@ export function joists(parent, { x0, x1, zs, seed = 2 } = {}) {
  * The lump of earth and rock the room floats on: a box under the floor, pinched in toward a
  * rough point below and knocked about, with roots hanging from it.
  */
-export function earth(parent, { x0, x1, z0, z1, seed = 3 } = {}) {
-    const E = LOOK.diorama.earth;
-    const w = x1 - x0, d = z1 - z0, top = -LOOK.diorama.floor.thick - LOOK.diorama.joist.size - 0.02;
+export function earth(parent, { x0, x1, z0, z1, seed = 3, top = -LOOK.diorama.floor.thick - LOOK.diorama.joist.size - 0.02, depth = null } = {}) {
+    const E = { ...LOOK.diorama.earth, ...(depth ? { depth } : {}) };
+    const w = x1 - x0, d = z1 - z0;
     const g = boxGeo(w, E.depth, d, { cell: E.cell });
     const r = rng(seed);
     for (const p of g.v) {

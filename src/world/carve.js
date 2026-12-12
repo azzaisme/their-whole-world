@@ -82,7 +82,7 @@ export function boxGeo(w, h, d, { cell = 0.12, rows = null } = {}) {
 }
 
 /** Make every triangle face away from the shape's centre (boxes and lathes are convex enough). */
-function orient(g, center = null) {
+export function orient(g, center = null) {
     const c = center ?? centroid(g);
     for (const tr of g.t) {
         const [a, b, cc] = tr.map(i => g.v[i]);

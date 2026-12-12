@@ -1,9 +1,13 @@
 // The hospital room: plain, soft and quiet. No signs, no readable equipment, nothing that beeps.
 
 import { Entity, Color, Vec3 } from 'playcanvas';
-import { prim, node, windowLight } from './build.js';
-import { PALETTE } from '../look.js';
+import { node, mat, windowLight } from './build.js';
+import { LOOK } from '../look.js';
 import * as P from './props.js';
+import * as FUR from './furniture.js';
+import * as Yard from './yard.js';
+import { earth, plasterWall, skirting } from './diorama.js';
+import { block, boxGeo, lathe, rod, carved, woodMat } from './carve.js';
 
 export const HOSPITAL_ORIGIN = new Vec3(-40, 0, 0);
 const L = (x, z) => new Vec3(HOSPITAL_ORIGIN.x + x, 0, HOSPITAL_ORIGIN.z + z);
@@ -29,34 +33,41 @@ export function buildHospital(app) {
     root.setPosition(HOSPITAL_ORIGIN);
     app.root.addChild(root);
     const H = 2.3, T = 0.14;
-    const wall = new Color(0.88, 0.85, 0.78);
-    prim(root, 'box', { name: 'slab', pos: [0, -0.175, 0], scale: [5, 0.35, 4.6], color: new Color(0.6, 0.62, 0.6) });
-    prim(root, 'box', { name: 'floor', pos: [0, 0.005, 0], scale: [5, 0.01, 4.6], color: new Color(0.72, 0.68, 0.62), shadows: false });
-    prim(root, 'box', { pos: [-2.5 + T / 2, H / 2, 0], scale: [T, H, 4.6], color: wall });
-    prim(root, 'box', { pos: [0, H / 2, -2.3 + T / 2], scale: [5, H, T], color: wall });
-    prim(root, 'box', { pos: [0, 0.06, -2.3 + T + 0.02], scale: [5, 0.12, 0.04], color: new Color(0.7, 0.74, 0.7) });
+    const C = LOOK.furniture.hospital;
+    // A floating room like the house: worn linoleum on a concrete slab, earth and roots below.
+    Yard.ground(root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3, top: 0.01, thick: 0.03, tex: 'lino', color: C.floor, seed: 81, name: 'floor', texSize: 1.8, ragged: 0.01 });
+    Yard.ground(root, { x0: -2.52, x1: 2.52, z0: -2.32, z1: 2.32, top: -0.02, thick: 0.2, tex: 'paving', color: new Color(0.6, 0.6, 0.58), seed: 82, name: 'slab', texSize: 1.0, ragged: 0.05 });
+    earth(root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3, seed: 83, top: -0.2, depth: 1.2 });
+    plasterWall(root, [-2.5 + T / 2, 2.3], [-2.5 + T / 2, -2.3], { height: H, thick: T, color: C.wall, seed: 84, brokenEnd: [true, false], name: 'wall-x' });
+    plasterWall(root, [-2.5, -2.3 + T / 2], [2.5, -2.3 + T / 2], { height: H, thick: T, color: C.wall, seed: 85, brokenEnd: [false, true], name: 'wall-z' });
+    skirting(root, [-2.5 + T, -2.3 + T + 0.012], [2.5, -2.3 + T + 0.012], { color: C.skirting, seed: 86 });
+    skirting(root, [-2.5 + T + 0.012, -2.3 + T], [-2.5 + T + 0.012, 2.3], { color: C.skirting, seed: 87 });
 
     // Window with soft daylight; a curtain pulled to one side.
     const win = node(root, 'window', [1.2, 1.35, -2.3 + T + 0.01]);
-    const pane = prim(win, 'box', { scale: [1.3, 0.95, 0.03], color: new Color(0.75, 0.85, 0.92) });
-    prim(win, 'box', { pos: [0, 0, 0.02], scale: [0.05, 1.0, 0.05], color: PALETTE.wallTrim });
+    const pane = FUR.windowFrame(win, { w: 1.3, h: 0.95, cols: 2, rows: 1, paneMaterial: mat(new Color(0.75, 0.85, 0.92)) });
     const setWindowLight = windowLight(app, win, { cols: 2, rows: 1, aspect: 1.37 });
-    prim(root, 'box', { name: 'curtain', pos: [2.05, 1.25, -2.12], scale: [0.4, 2.0, 0.08], color: new Color(0.7, 0.78, 0.72) });
+    // The curtain: a hanging cloth in soft folds, gathered at the rail.
+    const cg = boxGeo(0.4, 2.0, 0.03, { cell: 0.04 });
+    for (const p of cg.v) p[2] += Math.sin((p[0] / 0.4) * Math.PI * 5) * 0.035 * (0.6 + (p[1] + 1) * 0.25);
+    carved(root, cg, woodMat(C.curtain, { tex: 'weave', key: 'curtain', bump: 0.7 }), { name: 'curtain', pos: [2.05, 1.25, -2.12], texSize: 0.3 });
+    carved(root, rod([[0.4, 2.27, -2.1], [2.35, 2.27, -2.1]], 0.012, { sides: 6 }), woodMat(C.frame, { tex: 'fine', key: 'rail', gloss: 0.5 }), { name: 'rail', shadows: false });
 
     const bed = P.hospitalBed(root, [0.2, 0, -0.7], 0);
     // A backless visitor's stool, so it never stands between the camera and the hands.
     const chair = P.chair(root, [1.0, 0, -1.2], -90, { color: new Color(0.55, 0.6, 0.65), back: false });
     const side = node(root, 'bedside', [-0.85, 0, -1.86]); // tucked into the corner, clear of where you stand
-    prim(side, 'box', { pos: [0, 0.32, 0], scale: [0.45, 0.64, 0.4], color: new Color(0.82, 0.8, 0.74) });
+    FUR.drawers(node(side, 'cabinet', [0, 0, 0]), { w: 0.45, h: 0.64, d: 0.4, rows: 2, seed: 88 });
     const plant = node(side, 'plant', [-0.11, 0.64, -0.02]); // the keepsake goes beside it (chapter 8)
-    prim(plant, 'cylinder', { pos: [0, 0.07, 0], scale: [0.14, 0.14, 0.14], color: P.COLORS.brick });
-    prim(plant, 'sphere', { pos: [0, 0.22, 0], scale: [0.22, 0.2, 0.22], color: P.COLORS.leaf });
+    carved(plant, lathe([[0.05, 0], [0.065, 0.02], [0.072, 0.12], [0.078, 0.14], [0.07, 0.145]], { sides: 10, seed: 89, rough: 0.002 }), woodMat(C.pot, { tex: 'plaster', key: 'pot' }), { name: 'pot', texSize: 0.2 });
+    Yard.bush(plant, [0, 0.1, 0], 0.22, 90);
     // No shadow from the bedside lamp: from beside the headboard it threw one big grey oval up the wall.
     const lamp = P.lampLight(side, [0, 0.9, 0.2], new Color(1, 0.8, 0.6), 1.2, 2.8, { shadows: false });
 
     // A second, plain chair by the wall and a folded blanket: lived-in, not clinical.
     P.chair(root, [-1.9, 0, 1.2], 90, { color: new Color(0.55, 0.6, 0.65) });
-    prim(root, 'box', { pos: [-1.9, 0.46, 1.2], scale: [0.34, 0.06, 0.3], color: PALETTE.childSignature });
+    const folded = block(0.34, 0.06, 0.3, { edge: 0.025, rough: 0.004, cell: 0.06, seed: 91 });
+    carved(root, folded, woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'folded' }), { name: 'folded-blanket', pos: [-1.9, 0.43, 1.2], texSize: 0.4 });
 
     return { root, bed, chair, lamp, pane, setWindowLight, dynamic: [pane] };
 }

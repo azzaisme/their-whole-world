@@ -21,6 +21,18 @@ GREY = {
     'weave': ('hessian_230', 1.4),       # coarse cloth: baskets, sacking
     'plaster': ('white_plaster_02', 1.6),  # mottled plaster walls
     'rock': ('rock_face_03', 1.3),       # the earth and rock under the floating floor
+    'asphalt': ('asphalt_02', 1.3),      # the street
+    'paving': ('concrete_pavement', 1.3),  # sidewalks, the school yard, park paths
+    'lino': ('old_linoleum_flooring_01', 0.6),  # the hospital floor
+    'lawn': ('leafy_grass', 1.5),        # grass with fallen leaves; the season sets its colour
+    'leaves': ('forest_leaves_02', 1.4),  # tree crowns and bushes; the season sets their colour
+}
+# Colour sets keep the scan's own colour (brightness brought to the same mean), for surfaces whose
+# life is in their mixed colours: grass with dry patches, bricks of different firings, moss on tiles.
+COLOUR = {
+    'brick': ('red_brick_03', 1.1),
+    'roof': ('clay_roof_tiles_02', 1.1),
+    'bark': ('bark_brown_02', 1.2),
 }
 os.makedirs(OUT, exist_ok=True)
 
@@ -31,11 +43,29 @@ def copy_maps(pid, name):
         Image.open(os.path.join(d, f'{pid}_{key}_1k.jpg')).convert('RGB').resize((SIZE, SIZE), Image.LANCZOS).save(os.path.join(OUT, f'{name}_{key.split("_")[0]}.jpg'), quality=90)
 
 
+def diffuse(pid):
+    # Poly Haven names the colour map _diff_ for most scans and _diffuse_ for a few.
+    for key in ('diff', 'diffuse'):
+        p = os.path.join(SRC, pid, f'{pid}_{key}_1k.jpg')
+        if os.path.exists(p):
+            return p
+    raise FileNotFoundError(pid)
+
+
 def grey(name, pid, contrast):
-    diff = Image.open(os.path.join(SRC, pid, f'{pid}_diff_1k.jpg')).convert('L').resize((SIZE, SIZE), Image.LANCZOS)
+    diff = Image.open(diffuse(pid)).convert('L').resize((SIZE, SIZE), Image.LANCZOS)
     diff = ImageEnhance.Contrast(diff).enhance(contrast)
     mean = ImageStat.Stat(diff).mean[0]
     diff.point(lambda v: max(0, min(255, int(v * (0.72 * 255) / mean)))).convert('RGB').save(os.path.join(OUT, f'{name}_diff.jpg'), quality=88)
+    copy_maps(pid, name)
+
+
+def colour(name, pid, contrast):
+    img = Image.open(diffuse(pid)).convert('RGB').resize((SIZE, SIZE), Image.LANCZOS)
+    img = ImageEnhance.Contrast(img).enhance(contrast)
+    mean = ImageStat.Stat(img.convert('L')).mean[0]
+    k = 0.72 * 255 / mean
+    img.point(lambda v: max(0, min(255, int(v * k)))).save(os.path.join(OUT, f'{name}_diff.jpg'), quality=88)
     copy_maps(pid, name)
 
 
@@ -156,6 +186,9 @@ def quilt(seed=5):
 if __name__ == '__main__':
     for name, (pid, contrast) in GREY.items():
         grey(name, pid, contrast)
+        print('ok', name)
+    for name, (pid, contrast) in COLOUR.items():
+        colour(name, pid, contrast)
         print('ok', name)
     for name, fn in (('rug', kilim), ('rug2', lambda: kilim(seed=9, field=(78, 92, 104))), ('quilt', quilt)):
         fn().save(os.path.join(OUT, f'{name}_diff.jpg'), quality=90)

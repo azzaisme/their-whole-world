@@ -4,8 +4,8 @@
 import { Color, Entity, SHADOWUPDATE_THISFRAME } from 'playcanvas';
 import { prim, node, mat } from './build.js';
 import { PALETTE, LOOK } from '../look.js';
-import { model } from './models.js';
 import * as F from './furniture.js';
+import * as Yd from './yard.js';
 
 export const COLORS = {
     red: new Color(0.86, 0.32, 0.28),
@@ -37,104 +37,25 @@ export function chair(parent, pos, rot = 0, opts = {}) {
 }
 
 export function fridge(parent, pos, rot = 0) {
-    const k = model('fridge', parent, { pos, rot, dims: [0.64, 1.4, 0.56] }); // a head taller than a grown-up, not half again their height
-    if (k) {
-        node(k, 'drawing-spot', [-0.05, 0.8, k.size.z / 2 + 0.012]);
-        return k;
-    }
-    const r = node(parent, 'fridge', pos, [0, rot, 0]);
-    prim(r, 'box', { pos: [0, 0.85, 0], scale: [0.7, 1.7, 0.62], color: COLORS.white, material: mat(COLORS.white, { gloss: 0.6 }) });
-    prim(r, 'box', { pos: [0, 1.2, 0.315], scale: [0.66, 0.015, 0.01], color: new Color(0.7, 0.7, 0.7) });
-    prim(r, 'box', { pos: [0.27, 0.9, 0.33], scale: [0.03, 0.4, 0.03], color: new Color(0.6, 0.6, 0.6) });
-    // A spot on the door where the drawing goes.
-    node(r, 'drawing-spot', [-0.05, 0.85, 0.322]);
-    return r;
+    return F.fridge(parent, pos, rot); // the drawing-spot node sits on its door
 }
 
 export function counter(parent, pos, length = 1.6, rot = 0) {
-    const r = node(parent, 'counter', pos, [0, rot, 0]);
-    const half = length / 2;
-    if (model('counterSink', r, { pos: [-half / 2, 0, 0], dims: [half, 0.9, 0.62] }) && model('counter', r, { pos: [half / 2, 0, 0], dims: [half, 0.9, 0.62] })) return r;
-    for (const c of [...r.children]) c.destroy();
-    prim(r, 'box', { pos: [0, 0.42, 0], scale: [length, 0.84, 0.6], color: new Color(0.82, 0.8, 0.74) });
-    prim(r, 'box', { pos: [0, 0.86, 0], scale: [length + 0.04, 0.05, 0.64], color: PALETTE.woodDark });
-    // Kettle.
-    prim(r, 'cylinder', { pos: [length / 2 - 0.3, 0.98, 0], scale: [0.18, 0.2, 0.18], color: COLORS.red });
-    return r;
+    return F.counter(parent, pos, length, rot);
 }
 
 /** The garden tree. grow 0..1 scales it from sapling to a big shady tree; season tints its leaves. */
 export function tree(parent, pos) {
-    const r = node(parent, 'tree', pos);
-    const trunk = prim(r, 'cylinder', { name: 'trunk', pos: [0, 0.5, 0], scale: [0.16, 1, 0.16], color: PALETTE.woodDark });
-    const crown = node(r, 'crown', [0, 1.1, 0]);
-    const blobs = [
-        prim(crown, 'sphere', { pos: [0, 0.2, 0], scale: [1.1, 0.9, 1.1], color: COLORS.leaf }),
-        prim(crown, 'sphere', { pos: [0.35, 0.0, 0.2], scale: [0.7, 0.6, 0.7], color: COLORS.leaf }),
-        prim(crown, 'sphere', { pos: [-0.3, 0.05, -0.2], scale: [0.75, 0.65, 0.75], color: COLORS.leaf }),
-        prim(crown, 'sphere', { pos: [0.05, 0.45, -0.1], scale: [0.7, 0.6, 0.7], color: COLORS.leaf })
-    ];
-    r.setGrowth = (grow, leaf = COLORS.leaf) => {
-        const h = 0.6 + 1.6 * grow;
-        trunk.setLocalScale(0.06 + 0.14 * grow, h, 0.06 + 0.14 * grow);
-        trunk.setLocalPosition(0, h / 2, 0);
-        const c = 0.35 + 0.85 * grow;
-        crown.setLocalScale(c, c, c);
-        crown.setLocalPosition(0, h, 0);
-        const m = mat(leaf, { gloss: 0.15 });
-        for (const b of blobs) b.render.meshInstances[0].material = m;
-    };
-    r.setGrowth(0.3);
-    return r;
+    return Yd.tree(parent, pos, { seed: Math.round(pos[0] * 7 + pos[2] * 3) });
 }
 
 export function fence(parent, from, to, { h = 0.5, color = COLORS.white } = {}) {
-    const r = node(parent, 'fence');
-    const dx = to[0] - from[0], dz = to[1] - from[1];
-    const len = Math.hypot(dx, dz);
-    const n = Math.max(2, Math.round(len / 0.3));
-    const rot = (Math.atan2(dx, dz) * 180) / Math.PI;
-    for (let i = 0; i <= n; i++) {
-        const t = i / n;
-        prim(r, 'box', { pos: [from[0] + dx * t, h / 2, from[1] + dz * t], rot: [0, rot, 0], scale: [0.05, h, 0.05], color });
-    }
-    for (const y of [h * 0.35, h * 0.8]) prim(r, 'box', { pos: [from[0] + dx / 2, y, from[1] + dz / 2], rot: [0, rot, 0], scale: [0.03, 0.05, len], color });
-    return r;
+    return Yd.picket(parent, from, to, { h, color });
 }
 
 /** A child's bicycle, built facing +z, wheels on the floor. */
 export function bicycle(parent, pos = [0, 0, 0], color = COLORS.red) {
-    const r = node(parent, 'bicycle', pos);
-    const wheels = [];
-    for (const z of [-0.33, 0.33]) {
-        const w = node(r, 'wheel', [0, 0.2, z]);
-        prim(w, 'cylinder', { rot: [0, 0, 90], scale: [0.4, 0.04, 0.4], color: new Color(0.15, 0.15, 0.17) });
-        prim(w, 'cylinder', { rot: [0, 0, 90], scale: [0.26, 0.05, 0.26], color: new Color(0.7, 0.7, 0.72) });
-        prim(w, 'box', { scale: [0.06, 0.3, 0.03], color: new Color(0.5, 0.5, 0.52) });
-        wheels.push(w);
-    }
-    prim(r, 'box', { name: 'frame', pos: [0, 0.32, 0], rot: [-12, 0, 0], scale: [0.05, 0.05, 0.6], color });
-    prim(r, 'box', { pos: [0, 0.3, -0.18], rot: [20, 0, 0], scale: [0.05, 0.26, 0.05], color });
-    prim(r, 'box', { pos: [0, 0.36, 0.3], rot: [-15, 0, 0], scale: [0.05, 0.32, 0.05], color });
-    node(r, 'seat-spot', [0, 0.42, -0.16]);
-    prim(r, 'box', { name: 'seat', pos: [0, 0.41, -0.16], scale: [0.1, 0.04, 0.18], color: new Color(0.15, 0.13, 0.12) });
-    prim(r, 'box', { name: 'bars', pos: [0, 0.52, 0.3], scale: [0.36, 0.03, 0.03], color: new Color(0.2, 0.2, 0.22) });
-    node(r, 'grip-left', [0.17, 0.52, 0.3]);
-    node(r, 'grip-right', [-0.17, 0.52, 0.3]);
-    // The crank: two arms and two pedals that turn as the bike rolls (the chapter turns it).
-    const crank = node(r, 'crank', [0, 0.23, -0.02]);
-    const dark = new Color(0.2, 0.2, 0.22);
-    prim(crank, 'cylinder', { name: 'chainring', rot: [0, 0, 90], scale: [0.09, 0.02, 0.09], color: new Color(0.6, 0.6, 0.62) });
-    r.pedals = [];
-    for (const side of [1, -1]) {
-        prim(crank, 'box', { name: 'crank-arm', pos: [side * 0.04, side * -0.03, 0], scale: [0.015, 0.075, 0.02], color: dark });
-        const pedal = node(crank, side > 0 ? 'pedal-left' : 'pedal-right', [side * 0.065, side * -0.065, 0]);
-        prim(pedal, 'box', { scale: [0.05, 0.015, 0.035], color: dark });
-        r.pedals.push(pedal);
-    }
-    r.crank = crank;
-    r.wheels = wheels;
-    return r;
+    return Yd.bicycle(parent, pos, color);
 }
 
 export function block(parent, pos, color, size = 0.12) {
@@ -142,12 +63,7 @@ export function block(parent, pos, color, size = 0.12) {
 }
 
 export function box(parent, pos, rot = 0, size = [0.45, 0.35, 0.4]) {
-    const k = model('box', parent, { pos, rot, dims: size });
-    if (k) return k;
-    const r = node(parent, 'box', pos, [0, rot, 0]);
-    prim(r, 'box', { pos: [0, size[1] / 2, 0], scale: size, color: new Color(0.72, 0.56, 0.38) });
-    prim(r, 'box', { pos: [0, size[1] + 0.005, 0], scale: [size[0] + 0.01, 0.01, 0.06], color: new Color(0.82, 0.72, 0.55) });
-    return r;
+    return F.box(parent, pos, rot, size);
 }
 
 /** A sheet of paper with coloured strokes on it. No legible marks, ever. */
@@ -190,42 +106,25 @@ export function crayon(parent, pos, color) {
 
 /** A framed photo: only colour shapes inside the frame, never anything legible. */
 export function photo(parent, pos, rot = [0, 0, 0], tint = COLORS.blue) {
-    const r = node(parent, 'photo', pos, rot);
-    prim(r, 'box', { scale: [0.2, 0.26, 0.025], color: PALETTE.woodDark });
-    prim(r, 'box', { pos: [0, 0, 0.014], scale: [0.16, 0.22, 0.005], color: new Color(0.85, 0.82, 0.74), shadows: false });
-    // A little tower of blocks in the photo.
-    [COLORS.red, COLORS.blue, PALETTE.childSignature].forEach((c, i) => prim(r, 'box', { pos: [0, -0.07 + i * 0.045, 0.018], scale: [0.04, 0.04, 0.004], color: c, shadows: false }));
-    return r;
+    const { root, face } = F.frame(parent, pos, rot, { seed: Math.round(pos[0] * 10) });
+    // A little tower of blocks in the photo, its colours gone soft with years of sun.
+    [COLORS.red, tint, PALETTE.childSignature].forEach((c, i) => prim(face, 'box', { pos: [0, -0.07 + i * 0.045, 0], scale: [0.04, 0.04, 0.003], color: F.chalky(c), shadows: false }));
+    return root;
 }
 
 export function softToy(parent, pos, rot = [0, 0, 0]) {
-    const k = model('plushie', parent, { pos, rot, height: 0.3 });
-    if (k) return k;
-    const r = node(parent, 'soft-toy', pos, rot);
-    const fur = new Color(0.72, 0.55, 0.42);
-    prim(r, 'sphere', { pos: [0, 0.07, 0], scale: [0.16, 0.15, 0.13], color: fur });
-    prim(r, 'sphere', { pos: [0, 0.18, 0], scale: [0.12, 0.11, 0.11], color: fur });
-    prim(r, 'sphere', { pos: [-0.05, 0.24, 0], scale: [0.045, 0.045, 0.03], color: new Color(0.6, 0.44, 0.33) });
-    prim(r, 'sphere', { pos: [0.05, 0.24, 0], scale: [0.045, 0.045, 0.03], color: new Color(0.6, 0.44, 0.33) });
-    return r;
+    return F.teddy(parent, pos, rot);
 }
 
 export function guitar(parent, pos, rot = [0, 0, 0]) {
-    const k = model('guitar', parent, { pos, rot, height: 0.9 });
-    if (k) return k;
-    const r = node(parent, 'guitar', pos, rot);
-    prim(r, 'sphere', { pos: [0, 0.16, 0], scale: [0.3, 0.32, 0.1], color: new Color(0.7, 0.4, 0.2) });
-    prim(r, 'sphere', { pos: [0, 0.36, 0], scale: [0.22, 0.22, 0.09], color: new Color(0.7, 0.4, 0.2) });
-    prim(r, 'box', { pos: [0, 0.62, 0], scale: [0.05, 0.42, 0.03], color: PALETTE.woodDark });
-    return r;
+    return F.guitar(parent, pos, rot);
 }
 
 /** A poster: blocks of colour, nothing legible. */
 export function poster(parent, pos, rot = [0, 0, 0], a = COLORS.blue, b = COLORS.red) {
-    const r = node(parent, 'poster', pos, rot);
-    prim(r, 'box', { scale: [0.4, 0.55, 0.01], color: a, shadows: false });
-    prim(r, 'cylinder', { pos: [0, 0.06, 0.007], rot: [90, 0, 0], scale: [0.2, 0.004, 0.2], color: b, shadows: false });
-    prim(r, 'box', { pos: [0, -0.18, 0.007], scale: [0.3, 0.06, 0.004], color: COLORS.white, shadows: false });
+    const r = F.poster(parent, pos, rot, { color: a, seed: Math.round(pos[2] * 10) });
+    prim(r.face, 'cylinder', { pos: [0, 0.06, 0], rot: [90, 0, 0], scale: [0.2, 0.003, 0.2], color: F.chalky(b), shadows: false });
+    prim(r.face, 'box', { pos: [0, -0.18, 0], scale: [0.3, 0.06, 0.003], color: F.chalky(COLORS.white), shadows: false });
     return r;
 }
 
@@ -255,21 +154,7 @@ export function backpack(parent, color = COLORS.blue) {
 
 /** Hospital bed: a raised mattress with a backrest. */
 export function hospitalBed(parent, pos, rot = 0) {
-    const r = node(parent, 'hospital-bed', pos, [0, rot, 0]);
-    const frame = new Color(0.82, 0.84, 0.86);
-    prim(r, 'box', { pos: [0, 0.32, 0], scale: [0.9, 0.16, 1.9], color: frame });
-    prim(r, 'box', { name: 'mattress', pos: [0, 0.46, 0.15], scale: [0.84, 0.12, 1.5], color: COLORS.white });
-    prim(r, 'box', { name: 'backrest', pos: [0, 0.66, -0.72], rot: [35, 0, 0], scale: [0.84, 0.06, 0.55], color: frame });
-    prim(r, 'box', { name: 'pillow', pos: [0, 0.8, -0.8], rot: [35, 0, 0], scale: [0.46, 0.1, 0.26], color: COLORS.white });
-    // A thick duvet from the hips to the foot, deep enough that legs lying under it stay hidden.
-    const duvet = new Color(0.62, 0.74, 0.8);
-    prim(r, 'box', { name: 'blanket', pos: [0, 0.6, 0.33], scale: [0.88, 0.22, 1.04], color: duvet });
-    // Soft, rolled long edges and a turned-down white hem at the top, so it reads as a duvet, not a slab.
-    for (const x of [-0.44, 0.44]) prim(r, 'cylinder', { pos: [x, 0.6, 0.33], rot: [90, 0, 0], scale: [0.2, 1.04, 0.22], color: duvet, shadows: false });
-    prim(r, 'cylinder', { name: 'hem', pos: [0, 0.69, -0.17], rot: [0, 0, 90], scale: [0.09, 0.96, 0.12], color: COLORS.white, shadows: false });
-    for (const [x, z] of [[-0.4, -0.85], [0.4, -0.85], [-0.4, 0.85], [0.4, 0.85]]) prim(r, 'cylinder', { pos: [x, 0.13, z], scale: [0.05, 0.26, 0.05], color: frame });
-    prim(r, 'box', { pos: [0, 0.75, -0.98], scale: [0.95, 0.6, 0.05], color: frame });
-    return r;
+    return F.hospitalBed(parent, pos, rot);
 }
 
 /** A soft ring of light on the floor that marks something you can reach for. */
@@ -282,16 +167,19 @@ export function ringMesh(parent) {
 
 /** A deep, worn armchair: where the grandparent sits at the end. */
 export function armchair(parent, pos, rot = 0) {
-    return model('armchair', parent, { pos, rot, height: 0.95 }) ?? chair(parent, pos, rot, { h: 0.44, color: PALETTE.wood });
+    return F.armchair(parent, pos, rot);
 }
 
 /** A kit tree for the street and the park (the garden tree stays procedural: it grows with the eras). */
 export function kitTree(parent, pos, kind = 'tree1', height = 3, rot = 0) {
-    return model(kind, parent, { pos, rot, height }) ?? tree(parent, pos);
+    // A grown tree as tall as the kit tree it replaces (the crown top sits near 0.93 + 2.41 x growth).
+    const t = Yd.tree(parent, pos, { seed: Math.round(rot) + kind.length });
+    t.setGrowth(Math.max(0.2, Math.min(1, (height - 0.93) / 2.41)));
+    t.setLocalEulerAngles(0, rot % 360, 0);
+    return t;
 }
 
 /** Small scenery: bushes, rocks, tufts of grass. Silently skipped if the kit isn't loaded. */
 export function scatter(parent, items) {
-    // Tufts and pebbles under a quarter metre cast nothing worth a shadow draw.
-    for (const [kind, x, z, size, rot = 0] of items) model(kind, parent, { pos: [x, 0, z], rot, height: size, shadows: size >= 0.25 });
+    Yd.scatter(parent, items);
 }

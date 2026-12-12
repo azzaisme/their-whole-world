@@ -225,6 +225,46 @@ export const LOOK = {
     },
 
     // Carved furniture colours (src/world/furniture.js), multiplied over the grey wood scans.
+    // The street, the school, the park and the garden (src/world/yard.js): worn, weathered outdoors.
+    yard: {
+        lawn: new Color(0.42, 0.52, 0.3),
+        paving: new Color(0.78, 0.75, 0.7),
+        kerb: new Color(0.72, 0.7, 0.66),
+        asphalt: new Color(0.42, 0.41, 0.42),
+        patch: new Color(0.37, 0.37, 0.38),
+        linePaint: new Color(0.86, 0.84, 0.76),
+        yardPaving: new Color(0.74, 0.7, 0.64),
+        gravel: new Color(0.84, 0.74, 0.6),
+        roof: new Color(0.78, 0.66, 0.62),
+        trim: new Color(0.85, 0.82, 0.74),
+        plinth: new Color(0.62, 0.5, 0.46),
+        chimney: new Color(0.9, 0.82, 0.78),
+        pot: new Color(0.7, 0.42, 0.3),
+        step: new Color(0.7, 0.67, 0.62),
+        glass: new Color(0.1, 0.13, 0.17),
+        fence: new Color(0.95, 0.93, 0.88),
+        bark: new Color(0.62, 0.55, 0.5),
+        leaf: new Color(0.42, 0.62, 0.32),
+        bush: new Color(0.36, 0.52, 0.3),
+        tuft: new Color(0.5, 0.6, 0.34),
+        stem: new Color(0.34, 0.5, 0.28),
+        rock: new Color(0.68, 0.64, 0.6),
+        benchWood: new Color(0.62, 0.46, 0.32),
+        iron: new Color(0.16, 0.17, 0.17),
+        hydrant: new Color(0.82, 0.22, 0.16),
+        water: new Color(0.16, 0.26, 0.3),
+        steel: new Color(0.7, 0.7, 0.7),
+        tyre: new Color(0.13, 0.12, 0.12),
+        saddle: new Color(0.2, 0.15, 0.12),
+        // Facades: the home in brick like its inside walls' warmth, neighbours in brick and render.
+        home: new Color(0.86, 0.8, 0.76),
+        neighbours: [new Color(0.86, 0.8, 0.7), new Color(0.95, 0.9, 0.86)],
+        neighbourWalls: ['plaster', 'brick'],
+        school: new Color(1.2, 1.1, 0.86),
+        schoolRoof: new Color(0.6, 0.62, 0.66),
+        schoolFence: new Color(0.3, 0.42, 0.36)
+    },
+
     furniture: {
         rocking: { wood: new Color(0.7, 0.5, 0.34), cushion: new Color(0.95, 0.9, 0.85) },
         cot: { wood: new Color(0.74, 0.56, 0.4), sheet: new Color(1.1, 1.06, 0.98) },
@@ -233,7 +273,7 @@ export const LOOK = {
         bed: { wood: new Color(0.66, 0.48, 0.34), sheet: new Color(1.1, 1.06, 0.98) },
         table: new Color(0.62, 0.45, 0.32),
         chair: new Color(0.66, 0.48, 0.33),
-        sofa: { cloth: new Color(0.62, 0.68, 0.74), feet: new Color(0.45, 0.3, 0.2) },
+        sofa: { cloth: new Color(0.6, 0.6, 0.46), feet: new Color(0.45, 0.3, 0.2) },
         lamp: new Color(0.55, 0.38, 0.26),
         window: new Color(0.8, 0.68, 0.54),
         door: { frame: new Color(0.7, 0.55, 0.4), leaf: new Color(0.62, 0.42, 0.28), knob: new Color(0.9, 0.7, 0.35) },
@@ -241,6 +281,11 @@ export const LOOK = {
         kitchen: { enamel: new Color(1.15, 1.1, 1.0), chrome: new Color(0.85, 0.85, 0.82), cupboard: new Color(0.78, 0.7, 0.58), door: new Color(0.84, 0.76, 0.62), top: new Color(0.6, 0.43, 0.3), kettle: new Color(0.95, 0.42, 0.34) },
         box: { card: new Color(0.88, 0.68, 0.46), tape: new Color(0.9, 0.82, 0.62) },
         guitar: { body: new Color(0.95, 0.6, 0.32), neck: new Color(0.45, 0.3, 0.2) },
+        armchair: { cloth: new Color(0.7, 0.52, 0.48), feet: new Color(0.42, 0.28, 0.2) },
+        hospital: { frame: new Color(0.8, 0.82, 0.8), panel: new Color(0.72, 0.6, 0.46), sheet: new Color(0.96, 0.95, 0.9), duvet: new Color(0.66, 0.76, 0.8), cabinet: new Color(0.84, 0.82, 0.76), curtain: new Color(0.68, 0.76, 0.7), pot: new Color(0.72, 0.42, 0.3), wall: new Color(0.84, 0.82, 0.72), floor: new Color(0.8, 0.76, 0.68), skirting: new Color(0.62, 0.68, 0.64) },
+        frame: new Color(0.46, 0.32, 0.22),
+        paper: new Color(0.9, 0.86, 0.76),
+        paint: { fade: { grey: 0.3, wood: 0.18 }, wood: new Color(0.62, 0.5, 0.38) },
         covers: [new Color(0.75, 0.4, 0.35), new Color(0.45, 0.55, 0.7), new Color(0.85, 0.75, 0.45), new Color(0.5, 0.65, 0.5)]
     }
 };
