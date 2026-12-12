@@ -70,9 +70,82 @@ export async function chapter6(game) {
         parent.figure.lookTarget = null;
     }
 
-    // The house is yours for a while. They come home when you have looked around, or soon after.
+    // The house is yours for a while. Then night falls, and they are still out. You wait up by the
+    // garden door, the way you once waited at a school gate; the clock ticks. Then the door.
     await until(game, () => parent.position.x > 2.7, LOOK.teenDesk.alone);
-    await clock.wait(0.8);
+    await clock.wait(0.6);
+    await transition(game, async () => {
+        game.stage.light('evening', 0);
+        const by = SPOTS.gardenDoor.clone().add(new Vec3(LOOK.teenDesk.waitBy[0], 0, LOOK.teenDesk.waitBy[1]));
+        parent.place([by.x - 1.6, 0, by.z - 0.6], 60);
+        camera.snap(camera.follow(), camera.height);
+    }, { out: 1.2, inn: 1.4 });
+    narrator.say('c6_late', { delay: 1.2 });
+    {
+        const by = SPOTS.gardenDoor.clone().add(new Vec3(LOOK.teenDesk.waitBy[0], 0, LOOK.teenDesk.waitBy[1]));
+        const door = SPOTS.gardenDoor.clone();
+        let waited = 0, idle = 0, nextTick = 0, holding = false;
+        const tick = dt => {
+            // A clock somewhere in the dark house, and the minutes going slowly.
+            if (clock.time > nextTick) {
+                nextTick = clock.time + 1;
+                audio.sfx.clack(holding ? 0.09 : 0.05, 2.6);
+            }
+        };
+        game.tickers.add(tick);
+        const wait = new Moment({
+            id: 'wait-up',
+            range: 0.8,
+            where: () => by,
+            hint: () => by,
+            hintSize: 0.6,
+            lingerMax: 2.5,
+            onHoldStart: () => {
+                holding = true;
+                parent.canWalk = false;
+                parent.walkTo(by, 0.6).then(() => {
+                    if (!holding) return;
+                    parent.faceTo(door);
+                    parent.faceLocked = true;
+                    parent.figure.target.headTilt = 6;
+                    parent.figure.lookTarget = () => door.clone().add(new Vec3(0, 0.8, 0));
+                    // Arms folded against the cold of the glass.
+                    parent.armsBusy = true;
+                    parent.figure.setArm('left', -40, -40, 0, 110);
+                    parent.figure.setArm('right', -40, 40, 0, 110);
+                });
+                light.gatherTarget = 0.5;
+            },
+            onHold: dt => {
+                if (!parent.faceLocked) return false;
+                waited += dt;
+                return waited > LOOK.teenDesk.waitHold;
+            },
+            onRelease: early => {
+                holding = false;
+                light.gatherTarget = 0;
+                parent.figure.armsDown();
+                parent.armsBusy = false;
+                parent.figure.lookTarget = null;
+                parent.figure.target.headTilt = 0;
+                parent.faceLocked = false;
+                parent.canWalk = true;
+            },
+            memory: null
+        });
+        // If you never wait at the door, they come home anyway: never forever.
+        const late = dt => {
+            if (wait.state === 'signal' && !holding) idle += dt;
+            if (idle > LOOK.teenDesk.late && interactions.active === wait && wait.state === 'signal') interactions.cancel();
+        };
+        game.tickers.add(late);
+        await interactions.run(wait);
+        game.tickers.delete(late);
+        game.tickers.delete(tick);
+        // Step back from the door, so they can come in past you.
+        if (dist(parent.position, door) < 1.0) await Promise.race([parent.walkTo(by.clone().add(new Vec3(-0.5, 0, 0.3)), 0.6), clock.wait(1.5)]);
+    }
+    await clock.wait(0.4);
 
     teen = setChild(game, 'teen');
     const door = SPOTS.gardenDoor.clone();

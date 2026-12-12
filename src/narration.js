@@ -31,6 +31,7 @@ export const SCRIPT = {
     c5_laps: 'A wave every lap. You wave back every time.',
     c5_scrape: "Nothing broken. Just the knee, and the pride. You hold both.",
     c6_room: 'Their room has opinions now. Loud ones.',
+    c6_late: "Past eleven. Not that you're counting. You're counting.",
     c6_sofa: "I'll be quiet for this bit.",
     c7_boxes: 'All those years, and it fits in three boxes. Four with the shoes.',
     c7_choose: 'Of course they took that one.',

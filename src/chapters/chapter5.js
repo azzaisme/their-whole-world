@@ -365,10 +365,11 @@ export async function chapter5(game) {
         child.figure.reachFor('left', null);
         child.figure.reachFor('right', null);
         child.armsBusy = true;
-        // Sitting on the path on the outside of the loop, toward you, one hand on a scraped knee.
-        const out = new Vec3(fallTan.z, 0, -fallTan.x);
-        if (out.dot(new Vec3(fallAt.x - where.x, 0, fallAt.z - where.z)) < 0) out.mulScalar(-1);
-        const sitAt = fallAt.clone().add(out.mulScalar(0.32));
+        // Sitting on the grass at the inside edge of the path (away from the road), one hand on a
+        // scraped knee.
+        const inward = new Vec3(fallTan.z, 0, -fallTan.x);
+        if (inward.dot(new Vec3(where.x - fallAt.x, 0, where.z - fallAt.z)) < 0) inward.mulScalar(-1);
+        const sitAt = fallAt.clone().add(inward.mulScalar(0.42));
         child.place([sitAt.x, 0, sitAt.z], (Math.atan2(where.x - sitAt.x, where.z - sitAt.z) * 180) / Math.PI);
         child.figure.sitPose(0.08);
         child.figure.target.lean = 22;
@@ -406,12 +407,16 @@ export async function chapter5(game) {
             onHoldStart: () => {
                 holding = true;
                 parent.canWalk = false;
-                const side = fallen.clone().add(new Vec3(fallen.x - where.x, 0, fallen.z - where.z).normalize().mulScalar(-0.36));
+                // Beside them on screen, so the hug reads side on and neither hides the other.
+                const side = fallen.clone().add(SCREEN_RIGHT.clone().mulScalar(-0.4));
                 parent.walkTo(side, 0.9).then(() => {
                     if (!holding) return;
                     parent.velocity.set(0, 0, 0);
-                    parent.faceTo(child.position);
+                    const yawTo = (a, b) => (Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI;
+                    parent.yawTarget = yawTo(parent.position, child.position);
                     parent.faceLocked = true;
+                    // They turn to you.
+                    child.yawTarget = yawTo(child.position, parent.position);
                     parent.figure.target.kneel = 0.85;
                     parent.armsBusy = true;
                     hugAround(parent, child, { height: 0.5 });

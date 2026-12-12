@@ -39,7 +39,11 @@ export const LOOK = {
         wait: 9, // they glance up even if you never come over
         absorbed: 2.2, // back to it, before they head out
         out: [[1.4, 0.3], [3.2, 0.6], [8.3, 0.6]], // out through the living room and the garden door
-        alone: 7 // the house to yourself, before they come home
+        alone: 7, // the house to yourself, before they come home
+        // Waiting up: night falls while they are out. Where you stand by the garden door (from the
+        // door), how long you wait there (held) before the door opens, and how long they stay out
+        // if you never wait.
+        waitBy: [-0.75, 0.55], waitHold: 6.5, late: 14
     },
 
     // Where a parent's hands sit under the newborn, in the cradle's space (the baby lies along x,
