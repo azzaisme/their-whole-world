@@ -105,7 +105,17 @@ export function buildHouse(app) {
     // brings it out (stood closed while you wait up, then swung open into the garden); the rest of
     // the time the room is open to the garden and nothing stands between the camera and the room.
     const GD = LOOK.house.gardenDoor;
-    const doorLeaf = node(root, 'garden-door-leaf', [8.5, 0, GD.hinge]);
+    // The doorway it hangs in: the wall either side, cut low like the rest of this wall, and a
+    // full-height frame round the leaf, so it reads as a door in the house and not a slab on its own.
+    const doorway = node(root, 'garden-doorway');
+    const d0 = GD.hinge - 0.04, d1 = GD.hinge + GD.width + 0.04;
+    for (const [z0, z1] of [[-0.85, d0], [d1, GD.wallEnd]]) {
+        prim(doorway, 'box', { pos: [8.5, low / 2, (z0 + z1) / 2], scale: [T, low, z1 - z0], color: PALETTE.wall, shadows: false });
+        prim(doorway, 'box', { pos: [8.5, low + 0.015, (z0 + z1) / 2], scale: [T + 0.03, 0.03, z1 - z0 + 0.02], color: PALETTE.wallTrim, shadows: false });
+    }
+    for (const z of [d0, d1]) prim(doorway, 'box', { pos: [8.5, (GD.height + 0.08) / 2, z], scale: [T + 0.04, GD.height + 0.08, 0.08], color: PALETTE.wallTrim, shadows: false });
+    prim(doorway, 'box', { pos: [8.5, GD.height + 0.04, (d0 + d1) / 2], scale: [T + 0.04, 0.08, d1 - d0 + 0.08], color: PALETTE.wallTrim, shadows: false });
+    const doorLeaf = node(doorway, 'garden-door-leaf', [8.5, 0, GD.hinge]);
     const leafW = GD.width, leafH = GD.height, rail = 0.06;
     for (const z of [rail / 2, leafW - rail / 2]) prim(doorLeaf, 'box', { pos: [0, leafH / 2, z], scale: [0.05, leafH, rail], color: PALETTE.wallTrim, shadows: false });
     for (const y of [rail / 2, leafH * 0.42, leafH - rail / 2]) prim(doorLeaf, 'box', { pos: [0, y, leafW / 2], scale: [0.05, rail, leafW], color: PALETTE.wallTrim, shadows: false });
@@ -115,7 +125,7 @@ export function buildHouse(app) {
     // The threshold, and a mat inside it to wipe your feet on (always there).
     prim(root, 'box', { name: 'threshold', pos: [8.5, 0.006, GD.hinge + leafW / 2], scale: [0.12, 0.012, leafW], color: PALETTE.wallTrim, shadows: false });
     prim(root, 'box', { name: 'doormat', pos: [8.12, 0.005, GD.hinge + leafW / 2], scale: [0.4, 0.01, 0.7], color: GD.mat, shadows: false });
-    doorLeaf.enabled = false;
+    doorway.enabled = false;
 
     // ---- Nursery / the child's room ----
     const nursery = node(root, 'nursery');
@@ -256,7 +266,7 @@ export function buildHouse(app) {
     const house = {
         root,
         // Pieces that move, grow, swap material or are rebuilt: never merged into a static batch.
-        dynamic: [pane, pane2, shade, shade2, marks, blockPile, softToy, ball, treeEnt, gardenBike, rocking, cot, boxes, scribble, doorLeaf],
+        dynamic: [pane, pane2, shade, shade2, marks, blockPile, softToy, ball, treeEnt, gardenBike, rocking, cot, boxes, scribble, doorway],
         nursery,
         markEntities: [],
         windows: [pane, pane2],
@@ -317,7 +327,7 @@ export function buildHouse(app) {
          * memory: the game's memory state, for things that persist (the drawing, the scribble).
          */
         setEra(era, memory) {
-            doorLeaf.enabled = false; // only the teen's night brings the door out (chapter 6)
+            doorway.enabled = false; // only the teen's night brings the door out (chapter 6)
             cot.enabled = era <= 2 || era === 0;
             childBed.enabled = era >= 3 && era <= 5;
             teenBed.enabled = era >= 6;

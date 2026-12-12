@@ -83,7 +83,10 @@ export async function chapter4(game) {
     const waver = friends[0];
 
     // At your side, the road side, but never off the kerb: you walk on the inside of the pavement.
-    const sideOffset = () => new Vec3(0, 0, Math.min(0.42, LOOK.pickup.kerb - parent.position.z));
+    const sideOffset = () => new Vec3(0, 0, Math.min(LOOK.pickup.beside, LOOK.pickup.kerb - parent.position.z));
+    // At the gate they step round to your gate side, so when they look up at you, you face each
+    // other side on to the camera instead of their back hiding your face.
+    const besideNow = () => (atGate ? new Vec3(...LOOK.pickup.atGate) : sideOffset());
     const inside = dt => {
         if (parent.position.z > LOOK.pickup.lane) parent.position.z = damp(parent.position.z, LOOK.pickup.lane, 3, dt);
     };
@@ -107,7 +110,7 @@ export async function chapter4(game) {
         onHold: dt => {
             // Walking together, the child at your side.
             inside(dt);
-            const target = parent.position.clone().add(sideOffset());
+            const target = parent.position.clone().add(besideNow());
             child.position.lerp(child.position, target, 1 - Math.exp(-10 * dt));
             child.velocity.copy(parent.velocity);
             if (!atGate) child.faceYaw(parent.yaw);
@@ -146,7 +149,7 @@ export async function chapter4(game) {
             pull.update(dt);
             const e = pull.e;
             // They lean toward the yard, arm stretched back to your hand; you're drawn a step after them.
-            const target = parent.position.clone().add(sideOffset()).add(dir(parent.position, OUT.yard).mulScalar(0.2 * e));
+            const target = parent.position.clone().add(besideNow()).add(dir(parent.position, OUT.yard).mulScalar(0.2 * e));
             child.position.lerp(child.position, target, 1 - Math.exp(-6 * dt));
             child.velocity.copy(parent.velocity);
             child.faceTo(OUT.yard);
@@ -366,7 +369,7 @@ export async function chapter4(game) {
         await clock.wait(0.9);
         parent.armsBusy = child.armsBusy = true;
         // Hand in hand, they on the road side of you, both on the pavement.
-        const side = () => new Vec3(0, 0, Math.min(0.42, K.kerb - parent.position.z));
+        const side = () => new Vec3(0, 0, Math.min(K.beside, K.kerb - parent.position.z));
         child.place([parent.position.x + 0.05, 0, parent.position.z + side().z], 270);
         holdHands(child, 'right', parent, 'left');
         child.driven = true;

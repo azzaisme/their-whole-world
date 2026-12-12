@@ -388,7 +388,7 @@ export async function chapter5(game) {
         // scraped knee.
         const inward = new Vec3(fallTan.z, 0, -fallTan.x);
         if (inward.dot(new Vec3(where.x - fallAt.x, 0, where.z - fallAt.z)) < 0) inward.mulScalar(-1);
-        const sitAt = fallAt.clone().add(inward.mulScalar(0.42));
+        const sitAt = fallAt.clone().add(inward.mulScalar(B.sitIn)); // clear of the fallen bike's wheels
         // Facing out (toward the camera), so the hunch, the knee and the tears are all in view.
         child.place([sitAt.x, 0, sitAt.z], B.cryYaw);
         child.figure.sitPose(0.08);
@@ -410,9 +410,9 @@ export async function chapter5(game) {
         audio.arrange('quiet', 2);
         // Crying: quiet hitched sobs, easing as you hold them.
         let hurt = 1, nextSob = clock.time + 0.5, comforted = false;
-        let sobbed = 9, holding = false;
+        let sobbed = 9, holding = false, leanIn = 0;
         const crying = dt => {
-            child.figure.target.sway = Math.sin(clock.time * 7) * 3 * hurt;
+            child.figure.target.sway = leanIn + Math.sin(clock.time * 7) * 3 * hurt;
             // Each sob hitches the shoulders up and the head down.
             sobbed += dt;
             const hitch = Math.exp(-sobbed * 7) * hurt;
@@ -454,19 +454,24 @@ export async function chapter5(game) {
                     const yawTo = (a, b) => (Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI;
                     parent.yawTarget = yawTo(parent.position, child.position);
                     parent.faceLocked = true;
-                    // They turn to you.
-                    child.yawTarget = yawTo(child.position, parent.position);
+                    // They stay facing the room and lean into you from the side, so their face, the
+                    // tears and your arms round them all read from the camera.
+                    const toward = sideToward(child, parent.position);
+                    const k = toward === 'right' ? -1 : 1; // negative sway and roll go to their right
+                    leanIn = B.leanIn * k;
+                    child.figure.target.headRoll = B.cheekRoll * k;
                     parent.figure.target.kneel = 0.85;
                     // In close, so both faces read.
                     camera.follow = frameBoth(game, 0.5);
                     camera.heightTarget = LOOK.camera.orthoHeightTight;
                     parent.armsBusy = true;
-                    hugAround(parent, child, { height: 0.5 });
-                    child.figure.lookTarget = () => parent.headPosition();
+                    hugAround(parent, child, { height: B.hugLow }); // round their back, under the head
+                    child.figure.lookTarget = null;
                     child.figure.target.lean = 10;
                     child.figure.target.headTilt = 12;
-                    child.figure.reachFor('right', null);
-                    hugAround(child, parent, { height: 0.35 });
+                    // A hand holding on to you; the other still on the sore knee.
+                    child.figure.reachFor(toward, () => parent.figure.parts.chest.getPosition().clone().add(new Vec3(0, -0.04, 0)));
+                    child.figure.reachFor(toward === 'right' ? 'left' : 'right', () => child.figure.parts.knees[toward === 'right' ? 0 : 1].getPosition().clone().add(new Vec3(0, 0.03, 0)));
                     light.gatherTarget = 1;
                     audio.startHeartbeat(l => light.pulse(l * 0.6));
                     audio.sfx.cloth();
@@ -503,6 +508,8 @@ export async function chapter5(game) {
                     parent.canWalk = true;
                     child.figure.reachFor('left', null);
                     child.figure.armsDown();
+                    leanIn = 0;
+                    child.figure.target.headRoll = 0;
                     hunch();
                 }
             },
@@ -533,6 +540,7 @@ export async function chapter5(game) {
         }
         game.tickers.delete(crying);
         child.figure.target.sway = 0;
+        child.figure.target.headRoll = 0;
         child.figure.target.bob = 0;
         await clock.wait(1.0);
         // Up again, and to the bench together, hand in hand. The bike can wait.
@@ -549,20 +557,22 @@ export async function chapter5(game) {
         parent.faceLocked = false;
         await clock.wait(0.8);
         parent.armsBusy = child.armsBusy = true;
-        holdHands(child, 'left', parent, 'right');
+        // They walk on your left, the side away from the bench, so they never pass through its front.
+        holdHands(child, 'right', parent, 'left');
         child.driven = true;
         parent.canWalk = false;
         const walk = parent.walkTo(front, 0.55);
         await clock.every(dt => {
-            const side = parent.position.clone().add(SCREEN_RIGHT.clone().mulScalar(0.38));
+            const y = (parent.yaw * Math.PI) / 180;
+            const side = parent.position.clone().add(new Vec3(Math.cos(y), 0, -Math.sin(y)).mulScalar(0.38));
             child.position.lerp(child.position, side, 1 - Math.exp(-8 * dt));
             child.velocity.copy(parent.velocity);
             child.faceYaw(parent.yaw);
             return dist(parent.position, front) < 0.12;
         });
         await walk;
-        child.figure.reachFor('left', null);
-        parent.figure.reachFor('right', null);
+        child.figure.reachFor('right', null);
+        parent.figure.reachFor('left', null);
         parent.figure.armsDown();
         child.figure.armsDown();
         parent.armsBusy = child.armsBusy = false;

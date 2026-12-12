@@ -189,9 +189,18 @@ export function drawing(parent, pos, rot = [0, 0, 0], colors = []) {
                 prim(r.strokes, 'cylinder', { pos: [0.08, 0.004, -0.05], scale: [0.07, 0.003, 0.07], color: c, shadows: false });
                 for (let k = 0; k < 3; k++) prim(r.strokes, 'box', { pos: [-0.08 + k * 0.05, 0.004, 0.05], rot: [0, 30 + k * 40, 0], scale: [0.06, 0.003, 0.012], color: c, shadows: false });
             } else {
-                prim(r.strokes, 'box', { pos: [-0.06, 0.004, -0.04], rot: [0, 10, 0], scale: [0.1, 0.003, 0.012], color: c, shadows: false });
-                prim(r.strokes, 'box', { pos: [-0.02, 0.004, 0.0], rot: [0, 80, 0], scale: [0.1, 0.003, 0.012], color: c, shadows: false });
-                prim(r.strokes, 'box', { pos: [0.04, 0.004, 0.06], rot: [0, -20, 0], scale: [0.14, 0.003, 0.012], color: c, shadows: false });
+                // Two stick people holding hands, a big one and a small one: unmistakably people,
+                // never a stroke that could be read as a number or a letter.
+                const line = (x, z, len, deg) => prim(r.strokes, 'box', { pos: [x, 0.004, z], rot: [0, deg, 0], scale: [len, 0.003, 0.01], color: c, shadows: false });
+                const person = (x, k) => {
+                    prim(r.strokes, 'cylinder', { pos: [x, 0.004, -0.06 * k], scale: [0.034 * k, 0.003, 0.034 * k], color: c, shadows: false });
+                    line(x, -0.005 * k, 0.07 * k, 90); // body
+                    line(x, -0.02 * k, 0.07 * k, 0); // arms
+                    line(x - 0.014 * k, 0.045 * k, 0.045 * k, 60); // legs
+                    line(x + 0.014 * k, 0.045 * k, 0.045 * k, -60);
+                };
+                person(-0.1, 1);
+                person(-0.035, 0.7);
             }
         });
     };

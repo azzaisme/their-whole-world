@@ -387,8 +387,9 @@ async function upHigh(game, child) {
         parent.figure.reachFor('left', hold(-1));
         parent.figure.reachFor('right', hold(1));
         parent.figure.lookTarget = () => child.headPosition();
-        child.figure.setArm('left', -20, 75);
-        child.figure.setArm('right', -20, -75);
+        // Wings up and out, above your head, never across your face.
+        child.figure.setArm('left', L.wingPitch, 75);
+        child.figure.setArm('right', L.wingPitch, -75);
         child.stop();
         child.driven = true;
         lifted = true;

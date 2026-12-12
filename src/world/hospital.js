@@ -48,7 +48,7 @@ export function buildHospital(app) {
     const chair = P.chair(root, [1.0, 0, -1.2], -90, { color: new Color(0.55, 0.6, 0.65), back: false });
     const side = node(root, 'bedside', [-0.85, 0, -1.86]); // tucked into the corner, clear of where you stand
     prim(side, 'box', { pos: [0, 0.32, 0], scale: [0.45, 0.64, 0.4], color: new Color(0.82, 0.8, 0.74) });
-    const plant = node(side, 'plant', [0.08, 0.64, 0]);
+    const plant = node(side, 'plant', [-0.11, 0.64, -0.02]); // the keepsake goes beside it (chapter 8)
     prim(plant, 'cylinder', { pos: [0, 0.07, 0], scale: [0.14, 0.14, 0.14], color: P.COLORS.brick });
     prim(plant, 'sphere', { pos: [0, 0.22, 0], scale: [0.22, 0.2, 0.22], color: P.COLORS.leaf });
     // No shadow from the bedside lamp: from beside the headboard it threw one big grey oval up the wall.

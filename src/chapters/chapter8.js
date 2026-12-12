@@ -94,7 +94,7 @@ export async function chapter8(game) {
             child.figure.snap();
         }
         game.extras.add(dressForLabour(labouring));
-        // What they took from home when they left, brought along tonight, on the chair by the door.
+        // What they took from home when they left, brought along tonight, on the bedside cabinet.
         const kept = game.memory.choices.keptObject;
         const k = [HOSPITAL_ORIGIN.x + H.keepsake[0], H.keepsake[1], HOSPITAL_ORIGIN.z + H.keepsake[2]];
         const root = game.app.root;
@@ -155,7 +155,12 @@ export async function chapter8(game) {
     // the chair, so nothing stands between you and the two hands.
     const spot = variant === 'mother' ? HOSP.holdMother : HOSP.holdFather;
     child.armsBusy = true;
-    const reachOut = () => child.figure.reachFor(reachSide, () => parent.headPosition().add(new Vec3(0, -0.45, 0)));
+    // The father, on the stool with his back half to you, puts his hand up to his own shoulder for
+    // yours: you rest your hand there and his closes over it (never an arm twisted behind his back).
+    const arm = (figure, side) => figure.parts.arms[side].length;
+    const shoulder = (figure, side) => figure.parts.arms[side].shoulder.getPosition();
+    const onShoulder = () => shoulder(child.figure, reachSide).add(new Vec3(0, H.shoulderLift, 0));
+    const reachOut = () => child.figure.reachFor(reachSide, variant === 'father' ? () => onShoulder().add(new Vec3(0, 0.05, 0)) : () => parent.headPosition().add(new Vec3(0, -0.45, 0)));
     reachOut();
     if (variant === 'mother') child.figure.lookTarget = () => parent.headPosition();
 
@@ -163,12 +168,11 @@ export async function chapter8(game) {
     let contractions = 0;
     let squeeze = 0; // 0..1, how hard they hold your hand right now
     let held = false;
-    const arm = (figure, side) => figure.parts.arms[side].length;
-    const shoulder = (figure, side) => figure.parts.arms[side].shoulder.getPosition();
     // Your hand and theirs meet between you, as a finger and a small fist once did in chapter 1:
     // both arms end at one point, so the hands touch whatever the two of them are doing.
-    const meet = () => clasp(shoulder(child.figure, reachSide), shoulder(parent.figure, 'right'), arm(child.figure, reachSide), arm(parent.figure, 'right'), 0.02 * squeeze);
-    // Your other hand comes over the top of theirs.
+    const meet = variant === 'father' ? onShoulder : () => clasp(shoulder(child.figure, reachSide), shoulder(parent.figure, 'right'), arm(child.figure, reachSide), arm(parent.figure, 'right'), 0.02 * squeeze);
+    // Their hand over yours on the shoulder; at the bedside, your other hand over the top of theirs.
+    const theirs = variant === 'father' ? () => onShoulder().add(new Vec3(0, 0.04, 0)) : meet;
     const cover = () => meet().add(new Vec3(0, 0.075, 0));
 
     const moment = new Moment({
@@ -198,9 +202,9 @@ export async function chapter8(game) {
             parent.figure.target.lean = H.parentLean;
             parent.figure.reachFor('right', meet);
             parent.figure.lookTarget = () => child.headPosition();
-            child.figure.reachFor(reachSide, meet);
+            child.figure.reachFor(reachSide, theirs);
             child.figure.lookTarget = () => parent.headPosition();
-            clock.wait(1.1).then(() => held && parent.figure.reachFor('left', cover));
+            if (variant === 'mother') clock.wait(1.1).then(() => held && parent.figure.reachFor('left', cover));
             light.gatherTarget = 1;
             camera.heightTarget = H.orthoHeightHold;
             // The same touch as the night they were born: the same heartbeat, the same pulse in your hands.

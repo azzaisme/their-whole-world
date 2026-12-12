@@ -18,7 +18,7 @@ export const LOOK = {
         fitMargin: { across: 0.55, up: 0.95 }, // room round the far one: half a body across, a whole one up
         fitRate: 1.6,
         grandparentWeight: 0.34, // chapter 1 after the ending: how far the frame leans toward the grandparent
-        orthoHeightArrive: 3.1, // chapter 6: wide enough to see the teen come in at the far door
+        orthoHeightArrive: 2.5, // chapter 6: wide enough to see the teen come in at the far door
         orthoHeightHug: 1.75 // chapter 7: in close, slowly, for the goodbye hug
     },
 
@@ -43,18 +43,21 @@ export const LOOK = {
         // Waiting up: night falls while they are out. Where you stand by the garden door (from the
         // door), how long you wait there (held) before the door opens, and how long they stay out
         // if you never wait.
-        waitBy: [-0.75, 0.15], inside: [-0.72, 0.3], waitHold: 6.5, late: 14
+        waitBy: [-0.75, 0.15], arriveGlow: 0.9, arriveLevel: 1.6, arriveRadius: 1.25, follow: 0.4, inside: [-0.72, 0.3], waitHold: 6.5, late: 14
     },
 
     // Where a parent's hands sit under the newborn, in the cradle's space (the baby lies along x,
     // head toward -x): the right hand under the back and head, the left under the bottom.
     cradle: { support: { right: [-0.08, -0.09, 0.05], left: [0.13, -0.08, 0.06] } },
+    // Painted faces: the eyes sit just above the bead's equator, apart enough to read as a pair from
+    // the camera's height (lower, one eye in three-quarter view read as an open mouth).
+    face: { eyeApart: 0.049, eyeHeight: 0.008 },
     // The newborn: the blanket's pale tint and the head's size.
     newborn: {
         // Laying them down in the cot: the ring in front of it; where you stand (behind it, facing
         // the room, so the baby lies between you and the camera); where they lie; how far you bend;
         // and how long settling takes.
-        cotRing: [-1.4, -0.95], cotStand: [-1.68, -2.17], cotBed: [-1.7, 0.49, -1.7], cotLean: 30, cotFace: [22, -28], cotWalk: 0.8, stir: 0.85, settle: 3.2,
+        cotRing: [-1.4, -0.95], cotStand: [-1.68, -2.17], cotBed: [-1.7, 0.49, -1.7], cotLean: 21, cotLook: 9, chestAlong: 0.07, carryTilt: -16, cotFace: [22, -28], cotWalk: 0.8, stir: 0.85, settle: 3.2,
         soothe: 0.055, // settling per second while simply held: about 18 s
         sootheRocking: 0.1, // extra per second while rocking: about 6.5 s at a full sway
         asleepLinger: 9, // seconds with the sleeping baby before time moves on
@@ -65,29 +68,29 @@ export const LOOK = {
 
     // Chapter 6, the sofa: how far the teen leans onto your shoulder (negative sway is toward you,
     // on their right), and how far further when they doze off there.
-    sofa: { close: 0.27, sway: -14, headRoll: -16, headTilt: 6, faceTurn: 24, dozeSway: -19, dozeRoll: -24, dozeTilt: 4, parentSway: 7, parentRoll: 8 },
+    sofa: { meet: [0.57, 0.17], close: 0.27, sway: -14, headRoll: -16, headTilt: 6, faceTurn: 24, dozeSway: -19, dozeRoll: -24, dozeTilt: 4, parentSway: 7, parentRoll: 8 },
     // Chapter 2, up high: the toddler asks to be lifted. height is how high they go (their feet off
     // the floor), reach how far in front of you, spin your turn in degrees a second once they are
     // up, top the seconds up there before it counts, wait how long they keep asking.
-    lift: { chair: [-1.2, 0.55], chairClear: 0.62, askPitch: -10, askSplay: 145, askYaw: 45, height: 0.95, reach: 0.3, spin: 70, top: 3.2, linger: 6, wait: 12 },
+    lift: { chair: [-1.2, 0.55], chairClear: 0.62, askPitch: -10, askSplay: 145, askYaw: 45, wingPitch: -50, height: 0.92, reach: 0.3, spin: 70, top: 3.2, linger: 6, wait: 12 },
     // Chapter 4, home time: where you wait outside the gate, how low you kneel, and how long they
     // run toward you before they arrive whether or not you open your arms.
-    pickup: { kerb: 0.98, lane: 0.56, friends: [[13.25, -1.05, 200], [14.2, 0.75, 90], null], wait: [0.55, 0.02], kneel: 0.85, hug: 2.4, linger: 6 },
+    pickup: { kerb: 0.98, lane: 0.47, beside: 0.5, atGate: [0.44, 0, 0.1], friends: [[13.25, -1.05, 200], [14.2, 0.75, 90], null], wait: [0.45, 0.3], kneel: 0.85, hug: 2.4, linger: 6 },
     // Chapter 3, the nap: the small child on the sofa beside you, nodding off against your side.
     // close is how far from your seat they end up; the sway and roll lean them onto you.
-    nap: { clear: 0.1, seatHeight: 0.5, close: 0.21, wait: 10, sway: -19, headRoll: -26, sleepTilt: 2, headTilt: 18, droop: 0.55, quiet: 4.2, faceTurn: 28, breath: 0.012, breathRate: 1.6, parentRoll: 10, parentTilt: 14 },
+    nap: { clear: 0.1, seatHeight: 0.5, close: 0.21, wait: 10, sway: -19, headRoll: -26, sleepTilt: -12, headTilt: 18, droop: 0.55, quiet: 4.2, faceTurn: 30, breath: 0.012, breathRate: 1.6, parentRoll: 10, parentTilt: 14, hand: [0.1, -0.06, -0.07] },
     // Chapter 5, the bench: you sit and watch them ride laps on their own. seatHeight is the bench's;
     // lapSpeed their speed round the loop; watch how long you sit (held) before they ride over to you;
     // view the camera height that shows the whole loop; side where they sit next to you; comfort how
     // long you hold them after the tumble before the crying stops; comfortWait how long they wait
     // for you before they get up and come to you.
-    bench: { cryYaw: 40, lieLift: 0.06, skid: 0.55, seatHeight: 0.44, lapSpeed: 1.75, watch: 15, linger: 8, view: 3.4, side: 0.42, comfort: 5, comfortWait: 12 },
+    bench: { sitIn: 0.56, hugLow: -0.3, leanIn: 12, cheekRoll: 16, cryYaw: 40, lieLift: 0.06, skid: 0.55, seatHeight: 0.44, lapSpeed: 1.75, watch: 15, linger: 8, view: 3.4, side: 0.42, comfort: 5, comfortWait: 12 },
     // The house: how low the camera-facing garden wall is cut, so the kitchen shows behind it.
     house: {
         cutWall: 0.5,
         cotDropSide: 0.52, // the cot's let-down side (top rail height), toward the wall where you stand
         // The garden door (teen's night only): hinge z, leaf size, how far it swings open, the mat.
-        gardenDoor: { hinge: 0.15, width: 0.9, height: 1.9, open: 100, mat: new Color(0.45, 0.3, 0.2) }
+        gardenDoor: { hinge: 0.15, width: 0.9, height: 1.9, wallEnd: 2.5, open: 100, mat: new Color(0.45, 0.3, 0.2) }
     },
 
     // Chapter 8: the hospital room and the hand-hold.
@@ -100,7 +103,11 @@ export const LOOK = {
         curl: 24, // how far forward they curl at the height of a wave
         alone: 1.4, // the wave they are in when you come in lasts this many waves' length
         waveStart: 0.8, // how far into the first wave they are as the room fades in (0..1 of its peak)
-        keepsake: [-1.86, 0.49, 1.2] // on the folded yellow blanket on the visitor chair, in view from the door (room coordinates): what they took from home
+        // What they took from home, on the bedside cabinet beside the plant, in view all through the
+        // hold (room coordinates).
+        keepsake: [-0.74, 0.645, -1.8],
+        shoulderLift: 0.05, // the father variant: your hand rests this far above his shoulder joint
+        gown: new Color(0.72, 0.66, 0.84) // the labouring partner's top: plainly a gown, never skin-toned
     },
 
     // The relationship light: one warm colour shared by the menu candle and the birth reveal.

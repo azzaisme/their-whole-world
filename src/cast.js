@@ -2,7 +2,7 @@
 // so the adult is recognisable as the toddler, and the new parent at the end is your child.
 
 import { Color } from 'playcanvas';
-import { PALETTE } from './look.js';
+import { PALETTE, LOOK } from './look.js';
 import { Actor } from './characters/actor.js';
 import { Parent } from './parent.js';
 import { createNewborn } from './characters/pegdoll.js';
@@ -48,7 +48,7 @@ export function makeNewborn(app, gen) {
 
 /** The partner in the father variant of the hospital scene. */
 export function makePartner(app) {
-    return new Actor(app, { top: new Color(0.85, 0.82, 0.76), bottom: new Color(0.62, 0.74, 0.8), hair: new Color(0.2, 0.13, 0.1), hairStyle: 'bob', skin: PALETTE.skin[2], garment: 'shirt', name: 'partner' });
+    return new Actor(app, { top: LOOK.hospital.gown, bottom: new Color(0.62, 0.74, 0.8), hair: new Color(0.2, 0.13, 0.1), hairStyle: 'bob', skin: PALETTE.skin[2], garment: 'shirt', name: 'partner' });
 }
 
 /** The parent ages: greying hair, a slight stoop, a slower walk. */

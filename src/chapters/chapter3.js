@@ -404,8 +404,9 @@ async function nap(game, child) {
         child.figure.eyesClosedTarget = 0.4;
         child.figure.lookTarget = () => parent.headPosition();
     };
-    // Your arm round their shoulders: a hand on the far side of their back.
-    const shoulder = () => child.figure.parts.chest.getPosition().clone().add(new Vec3(0.02, 0.05, -0.05));
+    // Your arm round them, low behind their back: the hand on their far side, below the head that
+    // rests on you, so the arm never crosses their face.
+    const shoulder = () => child.figure.parts.chest.getPosition().clone().add(new Vec3(...N.hand));
     const moment = new Moment({
         id: 'nap',
         range: 1.25,

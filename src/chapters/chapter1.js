@@ -239,6 +239,8 @@ async function layDown(game, baby) {
     };
     const lie = new Vec3(), rot = new Quat(), from = new Quat();
     const tick = dt => {
+        // Carried across the room: head up in the crook of your arm (+z roll lowers the head end).
+        if (going && !inCot) parent.cradle.setLocalEulerAngles(0, 0, N.carryTilt);
         if (!inCot) return;
         down = damp(down, downTarget, 1.9, dt);
         const s = smoothstep(down);
@@ -250,7 +252,7 @@ async function layDown(game, baby) {
         baby.root.setPosition(lie);
         baby.root.setRotation(rot);
         parent.figure.target.lean = N.cotLean * s;
-        parent.figure.target.headTilt = 16 - 4 * s; // bent over them, face still to the room
+        parent.figure.target.headTilt = 16 - N.cotLook * s; // bent over them, face still to the room
         // Back in your arms after a let-go: hold them as before.
         if (downTarget === 0 && down < 0.02) {
             inCot = false;
@@ -273,7 +275,7 @@ async function layDown(game, baby) {
         baby.root.getRotation().transformVector(ax, ax);
         return p.add(ax.mulScalar(along)).add(new Vec3(0, lift, 0));
     };
-    const chest = under(-0.02, 0.1);
+    const chest = under(N.chestAlong, 0.09); // on the swaddle's chest, clear of the chin
     const lower = () => {
         // Out of the cradle: the baby is placed by hand from here (see tick).
         parent.carrying = null;

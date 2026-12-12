@@ -187,7 +187,7 @@ export function createFigure(app, opts = {}) {
     const face = prim(head, 'sphere', { name: 'face', scale: [0.26 * s, 0.26 * s, 0.26 * s], material: woodHeadMaterial(d, { skin: o.skin, hair: o.hair, style: o.hairStyle }) });
     // Two painted dots: flush with the wood, glossy as wet paint. (Discs, so they can still blink.)
     const eyeM = mat(EYE, { gloss: 0.9 });
-    const eyes = [-1, 1].map(side => prim(head, 'sphere', { name: 'eye', pos: [side * 0.046 * s, -0.012 * s, 0.1195 * s], rot: [5, side * 21, 0], scale: [0.026 * s, 0.034 * s, 0.01 * s], material: eyeM, shadows: false }));
+    const eyes = [-1, 1].map(side => prim(head, 'sphere', { name: 'eye', pos: [side * LOOK.face.eyeApart * s, LOOK.face.eyeHeight * s, 0.1195 * s], rot: [5, side * 21, 0], scale: [0.026 * s, 0.034 * s, 0.01 * s], material: eyeM, shadows: false }));
     // Only a bun stands proud of the bead: a second little bead, painted the hair colour.
     const hair = [];
     if (o.hairStyle === 'bun') hair.push(prim(head, 'sphere', { name: 'bun', pos: [0, 0.1 * s, -0.085 * s], scale: [0.115 * s, 0.11 * s, 0.115 * s], material: varnished(o.hair) }));

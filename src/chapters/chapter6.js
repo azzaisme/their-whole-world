@@ -94,7 +94,7 @@ export async function chapter6(game) {
     await clock.wait(0.6);
     await transition(game, async () => {
         game.stage.light('evening', 0);
-        leaf.enabled = true;
+        leaf.parent.enabled = true; // the doorway, and the door in it
         leaf.setLocalEulerAngles(0, 0, 0);
         const by = SPOTS.gardenDoor.clone().add(new Vec3(LOOK.teenDesk.waitBy[0], 0, LOOK.teenDesk.waitBy[1]));
         parent.place([by.x - 1.6, 0, by.z - 0.6], 60);
@@ -183,6 +183,11 @@ export async function chapter6(game) {
     teen.figure.target.headTilt = 26;
     audio.sfx.door();
     swingTo(G.open);
+    // Your light gathers on the doorway as they come in: the arrival and the nod are the night's
+    // brightest moment, not a pair of shapes in the dark.
+    light.gatherTarget = LOOK.teenDesk.arriveGlow;
+    const nightLevel = light.level, nightRadius = light.radius;
+    light.setRelationship(Math.min(1, nightLevel * LOOK.teenDesk.arriveLevel), nightRadius * LOOK.teenDesk.arriveRadius, 1.4);
     // You hear the door and look round; the room opens out so you see them come in.
     parent.figure.lookTarget = () => teen.headPosition();
     parent.faceTo(door);
@@ -209,9 +214,16 @@ export async function chapter6(game) {
     await clock.wait(0.8);
     teen.figure.lookTarget = null;
     parent.figure.target.headTilt = 0;
+    light.gatherTarget = 0;
     teen.figure.target.lean = 14;
     teen.figure.target.headTilt = 26;
-    await teen.walkTo(SPOTS.sofaSeatRight.clone().add(new Vec3(0, 0, 0.6)), 0.62);
+    // You follow a few steps after them, into the room, so the light keeps you both.
+    const sofaFront = SPOTS.sofaSeatRight.clone().add(new Vec3(0, 0, 0.6));
+    parent.walkTo(new Vec3().lerp(parent.position, sofaFront, LOOK.teenDesk.follow), 0.5);
+    await teen.walkTo(sofaFront, 0.62);
+    // The night's light eases back only once they're at the sofa, so neither of you is left a
+    // shape in the dark while they cross the room.
+    light.setRelationship(nightLevel, nightRadius, 3);
     teen.faceYaw(0);
     await clock.wait(0.5);
     camera.heightTarget = roomHeight;
@@ -234,7 +246,7 @@ export async function chapter6(game) {
     // Their hand and yours meet on the cushion between you, a little forward, where you can see it.
     const meet = () => {
         const m = new Vec3().lerp(parent.position, teen.position, 0.5);
-        return m.add(new Vec3(0, 0.61, 0.3)); // on your knees, in sight
+        return m.add(new Vec3(0, LOOK.sofa.meet[0], LOOK.sofa.meet[1])); // on the cushion's front edge, close enough that their elbow bends
     };
     let seated = false, quiet = 0, reached = false, dozing = false, token = 0;
     const settle = () => {

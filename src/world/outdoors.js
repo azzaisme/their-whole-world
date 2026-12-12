@@ -130,7 +130,7 @@ export function buildOutdoors(app) {
     prim(bench, 'box', { pos: [0, 0.4, 0], scale: [1.2, 0.06, 0.35], color: PALETTE.wood });
     prim(bench, 'box', { pos: [0, 0.65, -0.16], scale: [1.2, 0.35, 0.05], color: PALETTE.wood });
     for (const x of [-0.5, 0.5]) prim(bench, 'box', { pos: [x, 0.2, 0], scale: [0.06, 0.4, 0.3], color: PALETTE.woodDark });
-    const pond = prim(park, 'cylinder', { pos: [24.75, 0.008, 0.2], scale: [1.7, 0.01, 0.8], color: new Color(0.45, 0.62, 0.72), shadows: false });
+    const pond = prim(park, 'cylinder', { pos: [25.1, 0.008, -0.45], scale: [1.5, 0.01, 0.7], color: new Color(0.45, 0.62, 0.72), shadows: false });
 
     const bike = P.bicycle(root, [0, 0, 0], P.COLORS.red);
 
