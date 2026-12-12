@@ -359,6 +359,7 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
         m.bumpiness = bump ?? W.bump[tex] ?? 1;
         m.aoMap = t.arm;
         m.aoMapChannel = 'r';
+        m.aoIntensity = W.ao;
         m.glossMap = t.arm;
         m.glossMapChannel = 'g';
         // Inverted, the engine shows 1 - gloss x map: so gloss here scales the roughness map, set

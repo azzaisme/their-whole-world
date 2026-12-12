@@ -1,6 +1,6 @@
 # Their Whole World
 
-Jam game (Jamference 6, theme Tiny Worlds, build week 11–18 Dec 2026). Brief: `docs/design.md`. Art targets: `docs/reference/floating-nursery.jpg` and `docs/reference/carved-wood.jpg`. Smooth carved wooden figures, wooden furniture, and every other material true to itself (a woven rug with fringe, plaster walls, a quilt, painted blocks). All of it worn, dusty and imperfect, textures included. The room is a floating chunk with joists and earth and roots below. The camera angle and light direction in those pictures are not the target; lit-room.png sets the camera and the warm pool of light.
+Jam game (Jamference 6, theme Tiny Worlds, build week 11–18 Dec 2026). Brief: `docs/design.md`. Art targets: `docs/reference/floating-nursery.jpg` and `docs/reference/carved-wood.jpg`. Smooth carved wooden figures, wooden furniture, and every other material true to itself (a woven rug with fringe, plaster walls, a quilt, painted blocks). All of it lived-in and imperfect, but warm and cared-for: never grungy (no heavy grime, dark streaks or dirt passes; scan contrast is softened by `LOOK.carve.grime`). The room is a floating chunk with joists and earth and roots below. The camera angle and light direction in those pictures are not the target; lit-room.png sets the camera and the warm pool of light.
 PlayCanvas engine 2.24 used from code (no cloud editor), Vite, plain JavaScript modules.
 
 ## Rules from the brief that code must never break

@@ -130,6 +130,7 @@ export function createCamera(app) {
     frame.grading.saturation = p.grading.saturation;
     frame.grading.contrast = p.grading.contrast;
     frame.grading.brightness = p.grading.brightness;
+    if (p.grading.tint) frame.grading.tint = p.grading.tint;
 
     frame.update();
 

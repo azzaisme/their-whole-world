@@ -207,11 +207,11 @@ export const LOOK = {
         // Tilt-shift: the depth of field keeps a band around the focus point sharp, so the
         // top and bottom of the isometric view go soft and the room reads as a miniature.
         dof: { focusRange: 2.6, blurRadius: 5, nearBlur: true },
-        grading: { saturation: 1.08, contrast: 1.0, brightness: 1.0 },
+        grading: { saturation: 1.08, contrast: 1.0, brightness: 1.0, tint: new Color(1.03, 1.0, 0.93) }, // tint: a warm grade over everything
         // Screen-space ambient occlusion: contact shadows where things meet the floor and walls,
         // so props sit in the room instead of floating on it. 'combine' darkens the whole image.
         // radius is in world units (metres) thanks to the orthographic patch in engine.js.
-        ssao: { type: 'combine', intensity: 0.9, radius: 0.45, samples: 10, power: 3, minAngle: 10, scale: 1, blur: true }
+        ssao: { type: 'combine', intensity: 0.65, radius: 0.45, samples: 10, power: 3, minAngle: 10, scale: 1, blur: true }
     },
 
     // The world's light (the relationship light lives in src/light.js).
@@ -236,9 +236,13 @@ export const LOOK = {
     // each scan's normal map reads (grain weathered boards, fine the figures, worn old planks,
     // weave the rug and baskets).
     carve: { gloss: 0.18,
+        // How much of each scan's light-and-dark is kept (src/world/models.js soften): below 1 the
+        // grime goes soft and the surface reads warm and cared for, still worn but not dirty.
+        grime: { default: 0.6, grain: 0.45, worn: 0.42, fine: 0.7, plaster: 0.3, rock: 0.75, asphalt: 0.6, paving: 0.55, lino: 0.8, lawn: 0.7, leaves: 0.8, brick: 0.75, roof: 0.7, bark: 0.75, weave: 0.7, rug: 1, rug2: 1, quilt: 1 },
+        ao: 0.55, // how much each scan's own crevice shading darkens it
         // Mean of each roughness map (green of *_arm.jpg), so a material's gloss is what it shows on average.
         roughMean: { asphalt: 0.77, bark: 0.9, brick: 0.53, fine: 0.44, grain: 0.51, lawn: 0.69, leaves: 0.93, lino: 0.31, paving: 0.86, plaster: 0.91, quilt: 0.58, rock: 0.82, roof: 0.92, rug2: 0.58, rug: 0.58, weave: 0.58, worn: 0.67 },
-        bump: { grain: 1.1, fine: 0.7, worn: 1.0, weave: 0.9, plaster: 0.8, rock: 1.2, rug: 0.9, quilt: 0.8 } },
+        bump: { grain: 0.75, fine: 0.6, worn: 0.7, weave: 0.8, plaster: 0.5, rock: 0.95, rug: 0.8, quilt: 0.7 } },
 
     // The floating diorama's structure (src/world/diorama.js). Sizes in metres. Colours multiply
     // a grey scan whose mean is about 0.72, so they read about 0.72 times as bright as written.
@@ -331,7 +335,7 @@ export const LOOK = {
         box: { card: new Color(0.88, 0.68, 0.46), tape: new Color(0.9, 0.82, 0.62) },
         guitar: { body: new Color(0.95, 0.6, 0.32), neck: new Color(0.45, 0.3, 0.2) },
         armchair: { cloth: new Color(0.7, 0.52, 0.48), feet: new Color(0.42, 0.28, 0.2) },
-        hospital: { frame: new Color(0.8, 0.82, 0.8), panel: new Color(0.72, 0.6, 0.46), sheet: new Color(0.96, 0.95, 0.9), duvet: new Color(0.66, 0.76, 0.8), cabinet: new Color(0.84, 0.82, 0.76), curtain: new Color(0.68, 0.76, 0.7), pot: new Color(0.72, 0.42, 0.3), wall: new Color(0.84, 0.82, 0.72), floor: new Color(0.8, 0.76, 0.68), skirting: new Color(0.62, 0.68, 0.64),
+        hospital: { frame: new Color(0.8, 0.82, 0.8), panel: new Color(0.72, 0.6, 0.46), sheet: new Color(0.96, 0.95, 0.9), duvet: new Color(0.66, 0.76, 0.8), cabinet: new Color(0.84, 0.82, 0.76), curtain: new Color(0.68, 0.76, 0.7), pot: new Color(0.72, 0.42, 0.3), wall: new Color(0.88, 0.8, 0.68), floor: new Color(0.8, 0.76, 0.68), skirting: new Color(0.62, 0.68, 0.64),
             slab: { color: new Color(0.56, 0.53, 0.48), edge: 0.03, rough: 0.012, chips: 14, chipSize: [0.12, 0.34], texSize: 0.9 } },
         frame: new Color(0.46, 0.32, 0.22),
         paper: new Color(0.9, 0.86, 0.76),
