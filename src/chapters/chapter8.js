@@ -8,7 +8,7 @@
 
 import { Vec3 } from 'playcanvas';
 import { Moment } from '../interaction.js';
-import { HOSP } from '../world/hospital.js';
+import { HOSP, HOSPITAL_ORIGIN } from '../world/hospital.js';
 import { prim } from '../world/build.js';
 import { transition, setChild, frameBoth, lightBetween, clasp } from '../story.js';
 import { ageParent, makePartner } from '../cast.js';
@@ -96,7 +96,7 @@ export async function chapter8(game) {
         game.extras.add(dressForLabour(labouring));
         // What they took from home when they left, brought along tonight, on the bedside table.
         const kept = game.memory.choices.keptObject;
-        const k = H.keepsake;
+        const k = [HOSPITAL_ORIGIN.x + H.keepsake[0], H.keepsake[1], HOSPITAL_ORIGIN.z + H.keepsake[2]];
         const root = game.app.root;
         const keepsake = kept === 'photo' ? P.photo(root, [k[0], k[1] + 0.13, k[2]], [0, 20, 0], P.COLORS.blue)
             : kept === 'toy' ? P.softToy(root, [k[0], k[1], k[2]], [0, 30, 0])

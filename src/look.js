@@ -74,8 +74,10 @@ export const LOOK = {
     nap: { seatHeight: 0.5, close: 0.3, wait: 10, sway: -12, headRoll: -22, headTilt: 18, droop: 0.55, quiet: 4.2, parentRoll: 10 },
     // Chapter 5, the bench: you sit and watch them ride laps on their own. seatHeight is the bench's;
     // lapSpeed their speed round the loop; watch how long you sit (held) before they ride over to you;
-    // view the camera height that shows the whole loop; side where they sit next to you.
-    bench: { seatHeight: 0.44, lapSpeed: 1.75, watch: 15, linger: 8, view: 3.4, side: 0.42 },
+    // view the camera height that shows the whole loop; side where they sit next to you; comfort how
+    // long you hold them after the tumble before the crying stops; comfortWait how long they wait
+    // for you before they get up and come to you.
+    bench: { seatHeight: 0.44, lapSpeed: 1.75, watch: 15, linger: 8, view: 3.4, side: 0.42, comfort: 5, comfortWait: 12 },
     // The house: how low the camera-facing garden wall is cut, so the kitchen shows behind it.
     house: {
         cutWall: 0.5
@@ -90,7 +92,7 @@ export const LOOK = {
         wave: 2.6, // seconds each wave lasts
         curl: 24, // how far forward they curl at the height of a wave
         alone: 1.4, // the wave they are in when you come in lasts this many waves' length
-        keepsake: [-0.97, 0.64, -1.8] // on the bedside table: what they took from home
+        keepsake: [-0.97, 0.64, -1.76] // on the bedside table beside the plant (room coordinates): what they took from home
     },
 
     // The relationship light: one warm colour shared by the menu candle and the birth reveal.

@@ -29,6 +29,7 @@ export const SCRIPT = {
     c5_seat: "You're still holding the seat. They know. Everyone knows.",
     c5_ride: 'And there they go. Faster than anyone agreed to.',
     c5_laps: 'A wave every lap. You wave back every time.',
+    c5_scrape: "Nothing broken. Just the knee, and the pride. You hold both.",
     c6_room: 'Their room has opinions now. Loud ones.',
     c6_sofa: "I'll be quiet for this bit.",
     c7_boxes: 'All those years, and it fits in three boxes. Four with the shoes.',

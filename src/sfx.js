@@ -137,6 +137,58 @@ export class Sfx {
         }
     }
 
+    /** A tumble: a soft thump on the path and a rattle of the bike. */
+    thud() {
+        this._tone(this.now, 90, 50, 0.25, { type: 'sine', gain: 0.22 });
+        this._noise(this.now, 0.25, { type: 'lowpass', freq: 500, gain: 0.18 });
+        for (let i = 0; i < 3; i++) setTimeout(() => this.clack(0.35 - i * 0.08, 1.6 + Math.random() * 0.4), 60 + i * 70);
+    }
+
+    /**
+     * A small child crying, wordless and quiet: a hitched breath in, then two or three falling,
+     * wavering 'uh' sounds through low vowel formants. strength 0..1 eases it toward sniffles.
+     */
+    sob(pitch = 1, vol = 1, strength = 1) {
+        const ctx = this.ctx;
+        const t0 = this.now + 0.02;
+        // The catch of breath before.
+        this._noise(t0, 0.22, { type: 'bandpass', freq: 1700, q: 1.2, gain: 0.035 * vol, attack: 0.15 });
+        const n = strength > 0.4 ? 2 + Math.floor(Math.random() * 2) : 1;
+        const base = 380 * pitch;
+        const out = ctx.createGain();
+        out.gain.value = 0.09 * vol * (0.4 + 0.6 * strength);
+        out.connect(this.out);
+        const f1 = ctx.createBiquadFilter();
+        f1.type = 'bandpass';
+        f1.frequency.value = 720 * pitch;
+        f1.Q.value = 3;
+        const f2 = ctx.createBiquadFilter();
+        f2.type = 'bandpass';
+        f2.frequency.value = 1350 * pitch;
+        f2.Q.value = 4;
+        f1.connect(out);
+        f2.connect(out);
+        for (let i = 0; i < n; i++) {
+            const t = t0 + 0.26 + i * 0.3;
+            const len = 0.22 + 0.06 * strength;
+            const o = ctx.createOscillator();
+            o.type = 'sawtooth';
+            o.frequency.setValueAtTime(base * (1.12 - i * 0.04), t);
+            o.frequency.linearRampToValueAtTime(base * (1.04 - i * 0.04), t + len * 0.4);
+            o.frequency.exponentialRampToValueAtTime(base * (0.8 - i * 0.04), t + len);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0, t);
+            g.gain.linearRampToValueAtTime(1, t + 0.04);
+            g.gain.setValueAtTime(1, t + len * 0.6);
+            g.gain.exponentialRampToValueAtTime(0.001, t + len);
+            o.connect(g);
+            g.connect(f1);
+            g.connect(f2);
+            o.start(t);
+            o.stop(t + len + 0.02);
+        }
+    }
+
     bird() {
         const t = this.now;
         const f = 2500 + Math.random() * 1500;

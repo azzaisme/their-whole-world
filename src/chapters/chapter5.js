@@ -6,7 +6,7 @@
 import { Vec3 } from 'playcanvas';
 import { Moment } from '../interaction.js';
 import { OUT, parkPath } from '../world/outdoors.js';
-import { transition, setChild, frameBoth, lightBetween, until, dist, tug, emptyHand } from '../story.js';
+import { transition, setChild, frameBoth, lightBetween, until, dist, dir, tug, emptyHand, hugAround, holdHands } from '../story.js';
 import { outside } from './chapter4.js';
 import { SCREEN_RIGHT, SCREEN_UP } from '../parent.js';
 import { clamp, damp } from '../util.js';
@@ -347,40 +347,181 @@ export async function chapter5(game) {
             memory: { key: 'bench', value: true }
         });
         await interactions.run(moment);
-        // If you got up, sit back down: they are coming over to you.
-        if (!seated) {
-            await Promise.race([parent.walkTo(front, 0.9), clock.wait(3)]);
-            sitDown();
-        }
-        // Round to the front of the bench, and brake. (No more waves: they are coming to you.)
+        // Then, coming round the near side, a wobble, and over they go. Not your doing, and not
+        // theirs: it just happens, the way it does. They sit on the path and cry.
         homing = true;
-        await clock.every(() => Math.sin(t) > 0.9 && Math.cos(t) < 0.25); // just short of straight in front of you
+        await clock.every(() => Math.sin(t) > 0.5 && Math.cos(t) > 0.25 && !waving);
         laps = false;
-        await clock.every(dt => {
-            speed = damp(speed, 0, 4, dt);
-            t += (speed * dt) / perimeterScale;
-            return speed < 0.03;
-        });
+        rollTarget = 10;
+        await clock.wait(0.3);
+        rollTarget = -14;
+        await clock.wait(0.3);
+        const { pos: fallAt, tan: fallTan } = parkPath(t);
         speed = 0;
-        rollTarget = 0;
-        parent.figure.stopWave();
-        parent.figure.armsDown();
-        parent.armsBusy = false;
-        // Off the bike, and over to the bench beside you.
-        await clock.wait(0.5);
+        rollTarget = 78; // the bike goes down on its side
         riding = false;
         delete child.update;
         child.figure.feet = null;
         child.figure.reachFor('left', null);
         child.figure.reachFor('right', null);
+        child.armsBusy = true;
+        // Sitting on the path on the outside of the loop, toward you, one hand on a scraped knee.
+        const out = new Vec3(fallTan.z, 0, -fallTan.x);
+        if (out.dot(new Vec3(fallAt.x - where.x, 0, fallAt.z - where.z)) < 0) out.mulScalar(-1);
+        const sitAt = fallAt.clone().add(out.mulScalar(0.32));
+        child.place([sitAt.x, 0, sitAt.z], (Math.atan2(where.x - sitAt.x, where.z - sitAt.z) * 180) / Math.PI);
+        child.figure.sitPose(0.08);
+        child.figure.target.lean = 22;
+        child.figure.target.headTilt = 30;
+        child.figure.lookTarget = null;
+        child.figure.reachFor('right', () => child.figure.parts.knees[1].getPosition().clone().add(new Vec3(0, 0.03, 0)));
+        audio.sfx.thud();
+        game.input.rumble(0.4, 180);
+        audio.arrange('quiet', 2);
+        // Crying: quiet hitched sobs, easing as you hold them.
+        let hurt = 1, nextSob = clock.time + 0.5, comforted = false;
+        const crying = dt => {
+            child.figure.target.sway = Math.sin(clock.time * 7) * 3 * hurt;
+            if (!comforted && clock.time > nextSob) {
+                nextSob = clock.time + 1.5 + Math.random() * 0.7 + (1 - hurt) * 1.5;
+                audio.sfx.sob(1.05, 0.8, hurt);
+            }
+        };
+        game.tickers.add(crying);
+        if (seated) {
+            await clock.wait(0.5);
+            standUp();
+        }
+        parent.figure.lookTarget = () => child.headPosition();
+        const fallen = child.position.clone();
+        // You go to them. Hold: you kneel and hold them until the crying stops.
+        let holding = false, soothed = 0, waited = 0;
+        const comfort = new Moment({
+            id: 'scrape',
+            range: 1.1,
+            where: () => fallen,
+            hint: () => fallen,
+            hintSize: 0.6,
+            lingerMax: B.linger,
+            onHoldStart: () => {
+                holding = true;
+                parent.canWalk = false;
+                const side = fallen.clone().add(new Vec3(fallen.x - where.x, 0, fallen.z - where.z).normalize().mulScalar(-0.36));
+                parent.walkTo(side, 0.9).then(() => {
+                    if (!holding) return;
+                    parent.velocity.set(0, 0, 0);
+                    parent.faceTo(child.position);
+                    parent.faceLocked = true;
+                    parent.figure.target.kneel = 0.85;
+                    parent.armsBusy = true;
+                    hugAround(parent, child, { height: 0.5 });
+                    child.figure.lookTarget = () => parent.headPosition();
+                    child.figure.target.lean = 10;
+                    child.figure.target.headTilt = 12;
+                    child.figure.reachFor('right', null);
+                    hugAround(child, parent, { height: 0.35 });
+                    light.gatherTarget = 1;
+                    audio.startHeartbeat(l => light.pulse(l * 0.6));
+                    audio.sfx.cloth();
+                    game.input.rumble(0.3, 160);
+                });
+            },
+            onHold: dt => {
+                if (!parent.faceLocked) return false;
+                soothed += dt;
+                hurt = Math.max(0.1, 1 - soothed / B.comfort);
+                child.figure.eyesClosedTarget = hurt > 0.5 ? 0.6 : 0.2;
+                return soothed >= B.comfort;
+            },
+            onComplete: () => {
+                comforted = true;
+                hurt = 0;
+                child.figure.eyesClosedTarget = 0;
+                audio.sfx.giggle(1.0, 0.25); // a wet little laugh, nearly
+                audio.arrange('independence', 6);
+                narrator.say('c5_scrape', { delay: 0.8, duringHold: true });
+            },
+            onRelease: early => {
+                holding = false;
+                audio.stopHeartbeat();
+                light.gatherTarget = 0;
+                if (early) {
+                    parent.figure.target.kneel = 0;
+                    parent.figure.reachFor('left', null);
+                    parent.figure.reachFor('right', null);
+                    parent.figure.armsDown();
+                    parent.armsBusy = false;
+                    parent.faceLocked = false;
+                    parent.canWalk = true;
+                    child.figure.reachFor('left', null);
+                    child.figure.armsDown();
+                    child.figure.target.lean = 22;
+                    child.figure.target.headTilt = 30;
+                }
+            },
+            memory: { key: 'scrape', value: true }
+        });
+        // If you never come, they get up and come to you: they need you, and they find you.
+        const patience = dt => {
+            if (comfort.state === 'signal' && !holding) waited += dt;
+            if (waited > B.comfortWait && interactions.active === comfort && comfort.state === 'signal') interactions.cancel();
+        };
+        game.tickers.add(patience);
+        await interactions.run(comfort);
+        game.tickers.delete(patience);
+        if (!comforted) {
+            comforted = true;
+            hurt = 0.3;
+            child.figure.standPose();
+            child.figure.reachFor('right', null);
+            child.figure.target.lean = 8;
+            await clock.wait(0.6);
+            await Promise.race([child.walkTo(parent.position.clone().add(dir(parent.position, child.position).mulScalar(0.36)), 0.5), clock.wait(6)]);
+            parent.stop();
+            parent.faceTo(child.position);
+            hugAround(child, parent, { height: 0.1 });
+            parent.armsBusy = true;
+            hugAround(parent, child, { height: 0.55 });
+            await clock.wait(2.4);
+        }
+        game.tickers.delete(crying);
+        child.figure.target.sway = 0;
+        await clock.wait(1.0);
+        // Up again, and to the bench together, hand in hand. The bike can wait.
+        parent.figure.target.kneel = 0;
+        parent.figure.reachFor('left', null);
+        parent.figure.reachFor('right', null);
+        parent.figure.armsDown();
+        child.figure.reachFor('left', null);
+        child.figure.reachFor('right', null);
         child.figure.armsDown();
-        child.armsBusy = false;
         child.figure.standPose();
         child.figure.target.lean = 0;
-        child.figure.target.sway = 0;
-        await clock.wait(0.6);
+        child.figure.target.headTilt = 6;
+        parent.faceLocked = false;
+        await clock.wait(0.8);
+        parent.armsBusy = child.armsBusy = true;
+        holdHands(child, 'left', parent, 'right');
+        child.driven = true;
+        parent.canWalk = false;
+        const walk = parent.walkTo(front, 0.55);
+        await clock.every(dt => {
+            const side = parent.position.clone().add(SCREEN_RIGHT.clone().mulScalar(0.38));
+            child.position.lerp(child.position, side, 1 - Math.exp(-8 * dt));
+            child.velocity.copy(parent.velocity);
+            child.faceYaw(parent.yaw);
+            return dist(parent.position, front) < 0.12;
+        });
+        await walk;
+        child.figure.reachFor('left', null);
+        parent.figure.reachFor('right', null);
+        parent.figure.armsDown();
+        child.figure.armsDown();
+        parent.armsBusy = child.armsBusy = false;
+        sitDown();
         const beside = where.clone().add(new Vec3(B.side, 0, 0.03));
-        await Promise.race([child.walkTo(beside.clone().add(new Vec3(0, 0, 0.5)), 0.6), clock.wait(6)]);
+        child.driven = false;
+        await Promise.race([child.walkTo(beside.clone().add(new Vec3(0, 0, 0.45)), 0.5), clock.wait(4)]);
         child.faceYaw(0);
         await clock.wait(0.4);
         child.driven = true;
@@ -392,11 +533,10 @@ export async function chapter5(game) {
         // In close again, on the two of you.
         camera.follow = frameBoth(game, 0.5);
         camera.heightTarget = wide;
-        // A look up at you, still out of breath; you look back. A while like this.
+        // A look up at you, a sniff; you look back. They lean on you a while.
         child.figure.lookTarget = () => parent.headPosition();
         parent.figure.lookTarget = () => child.headPosition();
-        child.figure.target.sway = -6;
-        audio.sfx.giggle(1.0, 0.4);
+        child.figure.target.sway = -8;
         await clock.wait(2.5);
         child.figure.lookTarget = null;
         child.figure.target.headTilt = 8;
