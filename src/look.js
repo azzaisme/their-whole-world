@@ -135,6 +135,33 @@ export const LOOK = {
     warm: new Color(1.0, 0.8, 0.6),
     warmCore: new Color(1.0, 0.88, 0.74),
 
+    // The menu candle (src/world/candle.js): the only light in its room. Sizes in metres.
+    candle: {
+        // A real candle flame: 1.7 cm across, about 5 cm tall, a blue cup at its foot, a dim zone
+        // round the wick, a white-gold heart and an orange tip that frays into the dark.
+        flame: { width: 0.0095, height: 0.056, lean: 0.0035, flutter: 0.0045 },
+        // Linear HDR colours (the tone map rolls the heart off to white).
+        colours: {
+            blue: new Color(0.12, 0.26, 1.0), blueGain: 1.1,
+            tip: new Color(1.0, 0.34, 0.07), tipGain: 2.6,
+            body: new Color(1.0, 0.6, 0.22), bodyGain: 5,
+            heart: new Color(1.0, 0.84, 0.58), heartGain: 9,
+            halo: new Color(1.0, 0.5, 0.2), haloGain: 0.32
+        },
+        // The flame's light: a deep amber (about 1900 K), falling off as a real point does, so the
+        // table glows round the dish and the wall behind is only just there. soft: the flame's
+        // size in the falloff (metres squared), so the dish beneath it doesn't burn out.
+        light: { color: new Color(1.0, 0.64, 0.36), intensity: 0.6, range: 3.2, soft: 0.012, shadowResolution: 1024 },
+        // Light through the wax: the top few centimetres glow from inside, fading with depth.
+        waxGlow: { color: new Color(1.0, 0.55, 0.22), gain: 1.1, depth: 0.011, from: 0.04, bounce: 0.03 },
+        // The ember on the wick: a faint red tip while lit, bright for a moment after the puff.
+        ember: { color: new Color(1.0, 0.28, 0.05), lit: 0.35, puff: 4, fade: 2.4 },
+        // Flicker: slow breathing, a quicker shiver and now and then a draught that bends and
+        // dips the flame. The light, the shadows and the wax glow all follow the same flame.
+        flicker: { breathe: 0.05, shiver: 0.035, draught: 0.22, reduced: 0.3 },
+        smoke: { colour: new Color(0.5, 0.46, 0.43), opacity: 0.32, rise: 0.16, life: 3.2 }
+    },
+
     // Soft darkness everything floats in.
     background: new Color(0, 0, 0),
     ambient: new Color(0.004, 0.003, 0.003),

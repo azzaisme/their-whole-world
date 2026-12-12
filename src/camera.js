@@ -1,7 +1,7 @@
 // The camera director. Orthographic, fixed angle, no orbiting or perspective change.
 // It frames a focus point and eases the zoom; that is all it may ever do.
 
-import { Vec3, PROJECTION_ORTHOGRAPHIC, PROJECTION_PERSPECTIVE } from 'playcanvas';
+import { Vec3, PROJECTION_ORTHOGRAPHIC, PROJECTION_PERSPECTIVE, SSAOTYPE_NONE } from 'playcanvas';
 import { LOOK } from './look.js';
 import { settings } from './settings.js';
 import { damp } from './util.js';
@@ -54,8 +54,11 @@ export class CameraDirector {
         cam.camera.nearClip = 0.05;
         cam.setPosition(pos);
         cam.lookAt(lookAt);
-        this.frame.dof.focusDistance = pos.distance(lookAt);
-        this.frame.dof.focusRange = 0.5;
+        // No tilt-shift or ambient occlusion here: both read depth, which a flame doesn't write
+        // (it blurred with the wall behind it), and the occlusion is built for the orthographic view.
+        if (this._ssao === undefined) this._ssao = this.frame.ssao.type;
+        this.frame.ssao.type = SSAOTYPE_NONE;
+        this.frame.dof.enabled = false;
         this.frame.update();
     }
 
@@ -65,6 +68,12 @@ export class CameraDirector {
         const cam = this.camera;
         cam.camera.projection = PROJECTION_ORTHOGRAPHIC;
         cam.camera.nearClip = 1;
+        if (this._ssao !== undefined) {
+            this.frame.ssao.type = this._ssao;
+            this._ssao = undefined;
+            this.frame.dof.enabled = true;
+            this.frame.update();
+        }
         cam.setEulerAngles(LOOK.camera.pitch, LOOK.camera.yaw, 0);
         this._apply();
     }
