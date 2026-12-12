@@ -46,30 +46,42 @@ function system(app, parent, name, pos, opts) {
  * Fireflies round a floating chunk whose footprint is x0..x1, z0..z1 (in parent space): they hang
  * in a shell round the sides and under it, never in the rooms, blinking slowly as they drift.
  */
-export function fireflies(app, parent, { x0, x1, z0, z1, count }) {
+export function fireflies(app, parent, { x0, x1, z0, z1 }) {
     const A = LOOK.air.fireflies;
-    const w = x1 - x0, d = z1 - z0;
-    const life = A.life;
     const blink = new Curve([0, 0, 0.15, 1, 0.3, 0.35, 0.45, 1, 0.65, 0.5, 0.8, 1, 1, 0]);
     const c = A.color;
-    return system(app, parent, 'fireflies', [(x0 + x1) / 2, A.y, (z0 + z1) / 2], {
-        numParticles: count ?? Math.round((w + d) * A.perMetre),
-        lifetime: life,
-        rate: life / (count ?? Math.round((w + d) * A.perMetre)),
-        rate2: (life / (count ?? Math.round((w + d) * A.perMetre))) * 1.5,
-        emitterExtents: new Vec3(w + A.margin * 2, A.height, d + A.margin * 2),
-        emitterExtentsInner: new Vec3(w + 0.4, A.height + 0.01, d + 0.4), // only round the sides, never in the rooms
-        startAngle: 0,
-        startAngle2: 0,
-        // Slow, wandering drift: a little random velocity that changes over each life.
-        velocityGraph: new CurveSet([[0, -A.drift, 1, A.drift], [0, -A.drift * 0.5, 1, A.drift * 0.6], [0, A.drift, 1, -A.drift]]),
-        velocityGraph2: new CurveSet([[0, A.drift, 1, -A.drift], [0, A.drift * 0.6, 1, -A.drift * 0.5], [0, -A.drift, 1, A.drift]]),
-        scaleGraph: new Curve([0, A.size]),
-        scaleGraph2: new Curve([0, A.size * 1.6]),
-        alphaGraph: blink,
-        colorGraph: new CurveSet([[0, c.r], [0, c.g], [0, c.b]]),
-        intensity: A.intensity
-    });
+    const m = A.margin;
+    const root = new Entity('fireflies');
+    parent.addChild(root);
+    // One thin emitter along each side, just outside the chunk's edge (a hollow box emitter puts a
+    // third of them on its top face, over the rooms).
+    const sides = [
+        [(x0 + x1) / 2, z1 + m / 2, x1 - x0 + 2 * m, m],
+        [(x0 + x1) / 2, z0 - m / 2, x1 - x0 + 2 * m, m],
+        [x0 - m / 2, (z0 + z1) / 2, m, z1 - z0],
+        [x1 + m / 2, (z0 + z1) / 2, m, z1 - z0]
+    ];
+    for (const [x, z, w, d] of sides) {
+        const n = Math.max(3, Math.round(Math.max(w, d) * A.perMetre * 0.5));
+        system(app, root, 'side', [x, A.y, z], {
+            numParticles: n,
+            lifetime: A.life,
+            rate: A.life / n,
+            rate2: (A.life / n) * 1.5,
+            emitterExtents: new Vec3(w, A.height, d),
+            startAngle: 0,
+            startAngle2: 0,
+            // Slow, wandering drift: a little random velocity that changes over each life.
+            velocityGraph: new CurveSet([[0, -A.drift, 1, A.drift], [0, -A.drift * 0.5, 1, A.drift * 0.6], [0, A.drift, 1, -A.drift]]),
+            velocityGraph2: new CurveSet([[0, A.drift, 1, -A.drift], [0, A.drift * 0.6, 1, -A.drift * 0.5], [0, -A.drift, 1, A.drift]]),
+            scaleGraph: new Curve([0, A.size]),
+            scaleGraph2: new Curve([0, A.size * 1.6]),
+            alphaGraph: blink,
+            colorGraph: new CurveSet([[0, c.r], [0, c.g], [0, c.b]]),
+            intensity: A.intensity
+        });
+    }
+    return root;
 }
 
 /**
