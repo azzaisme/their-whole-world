@@ -23,7 +23,7 @@ export const PRESETS = {
     evening: { sun: 0, ambient: [0.036, 0.034, 0.05], sky: [0.05, 0.065, 0.13], ground: [0.06, 0.036, 0.024], bg: [0.012, 0.01, 0.012], lamps: true, window: [0.07, 0.1, 0.24], windowLight: [0.05, 0.08, 0.2], sunColor: [1, 0.7, 0.45], sunAngle: [40, 60] },
     morning: { sun: 1.7, ambient: [0.055, 0.06, 0.075], sky: [0.25, 0.28, 0.38], ground: [0.12, 0.09, 0.06], bg: [0.022, 0.02, 0.022], lamps: false, window: [0.75, 0.86, 0.95], windowLight: [1.5, 1.4, 1.2], sunColor: [1, 0.88, 0.72], sunAngle: [42, 40] },
     day: { sun: 1.75, ambient: [0.05, 0.055, 0.07], sky: [0.24, 0.27, 0.35], ground: [0.14, 0.1, 0.06], bg: [0.024, 0.022, 0.022], lamps: false, window: [0.8, 0.9, 1.0], windowLight: [1.8, 1.75, 1.6], sunColor: [1, 0.93, 0.8], sunAngle: [52, 30] },
-    sunset: { sun: 1.1, ambient: [0.06, 0.05, 0.07], sky: [0.14, 0.14, 0.3], ground: [0.14, 0.07, 0.045], bg: [0.02, 0.014, 0.014], lamps: true, window: [1.0, 0.62, 0.38], windowLight: [1.5, 0.85, 0.42], sunColor: [1, 0.64, 0.4], sunAngle: [20, 65] },
+    sunset: { sun: 1.1, ambient: [0.06, 0.05, 0.07], sky: [0.14, 0.14, 0.3], ground: [0.14, 0.07, 0.045], bg: [0.02, 0.014, 0.014], lamps: true, window: [1.0, 0.7, 0.5], windowLight: [1.4, 0.92, 0.56], sunColor: [1, 0.72, 0.5], sunAngle: [20, 65] },
     afternoon: { sun: 1.5, ambient: [0.045, 0.045, 0.055], sky: [0.21, 0.22, 0.3], ground: [0.15, 0.1, 0.05], bg: [0.024, 0.02, 0.019], lamps: false, window: [1.0, 0.85, 0.6], windowLight: [2.0, 1.6, 1.0], sunColor: [1, 0.8, 0.56], sunAngle: [32, 55] },
     // Soft and a little warm: a room someone has sat in for days, not a clinic. The window patch
     // stays gentle so the floor in front of the bed never burns out.

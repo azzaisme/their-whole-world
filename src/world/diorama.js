@@ -126,23 +126,42 @@ export function earth(parent, { x0, x1, z0, z1, seed = 3, top = -LOOK.diorama.fl
 export function plasterWall(parent, a, b, { height, thick, color, seed = 4, brokenTop = true, brokenEnd = [false, false], name = 'wall' } = {}) {
     const W = LOOK.diorama.wall;
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const g = boxGeo(len, height, thick, { cell: W.cell });
-    const r = rng(seed);
-    for (const p of g.v) {
-        const along = p[0] + len / 2;
-        if (brokenTop && p[1] > height / 2 - 0.01) {
-            const k = Math.sin(along * 2.1 + seed) * 0.5 + Math.sin(along * 5.3 + seed * 2) * 0.3 + (r() - 0.5) * 0.4;
-            p[1] += k * W.broken;
+    // The broken outline is a function of position only, so the brick core inside follows it.
+    const topAt = along => (Math.sin(along * 2.1 + seed) * 0.5 + Math.sin(along * 5.3 + seed * 2) * 0.3 + Math.sin(along * 13.7 + seed * 3) * 0.2) * W.broken;
+    const endAt = (y, s) => s * (Math.sin(y * 4 + seed) * 0.5 + Math.sin(y * 11.3 + seed * 5) * 0.3) * W.broken * 0.8;
+    const shape = (t, lift, grow) => {
+        const g = boxGeo(len, height, t, { cell: W.cell });
+        for (const p of g.v) {
+            const along = p[0] + len / 2;
+            const atTop = brokenTop && p[1] > height / 2 - 0.01;
+            if (atTop) p[1] += topAt(along) + lift;
+            for (const [end, s] of [[0, -1], [1, 1]]) {
+                if (brokenEnd[end] && Math.abs(p[0] - (s * len) / 2) < 0.01) p[0] += endAt(p[1], s) + s * grow;
+            }
         }
-        for (const [end, s] of [[0, -1], [1, 1]]) {
-            if (brokenEnd[end] && Math.abs(p[0] - (s * len) / 2) < 0.01) p[0] += s * (Math.sin(p[1] * 4 + seed) * 0.5 + (r() - 0.5) * 0.6) * W.broken * 0.8;
+        return g;
+    };
+    const g = shape(thick, 0, 0);
+    // Where the plaster broke, its face edges crumbled back and rounded, showing the brick core.
+    if (brokenTop || brokenEnd[0] || brokenEnd[1]) {
+        for (const p of g.v) {
+            if (Math.abs(Math.abs(p[2]) - thick / 2) > 0.002) continue;
+            if (brokenTop && p[1] > height / 2 - 0.3) p[1] -= W.crumble;
+            for (const [end, s] of [[0, -1], [1, 1]]) if (brokenEnd[end] && s * p[0] > len / 2 - 0.3) p[0] -= s * W.crumble;
         }
     }
     jitter(g, W.rough, seed, [1, 1, 0.6]);
     transform(g, { pos: [0, height / 2, 0] });
     const ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
     const lifted = new Color(Math.min(1, color.r * W.lift), Math.min(1, color.g * W.lift), Math.min(1, color.b * W.lift));
-    const e = carved(parent, g, woodMat(lifted, { tex: 'plaster', key: 'plaster' }), { name, pos: [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2], rot: [0, -ang, 0], grain: 'y', texSize: W.texSize });
+    const at = { pos: [(a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2], rot: [0, -ang, 0] };
+    const e = carved(parent, g, woodMat(lifted, { tex: 'plaster', key: 'plaster' }), { name, ...at, grain: 'y', texSize: W.texSize });
+    if (brokenTop || brokenEnd[0] || brokenEnd[1]) {
+        const core = shape(thick * W.coreThick, W.coreRise, W.coreRise);
+        jitter(core, W.rough * 0.5, seed + 1, [1, 1, 0.3]);
+        transform(core, { pos: [0, height / 2, 0] });
+        carved(e, core, woodMat(W.core, { tex: 'brick', key: 'wall-core' }), { name: 'core', grain: 'x', texSize: W.coreTex, shadows: false });
+    }
     return e;
 }
 

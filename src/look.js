@@ -257,7 +257,7 @@ export const LOOK = {
         earth: { depth: 1.5, pinch: 0.6, curve: 2.6, cell: 0.42, rough: 0.09, texSize: 1.6, color: new Color(0.56, 0.42, 0.32), roots: 22, rootLength: [0.35, 0.9], rootRadius: 0.018, rootColor: new Color(0.36, 0.26, 0.2), glow: new Color(0.05, 0.04, 0.035),
             // its own night light (from the camera's side, a little below): colour, strength, [pitch, yaw]
             light: { color: new Color(0.7, 0.72, 0.85), intensity: 0.9, angle: [100, 20] } },
-        wall: { cell: 0.32, broken: 0.12, rough: 0.012, texSize: 1.3, lift: 1.3, nursery: new Color(0.84, 0.72, 0.58), living: new Color(0.8, 0.74, 0.62) }, // lift: plaster is written in the room's palette colours, lifted to undo the scan's grey
+        wall: { cell: 0.32, broken: 0.12, rough: 0.012, texSize: 1.3, lift: 1.3, crumble: 0.028, coreThick: 0.6, coreRise: 0.012, coreTex: 0.9, core: new Color(0.72, 0.5, 0.4), nursery: new Color(0.84, 0.72, 0.58), living: new Color(0.8, 0.74, 0.62) }, // lift: plaster is written in the room's palette colours, lifted to undo the scan's grey
         rug: { thick: 0.012, lump: 0.0025, fringe: 0.07, fringeStep: 0.022 }
     },
 
