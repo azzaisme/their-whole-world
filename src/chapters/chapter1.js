@@ -218,7 +218,8 @@ async function layDown(game, baby) {
     const route = [new Vec3(-0.8, 0, -1.25), new Vec3(-0.8, 0, stand.z), stand];
     const bed = new Vec3(...N.cotBed);
     // Lying on their back on the mattress, head toward you.
-    const bedRot = new Quat().setFromEulerAngles(-90, 0, 0);
+    // Turned a little toward the room, so you can see their face from where you stand.
+    const bedRot = new Quat().setFromEulerAngles(N.cotFace[0], 0, N.cotFace[1]).mul(new Quat().setFromEulerAngles(-90, 0, 0));
     const inArms = new Quat().setFromEulerAngles(-50, 0, 0);
     // Room to walk over to the cot, past the edge of the first pool.
     const pool = parent.walkable;
@@ -229,7 +230,13 @@ async function layDown(game, baby) {
         { x0: stand.x - 0.2, x1: -0.8, z0: -2.27, z1: -2.05 } // behind the cot, against the wall
     ];
 
-    let down = 0, downTarget = 0, inCot = false, settled = 0;
+    let down = 0, downTarget = 0, inCot = false, settled = 0, going = false;
+    // On the way to the cot, the light and the frame lead toward it, so you see where you're going.
+    const lightFollow = light.follow;
+    light.follow = () => {
+        const f = lightFollow();
+        return going || inCot ? f.lerp(f, new Vec3(bed.x, 0, bed.z), 0.45) : f;
+    };
     const lie = new Vec3(), rot = new Quat(), from = new Quat();
     const tick = dt => {
         if (!inCot) return;
@@ -254,7 +261,7 @@ async function layDown(game, baby) {
     // Down to the cot with you: the frame centres between you and the mattress, not on your chest.
     const follow = camera.follow;
     camera.follow = () => {
-        if (!inCot && down < 0.02) return follow();
+        if (!going && !inCot && down < 0.02) return follow();
         const f = new Vec3().lerp(parent.position, bed, 0.5);
         f.y = 0.45;
         return f;
@@ -295,6 +302,7 @@ async function layDown(game, baby) {
             }
             // Walking, not rocking: they ride in your arms as you cross the room.
             parent.carrying = null;
+            going = true;
             const go = () => {
                 if (moment.state !== 'holding') return;
                 parent.faceLocked = true;
@@ -304,7 +312,7 @@ async function layDown(game, baby) {
             (async () => {
                 for (const w of route) {
                     if (moment.state !== 'holding') return;
-                    await parent.walkTo(w, 0.6);
+                    await parent.walkTo(w, N.cotWalk);
                 }
                 go();
             })();
@@ -313,16 +321,19 @@ async function layDown(game, baby) {
             if (!inCot || down < 0.9) return false;
             // Out of your arms, they stir: a wriggle, eyes half open, a hand up. Your hand stays.
             if (settled === 0) {
-                baby.restlessTarget = 0.45;
-                baby.eyesClosedTarget = 0.4;
+                // Eyes open, a squirm and a small complaint at the cool of the sheet.
+                baby.restlessTarget = N.stir;
+                baby.eyesClosedTarget = 0;
                 parent.figure.reachFor('right', chest);
                 parent.figure.reachFor('left', null);
+                audio.sfx.sob(1.7, 0.35, 0.6);
                 input.rumble(0.25, 120);
             }
             settled += dt;
             const c = Math.min(1, settled / N.settle);
-            baby.restlessTarget = lerp(0.45, 0, c);
-            baby.eyesClosedTarget = lerp(0.4, 1, c);
+            // Quiet under your hand, slowly: the squirm eases first, then the eyes go.
+            baby.restlessTarget = lerp(N.stir, 0, Math.min(1, c * 1.4));
+            baby.eyesClosedTarget = c < 0.35 ? 0 : lerp(0, 1, (c - 0.35) / 0.65);
             return settled >= N.settle;
         },
         onComplete: () => {
@@ -341,6 +352,8 @@ async function layDown(game, baby) {
             if (early) {
                 // Not yet: you lift them back into your arms.
                 downTarget = 0;
+                going = false;
+                parent.stop();
                 parent.figure.reachFor('right', null);
                 parent.figure.reachFor('left', null);
                 parent.cradlePose();

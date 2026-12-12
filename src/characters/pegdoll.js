@@ -153,7 +153,7 @@ export function createFigure(app, opts = {}) {
     // Legs: two of them, each a thigh and a shin, bending at the knee to sit, kneel and stride.
     // legPivot turns both together (sitting); each leg also swings on its own hip (walking).
     const legPivot = node(hips, 'legs');
-    const legs = [], knees = [];
+    const legs = [], knees = [], ankles = [];
     for (const side of [1, -1]) {
         const leg = node(legPivot, side > 0 ? 'leg-left' : 'leg-right', [side * 0.07 * s, 0, 0]);
         shape(leg, L('thigh'), bottomM, { name: 'thigh', scale: [s, legLen * 0.5, s] });
@@ -163,11 +163,13 @@ export function createFigure(app, opts = {}) {
         shape(knee, L('shin'), bottomM, { name: 'shin', scale: [s, legLen * 0.47, s] });
         ring(knee, d, bottomM, { name: 'turn-up', pos: [0, -legLen * 0.44, 0], radius: 0.052 * s, tube: 0.012 * s });
         // A rounded shoe on a pale sole, toes forward.
-        const foot = -legLen * 0.47;
-        shape(knee, L('shoe'), shoeM, { name: 'shoe', pos: [0, foot, 0.03 * s], scale: [s * 1.25, s, s * 2.0] });
-        shape(knee, L('shoe'), soleM, { name: 'sole', pos: [0, foot - 0.03 * s, 0.03 * s], scale: [s * 1.28, s * 0.28, s * 2.04] });
+        // The shoe turns at an ankle, so a kneeling foot lies flat behind instead of digging in.
+        const ankle = node(knee, 'ankle', [0, -legLen * 0.47, 0]);
+        shape(ankle, L('shoe'), shoeM, { name: 'shoe', pos: [0, 0, 0.03 * s], scale: [s * 1.25, s, s * 2.0] });
+        shape(ankle, L('shoe'), soleM, { name: 'sole', pos: [0, -0.03 * s, 0.03 * s], scale: [s * 1.28, s * 0.28, s * 2.04] });
         legs.push(leg);
         knees.push(knee);
+        ankles.push(ankle);
     }
 
     const chest = node(hips, 'chest', [0, 0.02 * s, 0]);
@@ -218,7 +220,7 @@ export function createFigure(app, opts = {}) {
         arms[side] = { shoulder, elbow, hand, upper: half, lower: half, length: armLen, side: sx };
     }
 
-    return new Figure(root, { body, hips, legPivot, legs, knees, knee: knees[0], chest, neck, head, face, eyes, hair, arms, scale: s, legLen, opts: o, device: d });
+    return new Figure(root, { body, hips, legPivot, legs, knees, ankles, knee: knees[0], chest, neck, head, face, eyes, hair, arms, scale: s, legLen, opts: o, device: d });
 }
 
 /** What makes each person's top theirs: a cardigan's buttons, a hoodie's pocket, a shirt's collar. */
@@ -265,7 +267,7 @@ function fromTo(a, b) {
     return new Quat().setFromAxisAngle(_axis, (Math.acos(d) * 180) / Math.PI);
 }
 
-const POSE_KEYS = ['lean', 'sway', 'headTilt', 'headRoll', 'headTurn', 'bob', 'sit', 'seatHeight', 'pitch', 'kneel', 'stride'];
+const POSE_KEYS = ['lean', 'sway', 'headTilt', 'headRoll', 'headTurn', 'bob', 'sit', 'seatHeight', 'pitch', 'kneel', 'stride', 'legsOut'];
 
 /**
  * Pose control. Arm poses are Euler angles at the shoulder (x = forward swing, negative is forward;
@@ -289,7 +291,8 @@ export class Figure {
             seatHeight: 0.45,
             pitch: 0, // whole-body tilt forward (+) or back (-), for crawling and reclining
             kneel: 0, // 0 .. 1 knees bent under (crawling)
-            stride: 0 // walking: the left leg swings forward (-) and back (+), the right leg opposite
+            stride: 0, // walking: the left leg swings forward (-) and back (+), the right leg opposite
+            legsOut: 0 // seated with straight legs (a small child on a sofa), 0 .. 1
         };
         // Elbow bend in degrees (0 straight; the forearm swings forward).
         this.pose.bend = { left: REST_BEND, right: REST_BEND };
@@ -370,14 +373,16 @@ export class Figure {
     standPose() {
         this.feet = null;
         this.target.sit = 0;
+        this.target.legsOut = 0;
         this.target.pitch = 0;
         this.target.kneel = 0;
         this.target.lean = 0;
         this.target.headTilt = 0;
     }
 
-    sitPose(seatHeight = 0.45) {
+    sitPose(seatHeight = 0.45, { legsOut = 0 } = {}) {
         this.target.sit = 1;
+        this.target.legsOut = legsOut;
         this.target.seatHeight = seatHeight;
         this.target.pitch = 0;
         this.target.kneel = 0;
@@ -431,13 +436,16 @@ export class Figure {
         // Legs: forward at the hip to sit; under the body to kneel; flat along a bed when reclined.
         const recline = Math.min(1, Math.max(0, -p.pitch / 40));
         parts.legPivot.setLocalEulerAngles(p.sit * (-88 - Math.min(0, p.pitch)) - p.kneel * p.pitch, 0, 0);
-        const bend = 88 * p.sit * (1 - recline) + 90 * p.kneel;
+        // legsOut: a small child on a grown-up seat, legs straight out along the cushion.
+        const bend = 88 * p.sit * (1 - recline) * (1 - p.legsOut) + 90 * p.kneel;
         const swing = p.stride * (1 - p.sit) * (1 - p.kneel);
         for (let i = 0; i < 2; i++) {
             const a = i === 0 ? swing : -swing;
             parts.legs[i].setLocalEulerAngles(a, 0, 0);
             // The leg behind bends at the knee, so the foot lifts as it comes through.
             parts.knees[i].setLocalEulerAngles(bend + Math.max(0, a) * 0.9, 0, 0);
+            // Kneeling, the toes point back along the floor.
+            parts.ankles[i].setLocalEulerAngles(85 * p.kneel, 0, 0);
         }
         if (this.feet) this._placeFeet();
         parts.chest.setLocalEulerAngles(p.lean, 0, 0);

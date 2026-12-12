@@ -3,7 +3,7 @@
 // When they look forward and steady themselves, release with the same button used for
 // the newborn's hand. They ride ahead, circle back and wave. Authored balance, not physics.
 
-import { Vec3 } from 'playcanvas';
+import { Quat, Vec3 } from 'playcanvas';
 import { Moment } from '../interaction.js';
 import { OUT, parkPath } from '../world/outdoors.js';
 import { transition, setChild, frameBoth, lightBetween, until, dist, dir, tug, emptyHand, hugAround, holdHands } from '../story.js';
@@ -11,6 +11,13 @@ import { outside } from './chapter4.js';
 import { SCREEN_RIGHT, SCREEN_UP } from '../parent.js';
 import { clamp, damp } from '../util.js';
 import { LOOK } from '../look.js';
+
+const _qy = new Quat(), _qr = new Quat();
+/** Which hand ('left' or 'right') is on the side of an actor nearer to a point. */
+const sideToward = (actor, p) => {
+    const y = (actor.yaw * Math.PI) / 180;
+    return (p.x - actor.position.x) * -Math.cos(y) + (p.z - actor.position.z) * Math.sin(y) > 0 ? 'right' : 'left';
+};
 
 export async function chapter5(game) {
     const { parent, light, camera, clock, narrator, audio, interactions, stage, input } = game;
@@ -20,13 +27,18 @@ export async function chapter5(game) {
     let t = Math.PI * 0.95;
     let roll = 0, rollTarget = 0, speed = 0, wheelAngle = 0;
     let riding = true; // while true, the bike carries the child
+    const skid = new Vec3(); // how far a fallen bike slid on past where it went down
     const perimeterScale = (OUT.park.rx + OUT.park.rz) / 2;
 
     const placeBike = () => {
         const { pos, tan } = parkPath(t);
-        bike.setPosition(pos.x, 0, pos.z);
         const yaw = (Math.atan2(tan.x, tan.z) * 180) / Math.PI;
-        bike.setEulerAngles(0, yaw, roll);
+        // Roll about the bike's own length (yaw first, then roll), so a fallen bike lies flat on its side.
+        _qy.setFromEulerAngles(0, yaw, 0);
+        _qr.setFromEulerAngles(0, 0, roll);
+        bike.setRotation(_qy.mul(_qr));
+        // Lying down, it rests on its pedal and bar end, not through the ground.
+        bike.setPosition(pos.x + skid.x, LOOK.bench.lieLift * Math.abs(Math.sin((roll * Math.PI) / 180)), pos.z + skid.z);
         wheelAngle += (speed / 0.2) * (180 / Math.PI) * game.dt;
         for (const w of bike.wheels) w.setLocalEulerAngles(wheelAngle, 0, 0);
         bike.crank.setLocalEulerAngles(wheelAngle * 0.5, 0, 0);
@@ -55,7 +67,9 @@ export async function chapter5(game) {
             child.figure.target.bob = speed > 0.05 ? Math.abs(Math.sin(clock.time * 6)) * 0.015 : 0;
             child.figure.target.sway = -roll * 0.8;
             child.figure.update(dt);
-            child.root.setEulerAngles(0, child.yaw, roll * 0.5);
+            _qy.setFromEulerAngles(0, child.yaw, 0);
+            _qr.setFromEulerAngles(0, 0, roll * 0.5);
+            child.root.setRotation(_qy.mul(_qr));
         };
         game.dt = 0;
         const { pos, tan } = placeBike();
@@ -269,19 +283,21 @@ export async function chapter5(game) {
             // Passing in front of the bench (the near side of the loop): a hand off the bars to wave.
             const near = !homing && Math.sin(t) > 0.8;
             if (near && !waving && seated) {
-                waving = true;
+                // Each waves the hand on the other's side, so the waves meet across the grass.
+                waving = sideToward(child, parent.position);
                 child.figure.lookTarget = () => parent.headPosition();
-                child.figure.reachFor('right', null);
-                child.figure.wave('right');
+                child.figure.reachFor(waving, null);
+                child.figure.wave(waving);
                 audio.sfx.giggle(1.1, 0.5);
                 parent.figure.lookTarget = () => child.headPosition();
                 parent.armsBusy = true;
-                parent.figure.wave('right');
+                parent.figure.wave(sideToward(parent, child.position));
             } else if (!near && waving) {
-                waving = false;
                 child.figure.stopWave();
                 child.figure.lookTarget = null;
-                child.figure.reachFor('right', () => bike.findByName('grip-right').getPosition());
+                const grip = bike.findByName('grip-' + waving);
+                child.figure.reachFor(waving, () => grip.getPosition());
+                waving = false;
                 parent.figure.stopWave();
                 parent.figure.armsDown();
                 parent.armsBusy = false;
@@ -359,6 +375,10 @@ export async function chapter5(game) {
         speed = 0;
         rollTarget = 78; // the bike goes down on its side
         riding = false;
+        // It skids on a little past them, so it lies clear of where they sit.
+        const skidTo = fallTan.clone().normalize().mulScalar(B.skid);
+        const sliding = dt => skid.lerp(skid, skidTo, 1 - Math.exp(-5 * dt));
+        game.tickers.add(sliding);
         delete child.update;
         child.figure.feet = null;
         child.figure.reachFor('left', null);
@@ -369,22 +389,39 @@ export async function chapter5(game) {
         const inward = new Vec3(fallTan.z, 0, -fallTan.x);
         if (inward.dot(new Vec3(where.x - fallAt.x, 0, where.z - fallAt.z)) < 0) inward.mulScalar(-1);
         const sitAt = fallAt.clone().add(inward.mulScalar(0.42));
-        child.place([sitAt.x, 0, sitAt.z], (Math.atan2(where.x - sitAt.x, where.z - sitAt.z) * 180) / Math.PI);
+        // Facing out (toward the camera), so the hunch, the knee and the tears are all in view.
+        child.place([sitAt.x, 0, sitAt.z], B.cryYaw);
         child.figure.sitPose(0.08);
-        child.figure.target.lean = 22;
-        child.figure.target.headTilt = 30;
         child.figure.lookTarget = null;
-        child.figure.reachFor('right', () => child.figure.parts.knees[1].getPosition().clone().add(new Vec3(0, 0.03, 0)));
+        // Hunched over the knee: one hand on the scrape, the other knuckle in an eye.
+        const hunch = () => {
+            child.figure.target.lean = 26;
+            child.figure.target.headTilt = 24;
+            child.figure.reachFor('right', () => child.figure.parts.knees[1].getPosition().clone().add(new Vec3(0, 0.03, 0)));
+            child.figure.reachFor('left', () => {
+                const h = child.headPosition();
+                const y = (child.yaw * Math.PI) / 180;
+                return new Vec3(h.x + Math.sin(y) * 0.07 + Math.cos(y) * 0.03, h.y - 0.01, h.z + Math.cos(y) * 0.07 - Math.sin(y) * 0.03);
+            });
+        };
+        hunch();
         audio.sfx.thud();
         game.input.rumble(0.4, 180);
         audio.arrange('quiet', 2);
         // Crying: quiet hitched sobs, easing as you hold them.
         let hurt = 1, nextSob = clock.time + 0.5, comforted = false;
+        let sobbed = 9, holding = false;
         const crying = dt => {
             child.figure.target.sway = Math.sin(clock.time * 7) * 3 * hurt;
+            // Each sob hitches the shoulders up and the head down.
+            sobbed += dt;
+            const hitch = Math.exp(-sobbed * 7) * hurt;
+            child.figure.target.bob = 0.025 * hitch;
+            child.figure.target.headTilt = (holding ? 12 : 24) + 10 * hitch;
             if (!comforted && clock.time > nextSob) {
                 nextSob = clock.time + 1.5 + Math.random() * 0.7 + (1 - hurt) * 1.5;
                 audio.sfx.sob(1.05, 0.8, hurt);
+                sobbed = 0;
             }
         };
         game.tickers.add(crying);
@@ -395,7 +432,7 @@ export async function chapter5(game) {
         parent.figure.lookTarget = () => child.headPosition();
         const fallen = child.position.clone();
         // You go to them. Hold: you kneel and hold them until the crying stops.
-        let holding = false, soothed = 0, waited = 0;
+        let soothed = 0, waited = 0;
         const comfort = new Moment({
             id: 'scrape',
             range: 1.1,
@@ -407,7 +444,9 @@ export async function chapter5(game) {
                 holding = true;
                 parent.canWalk = false;
                 // Beside them on screen, so the hug reads side on and neither hides the other.
-                const side = fallen.clone().add(SCREEN_RIGHT.clone().mulScalar(-0.4));
+                // Whichever side on screen is away from the bike.
+                const away = bike.getPosition().clone().sub(fallen).dot(SCREEN_RIGHT) > 0 ? -1 : 1;
+                const side = fallen.clone().add(SCREEN_RIGHT.clone().mulScalar(0.4 * away));
                 parent.walkTo(side, 0.9).then(() => {
                     if (!holding) return;
                     parent.velocity.set(0, 0, 0);
@@ -459,8 +498,7 @@ export async function chapter5(game) {
                     parent.canWalk = true;
                     child.figure.reachFor('left', null);
                     child.figure.armsDown();
-                    child.figure.target.lean = 22;
-                    child.figure.target.headTilt = 30;
+                    hunch();
                 }
             },
             memory: { key: 'scrape', value: true }
@@ -490,6 +528,7 @@ export async function chapter5(game) {
         }
         game.tickers.delete(crying);
         child.figure.target.sway = 0;
+        child.figure.target.bob = 0;
         await clock.wait(1.0);
         // Up again, and to the bench together, hand in hand. The bike can wait.
         parent.figure.target.kneel = 0;

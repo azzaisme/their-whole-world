@@ -94,7 +94,7 @@ export async function chapter8(game) {
             child.figure.snap();
         }
         game.extras.add(dressForLabour(labouring));
-        // What they took from home when they left, brought along tonight, on the bedside table.
+        // What they took from home when they left, brought along tonight, on the chair by the door.
         const kept = game.memory.choices.keptObject;
         const k = [HOSPITAL_ORIGIN.x + H.keepsake[0], H.keepsake[1], HOSPITAL_ORIGIN.z + H.keepsake[2]];
         const root = game.app.root;
@@ -103,6 +103,11 @@ export async function chapter8(game) {
             : kept === 'drawing' ? P.drawing(root, [k[0], k[1] + 0.004, k[2]], [0, 15, 0], (game.memory.choices.crayonColours ?? ['yellow', 'blue']).map(c => P.COLORS[c]))
             : null;
         if (keepsake) game.extras.add(keepsake);
+        // Already in a wave as the room fades in: curled forward, eyes shut.
+        labouring.figure.target.lean = H.curl * H.waveStart;
+        labouring.figure.target.headTilt = -10 + 26 * H.waveStart;
+        labouring.figure.eyesClosedTarget = 1;
+        labouring.figure.snap();
         light.snapRelationship(0.45, 1.5);
         light.follow = lightBetween(game, 0.5);
         light.setAnchor(parent.position, true);
@@ -118,7 +123,8 @@ export async function chapter8(game) {
     {
         const lf = labouring.figure;
         const len = H.wave * H.alone;
-        let w = 0;
+        // Picked up near the top of the wave (sin = waveStart on the way up), not at its start.
+        let w = (len * Math.asin(H.waveStart)) / Math.PI;
         if (variant === 'mother') child.figure.lookTarget = null;
         await clock.every(dt => {
             w += dt;

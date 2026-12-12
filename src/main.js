@@ -295,7 +295,8 @@ async function start() {
     // The player blows the candle out, on the press itself. The narrator is not impressed.
     game.audio.sfx?.puff();
     await game.stage.candle.blowOut();
-    game.narrator.say('menu_blowout', { delay: 0.2 });
+    // (Only at the start of a life: resuming into a later chapter, a joke would land wrong.)
+    if (from === 1) game.narrator.say('menu_blowout', { delay: 0.2 });
     await loaded;
     await clock.wait(0.8);
 

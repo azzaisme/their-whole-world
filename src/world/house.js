@@ -101,6 +101,22 @@ export function buildHouse(app) {
     prim(gd, 'box', { pos: [0, low + 0.015, -1.7], scale: [T + 0.03, 0.03, 1.62], color: PALETTE.wallTrim });
     prim(gd, 'box', { pos: [0, low / 2, -0.88], scale: [T + 0.02, low, 0.06], color: PALETTE.wallTrim });
 
+    // The door itself: a glazed leaf on a hinge at the doorway's near edge. Only the teen's night
+    // brings it out (stood closed while you wait up, then swung open into the garden); the rest of
+    // the time the room is open to the garden and nothing stands between the camera and the room.
+    const GD = LOOK.house.gardenDoor;
+    const doorLeaf = node(root, 'garden-door-leaf', [8.5, 0, GD.hinge]);
+    const leafW = GD.width, leafH = GD.height, rail = 0.06;
+    for (const z of [rail / 2, leafW - rail / 2]) prim(doorLeaf, 'box', { pos: [0, leafH / 2, z], scale: [0.05, leafH, rail], color: PALETTE.wallTrim, shadows: false });
+    for (const y of [rail / 2, leafH * 0.42, leafH - rail / 2]) prim(doorLeaf, 'box', { pos: [0, y, leafW / 2], scale: [0.05, rail, leafW], color: PALETTE.wallTrim, shadows: false });
+    prim(doorLeaf, 'box', { pos: [0, leafH * 0.21, leafW / 2], scale: [0.03, leafH * 0.42 - rail, leafW - rail], color: PALETTE.wallTrim, shadows: false });
+    const doorPane = prim(doorLeaf, 'box', { name: 'pane', pos: [0, leafH * 0.71, leafW / 2], scale: [0.02, leafH * 0.58 - rail, leafW - rail], color: new Color(0.05, 0.07, 0.13), shadows: false });
+    prim(doorLeaf, 'sphere', { pos: [0.04, leafH * 0.48, leafW - 0.1], scale: [0.04, 0.04, 0.04], color: PALETTE.woodDark, shadows: false });
+    // The threshold, and a mat inside it to wipe your feet on (always there).
+    prim(root, 'box', { name: 'threshold', pos: [8.5, 0.006, GD.hinge + leafW / 2], scale: [0.12, 0.012, leafW], color: PALETTE.wallTrim, shadows: false });
+    prim(root, 'box', { name: 'doormat', pos: [8.12, 0.005, GD.hinge + leafW / 2], scale: [0.4, 0.01, 0.7], color: GD.mat, shadows: false });
+    doorLeaf.enabled = false;
+
     // ---- Nursery / the child's room ----
     const nursery = node(root, 'nursery');
     // Doorframe on the x wall: the height marks go beside it.
@@ -240,10 +256,11 @@ export function buildHouse(app) {
     const house = {
         root,
         // Pieces that move, grow, swap material or are rebuilt: never merged into a static batch.
-        dynamic: [pane, pane2, shade, shade2, marks, blockPile, softToy, ball, treeEnt, gardenBike, rocking, cot, boxes, scribble],
+        dynamic: [pane, pane2, shade, shade2, marks, blockPile, softToy, ball, treeEnt, gardenBike, rocking, cot, boxes, scribble, doorLeaf],
         nursery,
         markEntities: [],
         windows: [pane, pane2],
+        doorLeaf,
         setLamps(on) {
             lampLight.light.intensity = on ? LOOK.light.lamp.table : 0;
             livingLight.light.intensity = on ? LOOK.light.lamp.floor : 0;
@@ -255,7 +272,7 @@ export function buildHouse(app) {
             // One glass material, written in place: called every frame while the light changes.
             if (!house._glass) {
                 house._glass = mat(color, { emissive: color, emissiveIntensity: 0.6 }).clone();
-                for (const p of [pane, pane2]) p.render.meshInstances[0].material = house._glass;
+                for (const p of [pane, pane2, doorPane]) p.render.meshInstances[0].material = house._glass;
             }
             const g = house._glass;
             if (!g.diffuse.equals(color)) {
@@ -300,6 +317,7 @@ export function buildHouse(app) {
          * memory: the game's memory state, for things that persist (the drawing, the scribble).
          */
         setEra(era, memory) {
+            doorLeaf.enabled = false; // only the teen's night brings the door out (chapter 6)
             cot.enabled = era <= 2 || era === 0;
             childBed.enabled = era >= 3 && era <= 5;
             teenBed.enabled = era >= 6;
@@ -342,9 +360,13 @@ function buildCot(root) {
     }
     prim(root, 'box', { name: 'mattress', pos: [0, 0.34, 0], scale: [w - 0.06, 0.12, d - 0.06], color: PALETTE.blanket });
     prim(root, 'box', { pos: [0, 0.27, 0], scale: [w, 0.04, d], color: wood });
+    // The side against the wall is the drop side, let down: you lean over it to lay them in,
+    // and no bars stand across you as you do.
     for (const z of [-d / 2, d / 2]) {
-        prim(root, 'box', { pos: [0, h - 0.03, z], scale: [w, 0.05, 0.05], color: wood });
-        for (let i = 1; i < 8; i++) prim(root, 'box', { pos: [-w / 2 + (w / 8) * i, 0.6, z], scale: [0.025, 0.5, 0.025], color: wood });
+        const top = z < 0 ? LOOK.house.cotDropSide : h - 0.03;
+        prim(root, 'box', { pos: [0, top, z], scale: [w, 0.05, 0.05], color: wood });
+        const barH = top - 0.32;
+        for (let i = 1; i < 8; i++) prim(root, 'box', { pos: [-w / 2 + (w / 8) * i, 0.32 + barH / 2, z], scale: [0.025, barH, 0.025], color: wood });
     }
     for (const x of [-w / 2, w / 2]) {
         prim(root, 'box', { pos: [x, h - 0.03, 0], scale: [0.05, 0.05, d], color: wood });

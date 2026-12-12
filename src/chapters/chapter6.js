@@ -66,16 +66,36 @@ export async function chapter6(game) {
         parent.figure.lookTarget = () => desk.headPosition();
         for (const [x, z] of LOOK.teenDesk.out) await Promise.race([desk.walkTo(new Vec3(x, 0, z), 0.85), clock.wait(9)]);
         audio.sfx.door();
-        desk.root.enabled = false;
+        // Gone: the light and the camera stay with you, not on the space they left.
+        setChild(game, null);
         parent.figure.lookTarget = null;
     }
 
     // The house is yours for a while. Then night falls, and they are still out. You wait up by the
     // garden door, the way you once waited at a school gate; the clock ticks. Then the door.
+    const leaf = game.stage.house.doorLeaf;
+    const G = LOOK.house.gardenDoor;
+    let swing = 0;
+    const swingTo = deg => new Promise(done => {
+        const from = swing;
+        let u = 0;
+        const step = dt => {
+            u = Math.min(1, u + dt / 0.7);
+            swing = from + (deg - from) * (1 - (1 - u) * (1 - u));
+            leaf.setLocalEulerAngles(0, swing, 0);
+            if (u >= 1) {
+                game.tickers.delete(step);
+                done();
+            }
+        };
+        game.tickers.add(step);
+    });
     await until(game, () => parent.position.x > 2.7, LOOK.teenDesk.alone);
     await clock.wait(0.6);
     await transition(game, async () => {
         game.stage.light('evening', 0);
+        leaf.enabled = true;
+        leaf.setLocalEulerAngles(0, 0, 0);
         const by = SPOTS.gardenDoor.clone().add(new Vec3(LOOK.teenDesk.waitBy[0], 0, LOOK.teenDesk.waitBy[1]));
         parent.place([by.x - 1.6, 0, by.z - 0.6], 60);
         camera.snap(camera.follow(), camera.height);
@@ -104,14 +124,19 @@ export async function chapter6(game) {
                 parent.canWalk = false;
                 parent.walkTo(by, 0.6).then(() => {
                     if (!holding) return;
-                    parent.faceTo(door);
+                    // Square on to the glass, so you see their face in profile against the dark.
+                    parent.faceYaw(90);
                     parent.faceLocked = true;
-                    parent.figure.target.headTilt = 6;
-                    parent.figure.lookTarget = () => door.clone().add(new Vec3(0, 0.8, 0));
-                    // Arms folded against the cold of the glass.
+                    parent.figure.target.headTilt = 4;
+                    parent.figure.lookTarget = null;
+                    // Hands held together in front, the way you stand when there is nothing to do.
                     parent.armsBusy = true;
-                    parent.figure.setArm('left', -40, -40, 0, 110);
-                    parent.figure.setArm('right', -40, 40, 0, 110);
+                    const clasp = () => {
+                        const c = parent.figure.parts.hips.getPosition().clone();
+                        return c.add(new Vec3(0.16, -0.06, 0));
+                    };
+                    parent.figure.reachFor('left', () => clasp().add(new Vec3(0, 0, -0.025)));
+                    parent.figure.reachFor('right', () => clasp().add(new Vec3(0, 0, 0.025)));
                 });
                 light.gatherTarget = 0.5;
             },
@@ -123,6 +148,8 @@ export async function chapter6(game) {
             onRelease: early => {
                 holding = false;
                 light.gatherTarget = 0;
+                parent.figure.reachFor('left', null);
+                parent.figure.reachFor('right', null);
                 parent.figure.armsDown();
                 parent.armsBusy = false;
                 parent.figure.lookTarget = null;
@@ -142,23 +169,48 @@ export async function chapter6(game) {
         game.tickers.delete(late);
         game.tickers.delete(tick);
         // Step back from the door, so they can come in past you.
-        if (dist(parent.position, door) < 1.0) await Promise.race([parent.walkTo(by.clone().add(new Vec3(-0.5, 0, 0.3)), 0.6), clock.wait(1.5)]);
+        const back = by.clone().add(new Vec3(-0.65, 0, 0.35));
+        if (dist(parent.position, back) > 0.2) await Promise.race([parent.walkTo(back, 0.6), clock.wait(1.5)]);
     }
     await clock.wait(0.4);
 
     teen = setChild(game, 'teen');
     const door = SPOTS.gardenDoor.clone();
-    teen.place([door.x + 0.3, 0, door.z], 270);
+    teen.place([door.x + 0.45, 0, door.z], 270);
     teen.speed = 0.62;
     // Slumped: shoulders in, head down, a slow walk.
     teen.figure.target.lean = 14;
     teen.figure.target.headTilt = 26;
     audio.sfx.door();
+    swingTo(G.open);
     // You hear the door and look round; the room opens out so you see them come in.
     parent.figure.lookTarget = () => teen.headPosition();
+    parent.faceTo(door);
     const roomHeight = camera.heightTarget;
     camera.heightTarget = LOOK.camera.orthoHeightArrive;
-    await teen.walkTo(new Vec3(door.x - 0.5, 0, door.z), 0.62);
+    // In, onto the mat, into your light. They stop, look up at you, and give you a small nod:
+    // home. You nod back. Nothing is said; it doesn't need to be.
+    // (Far enough in and to the near side that the closing door never stands between them and you.)
+    await Promise.race([teen.walkTo(new Vec3(door.x + LOOK.teenDesk.inside[0], 0, door.z + LOOK.teenDesk.inside[1]), 0.62), clock.wait(4)]);
+    swingTo(0).then(() => audio.sfx.door());
+    teen.faceTo(parent.position);
+    teen.figure.target.headTilt = 8;
+    teen.figure.target.lean = 6;
+    teen.figure.lookTarget = () => parent.headPosition();
+    await clock.wait(0.9);
+    const nod = async who => {
+        who.figure.target.headTilt = 22;
+        await clock.wait(0.35);
+        who.figure.target.headTilt = 4;
+    };
+    await nod(teen);
+    await clock.wait(0.3);
+    await nod(parent);
+    await clock.wait(0.8);
+    teen.figure.lookTarget = null;
+    parent.figure.target.headTilt = 0;
+    teen.figure.target.lean = 14;
+    teen.figure.target.headTilt = 26;
     await teen.walkTo(SPOTS.sofaSeatRight.clone().add(new Vec3(0, 0, 0.6)), 0.62);
     teen.faceYaw(0);
     await clock.wait(0.5);
@@ -189,6 +241,7 @@ export async function chapter6(game) {
         teen.figure.lookTarget = null;
         teen.figure.target.sway = 0;
         teen.figure.target.headRoll = 0;
+        teen.figure.target.headTurn = 0;
         teen.figure.target.lean = 10;
         teen.figure.target.headTilt = 30;
     };
@@ -237,6 +290,7 @@ export async function chapter6(game) {
                 teen.figure.target.sway = LOOK.sofa.sway; // toward you
                 teen.figure.target.headRoll = LOOK.sofa.headRoll; // head on your shoulder
                 teen.figure.target.headTilt = LOOK.sofa.headTilt;
+                teen.figure.target.headTurn = LOOK.sofa.faceTurn; // face out to the room, not into the cushion
                 teen.figure.target.lean = 4;
                 teen.armsBusy = true;
                 teen.figure.reachFor('right', meet);

@@ -279,7 +279,11 @@ export function hospitalBed(parent, pos, rot = 0) {
     prim(r, 'box', { name: 'backrest', pos: [0, 0.66, -0.72], rot: [35, 0, 0], scale: [0.84, 0.06, 0.55], color: frame });
     prim(r, 'box', { name: 'pillow', pos: [0, 0.8, -0.8], rot: [35, 0, 0], scale: [0.46, 0.1, 0.26], color: COLORS.white });
     // A thick duvet from the hips to the foot, deep enough that legs lying under it stay hidden.
-    prim(r, 'box', { name: 'blanket', pos: [0, 0.59, 0.37], scale: [0.88, 0.18, 0.96], color: new Color(0.62, 0.74, 0.8) });
+    const duvet = new Color(0.62, 0.74, 0.8);
+    prim(r, 'box', { name: 'blanket', pos: [0, 0.6, 0.33], scale: [0.88, 0.22, 1.04], color: duvet });
+    // Soft, rolled long edges and a turned-down white hem at the top, so it reads as a duvet, not a slab.
+    for (const x of [-0.44, 0.44]) prim(r, 'cylinder', { pos: [x, 0.6, 0.33], rot: [90, 0, 0], scale: [0.2, 1.04, 0.22], color: duvet, shadows: false });
+    prim(r, 'cylinder', { name: 'hem', pos: [0, 0.69, -0.17], rot: [0, 0, 90], scale: [0.09, 0.96, 0.12], color: COLORS.white, shadows: false });
     for (const [x, z] of [[-0.4, -0.85], [0.4, -0.85], [-0.4, 0.85], [0.4, 0.85]]) prim(r, 'cylinder', { pos: [x, 0.13, z], scale: [0.05, 0.26, 0.05], color: frame });
     prim(r, 'box', { pos: [0, 0.75, -0.98], scale: [0.95, 0.6, 0.05], color: frame });
     return r;

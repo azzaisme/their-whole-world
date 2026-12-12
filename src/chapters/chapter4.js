@@ -9,6 +9,7 @@ import { OUT } from '../world/outdoors.js';
 import * as P from '../world/props.js';
 import { transition, setChild, frameBoth, lightBetween, until, dist, dir, clearExtras, tug, emptyHand, holdHands, hugAround } from '../story.js';
 import { LOOK } from '../look.js';
+import { damp } from '../util.js';
 import { ageParent } from '../cast.js';
 import { SCREEN_RIGHT } from '../parent.js';
 
@@ -41,14 +42,21 @@ export async function chapter4(game) {
         parent.place([OUT.homeGate.x, 0, OUT.homeGate.z], 90);
         child = setChild(game, 'school');
         P.backpack(child.figure.parts.chest);
-        child.place([OUT.homeGate.x + 0.1, 0, OUT.homeGate.z + 0.45], 90);
+        child.place([OUT.homeGate.x + 0.1, 0, Math.min(OUT.homeGate.z + 0.45, LOOK.pickup.kerb)], 90);
         child.figure.snap();
         light.snapRelationship(0.5, 1.6);
         light.follow = lightBetween(game);
         light.setAnchor(parent.position, true);
         camera.follow = frameBoth(game, 0.4);
         camera.snap(camera.follow(), 2.2);
-        // Friends playing in the yard: a little life, giggles in the background.
+        // Friends playing in the yard: a little life, giggles in the background. (Back in their
+        // morning places: home time moves them.)
+        for (const f of friends) {
+            f._home ??= { pos: f.root.getLocalPosition().clone(), rot: f.root.getLocalEulerAngles().clone() };
+            f.root.enabled = true;
+            f.root.setLocalPosition(f._home.pos);
+            f.root.setLocalEulerAngles(f._home.rot);
+        }
         game.tickers.add(dt => {
             friends.forEach((f, i) => {
                 f._t = (f._t ?? i) + dt;
@@ -74,7 +82,11 @@ export async function chapter4(game) {
     const pull = tug(game, { away: () => dir(parent.position, OUT.yard), build: 2.6, drag: 0.16 });
     const waver = friends[0];
 
-    const sideOffset = () => SCREEN_RIGHT.clone().mulScalar(-0.0).add(new Vec3(0, 0, 0.42));
+    // At your side, the road side, but never off the kerb: you walk on the inside of the pavement.
+    const sideOffset = () => new Vec3(0, 0, Math.min(0.42, LOOK.pickup.kerb - parent.position.z));
+    const inside = dt => {
+        if (parent.position.z > LOOK.pickup.lane) parent.position.z = damp(parent.position.z, LOOK.pickup.lane, 3, dt);
+    };
     const moment = new Moment({
         id: 'school-hand',
         range: 1.0,
@@ -94,6 +106,7 @@ export async function chapter4(game) {
         },
         onHold: dt => {
             // Walking together, the child at your side.
+            inside(dt);
             const target = parent.position.clone().add(sideOffset());
             child.position.lerp(child.position, target, 1 - Math.exp(-10 * dt));
             child.velocity.copy(parent.velocity);
@@ -240,6 +253,15 @@ export async function chapter4(game) {
         await transition(game, async () => {
             setup();
             stage.light('afternoon', 0);
+            // Home time: one friend already gone, one on the way out, one at the fence to see them off.
+            LOOK.pickup.friends.forEach((f, i) => {
+                if (!f) {
+                    friends[i].root.enabled = false;
+                    return;
+                }
+                friends[i].root.setLocalPosition(f[0], 0, f[1]);
+                friends[i].root.setLocalEulerAngles(0, f[2], 0);
+            });
             parent.place([wait.x, 0, wait.z], 60);
             child.place([OUT.yard.x, 0, OUT.yard.z - 0.05], 200);
             child.figure.snap();
@@ -343,13 +365,15 @@ export async function chapter4(game) {
         child.armsBusy = parent.armsBusy = false;
         await clock.wait(0.9);
         parent.armsBusy = child.armsBusy = true;
-        child.place([parent.position.x + 0.05, 0, parent.position.z + 0.42], 270);
-        holdHands(child, 'left', parent, 'right');
+        // Hand in hand, they on the road side of you, both on the pavement.
+        const side = () => new Vec3(0, 0, Math.min(0.42, K.kerb - parent.position.z));
+        child.place([parent.position.x + 0.05, 0, parent.position.z + side().z], 270);
+        holdHands(child, 'right', parent, 'left');
         child.driven = true;
-        const home = new Vec3(parent.position.x - 2.6, 0, parent.position.z); // a few steps toward home, then a later morning
+        const home = new Vec3(parent.position.x - 2.6, 0, K.lane); // a few steps toward home, then a later morning
         parent.walkTo(home, 0.55);
         await clock.every(dt => {
-            child.position.lerp(child.position, parent.position.clone().add(new Vec3(0, 0, 0.42)), 1 - Math.exp(-10 * dt));
+            child.position.lerp(child.position, parent.position.clone().add(side()), 1 - Math.exp(-10 * dt));
             child.velocity.copy(parent.velocity);
             child.faceYaw(270);
             return dist(parent.position, home) < 0.2;

@@ -298,12 +298,26 @@ async function upHigh(game, child) {
     const { parent, light, camera, clock, narrator, audio, interactions, input } = game;
     const L = LOOK.lift;
     // Out onto the open rug, clear of the wall and the chair, where there is room to turn round.
-    await child.walkTo(SPOTS.nurseryRug.clone().add(new Vec3(0.25, 0, 0.3)), 0.42);
+    // Round the rocking chair, not through it.
+    const goal = SPOTS.nurseryRug.clone().add(new Vec3(0.25, 0, 0.3));
+    const chair = new Vec3(L.chair[0], 0, L.chair[1]);
+    const from = new Vec3(child.position.x, 0, child.position.z);
+    const along = goal.clone().sub(from);
+    const k = Math.max(0, Math.min(1, chair.clone().sub(from).dot(along) / Math.max(1e-4, along.lengthSq())));
+    const nearest = from.clone().add(along.clone().mulScalar(k));
+    if (dist(nearest, chair) < L.chairClear) {
+        const out = nearest.clone().sub(chair);
+        if (out.lengthSq() < 1e-4) out.set(0, 0, 1);
+        await Promise.race([child.walkTo(chair.clone().add(out.normalize().mulScalar(L.chairClear + 0.05)), 0.42), clock.wait(5)]);
+    }
+    await child.walkTo(goal, 0.42);
     const ask = () => {
         child.faceTo(parent.position);
         child.armsBusy = true;
-        child.figure.setArm('left', -170, 12);
-        child.figure.setArm('right', -170, -12);
+        // Both arms straight up in a V: up, up.
+        // (Overhead the splay sign turns round: out is negative on the left, as in a wave.)
+        child.figure.setArm('left', L.askPitch, -L.askSplay, 0, 4);
+        child.figure.setArm('right', L.askPitch, L.askSplay, 0, 4);
         child.figure.lookTarget = () => parent.headPosition();
         bounce(game, child, 2);
         audio.sfx.giggle(1.2, 0.4);
@@ -358,6 +372,26 @@ async function upHigh(game, child) {
     game.tickers.add(tick);
     // Your hands under their arms, either side of their chest.
     const hold = side => () => child.figure.parts.chest.getPosition().clone().add(right(parent.yaw).mulScalar(side * 0.1)).add(new Vec3(0, -0.02, 0));
+    const liftNow = () => {
+        parent.stop();
+        parent.faceLocked = true;
+        // Scooped up from where they stand, toward you, then up they go.
+        start.set(child.position.x, 0, child.position.z);
+        parent.yaw = parent.yawTarget = (Math.atan2(child.position.x - parent.position.x, child.position.z - parent.position.z) * 180) / Math.PI;
+        parent.armsBusy = true;
+        parent.figure.reachFor('left', hold(-1));
+        parent.figure.reachFor('right', hold(1));
+        parent.figure.lookTarget = () => child.headPosition();
+        child.figure.setArm('left', -20, 75);
+        child.figure.setArm('right', -20, -75);
+        child.stop();
+        child.driven = true;
+        lifted = true;
+        uTarget = 1;
+        light.gatherTarget = 0.8;
+        audio.sfx.cloth(0.6);
+        input.rumble(0.3, 140);
+    };
     const moment = new Moment({
         id: 'up',
         range: 1.0,
@@ -369,25 +403,13 @@ async function upHigh(game, child) {
             asked = 0;
             top = 0;
             parent.canWalk = false;
-            parent.stop();
-            parent.faceTo(child.position);
-            parent.faceLocked = true;
-            // Scooped up from where they stand, toward you, then up they go.
-            start.set(child.position.x, 0, child.position.z);
-            parent.yaw = parent.yawTarget = (Math.atan2(child.position.x - parent.position.x, child.position.z - parent.position.z) * 180) / Math.PI;
-            parent.armsBusy = true;
-            parent.figure.reachFor('left', hold(-1));
-            parent.figure.reachFor('right', hold(1));
-            parent.figure.lookTarget = () => child.headPosition();
-            child.figure.setArm('left', -20, 75);
-            child.figure.setArm('right', -20, -75);
-            child.stop();
-            child.driven = true;
-            lifted = true;
-            uTarget = 1;
-            light.gatherTarget = 0.8;
-            audio.sfx.cloth(0.6);
-            input.rumble(0.3, 140);
+            // Step in close first: the lift starts from arm's length, never across the room.
+            const gap = dist(parent.position, child.position);
+            const stand = new Vec3(child.position.x, 0, child.position.z).add(dir(child.position, parent.position).mulScalar(L.reach + 0.12));
+            const go = gap > L.reach + 0.25 ? Promise.race([parent.walkTo(stand, 0.7), clock.wait(2.5)]) : Promise.resolve();
+            go.then(() => {
+                if (moment.state === 'holding') liftNow();
+            });
         },
         onHold: dt => {
             if (u > 0.92) top += dt;
@@ -402,6 +424,11 @@ async function upHigh(game, child) {
         onRelease: early => {
             uTarget = 0;
             light.gatherTarget = 0;
+            if (!lifted) {
+                // Let go before your hands were on them: you stay where you got to.
+                parent.stop();
+                parent.canWalk = true;
+            }
             // Set down after only a moment: they ask again, once they're steady.
             if (early) clock.wait(1.4).then(() => moment.state === 'signal' && ask());
         },

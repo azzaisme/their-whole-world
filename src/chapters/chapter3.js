@@ -369,6 +369,8 @@ async function nap(game, child) {
     child.figure.target.headTilt = 16;
     await clock.wait(0.8);
     const sofa = SPOTS.sofaSeatRight.clone();
+    // Out from the table first, so the walk is in the open and not behind the dining chairs.
+    if (child.position.x > sofa.x + 0.3) await Promise.race([child.walkTo(new Vec3(child.position.x - 0.2, 0, Math.max(child.position.z, N.clear)), 0.42), clock.wait(3)]);
     await child.walkTo(sofa.clone().add(new Vec3(0, 0, 0.55)), 0.42);
     child.faceYaw(0);
     await clock.wait(0.4);
@@ -376,7 +378,7 @@ async function nap(game, child) {
     child.velocity.set(0, 0, 0);
     child.position.copy(sofa);
     child.yaw = child.yawTarget = 0;
-    child.figure.sitPose(N.seatHeight);
+    child.figure.sitPose(N.seatHeight, { legsOut: 1 });
     child.figure.target.headTilt = N.headTilt;
     child.figure.eyesClosedTarget = 0.4;
     audio.sfx.cloth(0.6);
@@ -386,12 +388,18 @@ async function nap(game, child) {
     const seat = SPOTS.sofaSeatLeft.clone();
     const wide = camera.heightTarget;
     let seated = false, quiet = 0, leaning = false, asleep = false;
+    let breath = 0;
     const closer = dt => {
         if (leaning) child.position.x = damp(child.position.x, seat.x + N.close, 1.6, dt);
+        // Slow, deep breaths once their eyes close: the only thing that moves.
+        breath += dt;
+        const deep = Math.max(0, child.figure.eyesClosed - 0.5) * 2;
+        child.figure.target.bob = N.breath * Math.sin(breath * N.breathRate) * deep;
     };
     const upright = () => {
         child.figure.target.sway = 0;
         child.figure.target.headRoll = 0;
+        child.figure.target.headTurn = 0;
         child.figure.target.headTilt = N.headTilt;
         child.figure.eyesClosedTarget = 0.4;
         child.figure.lookTarget = () => parent.headPosition();
@@ -433,6 +441,9 @@ async function nap(game, child) {
                 leaning = true;
                 child.figure.target.sway = N.sway;
                 child.figure.target.headRoll = N.headRoll;
+                // Cheek on your arm, face turned out to the room, so you can see them go.
+                child.figure.target.headTurn = N.faceTurn;
+                child.figure.target.headTilt = N.sleepTilt; // face up, not to the floor
                 child.figure.eyesClosedTarget = N.droop;
                 audio.sfx.cloth(0.5);
             }
@@ -440,6 +451,8 @@ async function nap(game, child) {
                 parent.armsBusy = true;
                 parent.figure.reachFor('left', shoulder);
                 parent.figure.target.headRoll = N.parentRoll;
+                parent.figure.target.headTilt = N.parentTilt; // looking down at them
+                parent.figure.lookTarget = () => child.headPosition();
                 light.gatherTarget = 1;
                 game.input.rumble(0.25, 120);
             }
@@ -449,7 +462,7 @@ async function nap(game, child) {
         onComplete: () => {
             asleep = true;
             child.figure.eyesClosedTarget = 1;
-            child.figure.target.headTilt = N.headTilt + 6;
+            child.figure.target.headTilt = N.sleepTilt + 4;
             audio.arrange('birth', 6);
             narrator.say('c3_nap', { delay: 1.5, patience: 12 });
         },
@@ -463,6 +476,8 @@ async function nap(game, child) {
                 parent.canWalk = true;
                 parent.figure.standPose();
                 parent.figure.target.headRoll = 0;
+                parent.figure.target.headTilt = 0;
+                parent.figure.lookTarget = null;
                 if (seated) parent.position.add(new Vec3(0, 0, 0.7));
                 parent.faceLocked = false;
                 parent.stop();
@@ -479,9 +494,13 @@ async function nap(game, child) {
         memory: { key: 'nap', value: true }
     });
     await interactions.run(moment);
+    const breathe = dt => closer(dt);
+    game.tickers.add(breathe);
     // A while longer like this, before the evening carries on without either of you.
     await Promise.race([narrator.queue, clock.wait(8)]);
     await clock.wait(asleep ? 3 : 2);
+    game.tickers.delete(breathe);
+    child.figure.target.bob = 0;
     audio.arrange('quiet', 6);
     light.gatherTarget = 0;
 }
