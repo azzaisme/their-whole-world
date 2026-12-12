@@ -17,7 +17,7 @@ import { damp, ease, lerp } from '../util.js';
 
 export const CANDLE_ORIGIN = new Vec3(0, 0, 90);
 
-const WICK_TOP = 0.258; // where the flame stands, on the holder (the wick curls up through it)
+const WICK_TOP = LOOK.candle.wax.top + 0.006; // where the flame stands, on the holder (the wick curls up through it)
 
 // ---- Shaders ----
 
@@ -162,7 +162,7 @@ void main(void) {
 // The room's falloff: a true inverse square from a flame a little over a centimetre across. (The
 // engine's own adds a metre squared, which at a candle's few tens of centimetres lights the wall
 // as brightly as the table.)
-const falloff = soft => /* glsl */ `
+const falloff = (soft, gain = 1) => /* glsl */ `
 float getFalloffWindow(float lightRadius, vec3 lightDir) {
     float sqrDist = dot(lightDir, lightDir);
     float invRadius = 1.0 / lightRadius;
@@ -171,7 +171,7 @@ float getFalloffWindow(float lightRadius, vec3 lightDir) {
 float getFalloffInvSquared(float lightRadius, vec3 lightDir) {
     float sqrDist = dot(lightDir, lightDir);
     float invRadius = 1.0 / lightRadius;
-    return square(saturate(1.0 - square(sqrDist * square(invRadius)))) / (sqrDist + ${soft.toFixed(4)});
+    return square(saturate(1.0 - square(sqrDist * square(invRadius)))) * ${gain.toFixed(3)} / (sqrDist + ${soft.toFixed(4)});
 }
 `;
 
@@ -181,6 +181,8 @@ uniform vec3 uFlamePos;
 uniform vec3 uWaxGlow;
 uniform vec3 uWaxDepth;
 uniform vec4 uWaxWrap;
+uniform vec3 uWaxKey;
+uniform vec3 uWaxKeyDir;
 void getEmission() {
     float d = distance(vPositionW, uFlamePos);
     // (the third term: the table's warm bounce on the candle's lower body)
@@ -190,6 +192,10 @@ void getEmission() {
     vec3 toFlame = uFlamePos - vPositionW;
     float w = clamp((dot(dNormalW, normalize(toFlame)) + uWaxWrap.w) / (1.0 + uWaxWrap.w), 0.0, 1.0);
     dEmission += uWaxWrap.rgb * w * w / (dot(toFlame, toFlame) + 0.004);
+    // And a soft glow from the upper left, the wax's own (it lights nothing else and dies with
+    // the flame): it rounds every tube, bulb and the lip from the front, the way soft wax reads.
+    float k = clamp(dot(dNormalW, uWaxKeyDir.xyz) * 0.5 + 0.5, 0.0, 1.0);
+    dEmission += uWaxKey * (k * k * k);
 }
 `;
 
@@ -237,56 +243,86 @@ const smooth = (a, b, x) => {
 const scaled = (c, g) => [c.r * g, c.g * g, c.b * g];
 
 /**
- * The candle as one surface: a profile spun round the axis (a collar of wax over the holder's
- * socket, the column, a soft lip, the melt pool dipping to the wick) with the drips added as
- * swellings of the radius, so nothing is stuck on and no seam shows. W: LOOK.candle.wax.
+ * The candle as one surface, soft and toy-like: a lobed puddle spread over the dish, a squat
+ * column, a fat rounded lip that overhangs it, and the melt pool dipping to the wick. The drips
+ * are round tubes of the same surface hanging from under the lip, each ending in a bulb.
+ * Nothing is stuck on and no seam shows. W: LOOK.candle.wax.
  */
 function waxCandle(W) {
-    const R = W.radius;
-    const prof = [[0.036, 0.05], [0.0455, 0.052], [0.047, 0.0555], [0.0435, 0.0595], [R + 0.0012, 0.064]];
-    for (let y = 0.068; y < W.top - 0.016; y += 0.0035) prof.push([R, y]);
-    // The lip: rounded over, then down into the pool.
+    const R = W.radius, top = W.top, base = W.base, P = W.puddle, ph = W.puddleHeight, L = W.lip;
+    const prof = []; // [r, y, part]
+    // The puddle: tucked under, a rounded edge, then up its gentle slope into the column.
+    prof.push([R * 0.8, base - 0.001, 'puddle']);
     for (let k = 0; k <= 8; k++) {
-        const a = (k / 8) * Math.PI;
-        prof.push([R - 0.0055 + Math.cos(a) * 0.0055 * (k < 4 ? 1.08 : 1), W.top - 0.007 + Math.sin(a) * 0.0075]);
+        const a = -Math.PI / 2 + (k / 8) * Math.PI;
+        prof.push([P - ph / 2 + Math.cos(a) * ph * 0.55, base + ph / 2 + Math.sin(a) * ph / 2, 'puddle']);
     }
-    for (const [r, dy] of [[R - 0.016, -0.009], [R - 0.024, -0.0112], [0.008, -0.0122], [0.003, -0.0125], [0, -0.0125]]) prof.push([r, W.top + dy]);
+    prof.push([P - ph * 1.3, base + ph * 1.05, 'puddle'], [R + 0.01, base + ph * 1.3, 'puddle'], [R + 0.003, base + ph * 1.75, 'puddle']);
+    // The column, finely, so the drips' round sections hold.
+    const lipY = top - L;
+    for (let y = base + ph * 2.3; y < lipY - L * 0.55; y += 0.0016) prof.push([R, y, 'column']);
+    // The lip: a fat rounded roll, overhanging the column, over and into the pool.
+    const cx = R + W.overhang - L;
+    for (let k = 0; k <= 20; k++) {
+        const a = -Math.PI * 0.55 + (k / 20) * Math.PI * 1.45;
+        prof.push([cx + Math.cos(a) * L, lipY + Math.sin(a) * L, a < 0 ? 'under' : 'lip']);
+    }
+    for (const [r, dy] of [[cx - L * 1.25, -0.0045], [cx - L * 2.2, -0.0085], [0.012, -0.0105], [0.005, -0.011], [0, -0.011]]) prof.push([r, top + dy, 'pool']);
 
-    const N = W.sides, top = W.top;
+    const N = W.sides;
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-    const gauss = (x, w) => Math.exp(-(x / w) * (x / w));
+    const dome = x => (x < 1 ? Math.pow(1 - x, 0.55) : 0); // a round section: steep sides, full top
+    const lobes = th => 1 + W.lobes * (0.6 * Math.sin(3 * th + 1.1) + 0.4 * Math.sin(5 * th + 2.3));
     const v = [], t = [];
-    for (const [r0, y0] of prof) {
-        const onSide = y0 < top - 0.004 && r0 > R - 0.004; // the column, the collar and the lip's outside
+    const dripped = part => part === 'column' || part === 'under' || part === 'puddle';
+    // First how far the drips stand out at every point, then that field softened a few times, so
+    // where a tube meets the column or its bulb there is a soft fillet, not a crease.
+    const offs = prof.map(([, y0, part]) => {
+        const row = new Float32Array(N);
+        if (!dripped(part)) return row;
+        for (let j = 0; j < N; j++) {
+            const th = (j / N) * Math.PI * 2;
+            let off = 0;
+            for (const [a, yEnd, tr] of W.drips) {
+                const sArc = Math.abs(wrap(th - a)) * R; // distance round the column, metres
+                const br = tr * W.bulb; // the bulb at the end
+                const yb = yEnd + br;
+                // The tube from under the lip down to the bulb, a touch narrower in its middle.
+                const neck = 1 - 0.12 * Math.sin(Math.PI * Math.min(1, Math.max(0, (lipY - y0) / (lipY - yb))));
+                if (y0 > yb) off = Math.max(off, tr * neck * dome((sArc / (tr * neck)) ** 2));
+                // The bulb: a round drop, a little longer than wide.
+                const q = (sArc / br) ** 2 + ((y0 - yb) / (br * 1.15)) ** 2;
+                off = Math.max(off, br * dome(q));
+            }
+            // Where a drip reaches the puddle, it melts into it.
+            if (part === 'puddle') off *= Math.max(0, Math.min(1, (y0 - base - ph * 0.9) / (ph * 0.9)));
+            row[j] = off;
+        }
+        return row;
+    });
+    for (let pass = 0; pass < W.soften; pass++) {
+        const prev = offs.map(r => r.slice());
+        for (let i = 0; i < prof.length; i++) {
+            if (!dripped(prof[i][2])) continue;
+            const up = dripped(prof[i + 1]?.[2]) ? prev[i + 1] : prev[i];
+            const dn = dripped(prof[i - 1]?.[2]) ? prev[i - 1] : prev[i];
+            for (let j = 0; j < N; j++) {
+                const l = prev[i][(j + N - 1) % N], rr = prev[i][(j + 1) % N];
+                offs[i][j] = 0.4 * prev[i][j] + 0.15 * (l + rr + up[j] + dn[j]);
+            }
+        }
+    }
+    prof.forEach(([r0, y0, part], i) => {
         for (let j = 0; j < N; j++) {
             const th = (j / N) * Math.PI * 2;
             let r = r0, y = y0;
-            // The rim slumps unevenly, lowest where the wax ran over.
-            if (y0 > top - 0.018) {
-                const k = Math.min(1, (y0 - (top - 0.018)) / 0.01);
-                let dip = W.slump * (0.5 * Math.sin(2 * th + 0.7) + 0.3 * Math.sin(3 * th + 2.1));
-                for (const [a] of W.drips) dip -= W.notch * gauss(wrap(th - a), 0.42);
-                y += dip * k;
-            }
-            if (onSide) {
-                for (const [a, yEnd, thick] of W.drips) {
-                    const d = wrap(th - a);
-                    if (y0 < yEnd - 0.012) continue;
-                    const u = Math.min(1, Math.max(0, (top - y0) / (top - yEnd))); // 0 at the rim, 1 at the end
-                    const width = W.dripWidth * (1 - 0.4 * u);
-                    const end = 1 / (1 + Math.exp(-(y0 - yEnd) / 0.0025)); // rounds off below the bead
-                    // A flat-topped ribbon with soft rounded edges (not a bump), thickening as it runs.
-                    const q = d / width;
-                    const run = thick * (0.7 + 0.3 * u + 0.12 * Math.sin(u * 9 + a)) * Math.exp(-q * q * q * q) * end;
-                    const bead = thick * (W.bead - 1) * gauss(d, width * 1.15) * gauss(y0 - (yEnd + 0.005), 0.008);
-                    r += Math.max(run, 0) + bead;
-                }
-                // Hand-poured, not turned: the faintest waver round the column.
-                r += W.waver * Math.sin(3 * th + y0 * 50) * (y0 > 0.064 ? 1 : 0);
-            }
+            if (part === 'puddle') r = R + (r0 - R) * lobes(th);
+            // The lip sags a little unevenly round the candle.
+            if (part === 'lip' || part === 'under' || part === 'pool') y += W.slump * (0.6 * Math.sin(2 * th + 0.7) + 0.4 * Math.sin(3 * th + 2.1));
+            r += offs[i][j];
             v.push([Math.sin(th) * r, y, Math.cos(th) * r]);
         }
-    }
+    });
     for (let i = 0; i < prof.length - 1; i++) {
         for (let j = 0; j < N; j++) {
             const a = i * N + j, b = i * N + ((j + 1) % N), c = (i + 1) * N + j, d = (i + 1) * N + ((j + 1) % N);
@@ -294,7 +330,9 @@ function waxCandle(W) {
         }
     }
     // Wind the whole surface outward (one check: it is all one consistent sheet).
-    const [a, b, c] = t[N * 6].map(i => v[i]);
+    const k = (prof.findIndex(p => p[2] === 'column') + 2) * N;
+    const [a, b, c] = [v[k], v[k + N], v[k + 1]];
+    // (the first triangle of a quad is a, b, c in that order: its normal is (b - a) x (c - a))
     const n = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), 0, (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
     if (n[0] * a[0] + n[2] * a[2] < 0) for (const tr of t) [tr[1], tr[2]] = [tr[2], tr[1]];
     return { v, t };
@@ -325,26 +363,25 @@ export function buildCandle(app, clock) {
     // A dented brass dish with a rolled rim and a finger ring.
     const brass = room(woodMat(new Color(0.75, 0.6, 0.38), { tex: 'fine', key: 'brass', gloss: 0.35, bump: 0.3 }));
     // Convex parts only: the kit turns every facet away from the centre, so a folded profile breaks.
-    const dish = [lathe([[0, 0], [0.105, 0.002], [0.116, 0.012], [0.112, 0.024], [0.1, 0.022], [0, 0.02]], { sides: 18, seed: 211, rough: 0.001 }), lathe([[0.046, 0.018], [0.044, 0.05], [0.04, 0.054], [0, 0.054]], { sides: 14, seed: 213, rough: 0.001 })];
+    const dish = [lathe([[0, 0], [0.105, 0.002], [0.116, 0.012], [0.112, 0.024], [0.1, 0.022], [0, 0.02]], { sides: 18, seed: 211, rough: 0.001 })];
     carved(holder, merge(...dish), brass, { name: 'dish', texSize: 0.2, smooth: true, shadows: true });
     const ringPts = [];
     for (let i = 0; i <= 12; i++) ringPts.push([0.13 + Math.cos((i / 12) * Math.PI * 2) * 0.025, 0.02 + Math.sin((i / 12) * Math.PI * 2) * 0.025, 0]);
     carved(holder, rod(ringPts, 0.006, { sides: 6, cap: false }), brass, { name: 'ring', shadows: true, smooth: true });
 
     // The wax: its own material, lit from inside near the flame (the glow fades with the flame).
-    const waxMat = mat(new Color(0.93, 0.88, 0.79), { gloss: 0.42 }).clone();
+    const waxMat = mat(C.wax.colour, { gloss: C.wax.gloss }).clone();
     waxMat.emissive = new Color(1, 1, 1);
     waxMat.getShaderChunks(SHADERLANGUAGE_GLSL).set('emissivePS', WAX_EMISSIVE);
     waxMat.shaderChunksVersion = '2.24';
     room(waxMat);
-    // A candle burnt down unevenly, its rim slumped and a few drips run down one side.
-    // The candle is one smooth piece of wax (waxCandle below): drips run out of notches in its
-    // slumped rim as soft swellings of the same surface and stop in round beads.
+    // The candle is one smooth piece of wax (waxCandle above), standing in its own puddle.
     // Wax lets the flame's light through: no hard shadow over its own dish.
     carved(holder, waxCandle(C.wax), waxMat, { name: 'wax', smooth: true, shadows: false });
     // The wick: black and curled over at the top, where it burns.
-    const wickTip = [0.0035, 0.2675, 0];
-    carved(holder, rod(curve([[0, 0.236, 0], [0.0003, 0.255, 0], [0.0012, 0.263, 0], wickTip], 4), s => 0.0011 - 0.0003 * s, { sides: 5 }), room(woodMat(new Color(0.06, 0.045, 0.035), { tex: 'fine', key: 'wick' })), { name: 'wick', shadows: false });
+    const T = C.wax.top;
+    const wickTip = [0.0035, T + 0.0155, 0];
+    carved(holder, rod(curve([[0, T - 0.014, 0], [0.0003, T + 0.003, 0], [0.0012, T + 0.011, 0], wickTip], 4), s => 0.0011 - 0.0003 * s, { sides: 5 }), room(woodMat(new Color(0.06, 0.045, 0.035), { tex: 'fine', key: 'wick' })), { name: 'wick', shadows: false });
     // The ember at its tip: a dull red while it burns, bright for a moment when the flame goes.
     const emberMat = new StandardMaterial();
     emberMat.diffuse = new Color(0.05, 0.03, 0.02);
@@ -366,7 +403,9 @@ export function buildCandle(app, clock) {
 
     // Every surface in the room falls off as a real candle's light does.
     for (const m of roomMats) {
-        m.getShaderChunks(SHADERLANGUAGE_GLSL).set('falloffInvSquaredPS', falloff(C.light.soft));
+        // The wax scatters the flame's light inside it rather than taking it all on its skin: its
+        // surface takes a share, and its own glow (WAX_EMISSIVE) gives it the rest of its shape.
+        m.getShaderChunks(SHADERLANGUAGE_GLSL).set('falloffInvSquaredPS', falloff(C.light.soft, m === waxMat ? C.waxGlow.surface : 1));
         m.shaderChunksVersion = '2.24';
         m.update();
     }
@@ -406,12 +445,15 @@ export function buildCandle(app, clock) {
     const pos3 = [0, 0, 0];
     const glow3 = [0, 0, 0];
     const wrap4 = [0, 0, 0, C.waxGlow.wrapAround];
+    const key3 = [0, 0, 0];
+    const kd = new Vec3(...C.waxGlow.keyDir).normalize();
+    waxMat.setParameter('uWaxKeyDir', [kd.x, kd.y, kd.z]);
     waxMat.setParameter('uWaxDepth', [C.waxGlow.depth, C.waxGlow.from, C.waxGlow.bounce]);
 
     const candle = {
         root,
-        cameraPos: new Vec3(CANDLE_ORIGIN.x + 0.05, CANDLE_ORIGIN.y + 0.42, CANDLE_ORIGIN.z + 1.05),
-        lookAt: new Vec3(CANDLE_ORIGIN.x, CANDLE_ORIGIN.y + 0.25, CANDLE_ORIGIN.z),
+        cameraPos: new Vec3(CANDLE_ORIGIN.x + 0.035, CANDLE_ORIGIN.y + 0.33, CANDLE_ORIGIN.z + 0.8),
+        lookAt: new Vec3(CANDLE_ORIGIN.x, CANDLE_ORIGIN.y + C.wax.top - 0.01, CANDLE_ORIGIN.z),
         update(dt) {
             const t = (state.t += dt);
             const Q = C.flicker, amp = settings.reducedFlicker ? Q.reduced : 1;
@@ -449,6 +491,11 @@ export function buildCandle(app, clock) {
             wrap4[1] = C.light.color.g * wg;
             wrap4[2] = C.light.color.b * wg;
             waxMat.setParameter('uWaxWrap', wrap4);
+            const kg = C.waxGlow.key * state.flick * lit;
+            key3[0] = C.wax.colour.r * C.light.color.r * kg;
+            key3[1] = C.wax.colour.g * C.light.color.g * kg;
+            key3[2] = C.wax.colour.b * C.light.color.b * kg;
+            waxMat.setParameter('uWaxKey', key3);
 
             // The ember: steady while the flame stands over it, then it flares and dies.
             if (lit > 0.5 && state.smokeAge < 0) state.ember = C.ember.lit * (0.9 + 0.1 * state.flick);
