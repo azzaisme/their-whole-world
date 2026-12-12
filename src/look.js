@@ -69,7 +69,7 @@ export const LOOK = {
     // Chapter 2, up high: the toddler asks to be lifted. height is how high they go (their feet off
     // the floor), reach how far in front of you, spin your turn in degrees a second once they are
     // up, top the seconds up there before it counts, wait how long they keep asking.
-    lift: { chair: [-1.2, 0.55], chairClear: 0.62, askPitch: -158, askSplay: 34, height: 0.95, reach: 0.3, spin: 70, top: 3.2, linger: 6, wait: 12 },
+    lift: { chair: [-1.2, 0.55], chairClear: 0.62, askPitch: -10, askSplay: 145, askYaw: 45, height: 0.95, reach: 0.3, spin: 70, top: 3.2, linger: 6, wait: 12 },
     // Chapter 4, home time: where you wait outside the gate, how low you kneel, and how long they
     // run toward you before they arrive whether or not you open your arms.
     pickup: { kerb: 0.98, lane: 0.56, friends: [[13.25, -1.05, 200], [14.2, 0.75, 90], null], wait: [0.55, 0.02], kneel: 0.85, hug: 2.4, linger: 6 },

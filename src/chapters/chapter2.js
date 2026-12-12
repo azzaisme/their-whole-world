@@ -312,12 +312,17 @@ async function upHigh(game, child) {
     }
     await child.walkTo(goal, 0.42);
     const ask = () => {
-        child.faceTo(parent.position);
+        // Square on to the room so both arms show, their head turned to look up at you.
+        // (Stopped first: the last of the walk's momentum would turn them back the way they came.)
+        child.stop();
+        child.velocity.set(0, 0, 0);
+        child.faceYaw(L.askYaw);
         child.armsBusy = true;
         // Both arms straight up in a V: up, up.
-        // (Overhead the splay sign turns round: out is negative on the left, as in a wave.)
-        child.figure.setArm('left', L.askPitch, -L.askSplay, 0, 4);
-        child.figure.setArm('right', L.askPitch, L.askSplay, 0, 4);
+        // Raised out to the sides and up, clear of their big head (straight up, a toddler's
+        // hands only reach their ears).
+        child.figure.setArm('left', L.askPitch, L.askSplay, 0, 4);
+        child.figure.setArm('right', L.askPitch, -L.askSplay, 0, 4);
         child.figure.lookTarget = () => parent.headPosition();
         bounce(game, child, 2);
         audio.sfx.giggle(1.2, 0.4);

@@ -59,10 +59,12 @@ export class Actor {
     faceTo(pos) {
         const d = new Vec3(pos.x - this.position.x, 0, pos.z - this.position.z);
         if (d.lengthSq() > 1e-6) this.yawTarget = (Math.atan2(d.x, d.z) * 180) / Math.PI;
+        this._faceHold = true;
     }
 
     faceYaw(yaw) {
         this.yawTarget = yaw;
+        this._faceHold = true;
     }
 
     /** Desired velocity from scripted goals. Subclasses add input. */
@@ -93,6 +95,7 @@ export class Actor {
         // it still animates from the velocity the moment gives it.
         if (!this.driven) {
             const want = this.desiredVelocity();
+            this._wantSpeed = Math.hypot(want.x, want.z);
             this.velocity.x = damp(this.velocity.x, want.x, 8, dt);
             this.velocity.z = damp(this.velocity.z, want.z, 8, dt);
             this.position.x += this.velocity.x * dt;
@@ -105,7 +108,10 @@ export class Actor {
 
     animate(dt) {
         const moveSpeed = Math.hypot(this.velocity.x, this.velocity.z);
-        if (this.autoFace && moveSpeed > 0.12) this.yawTarget = (Math.atan2(this.velocity.x, this.velocity.z) * 180) / Math.PI;
+        // A facing asked for (faceTo / faceYaw) holds until they set off again: the last of a
+        // walk's momentum, easing out after arrival, must not turn them back the way they came.
+        if (this._faceHold && (this.driven ? moveSpeed > 0.3 : (this._wantSpeed ?? 0) > 0.05)) this._faceHold = false;
+        if (this.autoFace && !this._faceHold && moveSpeed > 0.12) this.yawTarget = (Math.atan2(this.velocity.x, this.velocity.z) * 180) / Math.PI;
         const dy = ((this.yawTarget - this.yaw + 540) % 360) - 180;
         this.yaw += dy * (1 - Math.exp(-7 * dt));
 
