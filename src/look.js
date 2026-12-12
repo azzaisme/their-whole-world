@@ -144,9 +144,10 @@ export const LOOK = {
     // Detailed people (tools/people/bake.py): game height by age, crown to sole, and the knitted
     // snood on the neck (neck-pivot space, scaled with the figure: s = height / 1.15).
     people: {
+        waitAtChapter: 6, // seconds a chapter's start may wait for its people to finish loading
         height: { toddler: 0.86, small: 1.02, school: 1.16, bike: 1.26, teen: 1.5, adult: 1.56, partner: 1.52, friend: 1.16 },
-        armOut: 0.08,
-        legOut: 0.3, // how much of the modelled legs' stance the resting legs keep // how much of the modelled arms' outward angle the resting arms keep
+        armOut: 0.08, // how much of the modelled arms' outward angle the resting arms keep
+        legOut: 0.3, // how much of the modelled legs' stance the resting legs keep
         oldSkinAt: 0.4, // from this age weight the parent wears the older skin (wrinkles, age spots)
         headLift: 6, // degrees the head rests tilted up
         scarf: { y: 0.012, z: 0.01, tilt: 14, radius: 0.046, height: 0.042, depth: 0.047,

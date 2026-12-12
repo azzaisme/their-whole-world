@@ -34,7 +34,8 @@ Settings (the gear on the title screen): toggle-to-hold, reduced flicker, reduce
 | Stage | `src/stage.js` | The sets (house, outdoors, hospital, candle) and world-light presets (night, evening, day, sunset, ...) |
 | Light director | `src/light.js` | The relationship light and `birthLightReveal()`, the shared opening and ending sequence |
 | Camera director | `src/camera.js` | Fixed-angle orthographic framing, follow and ease-in. Never orbits. A perspective close-up only for the menu candle |
-| Characters | `src/characters/` | Peg-doll figures, the newborn, and `Actor` (walking, facing, following) |
+| Characters | `src/characters/` | Detailed people (`people.js`: skinned figures from `public/models/people/`, posed on the figure's pivots), the peg-doll fallback, the newborn, and `Actor` (walking, facing, following) |
+| People bake | `tools/people/` | `python3 -I tools/people/bake.py <ara3d-data>/package/assets [ids]` bakes the people in `people.py` (every person at every age, newborns, partner, friends) from the CC0 MakeHuman data in the npm package `ara3d-data` into `public/models/people/` |
 | Parent | `src/parent.js` | Camera-relative movement; moving while holding a baby rocks them |
 | Cast | `src/cast.js` | The family across generations: signature colours, ages, ageing the parent |
 | Interaction system | `src/interaction.js` | The steps every milestone follows: signal, approach, align, hold, respond, resolve |

@@ -15,6 +15,7 @@ import { loadPeople, personIds } from './characters/people.js';
 import { Hint } from './hint.js';
 import { Narrator } from './narration.js';
 import { Clock } from './util.js';
+import { LOOK } from './look.js';
 import { settings, saveSettings, flags } from './settings.js';
 import { makeParent, makeNewborn } from './cast.js';
 import { clearExtras } from './story.js';
@@ -72,10 +73,13 @@ const game = {
     onDark: null
 };
 await loadModels(app); // kit models first: the world is built from them
-// The family's detailed figures: this generation's parent and child, the partner and the park
-// friends now; the next child in the background (the peg doll stands in for any not loaded).
-await loadPeople(app, [`p${game.gen % 4}-adult`, ...personIds((game.gen + 1) % 4), 'partner', 'friend-0', 'friend-1', 'friend-2']);
-loadPeople(app, personIds((game.gen + 2) % 4));
+// The family's detailed figures. Boot waits only for what the first chapter shows (the parent
+// and their newborn; everyone, if the game resumes later on); the rest of this generation and the
+// next child load behind play, and each chapter waits for them a little in its black (the peg
+// doll stands in for any still missing).
+const generationIds = g => [`p${g % 4}-adult`, ...personIds((g + 1) % 4), 'partner', 'friend-0', 'friend-1', 'friend-2'];
+await loadPeople(app, memory.chapter > 1 ? generationIds(game.gen) : [`p${game.gen % 4}-adult`, `p${(game.gen + 1) % 4}-baby`]);
+loadPeople(app, generationIds(game.gen)).then(() => loadPeople(app, personIds((game.gen + 2) % 4)));
 game.stage = new Stage(app, clock, camera);
 game.interactions = new InteractionSystem(game);
 game.narrator = new Narrator(game, settings);
@@ -186,6 +190,7 @@ function afterNewborn() {
 async function journey(from, { continued = false } = {}) {
     for (let c = from; c <= 8; c++) {
         memory.checkpoint(c);
+        if (c > 1) await Promise.race([loadPeople(app, generationIds(game.gen)), game.clock.wait(LOOK.people.waitAtChapter)]);
         if (c === 2) afterNewborn();
         else if (c > 2 && game.baby) {
             game.baby.destroy();
