@@ -35,7 +35,7 @@ export const LOOK = {
     teenDesk: {
         seat: [0.0, -1.42], // the desk chair
         seatHeight: 0.5,
-        visit: [0.62, -1.0], // where you stand beside them
+        visit: [-0.55, -0.98], // where you stand beside them: to their left on screen, never in front
         wait: 9, // they glance up even if you never come over
         absorbed: 2.2, // back to it, before they head out
         out: [[1.4, 0.3], [3.2, 0.6], [8.3, 0.6]], // out through the living room and the garden door
