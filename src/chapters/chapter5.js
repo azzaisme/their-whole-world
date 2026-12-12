@@ -389,6 +389,9 @@ export async function chapter5(game) {
         child.yaw = child.yawTarget = 0;
         child.figure.sitPose(B.seatHeight);
         audio.sfx.cloth(0.5);
+        // In close again, on the two of you.
+        camera.follow = frameBoth(game, 0.5);
+        camera.heightTarget = wide;
         // A look up at you, still out of breath; you look back. A while like this.
         child.figure.lookTarget = () => parent.headPosition();
         parent.figure.lookTarget = () => child.headPosition();

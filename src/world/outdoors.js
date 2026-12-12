@@ -20,7 +20,7 @@ export const OUT = {
     yard: L(13.65, -1.6), // in front of the school door
     // The park loop the bicycle follows: an ellipse.
     park: { c: L(23.5, 0), rx: 4.2, rz: 1.7 },
-    bench: L(23.5, -0.1), // in the middle of the loop, facing the near side of the path
+    bench: L(22.7, -0.25), // inside the loop beside the pond, facing the near side of the path
     // Walkable areas by chapter.
     streetWalk: [{ x0: L(0.6, 0).x, x1: L(13.4, 0).x, z0: 0.3, z1: 1.1 }],
     parkWalk: [{ x0: L(18.2, 0).x, x1: L(29.2, 0).x, z0: -2.6, z1: 2.6 }]
@@ -130,7 +130,7 @@ export function buildOutdoors(app) {
     prim(bench, 'box', { pos: [0, 0.4, 0], scale: [1.2, 0.06, 0.35], color: PALETTE.wood });
     prim(bench, 'box', { pos: [0, 0.65, -0.16], scale: [1.2, 0.35, 0.05], color: PALETTE.wood });
     for (const x of [-0.5, 0.5]) prim(bench, 'box', { pos: [x, 0.2, 0], scale: [0.06, 0.4, 0.3], color: PALETTE.woodDark });
-    const pond = prim(park, 'cylinder', { pos: [23.5, 0.008, 0.35], scale: [2.4, 0.01, 1.0], color: new Color(0.45, 0.62, 0.72), shadows: false });
+    const pond = prim(park, 'cylinder', { pos: [24.75, 0.008, 0.2], scale: [1.7, 0.01, 0.8], color: new Color(0.45, 0.62, 0.72), shadows: false });
 
     const bike = P.bicycle(root, [0, 0, 0], P.COLORS.red);
 
