@@ -264,7 +264,7 @@ export const LOOK = {
     // Carved furniture colours (src/world/furniture.js), multiplied over the grey wood scans.
     // The air (src/world/air.js): fireflies round each floating chunk, dust in the sunbeams.
     air: {
-        fireflies: { color: new Color(1.0, 0.82, 0.42), intensity: 3, size: 0.055, life: 7, perMetre: 1.1, margin: 1.4, height: 3.4, y: -0.4, drift: 0.06 },
+        fireflies: { color: new Color(1.0, 0.82, 0.42), intensity: 1.8, size: 0.028, life: 7, perMetre: 1.1, margin: 1.2, height: 2.0, y: -1.3, drift: 0.06 },
         dust: { color: new Color(1.0, 0.92, 0.78), intensity: 1.1, fullAt: 1.5, size: 0.022, life: 9, count: 90, depth: 1.6, drift: 0.035 }
     },
 
@@ -286,6 +286,7 @@ export const LOOK = {
         step: new Color(0.7, 0.67, 0.62),
         glass: new Color(0.1, 0.13, 0.17),
         fence: new Color(0.95, 0.93, 0.88),
+        fenceTones: [[1, 0.97, 0.9], [0.97, 0.96, 0.94], [0.9, 0.89, 0.86]], // cream, white, weathered
         bark: new Color(0.62, 0.55, 0.5),
         leaf: new Color(0.44, 0.54, 0.31),
         // A crown in three tones (sunlit top, middle, shaded underside: the shade a little bluer),
@@ -302,7 +303,7 @@ export const LOOK = {
         stem: new Color(0.34, 0.5, 0.28),
         rock: new Color(0.68, 0.64, 0.6),
         benchWood: new Color(0.62, 0.46, 0.32),
-        iron: new Color(0.16, 0.17, 0.17),
+        iron: new Color(0.2, 0.3, 0.24), // park-bench green
         hydrant: new Color(0.82, 0.22, 0.16),
         water: new Color(0.16, 0.26, 0.3),
         steel: new Color(0.7, 0.7, 0.7),

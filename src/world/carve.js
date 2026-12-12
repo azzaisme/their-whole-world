@@ -415,7 +415,7 @@ export function carved(parent, g, material, { name = 'carved', pos = [0, 0, 0], 
  * averaged over the grid, not one per facet) with its texture following the cloth itself, so a
  * blanket's weave runs over the edge and down the drop without a seam. uv holds [u, v] in metres.
  */
-export function cloth(parent, { pts, uv, rows, cols }, material, { name = 'cloth', texSize = 0.3, shadows = true } = {}) {
+export function cloth(parent, { pts, uv, rows, cols }, material, { name = 'cloth', texSize = 0.3, shadows = true, facing = null } = {}) {
     const P = [], N = new Array(rows * cols * 3).fill(0), U = [], I = [];
     for (const p of pts) P.push(p[0], p[1], p[2]);
     for (const q of uv) U.push(q[0] / texSize, q[1] / texSize);
@@ -425,14 +425,15 @@ export function cloth(parent, { pts, uv, rows, cols }, material, { name = 'cloth
             I.push(a, c, b, b, c, d);
         }
     }
-    // Wind every facet to face up and out (away from the cloth's own middle), then smooth.
+    // Wind every facet to face up and out (away from the cloth's own middle), or toward `facing`
+    // for a hanging sheet (where up and out would flip neighbours and leave dark seams), then smooth.
     const mid = [0, 1, 2].map(k => pts.reduce((s, p) => s + p[k], 0) / pts.length);
     mid[1] -= 1;
     for (let t = 0; t < I.length; t += 3) {
         const [a, b, c] = [I[t], I[t + 1], I[t + 2]].map(k => pts[k]);
         const n = cross(sub(b, a), sub(c, a));
         const m = [0, 1, 2].map(k => (a[k] + b[k] + c[k]) / 3);
-        if (dot(n, sub(m, mid)) < 0) [I[t + 1], I[t + 2]] = [I[t + 2], I[t + 1]];
+        if (dot(n, facing ?? sub(m, mid)) < 0) [I[t + 1], I[t + 2]] = [I[t + 2], I[t + 1]];
         const n2 = cross(sub(pts[I[t + 1]], pts[I[t]]), sub(pts[I[t + 2]], pts[I[t]]));
         for (const k of [I[t], I[t + 1], I[t + 2]]) for (let j = 0; j < 3; j++) N[k * 3 + j] += n2[j];
     }

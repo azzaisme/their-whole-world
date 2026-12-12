@@ -1,6 +1,6 @@
 // The hospital room: plain, soft and quiet. No signs, no readable equipment, nothing that beeps.
 
-import { Entity, Color, Vec3 } from 'playcanvas';
+import { Entity, Color, Vec3, CULLFACE_NONE } from 'playcanvas';
 import { node, mat, windowLight } from './build.js';
 import { LOOK } from '../look.js';
 import * as P from './props.js';
@@ -8,7 +8,7 @@ import * as FUR from './furniture.js';
 import * as Yard from './yard.js';
 import { earth, plasterWall, skirting, underside } from './diorama.js';
 import { fireflies, sunbeamDust } from './air.js';
-import { block, boxGeo, lathe, rod, carved, woodMat, transform, rng } from './carve.js';
+import { block, boxGeo, lathe, rod, carved, woodMat, transform, rng, cloth } from './carve.js';
 
 export const HOSPITAL_ORIGIN = new Vec3(-40, 0, 0);
 const L = (x, z) => new Vec3(HOSPITAL_ORIGIN.x + x, 0, HOSPITAL_ORIGIN.z + z);
@@ -55,9 +55,32 @@ export function buildHospital(app) {
         setDust(light);
     };
     // The curtain: a hanging cloth in soft folds, gathered at the rail.
-    const cg = boxGeo(0.4, 2.0, 0.03, { cell: 0.04 });
-    for (const p of cg.v) p[2] += Math.sin((p[0] / 0.4) * Math.PI * 5) * 0.035 * (0.6 + (p[1] + 1) * 0.25);
-    carved(root, cg, woodMat(C.curtain, { tex: 'weave', key: 'curtain', bump: 0.7 }), { name: 'curtain', pos: [2.05, 1.25, -2.12], texSize: 0.3 });
+    // Gathered tight under the rail, its folds opening and deepening toward a hem that kinks
+    // and settles unevenly just off the floor.
+    const cm = woodMat(C.curtain, { tex: 'weave', key: 'curtain', bump: 0.7, gloss: 0.04 });
+    cm.cull = CULLFACE_NONE;
+    cm.twoSidedLighting = true;
+    cm.update();
+    {
+        const rows = 40, cols = 26, top = 2.25, bottom = 0.28, cr = rng(93);
+        const kinks = Array.from({ length: 5 }, () => cr() * Math.PI * 2);
+        const pts = [], uv = [];
+        for (let i = 0; i < rows; i++) {
+            const t = i / (rows - 1); // 0 at the rail, 1 at the hem
+            const hem = 0.03 * Math.sin(kinks[0] + t * 3) * t;
+            for (let j = 0; j < cols; j++) {
+                const u = j / (cols - 1);
+                const width = 0.3 + 0.16 * t ** 0.8;
+                const x = (u - 0.5) * width + 0.02 * t * Math.sin(kinks[1] + u * 4);
+                const amp = 0.022 + 0.04 * t ** 0.7;
+                const z = amp * Math.sin(u * Math.PI * 7 + kinks[2] * t) + 0.005 * Math.sin(u * 19 + kinks[3]) * t;
+                const y = top - t * (top - bottom) + (t > 0.97 ? 0.012 * Math.sin(u * 17 + kinks[4]) : 0) + hem * (u - 0.5);
+                pts.push([2.05 + x, y, -2.1 + z + 0.05]);
+                uv.push([u * width * 1.6, (top - y)]);
+            }
+        }
+        cloth(root, { pts, uv, rows, cols }, cm, { name: 'curtain', texSize: 0.3, facing: [0, 0, 1] });
+    }
     carved(root, rod([[0.4, 2.27, -2.1], [2.35, 2.27, -2.1]], 0.012, { sides: 6 }), woodMat(C.frame, { tex: 'fine', key: 'rail', gloss: 0.5 }), { name: 'rail', shadows: false });
 
     const bed = P.hospitalBed(root, [0.2, 0, -0.7], 0);
@@ -73,8 +96,13 @@ export function buildHospital(app) {
 
     // A second, plain chair by the wall and a folded blanket: lived-in, not clinical.
     P.chair(root, [-1.9, 0, 1.2], 90, { color: new Color(0.55, 0.6, 0.65) });
-    const folded = block(0.34, 0.06, 0.3, { edge: 0.025, rough: 0.004, cell: 0.06, seed: 91 });
-    carved(root, folded, woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'folded' }), { name: 'folded-blanket', pos: [-1.9, 0.43, 1.2], texSize: 0.4 });
+    // Folded on the seat, its end slipped over the front edge.
+    const fm = woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'folded', gloss: 0.04 });
+    fm.cull = CULLFACE_NONE;
+    fm.twoSidedLighting = true;
+    fm.update();
+    const fold = node(root, 'folded-blanket', [-1.9, 0, 1.2], [0, 90, 0]);
+    cloth(fold, FUR.drape({ hw: 0.15, z0: -0.15, z1: 0.17, top: 0.42, loft: 0.045, r: 0.028, drop: 0.012, footDrop: 0.2, headDrop: 0.008, seed: 91, step: 0.025 }), fm, { name: 'folds', texSize: 0.4 });
 
     return { root, bed, chair, lamp, pane, setWindowLight, dynamic: [pane] };
 }

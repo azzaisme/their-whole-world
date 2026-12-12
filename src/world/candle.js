@@ -1,7 +1,7 @@
 // The main menu: a single candle on a wooden table in a dark room, close and warm.
 // Its flame shares the warm colour of the birth reveal, so the two read as one light.
 
-import { Entity, Color, Vec3, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, LIGHTFALLOFF_LINEAR } from 'playcanvas';
+import { Entity, Color, Vec3, StandardMaterial, BLEND_ADDITIVE, BLEND_NORMAL, LIGHTFALLOFF_LINEAR, SHADOW_PCF5_32F } from 'playcanvas';
 import { prim, node, mat } from './build.js';
 import { block, lathe, rod, curve, merge, transform, orient, carved, woodMat } from './carve.js';
 import { plasterWall } from './diorama.js';
@@ -25,19 +25,26 @@ export function buildCandle(app, clock) {
 
     const holder = node(root, 'holder');
     // A dented brass dish with a rolled rim and a finger ring.
-    const brass = woodMat(new Color(0.75, 0.6, 0.38), { tex: 'fine', key: 'brass', gloss: 0.6, bump: 0.3 });
+    const brass = woodMat(new Color(0.75, 0.6, 0.38), { tex: 'fine', key: 'brass', gloss: 0.35, bump: 0.3 });
     // Convex parts only: the kit turns every facet away from the centre, so a folded profile breaks.
-    const dish = [orient(lathe([[0, 0], [0.11, 0.003], [0.116, 0.016], [0.108, 0.026], [0, 0.02]], { sides: 18, seed: 211, rough: 0.001 }), [0, -1, 0]), lathe([[0.046, 0.018], [0.044, 0.05], [0.04, 0.054], [0, 0.054]], { sides: 14, seed: 213, rough: 0.001 })];
-    carved(holder, merge(...dish), brass, { name: 'dish', texSize: 0.2 });
+    const dish = [lathe([[0, 0], [0.105, 0.002], [0.116, 0.012], [0.112, 0.024], [0.1, 0.022], [0, 0.02]], { sides: 18, seed: 211, rough: 0.001 }), lathe([[0.046, 0.018], [0.044, 0.05], [0.04, 0.054], [0, 0.054]], { sides: 14, seed: 213, rough: 0.001 })];
+    carved(holder, merge(...dish), brass, { name: 'dish', texSize: 0.2, smooth: true, shadows: false });
     const ringPts = [];
     for (let i = 0; i <= 12; i++) ringPts.push([0.13 + Math.cos((i / 12) * Math.PI * 2) * 0.025, 0.02 + Math.sin((i / 12) * Math.PI * 2) * 0.025, 0]);
-    carved(holder, rod(ringPts, 0.006, { sides: 5, cap: false }), brass, { name: 'ring', shadows: false });
+    carved(holder, rod(ringPts, 0.006, { sides: 6, cap: false }), brass, { name: 'ring', shadows: false, smooth: true });
     // Its own material (not the shared cache): the wax's glow goes out with the flame.
     const waxMat = mat(new Color(0.96, 0.92, 0.84), { gloss: 0.4, emissive: new Color(1, 0.7, 0.4), emissiveIntensity: 0.08 }).clone();
     // A candle burnt down unevenly, its rim slumped and a few drips run down one side.
     const wax = [lathe([[0.038, 0.03], [0.038, 0.2], [0.036, 0.245], [0.03, 0.25], [0.012, 0.242], [0, 0.24]], { sides: 12, seed: 212, rough: 0.0015 })];
-    for (const [a, len] of [[0.4, 0.09], [2.1, 0.14], [2.6, 0.05]]) wax.push(rod(curve([[Math.cos(a) * 0.038, 0.245, Math.sin(a) * 0.038], [Math.cos(a) * 0.041, 0.245 - len * 0.5, Math.sin(a) * 0.041], [Math.cos(a) * 0.04, 0.245 - len, Math.sin(a) * 0.04]], 4), s => 0.008 * (1 - s * 0.4), { sides: 5 }));
-    carved(holder, merge(...wax), waxMat, { name: 'wax' });
+    // Drips: rounded runs that swell to a bead where they stopped, and a little pool set on the dish.
+    for (const [a, len] of [[0.4, 0.09], [2.1, 0.14], [2.6, 0.05]]) {
+        const c = Math.cos(a), sn = Math.sin(a), y = 0.245 - len;
+        wax.push(rod(curve([[c * 0.036, 0.247, sn * 0.036], [c * 0.0405, 0.245 - len * 0.5, sn * 0.0405], [c * 0.0405, y, sn * 0.0405]], 5), s => 0.0065 + 0.002 * Math.sin(s * Math.PI), { sides: 8 }));
+        wax.push(transform(lathe([[0, -0.009], [0.006, -0.007], [0.0085, 0], [0.006, 0.007], [0, 0.009]], { sides: 8 }), { pos: [c * 0.041, y, sn * 0.041] }));
+    }
+    wax.push(lathe([[0.037, 0.02], [0.05, 0.021], [0.052, 0.025], [0.044, 0.03], [0.037, 0.032]], { sides: 14, seed: 215, rough: 0.0008, sz: 1.15 }));
+    // Wax lets the flame's light through: no hard shadow over its own dish.
+    carved(holder, merge(...wax), waxMat, { name: 'wax', smooth: true, shadows: false });
     let waxLit = 1;
     carved(holder, rod(curve([[0, 0.24, 0], [0.002, 0.26, 0], [0.006, 0.275, 0]], 3), 0.003, { sides: 4 }), woodMat(new Color(0.1, 0.08, 0.06), { tex: 'fine', key: 'wick' }), { name: 'wick', shadows: false });
 
@@ -53,7 +60,7 @@ export function buildCandle(app, clock) {
     prim(flame, 'sphere', { pos: [0, -0.012, 0], scale: [0.022, 0.035, 0.022], material: mat(new Color(0, 0, 0), { emissive: new Color(1, 0.95, 0.85), emissiveIntensity: 8 }), shadows: false });
 
     const light = new Entity('candle-light');
-    light.addComponent('light', { type: 'omni', color: LOOK.warm, intensity: 1.6, range: 2.6, falloffMode: LIGHTFALLOFF_LINEAR, castShadows: true, shadowResolution: 512, shadowBias: 0.2, normalOffsetBias: 0.05 });
+    light.addComponent('light', { type: 'omni', color: LOOK.warm, intensity: 1.6, range: 2.6, falloffMode: LIGHTFALLOFF_LINEAR, castShadows: true, shadowType: SHADOW_PCF5_32F, shadowResolution: 1024, shadowBias: 0.2, normalOffsetBias: 0.05 });
     light.setLocalPosition(0, 0.34, 0);
     holder.addChild(light);
 

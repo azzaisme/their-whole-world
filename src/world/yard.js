@@ -183,14 +183,21 @@ export function picket(parent, from, to, { h = 0.5, color = Y().fence, seed = 5 
     for (let i = 0; i < posts; i++) parts.push(at(block(0.07, h + 0.06, 0.07, { edge: 0.012, rough: 0.003, seed: seed + i }), (r() - 0.5) * 0.01, -0.02, (len * i) / (posts - 1), { rotX: (r() - 0.5) * 3, rotZ: (r() - 0.5) * 3 }));
     for (const y of [h * 0.28, h * 0.72]) parts.push(at(block(0.025, 0.06, len, { edge: 0.006, rough: 0.002, seed: seed + y * 10 }), -0.045, y, len / 2));
     const n = Math.max(2, Math.round(len / 0.13));
+    // Repainted one summer at a time: pickets in three tones of the same warm paint.
+    const tones = Y().fenceTones, groups = tones.map(() => []);
     for (let i = 0; i < n; i++) {
         if (r() < 0.04) continue; // one gone missing
         const ph = h * (0.9 + r() * 0.12);
         const g = block(0.022, ph, 0.075, { edge: 0.005, rough: 0.002, seed: seed * 7 + i });
         for (const p of g.v) if (p[1] > ph - 0.05) p[2] *= Math.max(0.05, (ph - p[1]) / 0.05); // the point
-        parts.push(at(g, -0.065, 0.02, (len * (i + 0.5)) / n, { rotX: (r() - 0.5) * 4 }));
+        groups[Math.floor(r() * tones.length)].push(at(g, -0.065, 0.02, (len * (i + 0.5)) / n, { rotX: (r() - 0.5) * 4 }));
     }
-    piece(root, 'pickets', parts, woodMat(FUR.chalky(color), { tex: 'worn', key: 'fence' }), { grain: 'y', texSize: 0.5 });
+    const paint = k => {
+        const c = new Color(color.r * k[0], color.g * k[1], color.b * k[2]);
+        return woodMat(FUR.chalky(c), { tex: 'worn', key: `fence-${c.toString()}` });
+    };
+    piece(root, 'rails', parts, paint(tones[1]), { grain: 'y', texSize: 0.5 });
+    groups.forEach((g, k) => g.length && piece(root, 'pickets', g, paint(tones[k]), { grain: 'y', texSize: 0.5 }));
     return root;
 }
 
@@ -331,20 +338,28 @@ export function flowers(parent, pos, { n = 9, spread = 0.3, colors, seed = 6 } =
 }
 
 /** A park bench: weathered slats on cast-iron ends. Centred, seat front toward +z, seat top 0.43. */
-export function bench(parent, pos, { w = 1.2 } = {}) {
+export function bench(parent, pos, { w = 1.32 } = {}) {
     const root = node(parent, 'bench', pos);
     const slats = [];
     for (let i = 0; i < 4; i++) slats.push(at(block(w, 0.03, 0.075, { edge: 0.008, rough: 0.003, seed: 20 + i }), 0, 0.4, -0.13 + i * 0.088));
     for (let i = 0; i < 3; i++) slats.push(at(block(w, 0.075, 0.03, { edge: 0.008, rough: 0.003, seed: 30 + i }), 0, 0.52 + i * 0.1, -0.2 - i * 0.02, { rotX: -12 }));
     piece(root, 'slats', slats, woodMat(Y().benchWood, { tex: 'grain', key: 'bench' }), { grain: 'x', texSize: 0.6 });
-    const iron = [];
-    for (const x of [-w / 2 + 0.12, w / 2 - 0.12]) {
-        iron.push(rod(curve([[x, 0, 0.17], [x, 0.22, 0.16], [x, 0.4, 0.15]], 4), 0.018, { sides: 6 }));
-        iron.push(rod(curve([[x, 0, -0.17], [x, 0.3, -0.18], [x, 0.55, -0.22], [x, 0.78, -0.27]], 6), 0.018, { sides: 6 }));
-        iron.push(rod([[x, 0.39, 0.17], [x, 0.39, -0.19]], 0.016, { sides: 6 }));
-        iron.push(rod(curve([[x, 0.4, 0.15], [x, 0.56, 0.12], [x, 0.58, -0.05]], 5), 0.014, { sides: 6 })); // the arm
+    // Cast-iron ends painted a deep park green, worn: splayed legs on scrolled feet, a seat rail,
+    // a curved back standard and an arm that ends in a curl, capped with a wooden arm rest.
+    const iron = [], arms = [];
+    const curl = (x, z, dir) => curve([[x, 0.06, z], [x, 0.015, z + dir * 0.035], [x, 0.03, z + dir * 0.07], [x, 0.06, z + dir * 0.06]], 4);
+    // The ends stand clear of whoever sits at either side (chapter 5 seats two, 0.42 apart).
+    for (const x of [-w / 2 + 0.07, w / 2 - 0.07]) {
+        iron.push(rod(curve([[x, 0.02, 0.22], [x, 0.2, 0.18], [x, 0.4, 0.16]], 5), 0.026, { sides: 7 }));
+        iron.push(rod(curve([[x, 0.02, -0.21], [x, 0.3, -0.18], [x, 0.55, -0.22], [x, 0.8, -0.28]], 7), 0.026, { sides: 7 }));
+        iron.push(rod(curl(x, 0.22, 1), 0.02, { sides: 6 }), rod(curl(x, -0.21, -1), 0.02, { sides: 6 }));
+        iron.push(rod([[x, 0.385, 0.18], [x, 0.385, -0.2]], 0.02, { sides: 6 }));
+        iron.push(rod(curve([[x, 0.4, 0.16], [x, 0.5, 0.2], [x, 0.58, 0.16], [x, 0.6, 0.0], [x, 0.6, -0.12]], 6), 0.017, { sides: 6 }));
+        iron.push(rod(curve([[x, 0.5, 0.2], [x, 0.46, 0.235], [x, 0.43, 0.21], [x, 0.45, 0.19]], 4), 0.013, { sides: 6 }));
+        arms.push(at(block(0.05, 0.025, 0.3, { edge: 0.01, rough: 0.003, seed: 40 + x * 10 }), x, 0.605, 0.02));
     }
-    piece(root, 'iron', iron, woodMat(Y().iron, { tex: 'rock', key: 'iron', gloss: 0.35, bump: 0.4 }), { texSize: 0.3 });
+    piece(root, 'iron', iron, woodMat(Y().iron, { tex: 'worn', key: 'iron', gloss: 0.3, bump: 0.4 }), { texSize: 0.3 });
+    piece(root, 'arms', arms, woodMat(Y().benchWood, { tex: 'grain', key: 'bench' }), { grain: 'z', texSize: 0.4 });
     return root;
 }
 

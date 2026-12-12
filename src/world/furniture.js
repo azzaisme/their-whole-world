@@ -95,14 +95,14 @@ export function cot(root) {
     piece(root, 'frame', parts, wood, { grain: 'y', texSize: 0.5 });
     // Mattress (named: chapters lay the baby on it) and the quilt over most of it.
     carved(root, at(block(w - 0.06, 0.1, d - 0.07, { edge: 0.03, rough: 0.003, seed: 41 }), 0, 0.29, 0), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'mattress', texSize: 0.3, smooth: true });
-    const q = boxGeo(w * 0.66, 0.03, d - 0.02, { cell: 0.06 });
-    for (const p of q.v) {
-        const edge = Math.abs(p[2]) / ((d - 0.02) / 2);
-        p[1] -= edge ** 4 * 0.035; // the quilt drapes down at the sides
-        if (edge > 0.98) p[2] *= 1.04;
-    }
-    jitter(q, 0.006, 43, [0.4, 1, 0.4]);
-    carved(root, at(q, 0.14, 0.405, 0), woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'quilt' }), { name: 'quilt', planar: { u: [0, -0.4, 0.6], v: [2, -0.35, 0.6] } });
+    // The quilt: lofted and soft over the foot two thirds, its sides falling inside the slats and
+    // its end hanging down by the foot board. Laid along the cot's length (x) by turning its node.
+    const quiltMat = woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'cot-quilt', gloss: 0.04 });
+    quiltMat.cull = CULLFACE_NONE;
+    quiltMat.twoSidedLighting = true;
+    quiltMat.update();
+    const qn = node(root, 'quilt', [0, 0, 0], [0, 90, 0]);
+    drapeCloth(qn, drape({ hw: d / 2 - 0.05, z0: -0.2, z1: w / 2 - 0.07, top: 0.392, loft: 0.03, r: 0.035, drop: 0.07, footDrop: 0.09, headDrop: 0.01, seed: 45, step: 0.03 }), quiltMat, { name: 'quilt-cloth', texSize: 0.45 });
     const pl = block(0.22, 0.06, d * 0.6, { edge: 0.025, rough: 0.004, seed: 44 });
     carved(root, at(pl, -w / 2 + 0.17, 0.39, 0), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'pillow', texSize: 0.3, smooth: true });
     return root;
@@ -160,7 +160,7 @@ export function bed(parent, pos, rot = 0, { length = 1.6, width = 0.85, cover = 
     carved(r, at(block(width - 0.08, 0.13, length - 0.1, { edge: 0.035, rough: 0.003, seed: 13 }), 0, 0.22, 0.01), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'mattress', texSize: 0.3, smooth: true });
     // The quilt: lofted, draped over the sides and the foot, turned back below the pillow.
     const tint = cover ? new Color(0.55 + cover.r * 0.5, 0.55 + cover.g * 0.5, 0.55 + cover.b * 0.5) : new Color(1, 1, 1);
-    const quiltMat = woodMat(tint, { tex: 'quilt', key: 'quilt-cloth', gloss: 0.04 });
+    const quiltMat = woodMat(tint, { tex: 'quilt', key: `quilt-cloth-${tint.toString()}`, gloss: 0.04 });
     quiltMat.cull = CULLFACE_NONE;
     quiltMat.twoSidedLighting = true;
     quiltMat.update();
@@ -377,6 +377,10 @@ export function box(parent, pos, rot = 0, size = [0.45, 0.35, 0.4]) {
     for (const p of g.v) if (p[1] > size[1] - 0.01) p[1] -= 0.012 * (1 - ((2 * p[0]) / size[0]) ** 2) * (1 - ((2 * p[2]) / size[2]) ** 2); // the lid sags
     carved(r, g, woodMat(F.card, { tex: 'plaster', key: 'card', bump: 0.4, gloss: 0.06 }), { name: 'card', texSize: 0.6 });
     carved(r, at(block(0.06, 0.004, size[2] + 0.004, { seed: 2 }), 0, size[1] - 0.012, 0), woodMat(F.tape, { tex: 'weave', key: 'tape', gloss: 0.4 }), { name: 'tape', shadows: false, texSize: 0.2 });
+    // The tape runs on down both ends, over the flaps' seam, a little crooked.
+    const ends = [-1, 1].map(sz => at(block(0.06, 0.1, 0.004, { seed: 3 + sz }), sz * 0.004, size[1] - 0.11, sz * (size[2] / 2 + 0.002), { rotZ: sz * 1.5 }));
+    carved(r, ends[0], woodMat(F.tape, { tex: 'weave', key: 'tape', gloss: 0.4 }), { name: 'tape', shadows: false, texSize: 0.2 });
+    carved(r, ends[1], woodMat(F.tape, { tex: 'weave', key: 'tape', gloss: 0.4 }), { name: 'tape', shadows: false, texSize: 0.2 });
     r.size = { x: size[0], y: size[1], z: size[2] };
     return r;
 }
