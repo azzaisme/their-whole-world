@@ -174,6 +174,7 @@ function afterNewborn() {
         clearExtras(game); // the grandparent's chair and the grandparent, after the ending
         game.grandparent = null;
         game.light.second.light.intensity = 0;
+        game.stage.house.rocking.enabled = true; // the ending put it away for the armchair
     };
 }
 

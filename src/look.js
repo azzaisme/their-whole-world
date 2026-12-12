@@ -25,7 +25,8 @@ export const LOOK = {
     // The ending: the grandparent's reach, and where the family sits under the title.
     ending: {
         reachRate: 1.6, // slow
-        reachHeight: 0.62,
+        reachHeight: 0.66,
+        reachOut: 0.42, // how far forward of the grandparent the lifted hand goes
         armrest: [0.25, 0.6, 0.1], // where the grandparent's hands rest, in their own space (x out to each side)
         titleShift: 0.12 // of the view's width, to the right of the words
     },

@@ -27,6 +27,9 @@ export async function chapter5(game) {
         bike.setEulerAngles(0, yaw, roll);
         wheelAngle += (speed / 0.2) * (180 / Math.PI) * game.dt;
         for (const w of bike.wheels) w.setLocalEulerAngles(wheelAngle, 0, 0);
+        bike.crank.setLocalEulerAngles(wheelAngle * 0.5, 0, 0);
+        // A pedal stays level as it goes round.
+        for (const p of bike.pedals) p.setLocalEulerAngles(-wheelAngle * 0.5, 0, 0);
         // The child rides it.
         const seat = bike.findByName('seat-spot').getPosition();
         child.position.set(seat.x, 0, seat.z);
@@ -39,7 +42,8 @@ export async function chapter5(game) {
         outside(game, 5, 'day');
         parent.walkable = OUT.parkWalk;
         child = setChild(game, 'bike');
-        child.figure.sitPose(0.47);
+        child.figure.sitPose(0.42);
+        child.figure.feet = bike.pedals.map(p => () => p.getPosition().clone().add(new Vec3(0, 0.03, 0)));
         child.armsBusy = true;
         child.figure.reachFor('left', () => bike.findByName('grip-left').getPosition());
         child.figure.reachFor('right', () => bike.findByName('grip-right').getPosition());
@@ -239,5 +243,6 @@ export async function chapter5(game) {
     game.tickers.clear();
     audio.sfx.wheels(0);
     delete child.update; // back to a normal actor
+    child.figure.feet = null;
     parent.figure.lookTarget = null;
 }

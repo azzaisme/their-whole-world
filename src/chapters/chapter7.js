@@ -58,7 +58,7 @@ export async function chapter7(game) {
             child.faceYaw(180);
             await clock.wait(0.8);
             if (!packing) break;
-            await child.walkTo(new Vec3(1.3, 0, -0.55), 0.7);
+            await child.walkTo(new Vec3(1.05, 0, -0.45), 0.7); // beside the boxes, never in them
             child.faceTo(SPOTS.boxes);
             await clock.wait(0.8);
         }
@@ -152,7 +152,7 @@ export async function chapter7(game) {
     await clock.wait(1.8);
 
     // Into the box, and the box into their arms.
-    await child.walkTo(new Vec3(1.2, 0, -0.75), 0.8);
+    await child.walkTo(new Vec3(1.0, 0, -0.7), 0.8);
     child.faceTo(SPOTS.boxes);
     child.figure.setArm('right', -40, 10);
     // On top of the box, where you can see it go with them.
@@ -187,7 +187,8 @@ export async function chapter7(game) {
     await child.walkTo(door, 0.8);
     child.faceTo(hugAt);
     carryBox.reparent(game.app.root);
-    carryBox.setPosition(door.x + 0.35, 0, door.z - 0.3);
+    // Set down past them, out of the hug.
+    carryBox.setPosition(door.x + HUG.dir.x * 0.62, 0, door.z + HUG.dir.z * 0.62);
     carryBox.setEulerAngles(0, 20, 0);
     onBox();
     child.figure.setArm('left', -95, -40);

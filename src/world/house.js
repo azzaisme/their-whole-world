@@ -50,7 +50,7 @@ const WALKABLE = [
 export const OBSTACLES = [
     { x: -1.2, z: 0.55, r: 0.4 }, // rocking chair
     { x: 6.9, z: -0.55, r: 0.6 }, // dining table
-    { x: 7.66, z: -0.55, r: 0.3 } // the chair at its kitchen end
+    { x: 6.16, z: -0.55, r: 0.3 } // the chair at the table's far end
 ];
 
 export function buildHouse(app) {
@@ -183,7 +183,7 @@ export function buildHouse(app) {
     P.counter(living, [6.75, 0, -2.08], 1.4);
     P.table(living, [6.9, 0, -0.55], { w: 1.0, d: 0.7, h: 0.62 });
     P.chair(living, [6.9, 0, -1.08], 0);
-    P.chair(living, [7.62, 0, -0.55], -90); // at the kitchen end, never where you stand to hand over a crayon
+    P.chair(living, [6.2, 0, -0.55], 90); // at the far end, never behind the goodbye hug by the garden door
     // The living room window.
     const win2 = node(living, 'window', [4.1, 1.4, -2.5 + T + 0.01]);
     const pane2 = prim(win2, 'box', { name: 'pane', scale: [1.2, 0.9, 0.03], color: new Color(0.05, 0.07, 0.13) });

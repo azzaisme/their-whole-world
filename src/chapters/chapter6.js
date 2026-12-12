@@ -55,7 +55,7 @@ export async function chapter6(game) {
     // Facing the room. (Set outright: the last of the walk's velocity would otherwise turn them
     // back toward the way they came, sitting sideways with their legs in the cushions.)
     teen.yaw = teen.yawTarget = 0;
-    teen.figure.sitPose(0.46);
+    teen.figure.sitPose(0.52); // on the cushion, not in it
     teen.figure.target.lean = 10;
     teen.figure.target.headTilt = 30;
     audio.sfx.cloth(0.8);
@@ -67,7 +67,7 @@ export async function chapter6(game) {
     // Their hand and yours meet on the cushion between you, a little forward, where you can see it.
     const meet = () => {
         const m = new Vec3().lerp(parent.position, teen.position, 0.5);
-        return m.add(new Vec3(0, 0.55, 0.3)); // on your knees, in sight
+        return m.add(new Vec3(0, 0.61, 0.3)); // on your knees, in sight
     };
     let seated = false, quiet = 0, reached = false, dozing = false, token = 0;
     const settle = () => {
@@ -100,7 +100,7 @@ export async function chapter6(game) {
                 parent.faceLocked = true;
                 parent.position.copy(seat);
                 parent.yaw = parent.yawTarget = 0;
-                parent.figure.sitPose(0.46);
+                parent.figure.sitPose(0.52);
                 audio.sfx.cloth(0.7);
                 seated = true;
                 camera.heightTarget = LOOK.camera.orthoHeightTight; // in close, beside them

@@ -84,7 +84,7 @@ export async function chapter8(game) {
             // Beside the bed, by their partner's head, holding their hand with their left.
             child.place([HOSP.chair.x, 0, HOSP.chair.z], -90);
             child.driven = true;
-            child.figure.sitPose(0.42);
+            child.figure.sitPose(0.51); // thighs on the stool, not in it
             child.armsBusy = partner.armsBusy = true;
             child.figure.reachFor('left', () => partner.handPosition('left'));
             partner.figure.reachFor('left', () => child.handPosition('left'));

@@ -158,6 +158,8 @@ export function createFigure(app, opts = {}) {
         const leg = node(legPivot, side > 0 ? 'leg-left' : 'leg-right', [side * 0.07 * s, 0, 0]);
         shape(leg, L('thigh'), bottomM, { name: 'thigh', scale: [s, legLen * 0.5, s] });
         const knee = node(leg, 'knee', [0, -legLen * 0.5, 0]);
+        // A round knee covers the join, so a bent leg never shows the flat ends of its two halves.
+        prim(knee, 'sphere', { name: 'kneecap', scale: [0.12 * s, 0.12 * s, 0.12 * s], material: bottomM });
         shape(knee, L('shin'), bottomM, { name: 'shin', scale: [s, legLen * 0.47, s] });
         ring(knee, d, bottomM, { name: 'turn-up', pos: [0, -legLen * 0.44, 0], radius: 0.052 * s, tube: 0.012 * s });
         // A rounded shoe on a pale sole, toes forward.
@@ -302,8 +304,10 @@ export class Figure {
         this.eyesClosed = 0;
         this.eyesClosedTarget = 0;
         this.aim = { left: null, right: null }; // functions returning world positions a hand reaches for
+        this.aimRate = { left: null, right: null };
         this.waving = null; // 'left' | 'right' | null
         this.lookTarget = null; // function returning a world position the head turns toward
+        this.feet = null; // [left, right] functions returning world positions the feet rest on (pedals)
         this._t = Math.random() * 10;
         this._hairColor = parts.opts.hair.clone();
         this._batchParts();
@@ -341,8 +345,10 @@ export class Figure {
     }
 
     /** Reach a hand toward a world position (a function returning Vec3), or null to go back to the pose. */
-    reachFor(side, getTarget) {
+    reachFor(side, getTarget, { tight = false } = {}) {
         this.aim[side] = getTarget;
+        // A tight reach keeps the hand on a moving thing (a block being carried) instead of trailing it.
+        this.aimRate[side] = tight ? 24 : null;
     }
 
     /** Both arms forward and in: a hug. */
@@ -362,6 +368,7 @@ export class Figure {
     }
 
     standPose() {
+        this.feet = null;
         this.target.sit = 0;
         this.target.pitch = 0;
         this.target.kneel = 0;
@@ -430,6 +437,7 @@ export class Figure {
             // The leg behind bends at the knee, so the foot lifts as it comes through.
             parts.knees[i].setLocalEulerAngles(bend + Math.max(0, a) * 0.9, 0, 0);
         }
+        if (this.feet) this._placeFeet();
         parts.chest.setLocalEulerAngles(p.lean, 0, 0);
 
         // Head: optional look-at (yaw only, clamped), plus tilt and turn.
@@ -483,11 +491,12 @@ export class Figure {
                 m[12] = 0; m[13] = 0; m[14] = 0; m[15] = 1;
                 _q.setFromMat4(_m);
                 _cur.copy(shoulder.getLocalRotation());
-                _cur.slerp(_cur, _q, 1 - Math.exp(-r * dt));
+                const ar = this.aimRate[side] ?? r;
+                _cur.slerp(_cur, _q, 1 - Math.exp(-ar * dt));
                 shoulder.setLocalRotation(_cur);
                 const e = _cur.getEulerAngles();
                 p[side].set(e.x, e.y, e.z);
-                p.bend[side] = damp(p.bend[side], bend, r, dt);
+                p.bend[side] = damp(p.bend[side], bend, ar, dt);
                 t.bend[side] = REST_BEND;
             } else {
                 if (this.waving === side) {
@@ -513,6 +522,24 @@ export class Figure {
         for (const e of parts.eyes) {
             const sc = e.getLocalScale();
             e.setLocalScale(sc.x, 0.034 * s * open, sc.z);
+        }
+    }
+
+    /** Two-bone legs, in the leg's own swing plane: the thigh swings forward, the knee bends back. */
+    _placeFeet() {
+        const parts = this.parts;
+        const a = parts.legLen * 0.5, b = parts.legLen * 0.47;
+        _inv.copy(parts.legPivot.getWorldTransform()).invert();
+        for (let i = 0; i < 2; i++) {
+            _inv.transformPoint(this.feet[i](), _local);
+            _local.sub(parts.legs[i].getLocalPosition());
+            const dist = Math.max(1e-4, Math.hypot(_local.y, _local.z));
+            const reach = Math.min(dist, a + b - 1e-4);
+            const phi = Math.atan2(_local.z, -_local.y); // forward of straight down
+            const alpha = Math.acos(clamp((a * a + reach * reach - b * b) / (2 * a * reach)));
+            const beta = Math.PI - Math.acos(clamp((a * a + b * b - reach * reach) / (2 * a * b)));
+            parts.legs[i].setLocalEulerAngles((-(phi + alpha) * 180) / Math.PI, 0, 0);
+            parts.knees[i].setLocalEulerAngles((beta * 180) / Math.PI, 0, 0);
         }
     }
 

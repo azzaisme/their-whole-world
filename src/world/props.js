@@ -63,9 +63,9 @@ export function chair(parent, pos, rot = 0, { h = 0.42, color = null, back = tru
 }
 
 export function fridge(parent, pos, rot = 0) {
-    const k = model('fridge', parent, { pos, rot, dims: [0.72, 1.75, 0.62] });
+    const k = model('fridge', parent, { pos, rot, dims: [0.64, 1.4, 0.56] }); // a head taller than a grown-up, not half again their height
     if (k) {
-        node(k, 'drawing-spot', [-0.05, 0.95, k.size.z / 2 + 0.012]);
+        node(k, 'drawing-spot', [-0.05, 0.8, k.size.z / 2 + 0.012]);
         return k;
     }
     const r = node(parent, 'fridge', pos, [0, rot, 0]);
@@ -142,11 +142,23 @@ export function bicycle(parent, pos = [0, 0, 0], color = COLORS.red) {
     prim(r, 'box', { name: 'frame', pos: [0, 0.32, 0], rot: [-12, 0, 0], scale: [0.05, 0.05, 0.6], color });
     prim(r, 'box', { pos: [0, 0.3, -0.18], rot: [20, 0, 0], scale: [0.05, 0.26, 0.05], color });
     prim(r, 'box', { pos: [0, 0.36, 0.3], rot: [-15, 0, 0], scale: [0.05, 0.32, 0.05], color });
-    node(r, 'seat-spot', [0, 0.47, -0.16]);
-    prim(r, 'box', { name: 'seat', pos: [0, 0.46, -0.16], scale: [0.1, 0.04, 0.18], color: new Color(0.15, 0.13, 0.12) });
-    prim(r, 'box', { name: 'bars', pos: [0, 0.54, 0.3], scale: [0.36, 0.03, 0.03], color: new Color(0.2, 0.2, 0.22) });
-    node(r, 'grip-left', [0.17, 0.54, 0.3]);
-    node(r, 'grip-right', [-0.17, 0.54, 0.3]);
+    node(r, 'seat-spot', [0, 0.42, -0.16]);
+    prim(r, 'box', { name: 'seat', pos: [0, 0.41, -0.16], scale: [0.1, 0.04, 0.18], color: new Color(0.15, 0.13, 0.12) });
+    prim(r, 'box', { name: 'bars', pos: [0, 0.52, 0.3], scale: [0.36, 0.03, 0.03], color: new Color(0.2, 0.2, 0.22) });
+    node(r, 'grip-left', [0.17, 0.52, 0.3]);
+    node(r, 'grip-right', [-0.17, 0.52, 0.3]);
+    // The crank: two arms and two pedals that turn as the bike rolls (the chapter turns it).
+    const crank = node(r, 'crank', [0, 0.23, -0.02]);
+    const dark = new Color(0.2, 0.2, 0.22);
+    prim(crank, 'cylinder', { name: 'chainring', rot: [0, 0, 90], scale: [0.09, 0.02, 0.09], color: new Color(0.6, 0.6, 0.62) });
+    r.pedals = [];
+    for (const side of [1, -1]) {
+        prim(crank, 'box', { name: 'crank-arm', pos: [side * 0.04, side * -0.03, 0], scale: [0.015, 0.075, 0.02], color: dark });
+        const pedal = node(crank, side > 0 ? 'pedal-left' : 'pedal-right', [side * 0.065, side * -0.065, 0]);
+        prim(pedal, 'box', { scale: [0.05, 0.015, 0.035], color: dark });
+        r.pedals.push(pedal);
+    }
+    r.crank = crank;
     r.wheels = wheels;
     return r;
 }

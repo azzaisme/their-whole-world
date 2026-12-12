@@ -98,8 +98,11 @@ export async function ending(game) {
                     // A slow, open hand toward them, low, as a newborn once reached for this parent.
                     clock.wait(1.9).then(() => {
                         grandparent.figure.rate = LOOK.ending.reachRate;
+                        // A hand lifted forward off the chair arm, elbow soft: an offer, not a point.
                         grandparent.figure.reachFor('right', () => {
-                            const to = new Vec3().lerp(grandparent.position, newParent.position, 0.5);
+                            const to = newParent.position.clone().sub(grandparent.position);
+                            to.y = 0;
+                            to.normalize().mulScalar(LOOK.ending.reachOut).add(grandparent.position);
                             to.y = LOOK.ending.reachHeight;
                             return to;
                         });
@@ -152,7 +155,8 @@ export async function ending(game) {
     grandparent.figure.reachFor('right', armrest(-1));
     newParent.figure.lookTarget = null;
     newParent.faceYaw(MARKS.parent.yaw); // back to the baby, on the mark, as play carries on
-    rocker.enabled = true;
+    // The rocking chair stays away while the armchair has its corner; it comes back with the next
+    // chapter (see afterNewborn in main.js).
     input.forceRelease();
     newParent.canWalk = true;
     camera.rate = 2.2;

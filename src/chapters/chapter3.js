@@ -86,7 +86,7 @@ export async function chapter3(game) {
             tick += dt;
             // Turns: you place one, then they copy you and place the next, a little crooked.
             const theirs = placed % 2 === 1;
-            if (tick >= (theirs ? 1.05 : 0.85) && placed < 5) {
+            if (tick >= (theirs ? 1.35 : 1.15) && placed < 5) {
                 tick = 0;
                 const b = blocks[placed];
                 const level = placed;
@@ -98,8 +98,12 @@ export async function chapter3(game) {
                     parent.figure.armsDown();
                     child.figure.lookTarget = () => b.getPosition().clone();
                 } else child.figure.lookTarget = () => TOWER.clone().add(new Vec3(0, level * BLOCK, 0));
-                who.figure.reachFor('right', () => b.getPosition().clone());
-                arc(game, b, to, theirs ? 0.55 : 0.45, theirs ? 0.18 : 0.25).then(() => {
+                // The hand goes to the block first, then carries it: it stays on the block all the way.
+                who.figure.reachFor('right', () => b.getPosition().clone().add(new Vec3(0, BLOCK * 0.5, 0)));
+                clock.wait(0.4).then(() => {
+                    who.figure.reachFor('right', () => b.getPosition().clone().add(new Vec3(0, BLOCK * 0.5, 0)), { tight: true });
+                    return arc(game, b, to, theirs ? 0.6 : 0.5, theirs ? 0.16 : 0.2);
+                }).then(() => {
                     audio.sfx.clack(theirs ? 0.6 : 0.7, 1 + level * 0.05);
                     b.setEulerAngles(0, theirs ? rand(-22, 22) : rand(-8, 8), 0);
                     who.figure.reachFor('right', null);
@@ -176,7 +180,7 @@ export async function chapter3(game) {
     child.armsBusy = false;
     await child.walkTo(SPOTS.tableChairChild.clone().add(new Vec3(0, 0, -0.05)), 0.8);
     child.faceYaw(0);
-    child.figure.sitPose(0.44);
+    child.figure.sitPose(0.48);
     paper = P.drawing(game.app.root, [6.9, 0.65, -0.7], [0, 0, 0], []);
     const crayonSpots = [[6.5, -0.32], [6.75, -0.22], [7.05, -0.22], [7.3, -0.32]];
     const names = ['red', 'blue', 'yellow', 'green'];
