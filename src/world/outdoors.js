@@ -103,7 +103,7 @@ export function buildOutdoors(app) {
         const f = createFigure(app, { name: 'friend', height: 0.72, headScale: 1.35, top: fColors[i], hair: [PALETTE.parentHair, new Color(0.15, 0.1, 0.08), new Color(0.75, 0.55, 0.3)][i], hairStyle: ['bob', 'crop', 'tuft'][i], skin: PALETTE.skin[i] });
         f.root.reparent(root);
         // Off to the side of the gate and the door, so none of them stands in front of your child.
-        f.root.setLocalPosition(14.4 + i * 0.6, 0, -1.25 - (i % 2) * 0.45);
+        f.root.setLocalPosition(14.95 + i * 0.55, 0, -1.2 - (i % 2) * 0.45);
         f.root.setLocalEulerAngles(0, 200 - i * 40, 0);
         f.snap();
         friends.push(f);

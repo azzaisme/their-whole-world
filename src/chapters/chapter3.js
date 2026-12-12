@@ -158,7 +158,8 @@ export async function chapter3(game) {
     child.figure.lookTarget = null;
     child.armsBusy = false;
     await clock.wait(0.6);
-    const wallSpot = new Vec3(SPOTS.scribbleWall.x, 0, -2.05);
+    // To the left of the mural, so their body never covers it: they reach across to draw.
+    const wallSpot = new Vec3(SPOTS.scribbleWall.x - 0.4, 0, -2.08);
     await child.walkTo(wallSpot, 0.95);
     child.faceYaw(180);
     child.armsBusy = true;
