@@ -7,7 +7,7 @@
 // Geometry is plain arrays ({ v: [[x,y,z]...], t: [[a,b,c]...] }) until toMesh() turns it into a
 // PlayCanvas mesh. Everything is deterministic: the same seed always carves the same piece.
 
-import { Entity, Mesh, MeshInstance, StandardMaterial, Color } from 'playcanvas';
+import { Entity, Mesh, MeshInstance, StandardMaterial, Color, calculateTangents } from 'playcanvas';
 import { LOOK } from '../look.js';
 
 // ---- Random -------------------------------------------------------------------------------
@@ -278,7 +278,7 @@ export function curve(pts, steps = 8) {
  * Turn a geometry into a flat-shaded PlayCanvas mesh. UVs are projected per facet in metres
  * (1 / texSize repeats per metre), with the grain (the texture's v) along `grain` ('x'|'y'|'z').
  */
-export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, planar = null } = {}) {
+export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, planar = null, smooth = false } = {}) {
     const P = [], N = [], U = [], I = [], T = [];
     const ga = { x: 0, y: 1, z: 2 }[grain];
     const r = rng(uvSeed + 7);
@@ -316,6 +316,23 @@ export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, plan
         for (let j = 0; j < 3; j++) T.push(t[0], t[1], t[2], w);
         const k = P.length / 3;
         I.push(k - 3, k - 2, k - 1);
+    }
+    if (smooth) {
+        // Soft things (pillows, cushions, mattresses): one normal per corner, shared by the facets
+        // that meet there, so the light rolls over them instead of breaking at each facet.
+        const key = i => `${P[i].toFixed(4)},${P[i + 1].toFixed(4)},${P[i + 2].toFixed(4)}`;
+        const sum = new Map();
+        for (let i = 0; i < P.length; i += 3) {
+            const k = key(i), s0 = sum.get(k) ?? [0, 0, 0];
+            s0[0] += N[i]; s0[1] += N[i + 1]; s0[2] += N[i + 2];
+            sum.set(k, s0);
+        }
+        for (let i = 0; i < P.length; i += 3) {
+            const n = norm(sum.get(key(i)));
+            N[i] = n[0]; N[i + 1] = n[1]; N[i + 2] = n[2];
+            const t = norm(sub([T[i / 3 * 4], T[i / 3 * 4 + 1], T[i / 3 * 4 + 2]], scale3(n, dot(n, [T[i / 3 * 4], T[i / 3 * 4 + 1], T[i / 3 * 4 + 2]]))));
+            T[i / 3 * 4] = t[0]; T[i / 3 * 4 + 1] = t[1]; T[i / 3 * 4 + 2] = t[2];
+        }
     }
     const mesh = new Mesh(device);
     mesh.setPositions(P);
@@ -382,13 +399,56 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
 }
 
 /** A child entity that renders a carved geometry with a material. */
-export function carved(parent, g, material, { name = 'carved', pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], shadows = true, texSize, grain, uvSeed, planar } = {}) {
-    const mesh = toMesh(carved.device, g, { texSize, grain, uvSeed, planar });
+export function carved(parent, g, material, { name = 'carved', pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], shadows = true, texSize, grain, uvSeed, planar, smooth } = {}) {
+    const mesh = toMesh(carved.device, g, { texSize, grain, uvSeed, planar, smooth });
     const e = new Entity(name);
     e.addComponent('render', { meshInstances: [new MeshInstance(mesh, material)], castShadows: shadows, receiveShadows: true });
     e.setLocalPosition(...pos);
     e.setLocalEulerAngles(...rot);
     e.setLocalScale(...scale);
+    parent.addChild(e);
+    return e;
+}
+
+/**
+ * Soft cloth: a grid of points (rows of cols) laid out by the caller, shaded smooth (normals
+ * averaged over the grid, not one per facet) with its texture following the cloth itself, so a
+ * blanket's weave runs over the edge and down the drop without a seam. uv holds [u, v] in metres.
+ */
+export function cloth(parent, { pts, uv, rows, cols }, material, { name = 'cloth', texSize = 0.3, shadows = true } = {}) {
+    const P = [], N = new Array(rows * cols * 3).fill(0), U = [], I = [];
+    for (const p of pts) P.push(p[0], p[1], p[2]);
+    for (const q of uv) U.push(q[0] / texSize, q[1] / texSize);
+    for (let i = 0; i < rows - 1; i++) {
+        for (let j = 0; j < cols - 1; j++) {
+            const a = i * cols + j, b = a + 1, c = a + cols, d = c + 1;
+            I.push(a, c, b, b, c, d);
+        }
+    }
+    // Wind every facet to face up and out (away from the cloth's own middle), then smooth.
+    const mid = [0, 1, 2].map(k => pts.reduce((s, p) => s + p[k], 0) / pts.length);
+    mid[1] -= 1;
+    for (let t = 0; t < I.length; t += 3) {
+        const [a, b, c] = [I[t], I[t + 1], I[t + 2]].map(k => pts[k]);
+        const n = cross(sub(b, a), sub(c, a));
+        const m = [0, 1, 2].map(k => (a[k] + b[k] + c[k]) / 3);
+        if (dot(n, sub(m, mid)) < 0) [I[t + 1], I[t + 2]] = [I[t + 2], I[t + 1]];
+        const n2 = cross(sub(pts[I[t + 1]], pts[I[t]]), sub(pts[I[t + 2]], pts[I[t]]));
+        for (const k of [I[t], I[t + 1], I[t + 2]]) for (let j = 0; j < 3; j++) N[k * 3 + j] += n2[j];
+    }
+    for (let k = 0; k < N.length; k += 3) {
+        const l = Math.hypot(N[k], N[k + 1], N[k + 2]) || 1;
+        N[k] /= l; N[k + 1] /= l; N[k + 2] /= l;
+    }
+    const mesh = new Mesh(carved.device);
+    mesh.setPositions(P);
+    mesh.setNormals(N);
+    mesh.setUvs(0, U);
+    mesh.setIndices(I);
+    mesh.setVertexStream('TANGENT', calculateTangents(P, N, U, I), 4);
+    mesh.update();
+    const e = new Entity(name);
+    e.addComponent('render', { meshInstances: [new MeshInstance(mesh, material)], castShadows: shadows, receiveShadows: true });
     parent.addChild(e);
     return e;
 }

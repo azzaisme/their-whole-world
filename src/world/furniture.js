@@ -3,8 +3,8 @@
 // centred, facing +z), so chapters and marks are unchanged. Wood is woodMat over the weathered
 // scans; fabric is the weave, quilt or rug scans; nothing is perfectly square.
 
-import { Color } from 'playcanvas';
-import { block, lathe, rod, curve, merge, transform, carved, woodMat, rng, boxGeo, jitter } from './carve.js';
+import { CULLFACE_NONE, Color } from 'playcanvas';
+import { block, lathe, rod, curve, merge, transform, carved, woodMat, rng, boxGeo, jitter, cloth as drapeCloth } from './carve.js';
 import { node } from './build.js';
 import { LOOK, PALETTE } from '../look.js';
 
@@ -56,7 +56,7 @@ export function rockingChair(root) {
     const c = boxGeo(w - 0.06, 0.06, d - 0.06, { cell: 0.08 });
     for (const p of c.v) p[1] *= 1 - 0.55 * Math.max(Math.abs(p[0]) / (w / 2), Math.abs(p[2]) / (d / 2)) ** 3;
     jitter(c, 0.004, 7);
-    carved(root, at(c, 0, seatY + 0.025, 0.01), woodMat(F.cushion, { tex: 'quilt', key: 'cushion' }), { name: 'cushion', texSize: 0.35 });
+    carved(root, at(c, 0, seatY + 0.025, 0.01), woodMat(F.cushion, { tex: 'quilt', key: 'cushion' }), { name: 'cushion', texSize: 0.35, smooth: true });
     node(root, 'seat');
     return root;
 }
@@ -94,7 +94,7 @@ export function cot(root) {
     }
     piece(root, 'frame', parts, wood, { grain: 'y', texSize: 0.5 });
     // Mattress (named: chapters lay the baby on it) and the quilt over most of it.
-    carved(root, at(block(w - 0.06, 0.1, d - 0.07, { edge: 0.03, rough: 0.003, seed: 41 }), 0, 0.29, 0), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'mattress', texSize: 0.3 });
+    carved(root, at(block(w - 0.06, 0.1, d - 0.07, { edge: 0.03, rough: 0.003, seed: 41 }), 0, 0.29, 0), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'mattress', texSize: 0.3, smooth: true });
     const q = boxGeo(w * 0.66, 0.03, d - 0.02, { cell: 0.06 });
     for (const p of q.v) {
         const edge = Math.abs(p[2]) / ((d - 0.02) / 2);
@@ -104,7 +104,7 @@ export function cot(root) {
     jitter(q, 0.006, 43, [0.4, 1, 0.4]);
     carved(root, at(q, 0.14, 0.405, 0), woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'quilt' }), { name: 'quilt', planar: { u: [0, -0.4, 0.6], v: [2, -0.35, 0.6] } });
     const pl = block(0.22, 0.06, d * 0.6, { edge: 0.025, rough: 0.004, seed: 44 });
-    carved(root, at(pl, -w / 2 + 0.17, 0.39, 0), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'pillow', texSize: 0.3 });
+    carved(root, at(pl, -w / 2 + 0.17, 0.39, 0), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'pillow', texSize: 0.3, smooth: true });
     return root;
 }
 
@@ -157,17 +157,16 @@ export function bed(parent, pos, rot = 0, { length = 1.6, width = 0.85, cover = 
     jitter(hb, 0.002, 12);
     parts.push(at(hb, 0, 0.5, -length / 2 + 0.02));
     piece(r, 'frame', parts, wood, { grain: 'y', texSize: 0.6 });
-    carved(r, at(block(width - 0.08, 0.13, length - 0.1, { edge: 0.035, rough: 0.003, seed: 13 }), 0, 0.22, 0.01), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'mattress', texSize: 0.3 });
-    // The quilt: draped over the sides and foot, turned down below the pillow.
-    const q = boxGeo(width - 0.02, 0.035, length * 0.72, { cell: 0.08 });
-    for (const p of q.v) {
-        const ex = Math.abs(p[0]) / ((width - 0.02) / 2);
-        p[1] -= ex ** 5 * 0.06;
-    }
-    jitter(q, 0.006, 14, [0.4, 1, 0.4]);
+    carved(r, at(block(width - 0.08, 0.13, length - 0.1, { edge: 0.035, rough: 0.003, seed: 13 }), 0, 0.22, 0.01), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'mattress', texSize: 0.3, smooth: true });
+    // The quilt: lofted, draped over the sides and the foot, turned back below the pillow.
     const tint = cover ? new Color(0.55 + cover.r * 0.5, 0.55 + cover.g * 0.5, 0.55 + cover.b * 0.5) : new Color(1, 1, 1);
-    carved(r, at(q, 0, 0.355, length * 0.13), woodMat(tint, { tex: 'quilt', key: 'quilt' }), { name: 'cover', planar: { u: [0, -width / 2, 0.6], v: [2, -length / 2, 0.6] } });
-    carved(r, at(block(width * 0.62, 0.08, 0.28, { edge: 0.035, rough: 0.005, seed: 15 }), 0, 0.35, -length / 2 + 0.22), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'pillow', texSize: 0.3 });
+    const quiltMat = woodMat(tint, { tex: 'quilt', key: 'quilt-cloth', gloss: 0.04 });
+    quiltMat.cull = CULLFACE_NONE;
+    quiltMat.twoSidedLighting = true;
+    quiltMat.update();
+    const hw = (width - 0.08) / 2;
+    drapeCloth(r, drape({ hw, z0: -length / 2 + 0.42, z1: length / 2 - 0.08, top: 0.352, loft: 0.035, r: 0.05, drop: 0.11, footDrop: 0.06, headDrop: 0.015, seed: 14, step: 0.035 }), quiltMat, { name: 'cover', texSize: 0.6 });
+    carved(r, at(block(width * 0.62, 0.08, 0.28, { edge: 0.035, rough: 0.005, seed: 15 }), 0, 0.35, -length / 2 + 0.22), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'pillow', texSize: 0.3, smooth: true });
     return r;
 }
 
@@ -218,7 +217,7 @@ export function sofa(parent, pos, rot = 0, color = null) {
     for (const [x, sd] of [[-0.38, 2], [0.38, 3]]) carved(r, at(soft(0.74, 0.12, 0.46, sd), x, 0.41, -0.05), cloth, { name: 'seat', texSize: 0.22 });
     carved(r, at(soft(1.7, 0.6, 0.18, 4, 0.06), 0, 0.62, -0.28, { rotX: -6 }), cloth, { name: 'back', texSize: 0.22 });
     for (const x of [-0.8, 0.8]) carved(r, at(soft(0.16, 0.42, 0.54, 5 + x * 10, 0.06), x, 0.42, -0.08), cloth, { name: 'arm', texSize: 0.22 });
-    carved(r, at(soft(0.32, 0.3, 0.1, 6, 0.04), -0.55, 0.58, -0.16, { rotX: -15, rotY: 10 }), woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'cushion' }), { name: 'cushion', texSize: 0.45 });
+    carved(r, at(soft(0.32, 0.3, 0.1, 6, 0.04), -0.55, 0.58, -0.16, { rotX: -15, rotY: 10 }), woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'cushion' }), { name: 'cushion', texSize: 0.45, smooth: true });
     const feet = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) feet.push(at(lathe([[0.03, 0], [0.025, 0.03], [0.035, 0.06]], { sides: 6, seed: sx + sz * 2 }), sx * 0.78, -0.01, -0.08 + sz * 0.22));
     piece(r, 'feet', feet, woodMat(F.feet, { tex: 'grain' }), { shadows: false });
@@ -493,14 +492,27 @@ export function hospitalBed(parent, pos, rot = 0) {
         for (const p of g.v) if (p[1] > 0) p[1] += puff * (1 - ((2 * p[0]) / w) ** 2) * (1 - ((2 * p[2]) / d) ** 4);
         return g;
     };
-    carved(r, at(soft(0.84, 0.12, 1.5, 5, 0.04), 0, 0.46, 0.15), cloth(F.sheet), { name: 'mattress', texSize: 0.3 });
-    carved(r, at(soft(0.84, 0.06, 0.55, 6, 0.025), 0, 0.66, -0.72, { rotX: 35 }), cloth(F.sheet), { name: 'backrest', texSize: 0.3 });
-    carved(r, at(soft(0.46, 0.1, 0.26, 7, 0.032, 0.03), 0, 0.8, -0.8, { rotX: 35 }), cloth(F.sheet), { name: 'pillow', texSize: 0.25 });
-    // The duvet: thick, its long edges rolled over the mattress sides, slumped where the legs are.
-    const duvet = soft(0.88, 0.22, 1.04, 8, 0.1, 0.03);
-    for (const p of duvet.v) if (Math.abs(p[0]) > 0.3 && p[1] < 0) p[0] *= 1 + 0.04 * (-p[1] / 0.11);
-    carved(r, at(duvet, 0, 0.6, 0.33), woodMat(F.duvet, { tex: 'weave', key: 'duvet', bump: 0.8 }), { name: 'blanket', texSize: 0.35 });
-    carved(r, at(lathe([[0.06, -0.48], [0.065, -0.2], [0.065, 0.2], [0.06, 0.48]], { sides: 8, seed: 9, cap: true }), 0, 0.69, -0.17, { rotZ: 90, scale: [1, 1, 0.75] }), cloth(F.sheet), { name: 'hem', texSize: 0.3, shadows: false });
+    carved(r, at(soft(0.84, 0.12, 1.5, 5, 0.04), 0, 0.46, 0.15), cloth(F.sheet), { name: 'mattress', texSize: 0.3, smooth: true });
+    carved(r, at(soft(0.84, 0.06, 0.55, 6, 0.025), 0, 0.66, -0.72, { rotX: 35 }), cloth(F.sheet), { name: 'backrest', texSize: 0.3, smooth: true });
+    carved(r, at(soft(0.46, 0.1, 0.26, 7, 0.032, 0.03), 0, 0.8, -0.8, { rotX: 35 }), cloth(F.sheet), { name: 'pillow', texSize: 0.25, smooth: true });
+    // The duvet: lofted and soft, draped over the mattress's sides and foot so it hangs down over
+    // the frame in loose folds, rising over the legs beneath it; the sheet turned down over its top.
+    const D = F.drape;
+    const soft2 = m => { m.cull = CULLFACE_NONE; m.twoSidedLighting = true; m.update(); return m; };
+    const duvetMat = soft2(woodMat(F.duvet, { tex: 'weave', key: 'duvet-cloth', bump: D.bump, gloss: 0.04 }));
+    const sheetMat = soft2(woodMat(F.sheet, { tex: 'weave', key: 'sheet-cloth', bump: D.bump, gloss: 0.04 }));
+    // The legs lie with their tops near y 0.68, from the hips (z -0.25) to the feet (z 0.6); the
+    // duvet rises over them as two long ridges, a mound at the feet and a swell at the hips.
+    const legs = (x, z) => {
+        const ridge = (cx) => Math.exp(-(((x - cx) / 0.095) ** 2));
+        const along = Math.min(1, Math.max(0, (z + 0.42) / 0.12)) * Math.min(1, Math.max(0, (0.74 - z) / 0.12));
+        const feet = Math.exp(-(((z - 0.58) / 0.08) ** 2)) * 0.05;
+        const hips = Math.exp(-(((z + 0.25) / 0.18) ** 2)) * Math.exp(-((x / 0.24) ** 2)) * 0.03;
+        return (ridge(-0.11) + ridge(0.11)) * (0.072 * along + feet) + hips;
+    };
+    // Hung outside the side rails (x 0.43) so the cloth falls over them, never through them.
+    drapeCloth(r, drape({ hw: 0.48, z0: -0.4, z1: 0.86, top: 0.53, loft: D.loft, r: D.bend, drop: D.drop, footDrop: D.footDrop, headDrop: 0.02, lump: legs, seed: 8 }), duvetMat, { name: 'blanket', texSize: D.texSize });
+    drapeCloth(r, drape({ hw: 0.49, z0: -0.44, z1: -0.28, top: 0.53 + D.loft + 0.012, loft: 0.006, r: 0.03, drop: D.drop * 0.3, footDrop: 0.015, headDrop: 0.015, lump: (x, z) => legs(x, z) * 0.9, seed: 9, step: 0.03 }), sheetMat, { name: 'hem', texSize: D.texSize, shadows: false });
     return r;
 }
 
@@ -523,9 +535,54 @@ export function armchair(parent, pos, rot = 0) {
         carved(r, at(soft(0.12, 0.26, 0.6, 4 + sx, 0.05), sx * 0.31, 0.48, 0.02), cloth, { name: 'arm', texSize: 0.22 });
         carved(r, at(soft(0.1, 0.36, 0.26, 6 + sx, 0.05), sx * 0.33, 0.82, -0.18, { rotY: sx * 12 }), cloth, { name: 'wing', texSize: 0.22 });
     }
-    carved(r, at(soft(0.36, 0.28, 0.09, 8, 0.04), 0.06, 0.6, -0.17, { rotX: -14, rotY: -8 }), woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'cushion' }), { name: 'cushion', texSize: 0.4 });
+    carved(r, at(soft(0.36, 0.28, 0.09, 8, 0.04), 0.06, 0.6, -0.17, { rotX: -14, rotY: -8 }), woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'cushion' }), { name: 'cushion', texSize: 0.4, smooth: true });
     const feet = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) feet.push(at(lathe([[0.025, 0], [0.03, 0.03], [0.022, 0.06], [0.035, 0.09]], { sides: 7, seed: sx + sz * 2 }), sx * 0.31, 0, sz * 0.26));
     piece(r, 'feet', feet, woodMat(F.feet, { tex: 'grain' }), { shadows: false });
     return r;
+}
+
+/**
+ * A blanket laid over a bed: a grid over the top (hw either side of x = 0, z0 to z1, at height
+ * top + loft in the middle) whose edges round over a bend of radius r and hang straight down by
+ * drop at the sides, footDrop at the foot and headDrop at the head, swinging into loose folds the
+ * further they fall. lump(x, z) lifts the top where something lies beneath. Seeded.
+ */
+export function drape({ hw, z0, z1, top, loft, r, drop, footDrop, headDrop = 0, lump = () => 0, seed = 1, step = 0.035 }) {
+    const rr = rng(seed);
+    const ph = [rr() * 6.3, rr() * 6.3, rr() * 6.3];
+    const arc = Math.PI / 2 * r;
+    // One edge: a coordinate e past the flat part goes round the bend, then straight down.
+    const bend = (e, half, hang) => {
+        const a = Math.abs(e), sg = Math.sign(e) || 1;
+        if (a <= half - r) return [e, 0, 0];
+        const k = a - (half - r);
+        if (k < arc) { const g = k / r; return [sg * (half - r + r * Math.sin(g)), -r + r * Math.cos(g), 0]; }
+        const t = Math.min(hang, k - arc);
+        return [sg * (half + t * 0.12), -r - t, t];
+    };
+    const halfZ = (z1 - z0) / 2, cz = (z0 + z1) / 2;
+    const uMax = hw - r + arc + drop, vMin = -(halfZ - r + arc + headDrop), vMax = halfZ - r + arc + footDrop;
+    const cols = Math.ceil((2 * uMax) / step) + 1, rows = Math.ceil((vMax - vMin) / step) + 1;
+    const pts = [], uv = [];
+    for (let i = 0; i < rows; i++) {
+        const v = vMin + ((vMax - vMin) * i) / (rows - 1);
+        for (let j = 0; j < cols; j++) {
+            const u = -uMax + (2 * uMax * j) / (cols - 1);
+            const [x, yx, tx] = bend(u, hw, drop);
+            const [zl, yz, tz] = bend(v, halfZ, v > 0 ? footDrop : headDrop);
+            const z = cz + zl;
+            // Lofted in the middle, settling toward the edges; lifted where legs lie under it.
+            const flat = Math.max(0, 1 - (Math.abs(yx) + Math.abs(yz)) / r);
+            let y = top + yx + yz + (loft * (1 - (x / hw) ** 4) + lump(x, z) + 0.004 * Math.sin(x * 23 + z * 11 + ph[0])) * flat;
+            // Loose folds that swing wider the further the cloth falls; the hem dips unevenly.
+            const fx = tx / Math.max(drop, 1e-3), fz = tz / Math.max(Math.max(footDrop, headDrop), 1e-3);
+            const sx = Math.sign(x) * 0.03 * fx * (0.65 * Math.sin(z * 15 + ph[1]) + 0.35 * Math.sin(z * 37 + ph[2] + Math.sin(z * 7) * 2));
+            const sz = Math.sign(zl) * 0.03 * fz * (0.65 * Math.sin(x * 15 + ph[2]) + 0.35 * Math.sin(x * 37 + ph[1]));
+            y -= 0.02 * (fx + fz) * (0.5 + 0.5 * Math.sin(x * 13 + z * 17 + ph[0]));
+            pts.push([x + sx, y, z + sz]);
+            uv.push([u, v]);
+        }
+    }
+    return { pts, uv, rows, cols };
 }
