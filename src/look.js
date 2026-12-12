@@ -202,7 +202,47 @@ export const LOOK = {
     },
 
     // The peg dolls' heads and hands: painted wood under a coat of varnish.
-    wood: { gloss: 0.42, clearCoat: 0.22, clearCoatGloss: 0.6 }
+    wood: { gloss: 0.42, clearCoat: 0.22, clearCoatGloss: 0.6 },
+
+    // The carved world (src/world/carve.js): how glossy worn wood is under its grime, and how deep
+    // each scan's normal map reads (grain weathered boards, fine the figures, worn old planks,
+    // weave the rug and baskets).
+    carve: { gloss: 0.18, bump: { grain: 1.1, fine: 0.7, worn: 1.0, weave: 0.9, plaster: 0.8, rock: 1.2, rug: 0.9, quilt: 0.8 } },
+
+    // The floating diorama's structure (src/world/diorama.js). Sizes in metres. Colours multiply
+    // a grey scan whose mean is about 0.72, so they read about 0.72 times as bright as written.
+    diorama: {
+        // plank width range, thickness, gap between boards, board length range, how far a ragged
+        // end runs past the edge, how off-square ends are sawn, how much a board sags and cups.
+        floor: { plank: [0.24, 0.34], thick: 0.085, gap: 0.009, length: [1.3, 2.8], overhang: 0.1, skew: 0.05, sag: 0.008, cup: 0.004, edge: 0.012, rough: 0.0035, texSize: 0.9,
+            tones: [new Color(0.62, 0.5, 0.4), new Color(0.56, 0.44, 0.35), new Color(0.68, 0.56, 0.44), new Color(0.52, 0.42, 0.34), new Color(0.64, 0.54, 0.45)] },
+        joist: { size: 0.12, out: 0.16, color: new Color(0.5, 0.35, 0.24) },
+        // depth below the floor, how far it pinches in toward the bottom (0..1) and how sharply,
+        // facet size, how knocked about, roots.
+        earth: { depth: 1.5, pinch: 0.62, curve: 1.4, cell: 0.42, rough: 0.09, texSize: 1.6, color: new Color(0.56, 0.42, 0.32), roots: 22, rootLength: [0.35, 0.9], rootRadius: 0.018, rootColor: new Color(0.36, 0.26, 0.2), glow: new Color(0.05, 0.04, 0.035) },
+        wall: { cell: 0.32, broken: 0.12, rough: 0.012, texSize: 1.3, lift: 1.3, nursery: new Color(0.84, 0.72, 0.58), living: new Color(0.8, 0.74, 0.62) }, // lift: plaster is written in the room's palette colours, lifted to undo the scan's grey
+        rug: { thick: 0.012, lump: 0.0025, fringe: 0.07, fringeStep: 0.022 }
+    },
+
+    // Carved furniture colours (src/world/furniture.js), multiplied over the grey wood scans.
+    furniture: {
+        rocking: { wood: new Color(0.7, 0.5, 0.34), cushion: new Color(0.95, 0.9, 0.85) },
+        cot: { wood: new Color(0.74, 0.56, 0.4), sheet: new Color(1.1, 1.06, 0.98) },
+        drawers: { wood: new Color(0.68, 0.5, 0.36), front: new Color(0.78, 0.6, 0.44), knob: new Color(0.5, 0.34, 0.22) },
+        shelf: new Color(0.62, 0.44, 0.3),
+        bed: { wood: new Color(0.66, 0.48, 0.34), sheet: new Color(1.1, 1.06, 0.98) },
+        table: new Color(0.62, 0.45, 0.32),
+        chair: new Color(0.66, 0.48, 0.33),
+        sofa: { cloth: new Color(0.62, 0.68, 0.74), feet: new Color(0.45, 0.3, 0.2) },
+        lamp: new Color(0.55, 0.38, 0.26),
+        window: new Color(0.8, 0.68, 0.54),
+        door: { frame: new Color(0.7, 0.55, 0.4), leaf: new Color(0.62, 0.42, 0.28), knob: new Color(0.9, 0.7, 0.35) },
+        teddy: { fur: new Color(0.86, 0.62, 0.4) },
+        kitchen: { enamel: new Color(1.15, 1.1, 1.0), chrome: new Color(0.85, 0.85, 0.82), cupboard: new Color(0.78, 0.7, 0.58), door: new Color(0.84, 0.76, 0.62), top: new Color(0.6, 0.43, 0.3), kettle: new Color(0.95, 0.42, 0.34) },
+        box: { card: new Color(0.88, 0.68, 0.46), tape: new Color(0.9, 0.82, 0.62) },
+        guitar: { body: new Color(0.95, 0.6, 0.32), neck: new Color(0.45, 0.3, 0.2) },
+        covers: [new Color(0.75, 0.4, 0.35), new Color(0.45, 0.55, 0.7), new Color(0.85, 0.75, 0.45), new Color(0.5, 0.65, 0.5)]
+    }
 };
 
 // Palette. Each character keeps a signature colour and hair shape for life.

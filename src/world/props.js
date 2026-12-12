@@ -5,6 +5,7 @@ import { Color, Entity, SHADOWUPDATE_THISFRAME } from 'playcanvas';
 import { prim, node, mat } from './build.js';
 import { PALETTE, LOOK } from '../look.js';
 import { model } from './models.js';
+import * as F from './furniture.js';
 
 export const COLORS = {
     red: new Color(0.86, 0.32, 0.28),
@@ -19,47 +20,20 @@ export const COLORS = {
     brick: new Color(0.68, 0.4, 0.32)
 };
 
-export function bed(parent, pos, rot = 0, { length = 1.6, width = 0.85, cover = new Color(0.55, 0.65, 0.78) } = {}) {
-    const r = node(parent, 'bed', pos, [0, rot, 0]);
-    prim(r, 'box', { pos: [0, 0.18, 0], scale: [width, 0.2, length], color: PALETTE.wood });
-    prim(r, 'box', { name: 'mattress', pos: [0, 0.33, 0], scale: [width - 0.06, 0.12, length - 0.06], color: COLORS.white });
-    prim(r, 'box', { name: 'cover', pos: [0, 0.4, 0.15], scale: [width - 0.02, 0.04, length * 0.7], color: cover });
-    prim(r, 'box', { name: 'pillow', pos: [0, 0.43, -length / 2 + 0.2], scale: [width * 0.7, 0.08, 0.26], color: COLORS.white });
-    prim(r, 'box', { name: 'headboard', pos: [0, 0.45, -length / 2 + 0.03], scale: [width, 0.7, 0.06], color: PALETTE.wood });
-    return r;
+export function bed(parent, pos, rot = 0, opts = {}) {
+    return F.bed(parent, pos, rot, opts);
 }
 
-export function sofa(parent, pos, rot = 0, color = new Color(0.45, 0.52, 0.62)) {
-    const r = node(parent, 'sofa', pos, [0, rot, 0]);
-    // Shallow enough that a figure sitting back on it has its knees past the front edge.
-    prim(r, 'box', { pos: [0, 0.2, -0.08], scale: [1.7, 0.3, 0.54], color });
-    prim(r, 'box', { name: 'seat', pos: [0, 0.4, -0.05], scale: [1.5, 0.12, 0.46], color: new Color(color.r * 1.1, color.g * 1.1, color.b * 1.1) });
-    prim(r, 'box', { name: 'back', pos: [0, 0.62, -0.28], scale: [1.7, 0.6, 0.18], color });
-    for (const x of [-0.8, 0.8]) prim(r, 'box', { name: 'arm', pos: [x, 0.42, -0.08], scale: [0.16, 0.42, 0.54], color });
-    prim(r, 'box', { name: 'cushion', pos: [-0.55, 0.58, -0.16], rot: [-15, 10, 0], scale: [0.32, 0.3, 0.1], color: PALETTE.childSignature });
-    return r;
+export function sofa(parent, pos, rot = 0, color = null) {
+    return F.sofa(parent, pos, rot, color);
 }
 
-export function table(parent, pos, { w = 1.1, d = 0.7, h = 0.62, color = PALETTE.wood } = {}) {
-    const r = node(parent, 'table', pos);
-    prim(r, 'box', { name: 'top', pos: [0, h, 0], scale: [w, 0.05, d], color });
-    for (const [x, z] of [[-w / 2 + 0.06, -d / 2 + 0.06], [w / 2 - 0.06, -d / 2 + 0.06], [-w / 2 + 0.06, d / 2 - 0.06], [w / 2 - 0.06, d / 2 - 0.06]]) {
-        prim(r, 'box', { pos: [x, h / 2, z], scale: [0.05, h, 0.05], color });
-    }
-    return r;
+export function table(parent, pos, opts = {}) {
+    return F.table(parent, pos, opts);
 }
 
-export function chair(parent, pos, rot = 0, { h = 0.42, color = null, back = true } = {}) {
-    if (!color) {
-        const k = model('chair', parent, { pos, rot, height: h * 1.9 });
-        if (k) return k;
-    }
-    color ??= PALETTE.wood;
-    const r = node(parent, 'chair', pos, [0, rot, 0]);
-    prim(r, 'box', { name: 'seat', pos: [0, h, 0], scale: [0.42, 0.05, 0.42], color });
-    if (back) prim(r, 'box', { name: 'back', pos: [0, h + 0.3, -0.19], scale: [0.42, 0.55, 0.04], color });
-    for (const [x, z] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) prim(r, 'box', { pos: [x, h / 2, z], scale: [0.04, h, 0.04], color });
-    return r;
+export function chair(parent, pos, rot = 0, opts = {}) {
+    return F.chair(parent, pos, rot, opts);
 }
 
 export function fridge(parent, pos, rot = 0) {
@@ -164,7 +138,7 @@ export function bicycle(parent, pos = [0, 0, 0], color = COLORS.red) {
 }
 
 export function block(parent, pos, color, size = 0.12) {
-    return prim(parent, 'box', { name: 'block', pos, scale: [size, size, size], color });
+    return F.block3(parent, pos, color, size, { seed: Math.round((pos[0] * 7 + pos[2] * 13 + color.r * 5) * 100) });
 }
 
 export function box(parent, pos, rot = 0, size = [0.45, 0.35, 0.4]) {

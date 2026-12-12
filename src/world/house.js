@@ -11,6 +11,8 @@ import { prim, node, mat, texMat, windowLight } from './build.js';
 import { PALETTE, LOOK } from '../look.js';
 import * as P from './props.js';
 import { model } from './models.js';
+import * as FUR from './furniture.js';
+import { plankFloor, joists, earth, plasterWall, skirting, rug } from './diorama.js';
 
 export const ROOM = { half: 2.5, wallHeight: 2.3, wallThick: 0.14, slabThick: 0.35 };
 
@@ -58,37 +60,30 @@ export function buildHouse(app) {
     app.root.addChild(root);
     const H = ROOM.wallHeight, T = ROOM.wallThick;
 
-    // Floor slabs: nursery and living room boards, garden grass.
-    prim(root, 'box', { name: 'slab', pos: [3, -ROOM.slabThick / 2, 0], scale: [11, ROOM.slabThick, 5], color: PALETTE.woodDark });
-    const boards = node(root, 'boards');
-    for (let i = 0; i < 22; i++) {
-        const w = 0.5;
-        const tone = 0.92 + ((i * 37) % 9) / 100;
-        // Each board shows a different stretch of the grain.
-        const c = new Color(PALETTE.floor.r * tone, PALETTE.floor.g * tone, PALETTE.floor.b * tone);
-        prim(boards, 'box', { pos: [-2.5 + w * (i + 0.5), 0.005, 0], scale: [w - 0.012, 0.01, 5], material: texMat(c, 'wood', [0.5, 3.3], { offset: [(i * 0.37) % 1, (i * 0.61) % 1] }), shadows: false });
-    }
-    const gardenGround = prim(root, 'box', { name: 'garden', pos: [10.75, -ROOM.slabThick / 2 + 0.01, 0], scale: [4.5, ROOM.slabThick, 5], material: texMat(P.COLORS.grass, 'grass', [3, 3.3]) });
+    // The floating chunk: worn planks over joists, the garden's turf, and the earth beneath it all
+    // with its roots hanging into the dark (docs/reference/floating-nursery.jpg).
+    const F = LOOK.diorama.floor;
+    plankFloor(root, { x0: -2.5 - T, x1: 8.5, z0: -2.5, z1: 2.5, seed: 11, ragged: { front: true } });
+    joists(root, { x0: -2.5 - T, x1: 13, zs: [-2.2, -0.9, 0.4, 1.7, 2.35], seed: 12 });
+    earth(root, { x0: -2.5 - T, x1: 13, z0: -2.5, z1: 2.5, seed: 13 });
+    const turf = F.thick + 0.02;
+    const gardenGround = prim(root, 'box', { name: 'garden', pos: [10.75, -turf / 2 + 0.01, 0], scale: [4.5, turf, 5], material: texMat(P.COLORS.grass, 'grass', [3, 3.3]) });
     prim(root, 'box', { name: 'path', pos: [10.75, 0.012, 0.5], scale: [4.4, 0.01, 0.6], material: texMat(P.COLORS.stone, 'stone', [4.9, 0.7]), shadows: false });
 
-    // Walls: nursery on -x, the long far wall on -z.
-    const wallX = node(root, 'wall-x', [-2.5 + T / 2, 0, 0]);
-    prim(wallX, 'box', { pos: [0, H / 2, 0], scale: [T, H, 5], material: texMat(PALETTE.wall, 'wallpaper', [6, H / 0.85]) });
-    prim(wallX, 'box', { pos: [T * 0.6, 0.06, 0], scale: [0.04, 0.12, 5], color: PALETTE.wallTrim });
-    prim(wallX, 'box', { pos: [0, H + 0.03, 0], scale: [T + 0.04, 0.06, 5.04], color: PALETTE.wallTrim });
-
-    const wallZ = node(root, 'wall-z', [3, 0, -2.5 + T / 2]);
-    prim(wallZ, 'box', { pos: [0, H / 2, 0], scale: [11, H, T], material: texMat(PALETTE.wall, 'wallpaper', [13, H / 0.85]) });
-    prim(wallZ, 'box', { pos: [0, 0.06, T * 0.6], scale: [11, 0.12, 0.04], color: PALETTE.wallTrim });
-    prim(wallZ, 'box', { pos: [0, H + 0.03, 0], scale: [11.04, 0.06, T + 0.04], color: PALETTE.wallTrim });
-    // The living room is a softer colour than the nursery.
-    prim(root, 'box', { pos: [5.5, H / 2, -2.5 + T + 0.006], scale: [6, H - 0.01, 0.01], color: new Color(0.8, 0.82, 0.74), shadows: false });
+    // Walls: rough plaster, broken off at the top like the edge of a cut-away; nursery on -x, the
+    // long far wall on -z (the living room part a softer colour).
+    const wallX = node(root, 'wall-x');
+    plasterWall(wallX, [-2.5 + T / 2, 2.5], [-2.5 + T / 2, -2.5 - T / 2], { height: H, thick: T, color: LOOK.diorama.wall.nursery, seed: 21, brokenEnd: [true, false] });
+    skirting(wallX, [-2.5 + T + 0.012, 2.45], [-2.5 + T + 0.012, -2.5 + T], { color: PALETTE.wallTrim, seed: 22 });
+    const wallZ = node(root, 'wall-z');
+    plasterWall(wallZ, [-2.5, -2.5 + T / 2], [2.5, -2.5 + T / 2], { height: H, thick: T, color: LOOK.diorama.wall.nursery, seed: 23 });
+    plasterWall(wallZ, [2.5, -2.5 + T / 2], [8.5, -2.5 + T / 2], { height: H, thick: T, color: LOOK.diorama.wall.living, seed: 24, brokenEnd: [false, true] });
+    skirting(wallZ, [-2.5 + T, -2.5 + T + 0.012], [8.45, -2.5 + T + 0.012], { color: PALETTE.wallTrim, seed: 25 });
 
     // Partial wall between nursery and living room.
     const div = node(root, 'divider', [2.5, 0, 0]);
-    prim(div, 'box', { pos: [0, H / 2, -1.9], scale: [T, H, 1.2], material: texMat(PALETTE.wall, 'wallpaper', [1.4, H / 0.85]) });
-    // The wall ends in a trimmed edge. (A lintel and lone post here read as a goalpost in the cutaway.)
-    prim(div, 'box', { pos: [0, H / 2, -1.3], scale: [T + 0.02, H, 0.06], color: PALETTE.wallTrim });
+    // It ends in a broken plaster edge. (A lintel and lone post here read as a goalpost in the cutaway.)
+    plasterWall(div, [0, -2.5 + T], [0, -1.3], { height: H, thick: T, color: LOOK.diorama.wall.nursery, seed: 26, brokenEnd: [false, true] });
 
     // Garden side at x 8.5: the wall ends in a trimmed edge and the room opens onto the garden.
     // (A front post and lintel here stood between the camera and the dining table, the crayon
@@ -131,30 +126,21 @@ export function buildHouse(app) {
     const nursery = node(root, 'nursery');
     // Doorframe on the x wall: the height marks go beside it.
     const door = node(nursery, 'doorframe', [-2.5 + T + 0.01, 0, 1.3]);
-    prim(door, 'box', { pos: [0, 0.95, -0.45], scale: [0.05, 1.9, 0.08], color: PALETTE.wallTrim });
-    prim(door, 'box', { pos: [0, 0.95, 0.45], scale: [0.05, 1.9, 0.08], color: PALETTE.wallTrim });
-    prim(door, 'box', { pos: [0, 1.92, 0], scale: [0.05, 0.08, 0.98], color: PALETTE.wallTrim });
-    // The wall runs solid behind it: the panel's back face sits on the wall, its front 2 cm proud.
-    prim(door, 'box', { pos: [0, 0.95, 0], scale: [0.02, 1.86, 0.82], color: new Color(0.2, 0.15, 0.12) });
+    FUR.door(door);
     const marks = node(nursery, 'height-marks', [-2.5 + T + 0.015, 0, 0.62]);
 
     const win = node(nursery, 'window', [-0.6, 1.35, -2.5 + T + 0.01]);
-    const pane = prim(win, 'box', { name: 'pane', scale: [1.0, 0.8, 0.03], color: new Color(0.05, 0.07, 0.13) });
-    prim(win, 'box', { pos: [0, 0, 0.02], scale: [1.06, 0.05, 0.05], color: PALETTE.wallTrim });
-    prim(win, 'box', { pos: [0, 0, 0.02], scale: [0.05, 0.86, 0.05], color: PALETTE.wallTrim });
-    prim(win, 'box', { pos: [0, 0.42, 0.02], scale: [1.1, 0.06, 0.06], color: PALETTE.wallTrim });
-    prim(win, 'box', { pos: [0, -0.43, 0.04], scale: [1.16, 0.05, 0.12], color: PALETTE.wallTrim });
+    const pane = FUR.windowFrame(win, { w: 1.0, h: 0.8, cols: 2, rows: 2, paneMaterial: mat(new Color(0.05, 0.07, 0.13)) });
     const windowLights = [windowLight(app, win, { cols: 2, rows: 2, aspect: 1.25 })];
 
-    prim(nursery, 'cylinder', { name: 'rug', pos: [0.1, 0.012, 0.25], scale: [2.4, 0.012, 1.8], material: texMat(PALETTE.rug, 'weave', [5, 4]), shadows: false });
-    prim(nursery, 'cylinder', { name: 'rug-inner', pos: [0.1, 0.02, 0.25], scale: [1.9, 0.01, 1.35], material: texMat(PALETTE.rugInner, 'weave', [4, 3]), shadows: false });
+    rug(nursery, [0.1, 0, 0.25], { w: 2.3, d: 1.45, seed: 31 });
 
     const cot = buildCot(node(nursery, 'cot', [-1.75, 0, -1.6]));
     const childBed = P.bed(nursery, [-1.85, 0, -1.45], 90, { length: 1.5, width: 0.8, cover: PALETTE.childSignature });
     const teenBed = P.bed(nursery, [-1.85, 0, -1.4], 90, { length: 1.9, width: 0.95, cover: new Color(0.3, 0.36, 0.5) });
     const rocking = buildRockingChair(node(nursery, 'rocking-chair', [-1.2, 0, 0.55], [0, 70, 0]));
     const shelf = node(nursery, 'shelf', [0.95, 1.15, -2.5 + T + 0.12]);
-    prim(shelf, 'box', { scale: [0.9, 0.04, 0.22], color: PALETTE.wood });
+    FUR.shelf(shelf);
     const shelfToys = node(shelf, 'toys');
     [P.COLORS.red, P.COLORS.blue, PALETTE.childSignature].forEach((c, i) => P.block(shelfToys, [-0.3 + i * 0.13, 0.07, 0], c, 0.1));
     prim(shelfToys, 'cylinder', { pos: [0.25, 0.1, 0], scale: [0.12, 0.16, 0.12], color: new Color(0.5, 0.6, 0.5) });
@@ -164,18 +150,11 @@ export function buildHouse(app) {
     prim(shelf, 'box', { pos: [0, 0.48, -0.06], scale: [0.34, 0.24, 0.02], color: new Color(0.78, 0.82, 0.74) });
 
     const drawers = node(nursery, 'drawers', [1.6, 0, -2.5 + T + 0.32]);
-    prim(drawers, 'box', { pos: [0, 0.38, 0], scale: [0.9, 0.76, 0.48], color: PALETTE.wallTrim });
-    for (let i = 0; i < 3; i++) {
-        prim(drawers, 'box', { pos: [0, 0.14 + i * 0.24, 0.245], scale: [0.82, 0.2, 0.02], color: new Color(0.9, 0.84, 0.74) });
-        prim(drawers, 'sphere', { pos: [0, 0.14 + i * 0.24, 0.27], scale: [0.04, 0.04, 0.04], color: PALETTE.wood });
-    }
+    FUR.drawers(drawers);
     const lamp = node(nursery, 'lamp', [1.95, 0.78, -2.5 + T + 0.32]);
-    prim(lamp, 'cylinder', { pos: [0, 0.02, 0], scale: [0.14, 0.04, 0.14], color: PALETTE.woodDark });
-    prim(lamp, 'cylinder', { pos: [0, 0.16, 0], scale: [0.025, 0.28, 0.025], color: PALETTE.woodDark });
     const shadeOff = mat(new Color(0.95, 0.88, 0.72), { gloss: 0.1 });
     const shadeOn = mat(new Color(0.95, 0.88, 0.72), { gloss: 0.1, emissive: new Color(1, 0.8, 0.5), emissiveIntensity: 1.5 });
-    const shade = prim(lamp, 'cone', { pos: [0, 0.34, 0], scale: [0.26, 0.18, 0.26], material: shadeOff });
-    shade.render.castShadows = false;
+    const shade = FUR.lampStand(lamp, { height: 0.34, shadeOff });
     const lampLight = P.lampLight(lamp, [0, 0.3, 0.3], LOOK.light.lamp.color, 0, LOOK.light.lamp.rangeTable, { shadows: true });
 
     // Toddler and childhood toys on the rug.
@@ -203,7 +182,7 @@ export function buildHouse(app) {
 
     // ---- Living room and kitchen ----
     const living = node(root, 'living');
-    prim(living, 'cylinder', { name: 'living-rug', pos: [5.3, 0.012, 0.2], scale: [2.6, 0.012, 1.8], material: texMat(new Color(0.5, 0.38, 0.27), 'weave', [5, 4]), shadows: false });
+    rug(living, [5.3, 0, 0.2], { w: 2.5, d: 1.6, seed: 32, tex: 'rug2', name: 'living-rug' });
     P.sofa(living, [5.2, 0, -1.95], 0);
     const fridge = P.fridge(living, [7.85, 0, -2.05]);
     P.counter(living, [6.75, 0, -2.08], 1.4);
@@ -212,15 +191,10 @@ export function buildHouse(app) {
     P.chair(living, [6.2, 0, -0.55], 90); // at the far end, never behind the goodbye hug by the garden door
     // The living room window.
     const win2 = node(living, 'window', [4.1, 1.4, -2.5 + T + 0.01]);
-    const pane2 = prim(win2, 'box', { name: 'pane', scale: [1.2, 0.9, 0.03], color: new Color(0.05, 0.07, 0.13) });
-    prim(win2, 'box', { pos: [0, 0, 0.02], scale: [0.05, 0.96, 0.05], color: PALETTE.wallTrim });
-    prim(win2, 'box', { pos: [0, -0.48, 0.04], scale: [1.3, 0.05, 0.12], color: PALETTE.wallTrim });
+    const pane2 = FUR.windowFrame(win2, { w: 1.2, h: 0.9, cols: 2, rows: 1, paneMaterial: mat(new Color(0.05, 0.07, 0.13)) });
     windowLights.push(windowLight(app, win2, { cols: 2, rows: 1, aspect: 1.33 }));
     const livingLamp = node(living, 'floor-lamp', [3.4, 0, -1.9]);
-    prim(livingLamp, 'cylinder', { pos: [0, 0.02, 0], scale: [0.24, 0.04, 0.24], color: PALETTE.woodDark });
-    prim(livingLamp, 'cylinder', { pos: [0, 0.7, 0], scale: [0.03, 1.4, 0.03], color: PALETTE.woodDark });
-    const shade2 = prim(livingLamp, 'cone', { pos: [0, 1.45, 0], scale: [0.34, 0.24, 0.34], material: shadeOff });
-    shade2.render.castShadows = false;
+    const shade2 = FUR.lampStand(livingLamp, { height: 1.5, floor: true, shadeOff });
     const livingLight = P.lampLight(livingLamp, [0, 1.3, 0.2], LOOK.light.lamp.color, 0, LOOK.light.lamp.rangeFloor, { shadows: true });
 
     // Photos on the wall above the sofa appear as the years go by.
@@ -363,38 +337,9 @@ export function buildHouse(app) {
 const COLORS_LEAF = P.COLORS.leaf;
 
 function buildCot(root) {
-    const w = 1.1, d = 0.62, h = 0.85;
-    const wood = PALETTE.wallTrim;
-    for (const [x, z] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) {
-        prim(root, 'box', { pos: [x, h / 2, z], scale: [0.06, h, 0.06], color: wood });
-    }
-    prim(root, 'box', { name: 'mattress', pos: [0, 0.34, 0], scale: [w - 0.06, 0.12, d - 0.06], color: PALETTE.blanket });
-    prim(root, 'box', { pos: [0, 0.27, 0], scale: [w, 0.04, d], color: wood });
-    // The side against the wall is the drop side, let down: you lean over it to lay them in,
-    // and no bars stand across you as you do.
-    for (const z of [-d / 2, d / 2]) {
-        const top = z < 0 ? LOOK.house.cotDropSide : h - 0.03;
-        prim(root, 'box', { pos: [0, top, z], scale: [w, 0.05, 0.05], color: wood });
-        const barH = top - 0.32;
-        for (let i = 1; i < 8; i++) prim(root, 'box', { pos: [-w / 2 + (w / 8) * i, 0.32 + barH / 2, z], scale: [0.025, barH, 0.025], color: wood });
-    }
-    for (const x of [-w / 2, w / 2]) {
-        prim(root, 'box', { pos: [x, h - 0.03, 0], scale: [0.05, 0.05, d], color: wood });
-        for (let i = 1; i < 5; i++) prim(root, 'box', { pos: [x, 0.6, -d / 2 + (d / 5) * i], scale: [0.025, 0.5, 0.025], color: wood });
-    }
-    prim(root, 'box', { pos: [0.25, 0.42, 0.05], scale: [0.4, 0.05, 0.35], color: PALETTE.childSignature });
-    return root;
+    return FUR.cot(root);
 }
 
 function buildRockingChair(root) {
-    const wood = PALETTE.wood;
-    prim(root, 'box', { name: 'seat', pos: [0, 0.42, 0], scale: [0.55, 0.06, 0.5], color: wood });
-    prim(root, 'box', { name: 'cushion', pos: [0, 0.47, 0.02], scale: [0.48, 0.05, 0.44], color: PALETTE.fabric });
-    prim(root, 'box', { name: 'back', pos: [0, 0.82, -0.24], rot: [-8, 0, 0], scale: [0.55, 0.75, 0.05], color: wood });
-    for (const x of [-0.24, 0.24]) {
-        for (const z of [-0.2, 0.2]) prim(root, 'box', { pos: [x, 0.24, z], scale: [0.05, 0.36, 0.05], color: wood });
-        prim(root, 'box', { name: 'rocker', pos: [x, 0.04, 0], scale: [0.05, 0.05, 0.75], color: wood });
-        prim(root, 'box', { name: 'arm', pos: [x, 0.66, 0], scale: [0.06, 0.04, 0.46], color: wood });
-    }
-    return root;
+    return FUR.rockingChair(root);
 }

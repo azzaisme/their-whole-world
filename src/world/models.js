@@ -3,7 +3,8 @@
 // it drops into the same spot as the primitive prop it replaces. If a model fails to load, the
 // props fall back to their primitive versions.
 
-import { Entity, BoundingBox, Vec3, ADDRESS_REPEAT } from 'playcanvas';
+import { Entity, BoundingBox, Vec3, ADDRESS_REPEAT, Asset } from 'playcanvas';
+import { carved, setWoodTextures } from './carve.js';
 
 const BASE = './models/kaykit/';
 
@@ -104,10 +105,37 @@ function loadTexture(name) {
 
 export const texture = name => textures.get(name) ?? null;
 
+/** Surface scans for the carved world (tools/env/surfaces.py): colour in sRGB, the rest linear. */
+export const WOOD = ['grain', 'fine', 'worn', 'weave', 'plaster', 'rock', 'rug', 'rug2', 'quilt'];
+
+function loadImage(url, srgb) {
+    return new Promise(resolve => {
+        const a = new Asset(url, 'texture', { url }, { srgb, mipmaps: true });
+        a.once('load', () => {
+            const t = a.resource;
+            t.addressU = t.addressV = ADDRESS_REPEAT;
+            t.anisotropy = 8;
+            resolve(t);
+        });
+        a.once('error', err => {
+            console.warn('[textures] could not load', url, err);
+            resolve(null);
+        });
+        app.assets.add(a);
+        app.assets.load(a);
+    });
+}
+
+async function loadWood(name) {
+    const [diff, nor, arm] = await Promise.all([loadImage(`./textures/surface/${name}_diff.jpg`, true), loadImage(`./textures/surface/${name}_nor.jpg`, false), loadImage(`./textures/surface/${name}_arm.jpg`, false)]);
+    if (diff && nor && arm) setWoodTextures(name, { diff, nor, arm });
+}
+
 /** Load every kit model and texture. Never throws: anything missing keeps its plain stand-in. */
 export async function loadModels(application) {
     app = application;
-    await Promise.all([...Object.entries(MODELS).map(([n, p]) => loadOne(n, p)), ...TEXTURES.map(loadTexture)]);
+    carved.device = app.graphicsDevice;
+    await Promise.all([...Object.entries(MODELS).map(([n, p]) => loadOne(n, p)), ...TEXTURES.map(loadTexture), ...WOOD.map(loadWood)]);
 }
 
 export const hasModel = name => loaded.has(name);
