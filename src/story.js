@@ -293,7 +293,7 @@ export function clasp(a, b, la, lb, pull = 0) {
 
 /** Hand in hand: a's hand on `sideA` and b's on `sideB` meet at one point between their shoulders. */
 export function holdHands(a, sideA, b, sideB) {
-    const arm = (f, side) => Math.abs(f.parts.arms[side].hand.getLocalPosition().y);
+    const arm = (f, side) => f.parts.arms[side].length;
     const at = () => clasp(a.figure.parts.arms[sideA].shoulder.getPosition(), b.figure.parts.arms[sideB].shoulder.getPosition(), arm(a.figure, sideA), arm(b.figure, sideB));
     a.figure.reachFor(sideA, at);
     b.figure.reachFor(sideB, at);

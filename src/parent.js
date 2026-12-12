@@ -12,6 +12,8 @@ import { damp, clamp } from './util.js';
 const YAW = (LOOK.camera.yaw * Math.PI) / 180;
 export const SCREEN_RIGHT = new Vec3(Math.cos(YAW), 0, -Math.sin(YAW));
 export const SCREEN_UP = new Vec3(-Math.sin(YAW), 0, -Math.cos(YAW));
+/** Half a step along the floor toward the camera: "in front, where you can see it". */
+export const TO_CAMERA_FLAT = new Vec3(Math.sin(YAW), 0, Math.cos(YAW)).mulScalar(0.5);
 
 /** Keep a point inside a set of walkable rectangles { x0, x1, z0, z1 }: never a wall you bump into, just soft edges. */
 export function clampToRects(p, rects) {
@@ -45,6 +47,14 @@ export class Parent extends Actor {
         this.pull = null; // Vec3 velocity a child pulling on your hand adds to your own
         this.cradle = new Entity('cradle');
         this.figure.parts.chest.addChild(this.cradle);
+        // Where the hands sit under the baby: one under the back and head, one under the bottom.
+        this.support = {};
+        for (const [side, pos] of Object.entries(LOOK.cradle.support)) {
+            const e = new Entity(`support-${side}`);
+            e.setLocalPosition(...pos);
+            this.cradle.addChild(e);
+            this.support[side] = e;
+        }
     }
 
     /** Hold the newborn across the arms. They sit on a cradle node in front of the chest. */
@@ -65,23 +75,23 @@ export class Parent extends Actor {
         this.carrying = null;
         this.armsBusy = false;
         this.figure.reachFor('right', null);
+        this.figure.reachFor('left', null);
         this.figure.armsDown();
         this.figure.target.lean = 0;
         this.figure.target.headTilt = 0;
     }
 
-    /** The resting cradle: both forearms under the baby. */
+    /** The resting cradle: both hands under the baby, elbows down at the sides. */
     cradlePose() {
-        this.figure.reachFor('right', null);
-        this.figure.setArm('left', -78, -44);
-        this.figure.setArm('right', -70, 46);
+        this.figure.reachFor('left', () => this.support.left.getPosition());
+        this.figure.reachFor('right', () => this.support.right.getPosition());
         this.figure.target.lean = 6;
         this.figure.target.headTilt = 16;
     }
 
     /** One hand comes up to the baby's reaching hand: the finger-hold. */
     fingerPose() {
-        this.figure.setArm('left', -78, -44);
+        this.figure.reachFor('left', () => this.support.left.getPosition());
         const baby = this.carrying;
         this.figure.reachFor('right', () => baby.parts.hand.getPosition().clone());
     }

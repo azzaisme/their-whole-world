@@ -27,7 +27,9 @@ const PROFILES = {
     // Legs and sleeves are unit length (y 0 to -1) and scaled to the limb; radii stay in metres.
     thigh: [[0, 0.04], [0.05, 0.03], [0.068, 0], [0.064, -0.5], [0.058, -1], [0, -1.02]],
     shin: [[0, 0.02], [0.056, 0], [0.054, -0.5], [0.047, -0.92], [0.05, -0.98], [0, -1]],
-    sleeve: [[0, 0.06], [0.04, 0.05], [0.058, 0.0], [0.054, -0.35], [0.046, -0.8], [0.05, -0.86], [0.047, -0.9], [0, -0.9]],
+    // An arm is two halves meeting at a knitted elbow; each is unit length and scaled to half the arm.
+    upperArm: [[0, 0.12], [0.04, 0.1], [0.058, 0.0], [0.055, -0.5], [0.052, -1.0], [0, -1.06]],
+    forearm: [[0, 0.06], [0.05, 0.04], [0.051, 0.0], [0.046, -0.6], [0.05, -0.72], [0.047, -0.8], [0, -0.8]],
     neck: [[0, 0], [0.045, 0], [0.042, 0.06], [0.044, 0.1], [0, 0.1]],
     shoe: [[0, -0.04], [0.035, -0.04], [0.05, -0.025], [0.05, 0.0], [0.03, 0.025], [0, 0.03]],
     // A lock of hair: round at the root, tapering to a soft point. Unit length along +y, unit width.
@@ -197,17 +199,21 @@ export function createFigure(app, opts = {}) {
         neck.addChild(e);
     }
 
-    // Arms: a pivot at each shoulder, the arm hangs down -y, a mitten hand at its end.
+    // Arms: a pivot at each shoulder, the arm hangs down -y and bends at the elbow (the forearm
+    // swings forward), a wooden bead for a hand at its end.
     const arms = {};
+    const half = armLen * 0.5;
     for (const side of ['left', 'right']) {
         const sx = side === 'left' ? 1 : -1;
         const shoulder = node(chest, `shoulder-${side}`, [sx * 0.172 * s, 0.4 * s, 0]);
-        shape(shoulder, L('sleeve'), topM, { name: 'arm', scale: [s, armLen, s] });
-        ring(shoulder, d, ribM, { name: 'cuff', pos: [0, -armLen * 0.86, 0], radius: 0.047 * s, tube: 0.011 * s });
-        const hand = node(shoulder, 'hand', [0, -armLen, 0]);
-        // A round wooden bead for a hand.
+        shape(shoulder, L('upperArm'), topM, { name: 'arm', scale: [s, half, s] });
+        const elbow = node(shoulder, 'elbow', [0, -half, 0]);
+        prim(elbow, 'sphere', { name: 'elbow-knit', scale: [0.104 * s, 0.104 * s, 0.104 * s], material: topM });
+        shape(elbow, L('forearm'), topM, { name: 'forearm', scale: [s, half, s] });
+        ring(elbow, d, ribM, { name: 'cuff', pos: [0, -half * 0.72, 0], radius: 0.047 * s, tube: 0.011 * s });
+        const hand = node(elbow, 'hand', [0, -half, 0]);
         prim(hand, 'sphere', { name: 'bead', pos: [0, -0.01 * s, 0], scale: [0.074 * s, 0.074 * s, 0.074 * s], material: skinM });
-        arms[side] = { shoulder, hand };
+        arms[side] = { shoulder, elbow, hand, upper: half, lower: half, length: armLen, side: sx };
     }
 
     return new Figure(root, { body, hips, legPivot, legs, knees, knee: knees[0], chest, neck, head, face, eyes, hair, arms, scale: s, legLen, opts: o, device: d });
@@ -243,6 +249,10 @@ function buildGarment(chest, d, o, s, ribM, skinM) {
 const DOWN = new Vec3(0, -1, 0);
 const UP = new Vec3(0, 1, 0);
 const _inv = new Mat4(), _local = new Vec3(), _q = new Quat(), _cur = new Quat(), _axis = new Vec3();
+const _dir = new Vec3(), _pole = new Vec3(), _tmp = new Vec3(), _up = new Vec3(), _fwd = new Vec3(), _xAx = new Vec3(), _yAx = new Vec3(), _m = new Mat4();
+const clamp = v => Math.max(-1, Math.min(1, v));
+/** A relaxed arm is never ruler-straight. */
+const REST_BEND = 10;
 
 /** The shortest rotation taking unit vector a onto unit vector b. */
 function fromTo(a, b) {
@@ -279,9 +289,12 @@ export class Figure {
             kneel: 0, // 0 .. 1 knees bent under (crawling)
             stride: 0 // walking: the left leg swings forward (-) and back (+), the right leg opposite
         };
+        // Elbow bend in degrees (0 straight; the forearm swings forward).
+        this.pose.bend = { left: REST_BEND, right: REST_BEND };
         this.target = {
             left: this.pose.left.clone(),
-            right: this.pose.right.clone()
+            right: this.pose.right.clone(),
+            bend: { left: REST_BEND, right: REST_BEND }
         };
         for (const k of POSE_KEYS) this.target[k] = this.pose[k];
         this.rate = 6;
@@ -316,8 +329,9 @@ export class Figure {
         return this.parts.scale;
     }
 
-    setArm(side, x, z = side === 'left' ? 4 : -4, y = 0) {
+    setArm(side, x, z = side === 'left' ? 4 : -4, y = 0, bend = REST_BEND) {
         this.target[side].set(x, y, z);
+        this.target.bend[side] = bend;
         this.aim[side] = null;
     }
 
@@ -333,8 +347,8 @@ export class Figure {
 
     /** Both arms forward and in: a hug. */
     hugPose() {
-        this.setArm('left', -80, -40);
-        this.setArm('right', -80, 40);
+        this.setArm('left', -72, -34, 0, 62);
+        this.setArm('right', -72, 34, 0, 62);
         this.target.lean = 8;
     }
 
@@ -366,8 +380,8 @@ export class Figure {
         this.target.sit = 0;
         this.target.kneel = 1;
         this.target.pitch = 62;
-        this.setArm('left', 60, 6);
-        this.setArm('right', 60, -6);
+        this.setArm('left', 60, 6, 0, 0);
+        this.setArm('right', 60, -6, 0, 0);
         this.target.headTilt = -45;
     }
 
@@ -437,28 +451,56 @@ export class Figure {
 
         // Arms.
         for (const side of ['left', 'right']) {
-            const shoulder = parts.arms[side].shoulder;
+            const arm = parts.arms[side];
+            const shoulder = arm.shoulder;
             if (this.aim[side]) {
-                // Point the arm (which hangs along -y) at the target, in the chest's local space.
-                const target = this.aim[side]();
+                // Two-bone reach: the hand goes to the target, the elbow drops down, back and out.
                 _inv.copy(parts.chest.getWorldTransform()).invert();
-                _inv.transformPoint(target, _local);
-                _local.sub(shoulder.getLocalPosition()).normalize();
-                _q.copy(fromTo(DOWN, _local));
+                _inv.transformPoint(this.aim[side](), _local);
+                _dir.copy(_local).sub(shoulder.getLocalPosition());
+                const a = arm.upper, b = arm.lower;
+                const dist = Math.max(1e-4, _dir.length());
+                const reach = Math.min(dist, a + b - 1e-4);
+                const cosB = clamp((a * a + b * b - reach * reach) / (2 * a * b));
+                const cosA = clamp((a * a + reach * reach - b * b) / (2 * a * reach));
+                const bend = 180 - (Math.acos(cosB) * 180) / Math.PI;
+                const alpha = Math.acos(cosA);
+                _dir.mulScalar(1 / dist);
+                _pole.set(arm.side * 0.45, -1, -0.5);
+                _pole.sub(_tmp.copy(_dir).mulScalar(_pole.dot(_dir)));
+                if (_pole.lengthSq() < 1e-6) _pole.set(0, 0, -1);
+                _pole.normalize();
+                // Upper arm direction, and the side its forearm bends toward (both in the arm's plane).
+                _up.copy(_dir).mulScalar(Math.cos(alpha)).add(_tmp.copy(_pole).mulScalar(Math.sin(alpha)));
+                _fwd.copy(_dir).mulScalar(Math.sin(alpha)).sub(_tmp.copy(_pole).mulScalar(Math.cos(alpha)));
+                // The upper arm's local -y runs along _up, its +z toward _fwd.
+                _yAx.copy(_up).mulScalar(-1);
+                _xAx.cross(_yAx, _fwd);
+                const m = _m.data;
+                m[0] = _xAx.x; m[1] = _xAx.y; m[2] = _xAx.z; m[3] = 0;
+                m[4] = _yAx.x; m[5] = _yAx.y; m[6] = _yAx.z; m[7] = 0;
+                m[8] = _fwd.x; m[9] = _fwd.y; m[10] = _fwd.z; m[11] = 0;
+                m[12] = 0; m[13] = 0; m[14] = 0; m[15] = 1;
+                _q.setFromMat4(_m);
                 _cur.copy(shoulder.getLocalRotation());
                 _cur.slerp(_cur, _q, 1 - Math.exp(-r * dt));
                 shoulder.setLocalRotation(_cur);
                 const e = _cur.getEulerAngles();
                 p[side].set(e.x, e.y, e.z);
+                p.bend[side] = damp(p.bend[side], bend, r, dt);
+                t.bend[side] = REST_BEND;
             } else {
                 if (this.waving === side) {
                     t[side].set(-165, 0, (side === 'left' ? -1 : 1) * (12 + Math.sin(this._t * 9) * 22));
+                    t.bend[side] = 28 + Math.sin(this._t * 9 + 0.8) * 16;
                 }
                 p[side].x = damp(p[side].x, t[side].x, r, dt);
                 p[side].y = damp(p[side].y, t[side].y, r, dt);
                 p[side].z = damp(p[side].z, t[side].z, r, dt);
                 shoulder.setLocalEulerAngles(p[side].x, p[side].y, p[side].z);
+                p.bend[side] = damp(p.bend[side], t.bend[side], r, dt);
             }
+            arm.elbow.setLocalEulerAngles(-p.bend[side], 0, 0);
         }
 
         // Blinking, and closing the eyes to sleep.

@@ -11,6 +11,7 @@ import { LOOK } from '../look.js';
 import { lerp } from '../util.js';
 import { atHome } from '../story.js';
 import { ageParent } from '../cast.js';
+import { TO_CAMERA_FLAT } from '../parent.js';
 
 export const CHEST_HEIGHT = 0.62;
 
@@ -101,7 +102,13 @@ export async function chapter1(game, { continued = false } = {}) {
             const token = letGo;
             const ask = () => {
                 if (token !== letGo || moment.state !== 'signal') return;
-                baby.reachTo = () => parent.figure.parts.head.getPosition().clone().add(new Vec3(0, -0.12, 0));
+                // Up and a little toward you and the light: never a line across your face.
+                baby.reachTo = () => {
+                    const sh = baby.parts.shoulder.getPosition();
+                    const h = parent.figure.parts.head.getPosition();
+                    const d = new Vec3(h.x - sh.x, 0, h.z - sh.z).normalize().mulScalar(0.35);
+                    return sh.clone().add(d.add(TO_CAMERA_FLAT).add(new Vec3(0, 1, 0)).normalize().mulScalar(0.17));
+                };
                 baby.reachTarget = 1;
             };
             if (letGo) clock.wait(1.3).then(ask);
@@ -109,15 +116,13 @@ export async function chapter1(game, { continued = false } = {}) {
         },
         onHoldStart: () => {
             letGo++; // a fresh hold cancels what a release had left to happen
-            // Finger and fist meet just above the baby's chest, toward your face, where you can see them.
-            const meet = () => {
-                const b = baby.parts.body.getPosition().clone();
-                const h = parent.figure.parts.head.getPosition();
-                return b.add(h.clone().sub(b).normalize().mulScalar(0.17));
-            };
+            // Finger and fist meet just above the baby's chest, on the side toward the light, where
+            // you can see them: the little arm comes up, your hand comes down to it.
+            const fist = () => baby.parts.shoulder.getPosition().clone().add(new Vec3(0, 1, 0).add(TO_CAMERA_FLAT).normalize().mulScalar(0.15));
+            const finger = () => fist().add(new Vec3(0, 0.035, 0));
             parent.fingerPose();
-            parent.figure.reachFor('right', meet);
-            baby.reachTo = meet;
+            parent.figure.reachFor('right', finger);
+            baby.reachTo = fist;
             clock.wait(0.35).then(() => {
                 if (moment.state === 'holding') baby.gripTarget = 1;
             });
@@ -168,7 +173,7 @@ export async function chapter1(game, { continued = false } = {}) {
                 const lift = () => {
                     const h = parent.figure.parts.head.getPosition().clone();
                     const r = (parent.yaw * Math.PI) / 180;
-                    return h.add(new Vec3(Math.sin(r) * 0.32, -0.1, Math.cos(r) * 0.32));
+                    return h.add(new Vec3(Math.sin(r) * 0.3, -0.16, Math.cos(r) * 0.3));
                 };
                 parent.figure.reachFor('right', lift);
                 baby.reachTo = hand;

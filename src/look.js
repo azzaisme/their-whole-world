@@ -26,9 +26,13 @@ export const LOOK = {
     ending: {
         reachRate: 1.6, // slow
         reachHeight: 0.62,
+        armrest: [0.25, 0.6, 0.1], // where the grandparent's hands rest, in their own space (x out to each side)
         titleShift: 0.12 // of the view's width, to the right of the words
     },
 
+    // Where a parent's hands sit under the newborn, in the cradle's space (the baby lies along x,
+    // head toward -x): the right hand under the back and head, the left under the bottom.
+    cradle: { support: { right: [-0.08, -0.09, 0.05], left: [0.13, -0.08, 0.06] } },
     // The newborn: the blanket's pale tint and the head's size.
     newborn: {
         blanket: new Color(0.95, 0.92, 0.86),

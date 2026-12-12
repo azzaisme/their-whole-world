@@ -53,10 +53,14 @@ export async function ending(game) {
     grandparent.place(g.pos, g.yaw);
     grandparent.driven = true;
     grandparent.armsBusy = true;
-    grandparent.figure.reachFor('right', null);
     grandparent.figure.sitPose(0.46);
-    grandparent.figure.setArm('left', -50, -20);
-    grandparent.figure.setArm('right', -50, 20);
+    // Both hands on the arms of the chair.
+    const armrest = sx => () => {
+        const [x, y, z] = LOOK.ending.armrest;
+        return grandparent.figure.root.getWorldTransform().transformPoint(new Vec3(sx * x, y, z));
+    };
+    grandparent.figure.reachFor('left', armrest(1));
+    grandparent.figure.reachFor('right', armrest(-1));
     grandparent.figure.lookTarget = () => newParent.headPosition();
     grandparent.figure.snap();
     game.extras.add(grandparent);
@@ -145,8 +149,7 @@ export async function ending(game) {
     }
     end.classList.remove('show');
     // The hand goes back to the arm of the chair, slowly; they stay watching.
-    grandparent.figure.reachFor('right', null);
-    grandparent.figure.setArm('right', -50, 20);
+    grandparent.figure.reachFor('right', armrest(-1));
     newParent.figure.lookTarget = null;
     newParent.faceYaw(MARKS.parent.yaw); // back to the baby, on the mark, as play carries on
     rocker.enabled = true;

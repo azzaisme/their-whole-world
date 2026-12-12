@@ -28,6 +28,9 @@ function smooth(points, steps) {
  */
 export function lathe(device, name, profile, { segments = 20, steps = 4, sx = 1, sz = 1 } = {}) {
     if (cache.has(name)) return cache.get(name);
+    // Profiles run bottom to top; one drawn top-down (a limb hanging from its joint) is flipped
+    // here, or its normals and winding come out inside-out and its end caps look hollow.
+    if (profile[0][1] > profile[profile.length - 1][1]) profile = [...profile].reverse();
     const prof = smooth(profile, steps);
     const rows = prof.length;
     // Arc length down the profile for the v coordinate, and a normal for each profile point.

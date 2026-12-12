@@ -118,7 +118,7 @@ export async function chapter8(game) {
     let contractions = 0;
     let squeeze = 0; // 0..1, how hard they hold your hand right now
     let held = false;
-    const arm = (figure, side) => Math.abs(figure.parts.arms[side].hand.getLocalPosition().y);
+    const arm = (figure, side) => figure.parts.arms[side].length;
     const shoulder = (figure, side) => figure.parts.arms[side].shoulder.getPosition();
     // Your hand and theirs meet between you, as a finger and a small fist once did in chapter 1:
     // both arms end at one point, so the hands touch whatever the two of them are doing.
