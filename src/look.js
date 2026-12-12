@@ -153,12 +153,18 @@ export const LOOK = {
         // size in the falloff (metres squared), so the dish beneath it doesn't burn out.
         light: { color: new Color(1.0, 0.64, 0.36), intensity: 0.6, range: 3.2, soft: 0.012, shadowResolution: 1024 },
         // Light through the wax: the top few centimetres glow from inside, fading with depth.
-        waxGlow: { color: new Color(1.0, 0.55, 0.22), gain: 1.1, depth: 0.011, from: 0.04, bounce: 0.03 },
+        waxGlow: { color: new Color(1.0, 0.55, 0.22), gain: 1.1, depth: 0.011, from: 0.04, bounce: 0.03, wrap: 0.018, wrapAround: 0.4 },
         // The ember on the wick: a faint red tip while lit, bright for a moment after the puff.
         ember: { color: new Color(1.0, 0.28, 0.05), lit: 0.35, puff: 4, fade: 2.4 },
         // Flicker: slow breathing, a quicker shiver and now and then a draught that bends and
         // dips the flame. The light, the shadows and the wax glow all follow the same flame.
         flicker: { breathe: 0.05, shiver: 0.035, draught: 0.22, reduced: 0.3 },
+        // The wax, one smooth piece: radius and rim height (m), facets round, how far the rim slumps
+        // and dips where it ran over, and the drips [angle from the camera side, where it stopped, thickness].
+        wax: {
+            radius: 0.038, top: 0.25, sides: 64, slump: 0.0035, notch: 0.006, dripWidth: 0.22, bead: 1.45, waver: 0.0004,
+            drips: [[0.45, 0.14, 0.01], [-0.38, 0.185, 0.0085], [-1.15, 0.09, 0.011], [1.3, 0.066, 0.0105], [2.5, 0.11, 0.009]]
+        },
         smoke: { colour: new Color(0.5, 0.46, 0.43), opacity: 0.32, rise: 0.16, life: 3.2 }
     },
 
