@@ -6,7 +6,7 @@
 import { Vec3 } from 'playcanvas';
 import { Moment } from '../interaction.js';
 import { OUT, parkPath } from '../world/outdoors.js';
-import { transition, setChild, frameBoth, lightBetween, until, dist } from '../story.js';
+import { transition, setChild, frameBoth, lightBetween, until, dist, tug, emptyHand } from '../story.js';
 import { outside } from './chapter4.js';
 import { SCREEN_RIGHT, SCREEN_UP } from '../parent.js';
 import { clamp, damp } from '../util.js';
@@ -84,7 +84,28 @@ export async function chapter5(game) {
     let ready = false;
     let wobbles = 0;
     let lingered = 0;
+    let slipped = false;
     const seatPos = () => bike.findByName('seat-spot').getPosition().clone();
+    // Once they're steady the bike wants to go: you run to keep up. The parent rides the path, so the
+    // pull is speed, not drag.
+    const pull = tug(game, { build: 2.8, drag: 0 });
+    /** Pedal along the path with the parent running behind, holding the seat. boost 0..1 is the pull. */
+    const ride = (dt, boost = 0) => {
+        const { tan } = parkPath(t);
+        // Forward along the path is any push in the direction of travel. Holding still still rolls
+        // the bike on slowly: the game never waits forever on a hold.
+        const mv = input.move;
+        const world = SCREEN_RIGHT.clone().mulScalar(mv.x).add(SCREEN_UP.clone().mulScalar(mv.y));
+        const push = Math.max(0.3, world.dot(tan));
+        speed = damp(speed, Math.max(push * 0.75, 0.75 + 0.7 * boost), 4, dt);
+        t += (speed * dt) / perimeterScale;
+        travelled += speed * dt;
+        const { pos } = parkPath(t);
+        const behind = pos.clone().sub(tan.clone().mulScalar(0.55 + 0.12 * boost)); // arm stretched out
+        parent.velocity.set((behind.x - parent.position.x) / Math.max(dt, 1e-3), 0, (behind.z - parent.position.z) / Math.max(dt, 1e-3));
+        parent.position.set(behind.x, 0, behind.z);
+        parent.faceYaw((Math.atan2(tan.x, tan.z) * 180) / Math.PI);
+    };
     const moment = new Moment({
         id: 'bicycle',
         range: 1.1,
@@ -109,20 +130,7 @@ export async function chapter5(game) {
             lingered = 0;
         },
         onHold: dt => {
-            const { tan } = parkPath(t);
-            // Forward along the path is any push in the direction of travel. Holding still still rolls
-            // the bike on slowly: the game never waits forever on a hold.
-            const mv = input.move;
-            const world = SCREEN_RIGHT.clone().mulScalar(mv.x).add(SCREEN_UP.clone().mulScalar(mv.y));
-            const push = Math.max(0.3, world.dot(tan));
-            speed = damp(speed, push * 0.75, 4, dt);
-            t += (speed * dt) / perimeterScale;
-            travelled += speed * dt;
-            const { pos } = parkPath(t);
-            const behind = pos.clone().sub(tan.clone().mulScalar(0.55));
-            parent.velocity.set((behind.x - parent.position.x) / Math.max(dt, 1e-3), 0, (behind.z - parent.position.z) / Math.max(dt, 1e-3));
-            parent.position.set(behind.x, 0, behind.z);
-            parent.faceYaw((Math.atan2(tan.x, tan.z) * 180) / Math.PI);
+            ride(dt);
             if (!ready && travelled > 3.4) {
                 // They look forward and steady themselves.
                 ready = true;
@@ -135,8 +143,17 @@ export async function chapter5(game) {
         },
         onComplete: () => {
             narrator.say('c5_seat', { delay: 2.2, duringHold: true });
+            pull.start();
         },
-        onRelease: early => {
+        onLinger: dt => {
+            pull.update(dt);
+            ride(dt, pull.e);
+            child.figure.target.lean = 8 + 8 * pull.e; // down over the bars, pedalling hard
+            parent.figure.target.lean = 18 + 12 * pull.e; // running, reaching
+        },
+        onRelease: (early, outlasted) => {
+            pull.end(!early);
+            slipped = outlasted;
             parent.figure.reachFor('right', null);
             parent.figure.armsDown();
             parent.armsBusy = false;
@@ -144,9 +161,12 @@ export async function chapter5(game) {
             parent.faceLocked = false;
             parent.driven = false;
             parent.figure.target.lean = parent.stoop ?? 0;
-            parent.velocity.set(0, 0, 0);
+            parent.velocity.mulScalar(early ? 0 : 0.6); // running, you carry on a step
             light.gatherTarget = 0;
             audio.stopHeartbeat();
+            // The seat pulled out of your hand: you run on a step, hand still out, watching them go.
+            if (outlasted) emptyHand(game, parent, 'right', 1.3, { watch: child, lean: 20 });
+            else if (!early) parent.figure.lookTarget = () => child.headPosition();
             if (early) {
                 // A wobble, a foot down, a safe stop. Then a glance back.
                 wobbles++;
@@ -166,15 +186,19 @@ export async function chapter5(game) {
     glancing = false;
 
     // They ride ahead, all the way round, and come back proud.
-    camera.follow = frameBoth(game, 0.7);
+    // The view eases out as they go, so you never lose sight of them: the world widens as they ride into it.
+    const near = camera.heightTarget;
+    camera.follow = frameBoth(game, 0.5);
     const start = t;
     narrator.say('c5_ride', { delay: 2.0 });
     await clock.every(dt => {
         speed = damp(speed, 1.5, 1.5, dt);
         t += (speed * dt) / perimeterScale;
         rollTarget = Math.sin(clock.time * 1.3) * 2;
+        camera.heightTarget = Math.min(4.8, Math.max(near, 1.1 + 0.62 * dist(child.position, parent.position)));
         return t - start > Math.PI * 1.7 && dist(parkPath(t).pos, parent.position) < 1.6;
     });
+    camera.heightTarget = near;
     await clock.every(dt => {
         speed = damp(speed, 0, 3, dt);
         t += (speed * dt) / perimeterScale;
