@@ -17,6 +17,8 @@ export class Input {
         this.released = false; // hold went up this frame
         this.enabled = true;
         this.pressId = 0; // counts presses, so a moment can tell a carried-over hold from a fresh one
+        this.padBlocked = false; // a menu has the pad (padnav.js): its buttons don't hold
+        this._padLatch = false; // the pad's buttons stay ignored until let go after a menu had them
 
         this._rawHold = false;
         this._prevRaw = false;
@@ -114,11 +116,16 @@ export class Input {
         if (pad) {
             const dz = 0.18;
             const ax = pad.axes[0] ?? 0, ay = pad.axes[1] ?? 0;
-            if (Math.hypot(ax, ay) > dz) {
+            if (!this.padBlocked && Math.hypot(ax, ay) > dz) {
                 x += ax;
                 y -= ay;
             }
-            for (let i = 0; i < 8; i++) if (pad.buttons[i]?.pressed) hold = true; // face buttons, bumpers, triggers
+            let padHold = false;
+            for (let i = 0; i < 8; i++) if (pad.buttons[i]?.pressed) padHold = true; // face buttons, bumpers, triggers
+            // A press that chose a menu option is not a hold in the game: it counts once let go.
+            if (this.padBlocked) this._padLatch = true;
+            else if (!padHold) this._padLatch = false;
+            if (padHold && !this._padLatch) hold = true;
             if (pad.buttons[12]?.pressed) y += 1;
             if (pad.buttons[13]?.pressed) y -= 1;
             if (pad.buttons[14]?.pressed) x -= 1;

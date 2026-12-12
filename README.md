@@ -22,9 +22,12 @@ Built on the [PlayCanvas engine](https://github.com/playcanvas/engine) (2.24, co
 | Input | Keyboard and mouse | Gamepad | Touch |
 |---|---|---|---|
 | Move | WASD or arrows | Left stick or d-pad | Drag on the left half |
-| Hold / release | Hold Space or left mouse button | Hold any face button | Touch and hold on the right half |
+| Hold / release | Hold Space or left mouse button | Hold any face button, bumper or trigger | Touch and hold anywhere (a still finger on the left half holds too) |
+| Pause | Escape or P | Start | The faint mark in the top right corner |
+| Menus | Tab, Enter, Escape | D-pad or stick to choose, A to press, B to go back, View/Back for settings | Tap |
 
-Settings (the gear on the title screen): toggle-to-hold, reduced flicker, reduced motion.
+Settings (the gear on the title and pause screens): toggle-to-hold, reduced flicker, reduced motion, narrator, subtitles, volume.
+A pad press that chooses a menu option never counts as a hold in the game until it is let go (`src/padnav.js`).
 
 ## Where things live
 

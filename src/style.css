@@ -6,6 +6,8 @@ html, body {
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+    -webkit-touch-callout: none; /* a long hold must never open the phone's own menu */
+    -webkit-tap-highlight-color: transparent;
 }
 
 #game {
@@ -303,4 +305,36 @@ body.paused .subtitle {
     background: #ffd9a6;
     box-shadow: 0 0 8px rgba(255, 170, 90, 0.7);
     border: none;
+}
+
+/* Touch pause: faint, top right, only for touch players during play. */
+.pause-touch {
+    position: fixed;
+    top: 0.4rem;
+    right: 0.4rem;
+    bottom: auto;
+    display: none;
+    color: rgba(243, 220, 182, 0.32);
+    z-index: 4;
+    padding: 0.7rem; /* a fingertip-sized target round a small mark */
+}
+body.touch.playing:not(.paused) .pause-touch {
+    display: block;
+}
+body:has(.end.show) .pause-touch {
+    display: none;
+}
+
+/* A controller moving through the menus sees where it is. */
+body.pad .start:focus {
+    border-color: rgba(243, 220, 182, 0.9);
+    box-shadow: 0 0 14px rgba(255, 170, 90, 0.35);
+}
+body.pad .icon:focus {
+    color: rgba(243, 220, 182, 0.95);
+}
+body.pad .settings input:focus,
+body.pad .settings button:focus {
+    outline: 1px solid rgba(255, 200, 140, 0.9);
+    outline-offset: 3px;
 }

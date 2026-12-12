@@ -4,6 +4,7 @@ import { EventHandler } from 'playcanvas';
 import { platform } from './pause.js';
 import { createApp, createCamera } from './engine.js';
 import { Input } from './input.js';
+import { padNav } from './padnav.js';
 import { LightDirector, REVEAL } from './light.js';
 import { CameraDirector } from './camera.js';
 import { AudioDirector } from './audio.js';
@@ -279,22 +280,25 @@ function showMenu() {
 let menuOpen = true;
 let audioWoken = false;
 function wakeAudio() {
+    // Every gesture asks again until the sound is running: a pad press may not be allowed to start
+    // it, and Safari only counts a touch once the finger lifts.
+    if (game.audio.ctx?.state !== 'running') game.audio.unlock();
     if (audioWoken) return;
     audioWoken = true;
-    game.audio.unlock();
     game.narrator.load().then(() => {
         clock.wait(6).then(() => {
             if (menuOpen) game.narrator.say('menu_idle');
         });
     });
 }
-for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, wakeAudio);
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) window.addEventListener(ev, wakeAudio);
 
 let started = false;
 async function start() {
     if (started) return;
     started = true;
     menuOpen = false;
+    document.body.classList.add('playing');
     wakeAudio();
     const loaded = Promise.race([game.audio.ready, clock.wait(4)]);
     menu.classList.add('hidden');
@@ -350,8 +354,29 @@ let padStart = false;
 app.on('update', () => {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const down = [...pads].some(p => p?.connected && p.buttons[9]?.pressed);
-    if (down && !padStart) setPaused(!userPaused);
+    if (down && !padStart && !settingsDialog.open) setPaused(!userPaused);
+    if ([...pads].some(p => p?.connected && p.buttons.some(b => b?.pressed))) wakeAudio();
     padStart = down;
+});
+// Touch has no Escape: a faint pause mark in the corner, there only for touch players in play.
+document.getElementById('pause-touch').addEventListener('click', () => setPaused(true));
+window.addEventListener('pointerdown', e => document.body.classList.toggle('touch', e.pointerType === 'touch'));
+
+// The pad drives whichever screen is up: settings, the end, then the title or pause.
+const endEl = document.getElementById('end');
+padNav(app, game.input, {
+    layer: () => (settingsDialog.open ? settingsDialog : endEl.classList.contains('show') ? endEl : !menu.classList.contains('hidden') ? menu : null),
+    back: root => {
+        if (root === settingsDialog) {
+            settingsDialog.close();
+            document.getElementById('settings-open').focus({ preventScroll: true });
+        } else if (root === menu && userPaused) setPaused(false);
+    },
+    settings: root => {
+        if (root !== menu) return;
+        settingsDialog.showModal();
+        settingsDialog.querySelector('input')?.focus({ preventScroll: true });
+    }
 });
 
 startBtn.onclick = () => (started ? setPaused(false) : start());
