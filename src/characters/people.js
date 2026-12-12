@@ -7,6 +7,7 @@ import { Entity, Vec3, Quat, Mat4, Skin, SkinInstance } from 'playcanvas';
 import { node } from '../world/build.js';
 import { LOOK } from '../look.js';
 import { carvePerson } from './carvedperson.js';
+import { dressWood } from './woodperson.js';
 
 const BASE = './models/people/';
 const JOINTS = ['hips', 'chest', 'neck', 'head', 'shoulder-left', 'elbow-left', 'hand-left', 'shoulder-right', 'elbow-right', 'hand-right',
@@ -28,31 +29,39 @@ async function loadIndex() {
     return index;
 }
 
-/** Load figures by id (once each). Never throws: a figure that fails is skipped. */
+// A figure's file: the wood grown-ups share one body per figure; everyone else has their own.
+const fileOf = id => index?.[id]?.file ?? `${id}.glb`;
+const isWood = id => index?.[id]?.kind === 'wood';
+
+/** Load figures by id (once per file). Never throws: a figure that fails is skipped. */
 export async function loadPeople(app, ids) {
     await loadIndex();
-    // Carved people need only the skeletons in the index, not the skinned bodies.
-    if (LOOK.people.carved) return;
-    await Promise.all(ids.filter(id => index[id]).map(id => {
-        if (!pending.has(id)) {
-            pending.set(id, new Promise(resolve => {
+    // Carved people need only the skeletons in the index; the wood grown-ups need their bodies.
+    const need = ids.filter(id => index[id] && (isWood(id) || !LOOK.people.carved));
+    await Promise.all(need.map(id => {
+        const file = fileOf(id);
+        if (!pending.has(file)) {
+            pending.set(file, new Promise(resolve => {
                 const stall = setTimeout(resolve, 45000);
-                app.assets.loadFromUrl(`${BASE}${id}.glb`, 'container', (err, asset) => {
+                app.assets.loadFromUrl(`${BASE}${file}`, 'container', (err, asset) => {
                     clearTimeout(stall);
-                    if (err || !asset) console.warn('[people] could not load', id, err);
-                    else assets.set(id, asset);
+                    if (err || !asset) console.warn('[people] could not load', file, err);
+                    else assets.set(file, asset);
                     resolve();
                 });
             }));
         }
-        return pending.get(id);
+        return pending.get(file);
     }));
 }
 
 /** Every figure of one person (all ages), by person number. */
 export const personIds = n => ['baby', 'toddler', 'small', 'school', 'bike', 'teen', 'adult'].map(a => `p${n}-${a}`);
 
-export const hasPerson = id => !!id && !!index?.[id] && (LOOK.people.carved || assets.has(id));
+/** 'male' or 'female' for a figure whose body says so (the wood grown-ups), else undefined. */
+export const bodyOf = id => index?.[id]?.body;
+
+export const hasPerson = id => !!id && !!index?.[id] && (LOOK.people.carved || assets.has(fileOf(id)));
 
 const DOWN = new Vec3(0, -1, 0);
 const _a = new Vec3(), _b = new Vec3();
@@ -73,8 +82,10 @@ const v3 = a => new Vec3(a[0], a[1], a[2]);
  */
 export function buildPerson(app, o) {
     const info = index[o.model];
-    const asset = assets.get(o.model);
+    const asset = assets.get(fileOf(o.model));
     if (!info || (!asset && !LOOK.people.carved)) return null;
+    // A wood grown-up whose body failed to load is carved on its skeleton instead.
+    const wood = isWood(o.model) && !!asset;
     const k = o.height / info.stature;
     const J = {};
     for (const n of JOINTS) J[n] = v3(info.joints[n]).mulScalar(k);
@@ -165,7 +176,7 @@ export function buildPerson(app, o) {
     headSocket.setLocalEulerAngles(-LOOK.people.headLift, 0, 0);
 
     const parts = { root, body, hips, legPivot, legs, knees, ankles, knee: knees[0], chest, neck, head, eyes: [], arms, legLen: J.hips.y, thigh, shin };
-    if (LOOK.people.carved) return { ...parts, ...carvePerson(app, o, parts, J, info, k) };
+    if (LOOK.people.carved && !wood) return { ...parts, ...carvePerson(app, o, parts, J, info, k) };
 
     const model = asset.resource.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
     model.name = 'person';
@@ -180,6 +191,10 @@ export function buildPerson(app, o) {
             si.bones = pivots;
             si.rootBone = root;
             mi.skinInstance = si;
+            if (wood) {
+                (meshes[mi.material.name] ??= []).push(mi);
+                continue;
+            }
             // Each person owns their materials, so greying one head of hair greys no one else.
             const m = mi.material.clone();
             mi.material = m;
@@ -189,6 +204,11 @@ export function buildPerson(app, o) {
             const targets = mi.morphInstance?.morph.targets ?? [];
             for (const [i, t] of targets.entries()) (morphs[t.name] ??= []).push([mi.morphInstance, i]);
         }
+    }
+    if (wood) {
+        return { root, body, hips, legPivot, legs, knees, ankles, knee: knees[0], chest, neck, head,
+            face: null, eyes: [], hair: [], arms, legLen: J.hips.y, thigh, shin,
+            person: { model, ...dressWood(app, o, parts, J, info, k, meshes) } };
     }
     const tint = (name, color) => {
         if (!color) return;

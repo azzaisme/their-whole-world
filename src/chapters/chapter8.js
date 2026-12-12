@@ -13,6 +13,8 @@ import { prim } from '../world/build.js';
 import { transition, setChild, frameBoth, lightBetween, clasp } from '../story.js';
 import { ageParent, makePartner } from '../cast.js';
 import { LOOK } from '../look.js';
+import { bodyOf } from '../characters/people.js';
+import { flags } from '../settings.js';
 import * as P from '../world/props.js';
 
 /** The round of the bump under their jumper, and bare feet under the duvet, for whoever is in labour. */
@@ -51,6 +53,9 @@ function dressForLabour(actor) {
 export async function chapter8(game) {
     const { parent, light, camera, clock, audio, interactions, stage, memory, narrator } = game;
     memory.hospitalVariant ??= Math.random() < 0.5 ? 'mother' : 'father';
+    // A grown child carved as a man is the father (his partner labours); as a woman, the mother.
+    const body = bodyOf(`p${(game.gen + 1) % 4}-adult`);
+    if (body && !flags.variant) memory.hospitalVariant = body === 'male' ? 'father' : 'mother';
     const variant = memory.hospitalVariant;
     const H = LOOK.hospital;
     let child, partner = null;

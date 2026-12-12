@@ -276,7 +276,7 @@ function garment(chest, o, { put, topM, ribM, skinM, H, u, torso, front, yn, ysh
 }
 
 /** A carved scarf: a thick roll round the neck and two ends hanging down the front. */
-function scarf(chest, o, { put, H, neckR, collarY, front, seed }) {
+export function scarf(chest, o, { put, H, neckR, collarY, front, seed }) {
     const L = F();
     const m = woodMat(mix(L.wood, o.scarf, L.stain), { tex: 'fine', gloss: L.clothGloss, spec: L.spec, key: 'figure-cloth' });
     put(chest, torus(neckR * 1.75, 0.03 * H, { sides: 14, tube: 7, sz: 0.95, rough: 0.002 * H, seed }), m, 'scarf', { pos: [0, collarY + 0.005 * H, 0.004 * H], rot: [-8, 0, 0] });

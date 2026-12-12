@@ -1,0 +1,623 @@
+"""Rig the carved wooden adults (tools/people/wood/*.glb) to the game's sixteen joints.
+
+    python3 -I tools/people/wood.py [--levels N] [--sheet out.png]
+
+Each source file is one figure from an image-to-3D tool, laid out five times at different
+turns, with no rig, UVs or textures. This takes the copy that faces front, welds it, rounds it
+off (Loop subdivision, so it reads as smooth carving rather than facets), splits it into the
+parts a figure is dressed in (skin, hair, top, bottom, shoes), and skins it to the same joints
+as every other person (hips, chest, neck, head; shoulder, elbow, hand, leg, knee, ankle per
+side). Weights come from the body's own parts: each arm and leg is found by flooding the
+surface from the hand or foot up to a cut at the shoulder or hip, and blended across each
+joint over a short band. UVs are a planar projection per facet direction (as the game's
+carved pieces are), so the game's wood textures sit on them.
+
+Writes public/models/people/<file>.glb and the index entries in people.json for the ids
+that use each figure (run it after bake.py, which would otherwise write those ids back). Glb in figure units: feet on y = 0, facing +z, the figure's left at +x,
+one unit tall.
+"""
+import json, os, struct, sys
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bake import GLB, JOINTS, JI, PARENT, OUT  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+# Per figure: the source, which copy faces front, the joint heights (read off a front and side
+# view of that copy normalised to one unit tall), and where the cuts between parts fall.
+FIGURES = {
+    'wood-male': dict(src='wood/wooden-male.glb', copy=1, ids=['p1-adult', 'p3-adult'],
+                      y=dict(hips=0.33, chest=0.52, neck=0.705, head=0.75, shoulder=0.625, elbow=0.455, wrist=0.355, palm=0.315,
+                             leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
+                      sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745),
+    'wood-female': dict(src='wood/wooden-female.glb', copy=0, ids=['p0-adult', 'p2-adult', 'partner'],
+                        y=dict(hips=0.33, chest=0.52, neck=0.70, head=0.745, shoulder=0.62, elbow=0.455, wrist=0.35, palm=0.31,
+                               leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
+                        sleeve=0.50, hem=0.335, collar=0.69, faceCrease=40, shoe=0.06, hairline=0.87, hairBack=0.73),
+}
+
+
+def load(path):
+    b = open(path, 'rb').read()
+    n = struct.unpack('<I', b[12:16])[0]
+    j = json.loads(b[20:20 + n])
+    bin_ = b[20 + n + 8:]
+
+    def acc(i):
+        a = j['accessors'][i]
+        bv = j['bufferViews'][a['bufferView']]
+        k = {'SCALAR': 1, 'VEC3': 3}[a['type']]
+        dt = {5126: np.float32, 5125: np.uint32, 5123: np.uint16}[a['componentType']]
+        off = bv.get('byteOffset', 0) + a.get('byteOffset', 0)
+        out = np.frombuffer(bin_, dtype=dt, count=a['count'] * k, offset=off)
+        return out.reshape(-1, k) if k > 1 else out
+
+    p = j['meshes'][0]['primitives'][0]
+    return acc(p['attributes']['POSITION']).astype(np.float64), acc(p['indices']).astype(np.int64).reshape(-1, 3)
+
+
+def weld(V, F, tol=1e-5):
+    key = np.round(V / tol).astype(np.int64)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    inv = inv.ravel()
+    F2 = inv[F]
+    F2 = F2[(F2[:, 0] != F2[:, 1]) & (F2[:, 1] != F2[:, 2]) & (F2[:, 0] != F2[:, 2])]
+    return V[first], F2
+
+
+def components(n, F):
+    par = np.arange(n)
+
+    def find(x):
+        while par[x] != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+    for a, b, c in F:
+        ra, rb, rc = find(a), find(b), find(c)
+        par[rb] = ra
+        par[find(rc)] = ra
+    roots = np.array([find(x) for x in range(n)])
+    out = {}
+    for i, r in enumerate(roots):
+        out.setdefault(r, []).append(i)
+    return sorted(out.values(), key=lambda c: -len(c))
+
+
+def extract(V, F, comp):
+    """One component and the small pieces inside its bounds (eyes), as its own mesh."""
+    keep = np.zeros(len(V), bool)
+    keep[comp] = True
+    vi = np.nonzero(keep)[0]
+    remap = -np.ones(len(V), np.int64)
+    remap[vi] = np.arange(len(vi))
+    Fk = F[keep[F].all(1)]
+    return V[vi], remap[Fk]
+
+
+def edges_of(F):
+    E = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1)
+    uniq, inv = np.unique(E, axis=0, return_inverse=True)
+    return uniq, inv.ravel()
+
+
+def loop(V, F):
+    """One step of Loop subdivision (boundaries and non-manifold edges kept as creases)."""
+    nF = len(F)
+    E, inv = edges_of(F)
+    nE = len(E)
+    fe = inv.reshape(3, nF).T  # edge ids of each face: (01, 12, 20)
+    opp = np.concatenate([F[:, 2], F[:, 0], F[:, 1]])
+    count = np.bincount(inv, minlength=nE)
+    osum = np.zeros((nE, 3))
+    np.add.at(osum, inv, V[opp])
+    mid = (V[E[:, 0]] + V[E[:, 1]])
+    inner = count == 2
+    ev = mid / 2
+    ev[inner] = 3 / 8 * mid[inner] + 1 / 8 * osum[inner]
+    # Vertex rule.
+    n = len(V)
+    bnd_e = ~inner
+    nb = np.zeros((n, 3))
+    val = np.zeros(n)
+    np.add.at(nb, E[:, 0], V[E[:, 1]])
+    np.add.at(nb, E[:, 1], V[E[:, 0]])
+    np.add.at(val, E[:, 0], 1)
+    np.add.at(val, E[:, 1], 1)
+    bsum = np.zeros((n, 3))
+    bcnt = np.zeros(n)
+    be = E[bnd_e]
+    np.add.at(bsum, be[:, 0], V[be[:, 1]])
+    np.add.at(bsum, be[:, 1], V[be[:, 0]])
+    np.add.at(bcnt, be[:, 0], 1)
+    np.add.at(bcnt, be[:, 1], 1)
+    beta = np.where(val > 3, 3 / (8 * np.maximum(val, 1)), 3 / 16)
+    vv = (1 - val[:, None] * beta[:, None]) * V + beta[:, None] * nb
+    crease = bcnt == 2
+    vv[crease] = 0.75 * V[crease] + 0.125 * bsum[crease]
+    corner = (bcnt > 0) & ~crease
+    vv[corner] = V[corner]
+    NV = np.concatenate([vv, ev])
+    a, b, c = F[:, 0], F[:, 1], F[:, 2]
+    ab, bc, ca = fe[:, 0] + n, fe[:, 1] + n, fe[:, 2] + n
+    NF = np.concatenate([np.stack([a, ab, ca], 1), np.stack([ab, b, bc], 1), np.stack([ca, bc, c], 1), np.stack([ab, bc, ca], 1)])
+    return NV, NF
+
+
+def flood(n, E, seed, allow, cut):
+    """Vertices reached from seed over edges that are not cut, staying on allowed vertices."""
+    adj = [[] for _ in range(n)]
+    for (a, b), c in zip(E, cut):
+        if not c and allow[a] and allow[b]:
+            adj[a].append(b)
+            adj[b].append(a)
+    seen = np.zeros(n, bool)
+    seen[seed] = True
+    stack = [seed]
+    while stack:
+        v = stack.pop()
+        for w in adj[v]:
+            if not seen[w]:
+                seen[w] = True
+                stack.append(w)
+    return seen
+
+
+def front_z(V, F, px, py):
+    """The frontmost z of the surface on the line x = px, y = py (a ray cast along z)."""
+    a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+    den = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
+    ok = np.abs(den) > 1e-12
+    den = np.where(ok, den, 1)
+    u = ((b[:, 1] - c[:, 1]) * (px - c[:, 0]) + (c[:, 0] - b[:, 0]) * (py - c[:, 1])) / den
+    v = ((c[:, 1] - a[:, 1]) * (px - c[:, 0]) + (a[:, 0] - c[:, 0]) * (py - c[:, 1])) / den
+    w = 1 - u - v
+    hit = ok & (u >= 0) & (v >= 0) & (w >= 0)
+    return float((u * a[:, 2] + v * b[:, 2] + w * c[:, 2])[hit].max())
+
+
+def smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def vertex_normals(V, F):
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    N = np.zeros_like(V)
+    for k in range(3):
+        np.add.at(N, F[:, k], fn)
+    return N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-12)
+
+
+def joints_of(V, F, body, Y):
+    """Joint centres at the named heights, each in the middle of its part's cross-section."""
+    E, _ = edges_of(F)
+    x = V[:, 0]
+
+    def mid(keep, yy):
+        # Where the surface crosses the plane at this height (low-poly faces span a long way, so
+        # vertices near the height are too few): the middle of the crossing points kept.
+        a, b = V[E[:, 0]], V[E[:, 1]]
+        dy = b[:, 1] - a[:, 1]
+        t = (yy - a[:, 1]) / np.where(np.abs(dy) < 1e-12, 1e-12, dy)
+        p = (a + t[:, None] * (b - a))[(t >= 0) & (t <= 1) & body[E[:, 0]]]
+        q = p[keep(p[:, 0], p[:, 2])]
+        return np.array([(q[:, 0].min() + q[:, 0].max()) / 2, yy, (q[:, 2].min() + q[:, 2].max()) / 2])
+
+    J = {}
+    for k in ('hips', 'chest', 'neck'):
+        J[k] = mid(lambda px, pz: (np.abs(px) < 0.1) & (pz > -0.115), Y[k])
+    # The head turns on the top of the neck (a slice there would catch a chin hanging over it).
+    J['head'] = np.array([0, Y['head'], J['neck'][2] + 0.01])
+    for k in ('hips', 'chest', 'neck', 'head'):
+        J[k][0] = 0
+    extra = {}
+    for side, s in (('left', 1), ('right', -1)):
+        out = lambda px, pz, s=s: s * px > 0.15
+        J[f'elbow-{side}'] = mid(out, Y['elbow'])
+        J[f'hand-{side}'] = mid(out, Y['wrist'])
+        extra[f'palm-{side}'] = mid(out, Y['palm']).tolist()
+        J[f'shoulder-{side}'] = np.array([s * 0.165, Y['shoulder'], J['chest'][2]])
+        half = lambda px, pz, s=s: (s * px > 0.005) & (s * px < 0.15) & (pz > -0.115)
+        J[f'leg-{side}'] = mid(half, Y['leg'])
+        J[f'knee-{side}'] = mid(half, Y['knee'])
+        J[f'ankle-{side}'] = mid(half, Y['ankle'])
+        foot = V[(s * x > 0.005) & body & (V[:, 1] < 0.04)]
+        extra[f'toe-{side}'] = [float(J[f'ankle-{side}'][0]), Y['toe'], float(foot[:, 2].max() - 0.03)]
+        extra[f'eye-{side}'] = [s * 0.05, Y['eye'], front_z(V, F, s * 0.05, Y['eye'])]
+    return J, extra
+
+
+def limbs(P, Nv, J, extra, spec, eye):
+    """Which part each point is on (trunk, neck, head, arm-<side>, leg-<side>): the nearest bone
+    whose side the point faces (the arms and legs touch the body here and there, so the surface
+    cannot simply be cut; a point on the inside of an arm faces away from the trunk)."""
+    Y = spec['y']
+    x, y, z = P[:, 0], P[:, 1], P[:, 2]
+    ax = np.abs(x)
+    V = P
+    def seg(p, a, b, rx, rz=None):
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        ab = b - a
+        t = np.clip(((p - a) @ ab) / (ab @ ab), 0, 1)
+        r = p - (a + t[:, None] * ab)
+        d = np.sqrt((r[:, 0] / rx) ** 2 + (r[:, 1] / rx) ** 2 + (r[:, 2] / (rz or rx)) ** 2)
+        face = (Nv * r).sum(1) / (np.linalg.norm(r, axis=1) + 1e-9)
+        return np.where(face > 0.2, d, d + 1.5)
+
+    hc = np.array([0, (Y['eye'] + Y['crown']) / 2 - 0.02, J['head'][2] + 0.01])
+    bones = [('trunk', seg(V, [0, Y['leg'] - 0.02, J['hips'][2]], [0, spec['collar'] - 0.03, J['neck'][2]], 0.13, 0.1)),
+             ('neck', seg(V, J['neck'] - [0, 0.03, 0], J['head'], 0.05)),
+             ('head', seg(V, hc - [0, 0.05, 0], hc + [0, 0.05, 0], 0.14))]
+    for side in ('left', 'right'):
+        sh, el, wr, pm = J[f'shoulder-{side}'], J[f'elbow-{side}'], J[f'hand-{side}'], np.array(extra[f'palm-{side}'])
+        arm = np.minimum.reduce([seg(V, sh, el, 0.05), seg(V, el, wr, 0.04), seg(V, wr, pm + (pm - wr) * 1.5, 0.035)])
+        lg, kn, an, to = J[f'leg-{side}'], J[f'knee-{side}'], J[f'ankle-{side}'], np.array(extra[f'toe-{side}'])
+        leg = np.minimum.reduce([seg(V, lg, kn, 0.065), seg(V, kn, an, 0.06), seg(V, an, to, 0.05)])
+        s = 1 if side == 'left' else -1
+        # Each limb stays on its own side, the arms below the collar, the legs below the hem.
+        arm = np.where((s * x > 0.1) & (y < spec['collar'] - 0.02), arm, np.inf)
+        leg = np.where((s * x > -0.015) & (y < spec['hem'] + 0.02), leg, np.inf)
+        bones += [(f'arm-{side}', arm), (f'leg-{side}', leg)]
+    # Below the hip joint only the crotch seam is the trunk's.
+    low = (y < Y['leg']) & (ax > 0.015)
+    bones[0] = ('trunk', np.where(low | (ax > 0.17), np.inf, bones[0][1]))
+    bones[1] = ('neck', np.where(y < Y['shoulder'], np.inf, bones[1][1]))
+    bones[2] = ('head', np.where(y < Y['shoulder'] - 0.08, np.inf, bones[2][1]))
+    names = [b[0] for b in bones]
+    label = np.array(names, dtype=object)[np.argmin(np.stack([b[1] for b in bones], 1), 1)]
+    # Hair behind the neck (a ponytail, a long back) is the head's.
+    label[(z < -0.115) & (y > Y['shoulder'] - 0.06)] = 'head'
+    label[eye] = 'head'
+    # The jaw and ears round the neck turn with the head.
+    label[(label == 'neck') & (y > Y['head'] - 0.02) & (np.hypot(x, z - J['neck'][2]) > 0.07)] = 'head'
+    label[(label == 'neck') & (y > spec['collar']) & (z > J['neck'][2] + 0.045)] = 'head'  # the chin
+    return label
+
+
+def crease_edges(V, F):
+    """Each edge's two faces and the angle between them (180 on a border)."""
+    nF = len(F)
+    E, inv = edges_of(F)
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+    fid = np.tile(np.arange(nF), 3)
+    order = np.argsort(inv, kind='stable')
+    si, sf = inv[order], fid[order]
+    first = np.full(len(E), -1)
+    second = np.full(len(E), -1)
+    starts = np.r_[0, np.nonzero(np.diff(si))[0] + 1]
+    first[si[starts]] = sf[starts]
+    nxt = starts + 1
+    ok = (nxt < len(si)) & (si[np.minimum(nxt, len(si) - 1)] == si[starts])
+    second[si[starts[ok]]] = sf[nxt[ok]]
+    ang = np.full(len(E), 180.0)
+    both = second >= 0
+    ang[both] = np.degrees(np.arccos(np.clip((fn[first[both]] * fn[second[both]]).sum(1), -1, 1)))
+    return E, first, second, ang, fn
+
+
+def dress(V, F, eyeV, J, extra, spec):
+    """What each face is dressed in (skin, hair, top, bottom, shoes, eyes), with every boundary on
+    an edge the model itself carves there (the fringe, the cuffs, the hem, the welt of a shoe),
+    so the paint follows the carving rather than a straight cut through the facets."""
+    Y = spec['y']
+    E, f1, f2, ang, fn = crease_edges(V, F)
+    C = V[F].mean(1)
+    feye = eyeV[F].all(1)
+    lab = limbs(C, fn, J, extra, spec, feye)
+    cx, cy, cz = C[:, 0], C[:, 1], C[:, 2]
+    em = (V[E[:, 0]] + V[E[:, 1]]) / 2
+    crease = ang > 30
+    soft = ang > spec.get('faceCrease', 30)
+    both = (f2 >= 0)
+
+    def on(edge_ok, parts):
+        a = np.isin(lab[f1], parts)
+        b = np.isin(lab[np.where(both, f2, f1)], parts)
+        return edge_ok & crease & both & a & b
+
+    def line(mask, vals, pct, fallback):
+        return float(np.percentile(vals[mask], pct)) if mask.sum() >= 4 else fallback
+
+    part = np.full(len(F), 'top', dtype=object)
+    # The shirt's hem and the shoes' welt: rings of edges at about the expected heights.
+    hem = line(on(np.abs(em[:, 1] - spec['hem']) < 0.03, ['trunk']), em[:, 1], 50, spec['hem'])
+    shoe = line(on((em[:, 1] > 0.03) & (em[:, 1] < 0.1), ['leg-left', 'leg-right']), em[:, 1], 50, spec['shoe'])
+    legs = np.isin(lab, ['leg-left', 'leg-right'])
+    part[(lab == 'trunk') & (cy < hem)] = 'bottom'
+    part[legs] = 'bottom'
+    part[legs & (cy < shoe)] = 'shoes'
+    # The sleeves end at the lowest edge of the cuff, measured down each arm.
+    rims = {}
+    for side in ('left', 'right'):
+        sh, wr = J[f'shoulder-{side}'], J[f'hand-{side}']
+        axis = (wr - sh) / np.linalg.norm(wr - sh)
+        d_e = (em - sh) @ axis
+        d_f = (C - sh) @ axis
+        arm = f'arm-{side}'
+        guess = (np.array([0, spec['sleeve'], 0]) - sh) @ axis
+        rim = line(on(np.abs(em[:, 1] - spec['sleeve']) < 0.045, [arm]), d_e, 85, guess)
+        rims[side] = rim
+        part[(lab == arm) & (d_f > rim)] = 'skin'
+    # The neck above the collar's top edge.
+    collar = line(on((np.abs(em[:, 1] - spec['collar']) < 0.03) & (np.abs(em[:, 0]) < 0.1), ['trunk', 'neck']), em[:, 1], 85, spec['collar'])
+    part[np.isin(lab, ['trunk', 'neck']) & (cy > collar)] = 'skin'
+    # The head: hair, then the face flooded out from the nose to the carved hairline.
+    head = lab == 'head'
+    part[head] = 'hair'
+    hz = J['head'][2]
+    radial = np.hypot(cx, cz - J['neck'][2])
+    allowed = (head | (lab == 'neck')) & ~feye & (cy > collar - 0.01) & (cy < spec['hairline'] + 0.05) & \
+        ((cz > hz - 0.03) | ((cz > hz - 0.08) & (cy < Y['eye'] - 0.03)) | ((radial < 0.075) & (cy < Y['head'] + 0.03)))
+    cand = np.nonzero(allowed & (np.abs(cx) < 0.04) & (np.abs(cy - Y['eye'] + 0.05) < 0.03))[0]  # the cheeks, below any fringe
+    seed = cand[np.argmax(cz[cand])]
+    adj = [[] for _ in range(len(F))]
+    for e in np.nonzero(both & ~soft)[0]:
+        a, b = f1[e], f2[e]
+        if allowed[a] and allowed[b]:
+            adj[a].append(b)
+            adj[b].append(a)
+    face = np.zeros(len(F), bool)
+    face[seed] = True
+    stack = [seed]
+    while stack:
+        f = stack.pop()
+        for g in adj[f]:
+            if not face[g]:
+                face[g] = True
+                stack.append(g)
+    part[face] = 'skin'
+    part[(lab == 'neck') & (cy > collar)] = 'skin'
+    # Under the jaw (facing down, in front of the hair at the back) and the neck under the hair.
+    part[head & ~feye & (fn[:, 1] < -0.5) & (cy < Y['eye'] - 0.03) & (cz > hz - 0.08)] = 'skin'
+    part[(head | (lab == 'neck')) & ~feye & (cy < Y['head'] + 0.01) & (radial < 0.08) & (cy > collar)] = 'skin'
+    part[feye] = 'skin'  # the loose pieces: the insides of the ears
+    print(f'    hem {hem:.3f} shoe {shoe:.3f} collar {collar:.3f} cuffs {rims["left"]:.3f}/{rims["right"]:.3f} face {int(face.sum())} faces')
+    return part
+
+
+def build(name, spec, levels):
+    V0, F0 = load(os.path.join(HERE, spec['src']))
+    V0, F0 = weld(V0, F0)
+    comps = components(len(V0), F0)
+    big = [c for c in comps if len(c) > 300]
+    comp = big[spec['copy']]
+    mn, mx = V0[comp].min(0), V0[comp].max(0)
+    keep = list(comp)
+    eyes_idx = []
+    for c in comps:
+        if len(c) <= 300:
+            cc = V0[c].mean(0)
+            # Loose pieces inside the figure's bounds are kept (the insides of the ears); those on
+            # the head ride it rigidly.
+            inside = (cc > mn).all() and (cc < mx).all()
+            if inside:
+                keep += c
+                if (cc[1] - mn[1]) / (mx[1] - mn[1]) > 0.7:
+                    eyes_idx += c
+    V, F = extract(V0, F0, np.array(keep))
+    eyeV = np.isin(np.sort(keep), np.array(eyes_idx)) if eyes_idx else np.zeros(len(keep), bool)
+    # One unit tall, feet on the floor, centred.
+    Y = spec['y']
+    V = (V - [0, mn[1], 0]) / (mx[1] - mn[1])
+    V[:, 0] -= (V[:, 0].min() + V[:, 0].max()) / 2
+    torso = V[(V[:, 1] > Y['hips'] + 0.04) & (V[:, 1] < Y['chest'] + 0.08) & ~eyeV]
+    tx = torso[np.abs(torso[:, 0]) < 0.12]
+    V[:, 2] -= (tx[:, 2].min() + tx[:, 2].max()) / 2
+    # Faces front (+z): the toes are ahead of the heels.
+    if V[V[:, 1] < 0.03][:, 2].mean() < 0:
+        V[:, [0, 2]] *= -1
+    J, extra = joints_of(V, F, ~eyeV, Y)
+    # A copy turned a little on its feet is turned back to face straight ahead: the turn read
+    # from the hands, elbows and hips, left against right.
+    pairs = [('hand-left', 'hand-right'), ('elbow-left', 'elbow-right'), ('leg-left', 'leg-right')]
+    yaw = float(np.mean([np.arctan2(J[l][2] - J[r][2], J[l][0] - J[r][0]) for l, r in pairs]))
+    if abs(yaw) > np.radians(2):
+        c, sn = np.cos(yaw), np.sin(yaw)
+        V[:, [0, 2]] = np.stack([c * V[:, 0] + sn * V[:, 2], -sn * V[:, 0] + c * V[:, 2]], 1)
+        J, extra = joints_of(V, F, ~eyeV, Y)
+        V[:, 0] -= (J['hand-left'][0] + J['hand-right'][0]) / 2
+        J, extra = joints_of(V, F, ~eyeV, Y)
+        print(f'  {name}: turned {np.degrees(yaw):.1f} degrees to face front')
+    # Dressed on the model's own faces, then rounded off: each face's four children keep its part.
+    fpart = dress(V, F, eyeV, J, extra, spec)
+    for _ in range(levels):
+        n0 = len(V)
+        V, F = loop(V, F)
+        fpart = np.tile(fpart, 4)
+        eyeV = np.concatenate([eyeV, np.zeros(len(V) - n0, bool)])
+    eye_mask = np.zeros(len(V), bool)
+    eye_mask[np.unique(F[fpart == 'eyes'])] = True
+    n = len(V)
+    E, _ = edges_of(F)
+    x, y, z = V[:, 0], V[:, 1], V[:, 2]
+    body = ~eye_mask
+    Nv = vertex_normals(V, F)
+    J, extra = joints_of(V, F, body, Y)
+    # The front of the belly, for the bump the chapters grow there.
+    extra['front'] = [[round(float(yy), 3), round(front_z(V, F, 0.0, yy), 4)] for yy in np.arange(spec['hem'], Y['shoulder'], 0.02)]
+
+    label = limbs(V, Nv, J, extra, spec, eye_mask)
+    names = ['trunk', 'neck', 'head', 'arm-left', 'leg-left', 'arm-right', 'leg-right']
+    arms = {sd: label == f'arm-{sd}' for sd in ('left', 'right')}
+    legs = {sd: label == f'leg-{sd}' for sd in ('left', 'right')}
+    headm = label == 'head'
+    if os.environ.get('WOOD_DEBUG'):
+        return dict(V=V, F=F, arms=arms, legs=legs, head=headm, J=J, fpart=fpart)
+    print(f'  {name}: {n} vertices, {len(F)} triangles; parts', {k: int((label == k).sum()) for k in names})
+
+    # ---- Weights ------------------------------------------------------------------------------
+    W = np.zeros((n, len(JOINTS)))
+    yy = y
+    trunk = (label == 'trunk') | (label == 'neck')
+    w_chest = smoothstep(Y['hips'] + 0.02, Y['chest'] - 0.02, yy)
+    w_neck = smoothstep(spec['collar'] - 0.02, spec['collar'] + 0.01, yy)
+    w_head = smoothstep(Y['head'] - 0.015, Y['head'] + 0.02, yy)
+    W[trunk, JI['hips']] = (1 - w_chest)[trunk]
+    W[trunk, JI['chest']] = (w_chest * (1 - w_neck))[trunk]
+    W[trunk, JI['neck']] = (w_neck * (1 - w_head))[trunk]
+    W[trunk, JI['head']] = (w_neck * w_head)[trunk]
+    W[headm, JI['head']] = 1
+    for side, s in (('left', 1), ('right', -1)):
+        sh, el, wr = J[f'shoulder-{side}'], J[f'elbow-{side}'], J[f'hand-{side}']
+        a = arms[side]
+        d_sh = (V - sh) @ ((el - sh) / np.linalg.norm(el - sh))  # down the upper arm from the shoulder
+        d_up = (V - el) @ ((sh - el) / np.linalg.norm(sh - el))  # >0 above the elbow
+        d_lo = (V - wr) @ ((el - wr) / np.linalg.norm(el - wr))  # >0 above the wrist
+        w_el = 1 - smoothstep(-0.025, 0.025, d_up)
+        w_hand = 1 - smoothstep(-0.012, 0.015, d_lo)
+        w_tr = 0.5 * (1 - smoothstep(-0.02, 0.05, d_sh))
+        W[a, JI['chest']] = w_tr[a]
+        W[a, JI[f'shoulder-{side}']] = ((1 - w_tr) * (1 - w_el))[a]
+        W[a, JI[f'elbow-{side}']] = ((1 - w_tr) * w_el * (1 - w_hand))[a]
+        W[a, JI[f'hand-{side}']] = ((1 - w_tr) * w_el * w_hand)[a]
+        # The trunk's shoulder cap turns partly with the arm.
+        cap = trunk & (s * x > 0) & ~(w_neck > 0.5)
+        share = (0.5 * smoothstep(0.08, 0.15, s * x) * (1 - smoothstep(-0.02, 0.06, d_sh)) * smoothstep(Y['elbow'], Y['shoulder'] - 0.04, yy))
+        W[cap] *= (1 - share[cap])[:, None]
+        W[cap, JI[f'shoulder-{side}']] += share[cap]
+        lgm = legs[side]
+        kn, an = J[f'knee-{side}'], J[f'ankle-{side}']
+        w_knee = 1 - smoothstep(kn[1] - 0.025, kn[1] + 0.025, yy)
+        w_ank = 1 - smoothstep(an[1] - 0.012, an[1] + 0.02, yy)
+        w_hip = smoothstep(Y['leg'] - 0.03, Y['hips'] + 0.03, yy) * (1 - smoothstep(0.0, 0.05, s * x) * 0.5)
+        W[lgm, JI['hips']] = w_hip[lgm]
+        W[lgm, JI[f'leg-{side}']] = ((1 - w_hip) * (1 - w_knee))[lgm]
+        W[lgm, JI[f'knee-{side}']] = ((1 - w_hip) * w_knee * (1 - w_ank))[lgm]
+        W[lgm, JI[f'ankle-{side}']] = ((1 - w_hip) * w_knee * w_ank)[lgm]
+        # The seat below the hip joint goes with the thigh on its side.
+        seat = trunk & (s * x > 0)
+        share = (1 - smoothstep(Y['leg'] - 0.03, Y['hips'] + 0.03, yy)) * smoothstep(0.0, 0.05, s * x)
+        W[seat] *= (1 - share[seat])[:, None]
+        W[seat, JI[f'leg-{side}']] += share[seat]
+    W[eye_mask] = 0
+    W[eye_mask, JI['head']] = 1
+    # Smooth the seams where parts meet: averaging over the surface (the eyes and hair stay rigid).
+    adjw = np.zeros((n, len(JOINTS)))
+    cnt = np.zeros(n)
+    free = ~eye_mask & ~(headm & (yy > Y['head'] + 0.03))
+    for _ in range(10):
+        adjw[:] = 0
+        cnt[:] = 0
+        np.add.at(adjw, E[:, 0], W[E[:, 1]])
+        np.add.at(adjw, E[:, 1], W[E[:, 0]])
+        np.add.at(cnt, E[:, 0], 1)
+        np.add.at(cnt, E[:, 1], 1)
+        Ws = 0.5 * W + 0.5 * adjw / np.maximum(cnt, 1)[:, None]
+        W[free] = Ws[free]
+    W /= W.sum(1, keepdims=True)
+
+    return dict(V=V, F=F, W=W, J=J, extra=extra, fpart=fpart, arms=arms, legs=legs, head=headm)
+
+
+def write(name, r):
+    V, F, W, J = r['V'], r['F'], r['W'], r['J']
+    N = vertex_normals(V, F)
+    g = GLB()
+    nodes = g.j['nodes']
+    for jn in JOINTS:
+        par = PARENT[jn]
+        t = np.array(J[jn]) - (np.array(J[par]) if par else 0)
+        nodes.append({'name': jn, 'translation': t.tolist(), 'children': []})
+    for jn in JOINTS:
+        if PARENT[jn]:
+            nodes[JI[PARENT[jn]]]['children'].append(JI[jn])
+    for nd in nodes:
+        if not nd['children']:
+            del nd['children']
+    ibm = np.zeros((len(JOINTS), 16), np.float32)
+    for i, jn in enumerate(JOINTS):
+        mtx = np.eye(4, dtype=np.float32)
+        mtx[3, :3] = -np.array(J[jn])
+        ibm[i] = mtx.reshape(-1)
+    g.j['skins'].append({'joints': list(range(len(JOINTS))), 'skeleton': 0, 'inverseBindMatrices': g.accessor(ibm, 'MAT4', 5126, target=None)})
+    # A face's part is the part most of its corners are in.
+    names = ['skin', 'hair', 'top', 'bottom', 'shoes', 'eyes']
+    fp = r['fpart']
+    tris = 0
+    for pn in names:
+        Fs = F[fp == pn]
+        if not len(Fs):
+            continue
+        # Planar UVs per facet direction (as the game's carved pieces): one vertex per corner and
+        # direction, so a corner shared by facets facing the same way is shared.
+        fn = np.cross(V[Fs[:, 1]] - V[Fs[:, 0]], V[Fs[:, 2]] - V[Fs[:, 0]])
+        axis = np.argmax(np.abs(fn), 1)
+        key = Fs * 3 + axis[:, None]
+        uk, inv = np.unique(key.ravel(), return_inverse=True)
+        src = uk // 3
+        ax = uk % 3
+        P = V[src]
+        # Grain runs up the figure (v along y) wherever the facet allows it.
+        uaxis = np.where(ax == 0, 2, 0)
+        vaxis = np.where(ax == 1, 2, 1)
+        # About one repeat of the game's fine wood every 0.6 m on a 1.56 m figure (as carved figures).
+        UV = np.stack([P[np.arange(len(P)), uaxis], P[np.arange(len(P)), vaxis]], 1) * 2.6
+        Nn = N[src]
+        # Tangent: the u axis laid onto the surface.
+        eu = np.zeros_like(P)
+        eu[np.arange(len(P)), uaxis] = 1
+        T = eu - Nn * (Nn * eu).sum(1, keepdims=True)
+        T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9
+        ev = np.zeros_like(P)
+        ev[np.arange(len(P)), vaxis] = 1
+        wsign = np.sign((np.cross(Nn, T) * ev).sum(1))
+        wsign[wsign == 0] = 1
+        T4 = np.concatenate([T, wsign[:, None]], 1)
+        Wp = W[src]
+        order = np.argsort(-Wp, 1)[:, :4]
+        wj = np.take_along_axis(Wp, order, 1)
+        wj /= wj.sum(1, keepdims=True)
+        wq = np.round(wj * 255).astype(np.int32)
+        wq[np.arange(len(wq)), np.argmax(wq, 1)] += 255 - wq.sum(1)
+        idx = inv.reshape(-1, 3)
+        idx = idx.astype(np.uint16) if len(P) < 65536 else idx.astype(np.uint32)
+        attrs = {
+            'POSITION': g.accessor(P.astype(np.float32), 'VEC3', 5126, minmax=True),
+            'NORMAL': g.accessor(Nn.astype(np.float32), 'VEC3', 5126),
+            'TANGENT': g.accessor(T4.astype(np.float32), 'VEC4', 5126),
+            'TEXCOORD_0': g.accessor(UV.astype(np.float32), 'VEC2', 5126),
+            'JOINTS_0': g.accessor(order.astype(np.uint8), 'VEC4', 5121),
+            'WEIGHTS_0': g.accessor(wq.astype(np.uint8), 'VEC4', 5121, normalized=True),
+        }
+        g.j['materials'].append({'name': pn, 'pbrMetallicRoughness': {'baseColorFactor': [0.8, 0.6, 0.4, 1], 'metallicFactor': 0, 'roughnessFactor': 0.6}})
+        prim = {'attributes': attrs, 'indices': g.accessor(idx.ravel(), 'SCALAR', 5123 if idx.dtype == np.uint16 else 5125, target=34963),
+                'material': len(g.j['materials']) - 1}
+        g.j['meshes'].append({'name': f'{name}-{pn}', 'primitives': [prim]})
+        nodes.append({'name': f'{name}-{pn}', 'mesh': len(g.j['meshes']) - 1, 'skin': 0})
+        tris += len(Fs)
+    first = len(JOINTS)
+    nodes.append({'name': name, 'children': [0] + list(range(first, len(nodes)))})
+    g.j['scenes'][0]['nodes'] = [len(nodes) - 1]
+    g.write(os.path.join(OUT, f'{name}.glb'))
+    joints = {k: np.round(v, 5).tolist() for k, v in J.items()}
+    extra = {k: (v if k == 'front' else np.round(v, 5).tolist()) for k, v in r['extra'].items()}
+    return {'kind': 'wood', 'file': f'{name}.glb', 'body': name.split('-')[1], 'joints': joints, 'extra': extra, 'stature': 1.0, 'crown': 1.0, 'triangles': int(tris)}
+
+
+def main():
+    args = sys.argv[1:]
+    levels = int(args[args.index('--levels') + 1]) if '--levels' in args else 2
+    index_path = os.path.join(OUT, 'people.json')
+    index = json.load(open(index_path))
+    results = {}
+    for name, spec in FIGURES.items():
+        r = build(name, spec, levels)
+        results[name] = r
+        info = write(name, r)
+        for pid in spec['ids']:
+            index[pid] = info
+        print(name, info['triangles'], 'triangles ->', ', '.join(spec['ids']))
+    with open(index_path, 'w') as f:
+        json.dump(index, f, indent=1, sort_keys=True)
+    if '--dump' in args:
+        out = args[args.index('--dump') + 1]
+        np.savez(out, **{f'{k}_{f}': v for k, r in results.items() for f, v in
+                         (('V', r['V']), ('F', r['F']), ('W', r['W']), ('fpart', r['fpart'].astype(str)),
+                          ('arms', r['arms']['left'] | r['arms']['right']), ('legs', r['legs']['left'] | r['legs']['right']), ('head', r['head']))})
+
+
+if __name__ == '__main__':
+    main()

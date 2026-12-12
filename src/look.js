@@ -145,7 +145,11 @@ export const LOOK = {
     // snood on the neck (neck-pivot space, scaled with the figure: s = height / 1.15).
     // Carved wooden people (src/characters/carvedperson.js). Radii in metres at adult height 1.56.
     figure: {
-        bump: { y: 0.13, radius: 0.085, depth: 0.08, sink: 0.025, full: 1.7 }, // full: the chapters' morph weight at which it is fully grown
+        bump: { y: 0.13, radius: 0.085, depth: 0.08, sink: 0.025, full: 1.7 },
+        // The grown-ups carved from the player's wooden figures (woodperson.js), sizes as shares of height.
+        woodBump: { y: 0.12, radius: 0.1, depth: 0.085, sink: 0.03, full: 1.7 },
+        woodNeck: 0.05,
+        woodEyes: new Color(0.16, 0.1, 0.07), // full: the chapters' morph weight at which it is fully grown
         wood: new Color(0.82, 0.62, 0.43), // the honey wood every figure is whittled from
         skinTint: 0.25, // how far bare wood leans toward each person's skin tone
         stain: 0.55, // how far a stained garment leans from the wood toward its colour
