@@ -60,7 +60,8 @@ export class Parent extends Actor {
     /** Hold the newborn across the arms. They sit on a cradle node in front of the chest. */
     cradleBaby(baby) {
         const s = this.figure.scale;
-        this.cradle.setLocalPosition(0.0, 0.3 * s, 0.2 * s);
+        // A detailed person's chest pivot sits low on the spine; the peg doll's at the breastbone.
+        this.cradle.setLocalPosition(...(this.figure.parts.person ? LOOK.cradle.person : [0.0, 0.3 * s, 0.2 * s]));
         this.cradle.setLocalEulerAngles(0, 0, 8);
         baby.root.reparent(this.cradle);
         baby.root.setLocalPosition(0, 0, 0);

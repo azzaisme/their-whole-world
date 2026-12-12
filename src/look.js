@@ -48,7 +48,7 @@ export const LOOK = {
 
     // Where a parent's hands sit under the newborn, in the cradle's space (the baby lies along x,
     // head toward -x): the right hand under the back and head, the left under the bottom.
-    cradle: { support: { right: [-0.08, -0.09, 0.05], left: [0.13, -0.08, 0.06] } },
+    cradle: { person: [0, 0.2, 0.22], support: { right: [-0.08, -0.09, 0.05], left: [0.13, -0.08, 0.06] } },
     // Painted faces: the eyes sit just above the bead's equator, apart enough to read as a pair from
     // the camera's height (lower, one eye in three-quarter view read as an open mouth).
     face: { eyeApart: 0.049, eyeHeight: 0.008 },
@@ -63,7 +63,22 @@ export const LOOK = {
         asleepLinger: 9, // seconds with the sleeping baby before time moves on
         blanket: new Color(0.95, 0.92, 0.86),
         pale: 0.6,
-        head: 1.18
+        head: 1.18,
+        // The detailed baby: length crown to heel (game metres); where the neck sits along the
+        // swaddle and how the body lies in it (up, toward the camera); the arm folded on the chest (shoulder forward, out, elbow) and its bend when reaching;
+        // the hood round the head (up, back, then its size, all in head lengths).
+        length: 0.52, neckAt: -0.13, lie: [0.0, 0.01], tuck: [4, -8, -8], reachBend: -20,
+        // The blanket: the bundle's profile (radius, along the body from the feet at -0.29 to the
+        // neck), its depth; the corner wrapped across the chest (profile, tilt), the bottom
+        // turned up over the feet, and how much of the colour those folds take. The hood's
+        // rim (up, forward, tilt, size, depth).
+        bundle: [[0, -0.29], [0.05, -0.285], [0.074, -0.262], [0.086, -0.2], [0.096, -0.1], [0.103, 0], [0.104, 0.06], [0.098, 0.11], [0.08, 0.15], [0.05, 0.172], [0, 0.18]],
+        bundleDepth: 0.88,
+        wrap: [[0.097, -0.06], [0.109, -0.05], [0.112, 0.04], [0.108, 0.075], [0.09, 0.09]],
+        wrapTilt: -22,
+        foot: [[0, -0.297], [0.06, -0.293], [0.083, -0.272], [0.093, -0.22], [0.097, -0.17], [0.091, -0.155]],
+        flapTint: 0.35, rim: [0.5, 0.18, -10, 0.62, 0.45],
+        hood: [0.45, 0.42, 1.45, 1.4, 1.3]
     },
 
     // Chapter 6, the sofa: how far the teen leans onto your shoulder (negative sway is toward you,
@@ -120,6 +135,16 @@ export const LOOK = {
 
     // Characters: merge each figure's parts that share a material into one dynamic batch.
     characters: { batch: true },
+    // Detailed people (tools/people/bake.py): game height by age, crown to sole, and the knitted
+    // snood on the neck (neck-pivot space, scaled with the figure: s = height / 1.15).
+    people: {
+        height: { toddler: 0.86, small: 1.02, school: 1.16, bike: 1.26, teen: 1.5, adult: 1.56, partner: 1.52, friend: 1.16 },
+        armOut: 0.08,
+        legOut: 0.3, // how much of the modelled legs' stance the resting legs keep // how much of the modelled arms' outward angle the resting arms keep
+        oldSkinAt: 0.4, // from this age weight the parent wears the older skin (wrinkles, age spots)
+        headLift: 6, // degrees the head rests tilted up
+        scarf: { y: 0.05, z: 0.0, tilt: -6, radius: 0.052, height: 0.06, depth: 0.05 }
+    },
 
     // Most pixels the 3D scene renders per frame before it is scaled to the screen (1080p is 2.07 M).
     pixelBudget: 2.2e6,

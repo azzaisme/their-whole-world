@@ -37,3 +37,35 @@ export function lineup({ ages = ['toddler', 'school', 'teen', 'adult'], gens = [
     game.camera.snap(origin.clone().add(new Vec3(0, 0.45, 0)), height);
     return figs.length;
 }
+
+/** Detailed people by model id, in rows of `per`, facing the camera (tools/people). */
+export async function people(ids, { height = 1.56, per = 6, view = 2.2, gap = 0.62, pose = null, back = false, focus = 0.7, yaw = null } = {}) {
+    const game = window.game;
+    const app = game.app;
+    for (const e of Object.values(game.stage.sets)) e.enabled = false;
+    game.parent.root.enabled = false;
+    game.child?.root && (game.child.root.enabled = false);
+    game.stage.light('day', 0);
+    await (await import('/src/characters/people.js')).loadPeople(app, ids);
+    const root = new Entity('people');
+    app.root.addChild(root);
+    const origin = new Vec3(100, 0, 100);
+    prim(root, 'box', { pos: [origin.x, -0.05, origin.z], scale: [10, 0.1, 10], color: new Color(0.62, 0.52, 0.42) });
+    const figs = [];
+    const rows = Math.ceil(ids.length / per);
+    ids.forEach((id, i) => {
+        const h = typeof height === 'function' ? height(id) : height;
+        const f = createFigure(app, { ...person(0), top: undefined, bottom: undefined, hair: undefined, model: id, height: h, name: id });
+        const ai = i % per, gi = Math.floor(i / per);
+        const x = (ai - (Math.min(per, ids.length) - 1) / 2) * gap, z = (gi - (rows - 1) / 2) * 1.0;
+        f.root.setPosition(origin.x + x * 0.707 + z * 0.707, 0, origin.z - x * 0.707 + z * 0.707);
+        f.root.setEulerAngles(0, yaw ?? (back ? 225 : 45), 0);
+        if (pose) pose(f, id);
+        f.snap();
+        figs.push(f);
+    });
+    game.tickers.add(dt => { for (const f of figs) f.update(dt); });
+    game.camera.follow = null;
+    game.camera.snap(origin.clone().add(new Vec3(0, focus, 0)), view);
+    return figs.length;
+}

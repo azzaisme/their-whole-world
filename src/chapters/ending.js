@@ -13,6 +13,7 @@ import * as P from '../world/props.js';
 import { fade, atHome, setChild, clearExtras } from '../story.js';
 import { stageOpening, revealMusic, CHEST_HEIGHT } from './chapter1.js';
 import { makeParent, makeNewborn } from '../cast.js';
+import { loadPeople, personIds } from '../characters/people.js';
 import { REVEAL } from '../light.js';
 import { SCREEN_RIGHT } from '../parent.js';
 
@@ -163,6 +164,7 @@ export async function ending(game) {
 
     // Carry straight on, no cut: the new parent's chapter 1.
     game.gen += 1;
+    loadPeople(game.app, personIds((game.gen + 2) % 4)); // the next child, in the background
     game.memory.reset();
     game.memory.gen = game.gen;
     narrator.reset();

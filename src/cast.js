@@ -6,6 +6,7 @@ import { PALETTE, LOOK } from './look.js';
 import { Actor } from './characters/actor.js';
 import { Parent } from './parent.js';
 import { createNewborn } from './characters/pegdoll.js';
+import { hasPerson } from './characters/people.js';
 
 // Generation 0 is the player's first parent; each child becomes the next generation's parent.
 const PEOPLE = [
@@ -29,13 +30,15 @@ export const AGES = {
 
 export function makeParent(app, gen) {
     const p = person(gen);
-    return new Parent(app, { ...p, name: `parent-${gen}` });
+    return new Parent(app, { ...p, name: `parent-${gen}`, model: `p${gen % PEOPLE.length}-adult`, height: hasPerson(`p${gen % PEOPLE.length}-adult`) ? LOOK.people.height.adult : 1.15 });
 }
 
 export function makeChild(app, gen, age) {
     const p = person(gen + 1);
     const a = AGES[age];
-    const actor = new Actor(app, { ...p, height: a.height, headScale: a.headScale, name: `child-${gen + 1}-${age}` });
+    const model = `p${(gen + 1) % PEOPLE.length}-${age}`;
+    const height = hasPerson(model) ? LOOK.people.height[age] : a.height;
+    const actor = new Actor(app, { ...p, height, headScale: a.headScale, name: `child-${gen + 1}-${age}`, model });
     actor.speed = { toddler: 0.35, small: 0.8, school: 0.95, bike: 1, teen: 0.9, adult: 1.0 }[age];
     actor.age = age;
     return actor;
@@ -43,12 +46,12 @@ export function makeChild(app, gen, age) {
 
 export function makeNewborn(app, gen) {
     const p = person(gen + 1);
-    return createNewborn(app, { skin: p.skin, hair: p.hair, swaddle: p.scarf });
+    return createNewborn(app, { skin: p.skin, hair: p.hair, swaddle: p.scarf, model: `p${(gen + 1) % 4}-baby` });
 }
 
 /** The partner in the father variant of the hospital scene. */
 export function makePartner(app) {
-    return new Actor(app, { top: LOOK.hospital.gown, bottom: new Color(0.62, 0.74, 0.8), hair: new Color(0.2, 0.13, 0.1), hairStyle: 'bob', skin: PALETTE.skin[2], garment: 'shirt', name: 'partner' });
+    return new Actor(app, { model: 'partner', height: hasPerson('partner') ? LOOK.people.height.partner : 1.15, top: LOOK.hospital.gown, bottom: new Color(0.62, 0.74, 0.8), hair: new Color(0.2, 0.13, 0.1), hairStyle: 'bob', skin: PALETTE.skin[2], garment: 'shirt', name: 'partner' });
 }
 
 /** The parent ages: greying hair, a slight stoop, a slower walk. */
@@ -57,6 +60,8 @@ export function ageParent(parent, chapter) {
     // teenage sofa, grey by the leaving, white at the hospital.
     const grey = [0, 0, 0, 0, 0.12, 0.25, 0.45, 0.65, 0.95][chapter] ?? 0;
     parent.figure.setGrey(grey);
+    // A detailed parent also ages in the face and body (the bake's age morph).
+    parent.figure.setAge([0, 0, 0, 0, 0.04, 0.1, 0.22, 0.45, 1][chapter] ?? 0);
     parent.stoop = chapter >= 8 ? 12 : chapter >= 7 ? 5 : chapter >= 6 ? 2 : 0;
     parent.figure.target.lean = parent.stoop;
     parent.speed = chapter >= 8 ? 0.62 : chapter >= 7 ? 0.95 : 1.05;

@@ -8,6 +8,7 @@ import { lathe, shape } from './shapes.js';
 import { woodHeadMaterial, varnished } from './woodhead.js';
 import { PALETTE, LOOK } from '../look.js';
 import { damp, lerp } from '../util.js';
+import { buildPerson, hasPerson } from './people.js';
 
 const EYE = new Color(0.1, 0.07, 0.05);
 const GREY = new Color(0.8, 0.79, 0.77);
@@ -130,6 +131,24 @@ export function createFigure(app, opts = {}) {
         ...opts
     };
     const d = app.graphicsDevice;
+    if (hasPerson(o.model)) {
+        // A detailed person (tools/people), posed on the same pivots as the peg doll.
+        const parts = buildPerson(app, o);
+        if (parts) {
+            const s = o.height / 1.15;
+            o.hair ??= parts.person.mats.hair?.[0]?.diffuse.clone() ?? new Color(0.3, 0.2, 0.12);
+            if (o.scarf) {
+                const e = new Entity('scarf');
+                e.addComponent('render', { meshInstances: [new MeshInstance(snoodMesh(d), knit(o.scarf, [10, 2]))], castShadows: true, receiveShadows: true });
+                const S = LOOK.people.scarf;
+                e.setLocalPosition(0, S.y * s, S.z * s);
+                e.setLocalEulerAngles(S.tilt, 0, 0);
+                e.setLocalScale(S.radius * s, S.height * s, S.depth * s);
+                parts.neck.addChild(e);
+            }
+            return new Figure(parts.root, { ...parts, scale: s, opts: o, device: d });
+        }
+    }
     const L = name => lathe(d, `figure-${name}`, PROFILES[name], { sz: name === 'jumper' || name === 'hips' ? 0.74 : 1 });
     const s = o.height / 1.15; // proportions are tuned at adult height 1.15
     const hs = o.headScale;
@@ -328,7 +347,7 @@ export class Figure {
         this._batch = app.batcher.addGroup(`figure-${Figure._count}`, true, 4);
         this._app = app;
         this.root.forEach(e => {
-            if (e.render) e.render.batchGroupId = this._batch.id;
+            if (e.render && !e.render.meshInstances.some(mi => mi.skinInstance)) e.render.batchGroupId = this._batch.id;
         });
     }
 
@@ -404,9 +423,21 @@ export class Figure {
         const k = Math.round(amount * 20) / 20; // a few shades, so the painted heads are shared
         const c = new Color().lerp(this._hairColor, GREY, k);
         const p = this.parts;
+        if (p.person) {
+            for (const m of p.person.mats.hair ?? []) {
+                m.diffuse.copy(c);
+                m.update();
+            }
+            return;
+        }
         p.face.render.meshInstances[0].material = woodHeadMaterial(p.device, { skin: p.opts.skin, hair: c, style: p.opts.hairStyle });
         for (const h of p.hair) h.render.meshInstances[0].material = varnished(c);
         if (this._batch) this._app.batcher.markGroupDirty(this._batch.id);
+    }
+
+    /** A detailed person grows old: 0 as baked, 1 at the bake's old age. Peg dolls ignore it. */
+    setAge(amount) {
+        this.parts.person?.setAge(amount);
     }
 
     /** After showing or hiding parts, so the figure's batch is rebuilt. */
@@ -429,7 +460,7 @@ export class Figure {
         // Body: seat it, kneel it, pitch it.
         const standHip = parts.legLen;
         const sitDrop = (p.seatHeight - standHip) * p.sit;
-        const kneelDrop = -parts.legLen * 0.5 * p.kneel;
+        const kneelDrop = -(parts.thigh ?? parts.legLen * 0.5) * p.kneel;
         parts.body.setLocalPosition(0, p.bob + sitDrop + kneelDrop, 0);
         parts.body.setLocalEulerAngles(0, 0, p.sway);
         parts.hips.setLocalEulerAngles(p.pitch, 0, 0);
@@ -473,7 +504,7 @@ export class Figure {
             const shoulder = arm.shoulder;
             if (this.aim[side]) {
                 // Two-bone reach: the hand goes to the target, the elbow drops down, back and out.
-                _inv.copy(parts.chest.getWorldTransform()).invert();
+                _inv.copy(shoulder.parent.getWorldTransform()).invert();
                 _inv.transformPoint(this.aim[side](), _local);
                 _dir.copy(_local).sub(shoulder.getLocalPosition());
                 const a = arm.upper, b = arm.lower;
@@ -529,6 +560,10 @@ export class Figure {
         if (this.blinkTimer < 0) this.blinkTimer = 2.5 + Math.random() * 4;
         this.eyesClosed = damp(this.eyesClosed, this.eyesClosedTarget, 2, dt);
         const open = 1 - Math.max(blink, this.eyesClosed) * 0.85;
+        if (parts.person) {
+            const w = Math.min(1, Math.max(blink, this.eyesClosed));
+            for (const [mi, i] of parts.person.morphs.blink ?? []) mi.setWeight(i, w);
+        }
         for (const e of parts.eyes) {
             const sc = e.getLocalScale();
             e.setLocalScale(sc.x, 0.034 * s * open, sc.z);
@@ -538,9 +573,10 @@ export class Figure {
     /** Two-bone legs, in the leg's own swing plane: the thigh swings forward, the knee bends back. */
     _placeFeet() {
         const parts = this.parts;
-        const a = parts.legLen * 0.5, b = parts.legLen * 0.47;
-        _inv.copy(parts.legPivot.getWorldTransform()).invert();
+        const a = parts.thigh ?? parts.legLen * 0.5, b = parts.shin ?? parts.legLen * 0.47;
         for (let i = 0; i < 2; i++) {
+            // In the space the leg swings in (its socket, for a detailed person).
+            _inv.copy(parts.legs[i].parent.getWorldTransform()).invert();
             _inv.transformPoint(this.feet[i](), _local);
             _local.sub(parts.legs[i].getLocalPosition());
             const dist = Math.max(1e-4, Math.hypot(_local.y, _local.z));
@@ -564,19 +600,63 @@ export class Figure {
  * The newborn: swaddled in a signature colour, a round head, one tiny hand that reaches out.
  * Built lying along its local x axis so it sits across a parent's arms.
  */
-export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.childHair, swaddle = PALETTE.childSignature } = {}) {
+export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.childHair, swaddle = PALETTE.childSignature, model = null } = {}) {
     const root = new Entity('newborn');
     app.root.addChild(root);
     const body = node(root, 'body');
+    const N = LOOK.newborn;
     const fold = new Color(Math.min(1, swaddle.r + 0.05), Math.min(1, swaddle.g + 0.05), Math.min(1, swaddle.b + 0.2));
     const wrap = texMat(swaddle, 'weave', [4, 3], { gloss: 0.1 });
     // The blanket is a soft pale tint of the signature colour; the hood keeps the full colour, so
     // the face reads against it and the baby is not one bright lump in the warm light.
-    const pale = new Color().lerp(swaddle, LOOK.newborn.blanket, LOOK.newborn.pale);
-    prim(body, 'capsule', { name: 'swaddle', rot: [0, 0, 90], scale: [0.2, 0.19, 0.18], material: texMat(pale, 'weave', [4, 3], { gloss: 0.1 }) });
-    prim(body, 'sphere', { name: 'swaddle-fold', pos: [0.06, 0.04, 0.02], scale: [0.16, 0.1, 0.15], material: texMat(fold, 'weave', [3, 2], { gloss: 0.1 }) });
+    const pale = new Color().lerp(swaddle, N.blanket, N.pale);
+    const blanket = texMat(pale, 'weave', [4, 3], { gloss: 0.1 });
+    const P = hasPerson(model) ? buildPerson(app, { model, height: N.length, name: 'newborn-body' }) : null;
+    if (P) {
+        // A soft bundle, fuller at the chest and narrowing to the feet, wrapped: one corner
+        // across the chest and the bottom turned up, each a little proud of the blanket under it.
+        const d = app.graphicsDevice;
+        const flap = texMat(new Color().lerp(pale, swaddle, N.flapTint), 'weave', [4, 2], { gloss: 0.1 });
+        const along = { rot: [0, 0, 90], scale: [1, 1, 1] };
+        shape(body, lathe(d, 'swaddle-bundle', N.bundle, { sz: N.bundleDepth, segments: 28 }), blanket, { ...along, name: 'swaddle' });
+        shape(body, lathe(d, 'swaddle-wrap', N.wrap, { sz: N.bundleDepth, segments: 28, steps: 2 }), flap, { rot: [0, 0, 90 + N.wrapTilt], name: 'swaddle-wrap' });
+        shape(body, lathe(d, 'swaddle-foot', N.foot, { sz: N.bundleDepth, segments: 28, steps: 2 }), flap, { ...along, name: 'swaddle-foot' });
+    } else {
+        prim(body, 'capsule', { name: 'swaddle', rot: [0, 0, 90], scale: [0.2, 0.19, 0.18], material: blanket });
+        prim(body, 'sphere', { name: 'swaddle-fold', pos: [0.06, 0.04, 0.02], scale: [0.16, 0.1, 0.15], material: texMat(fold, 'weave', [3, 2], { gloss: 0.1 }) });
+    }
+
+    // The detailed baby (tools/people), lying in the swaddle along -x, face up out of it: the
+    // left arm (the upper side) is the one that reaches and holds a finger.
+    if (P) {
+        const { info, k } = P.person;
+        const neckY = info.joints.neck[1] * k, headY = info.joints.head[1] * k, crown = info.crown * k;
+        body.addChild(P.root);
+        P.root.setLocalPosition(neckY + N.neckAt, N.lie[0], N.lie[1]);
+        P.root.setLocalEulerAngles(0, 0, 90);
+        // Only the head and the reaching arm show: the legs and the other arm fold away to
+        // nothing inside the blanket (a skinned limb scaled to its root shrinks into the body).
+        const none = new Vec3(0.02, 0.02, 0.02);
+        P.legs.forEach(l => l.setLocalScale(none));
+        P.arms.right.shoulder.setLocalScale(none);
+        // The hood round the back of the head, following it as it turns.
+        const L = crown - headY;
+        prim(P.head, 'sphere', { name: 'hood', pos: [0, L * N.hood[0], -L * N.hood[1]], scale: [L * N.hood[2], L * N.hood[3], L * N.hood[4]], material: wrap });
+        // Its soft rim round the face.
+        const rim = new Entity('hood-rim');
+        rim.addComponent('render', { meshInstances: [new MeshInstance(snoodMesh(app.graphicsDevice), wrap)], castShadows: true, receiveShadows: true });
+        P.head.addChild(rim);
+        rim.setLocalPosition(0, L * N.rim[0], L * N.rim[1]);
+        rim.setLocalEulerAngles(90 + N.rim[2], 0, 0);
+        rim.setLocalScale(L * N.rim[3], L * N.rim[3], L * N.rim[4]);
+        const shoulder = P.arms.left.shoulder;
+        const nb = new Newborn(root, { body, head: P.head, eyes: [], shoulder, arm: shoulder, elbow: P.arms.left.elbow, hand: P.arms.left.hand, person: P.person });
+        nb.reachLength = P.arms.left.length;
+        return nb;
+    }
+
     const head = node(body, 'head', [-0.2, 0.04, 0]);
-    head.setLocalScale(LOOK.newborn.head, LOOK.newborn.head, LOOK.newborn.head);
+    head.setLocalScale(N.head, N.head, N.head);
     prim(head, 'sphere', { name: 'face', scale: [0.15, 0.15, 0.15], material: woodHeadMaterial(app.graphicsDevice, { skin, hair, style: 'baby' }) });
     // The swaddle's hood, round the back of the head so the face peeks out.
     prim(head, 'sphere', { name: 'hood', pos: [-0.03, 0.012, -0.045], scale: [0.185, 0.18, 0.16], material: wrap });
@@ -607,6 +687,7 @@ export class Newborn {
         this.eyesClosed = 0;
         this.eyesClosedTarget = 0;
         this.reachTo = null; // a function returning the world position the hand reaches for
+        this.reachLength = 0.17; // shoulder to hand, outstretched
         this.t = Math.random() * 10;
     }
 
@@ -624,6 +705,7 @@ export class Newborn {
         this.parts.body.setLocalPosition(0, 0.006 * breath, 0);
         this.parts.head.setLocalEulerAngles(0, Math.sin(this.t * 1.3) * 12 * w, Math.sin(this.t * 0.9) * 6 * w);
         const wave = Math.sin(this.t * 6) * 14 * w * this.reach * (1 - this.grip);
+        if (this.parts.person) return this._updatePerson(dt, wave);
         // Tucked: the arm lies along the swaddle. Reaching: it points at the target.
         _q.setFromEulerAngles(0, 0, 80);
         if (this.reachTo) {
@@ -641,6 +723,33 @@ export class Newborn {
 
         const open = 1 - this.eyesClosed * 0.9;
         for (const e of this.parts.eyes) e.setLocalScale(0.014, 0.018 * open, 0.012);
+    }
+
+    /** The detailed baby: the left arm folds on the chest or reaches out of the swaddle, the
+     * hand closes round what it holds (a morph), the eyes blink and close in sleep. */
+    _updatePerson(dt, wave) {
+        const { shoulder, elbow } = this.parts;
+        const N = LOOK.newborn;
+        _q.setFromEulerAngles(N.tuck[0], 0, N.tuck[1]);
+        if (this.reachTo) {
+            _inv.copy(shoulder.parent.getWorldTransform()).invert();
+            _inv.transformPoint(this.reachTo(), _local);
+            _local.sub(shoulder.getLocalPosition()).normalize();
+            _cur.copy(fromTo(DOWN, _local));
+            _q.slerp(_q, _cur, this.reach);
+        }
+        _cur.setFromEulerAngles(wave, 0, wave * 0.5);
+        _q.mul(_cur);
+        shoulder.setLocalRotation(_q);
+        elbow.setLocalEulerAngles(lerp(N.tuck[2], N.reachBend, this.reach), 0, 0);
+        const m = this.parts.person.morphs;
+        for (const [mi, i] of m.grip ?? []) mi.setWeight(i, this.grip);
+        // Awake, a blink now and then; asleep, the eyes stay closed.
+        this.blinkIn = (this.blinkIn ?? 2) - dt;
+        if (this.blinkIn < 0) this.blinkIn = 2.5 + ((this.t * 7.13) % 3);
+        const blink = this.blinkIn < 0.16 ? Math.sin((this.blinkIn / 0.16) * Math.PI) : 0;
+        const shut = Math.max(this.eyesClosed, blink);
+        for (const [mi, i] of m.blink ?? []) mi.setWeight(i, shut);
     }
 
     destroy() {

@@ -11,6 +11,7 @@ import { InteractionSystem } from './interaction.js';
 import { Memory } from './memory.js';
 import { Stage } from './stage.js';
 import { loadModels } from './world/models.js';
+import { loadPeople, personIds } from './characters/people.js';
 import { Hint } from './hint.js';
 import { Narrator } from './narration.js';
 import { Clock } from './util.js';
@@ -71,6 +72,10 @@ const game = {
     onDark: null
 };
 await loadModels(app); // kit models first: the world is built from them
+// The family's detailed figures: this generation's parent and child, the partner and the park
+// friends now; the next child in the background (the peg doll stands in for any not loaded).
+await loadPeople(app, [`p${game.gen % 4}-adult`, ...personIds((game.gen + 1) % 4), 'partner', 'friend-0', 'friend-1', 'friend-2']);
+loadPeople(app, personIds((game.gen + 2) % 4));
 game.stage = new Stage(app, clock, camera);
 game.interactions = new InteractionSystem(game);
 game.narrator = new Narrator(game, settings);

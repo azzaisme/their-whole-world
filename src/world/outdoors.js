@@ -4,10 +4,11 @@
 
 import { Entity, Color, Vec3 } from 'playcanvas';
 import { prim, node, texMat } from './build.js';
-import { PALETTE } from '../look.js';
+import { PALETTE, LOOK } from '../look.js';
 import * as P from './props.js';
 import { model } from './models.js';
 import { createFigure } from '../characters/pegdoll.js';
+import { hasPerson } from '../characters/people.js';
 
 export const OUTDOOR_ORIGIN = new Vec3(40, 0, 0);
 
@@ -101,7 +102,7 @@ export function buildOutdoors(app) {
     const friends = [];
     const fColors = [P.COLORS.red, P.COLORS.green, new Color(0.6, 0.45, 0.75)];
     for (let i = 0; i < 3; i++) {
-        const f = createFigure(app, { name: 'friend', height: 0.72, headScale: 1.35, top: fColors[i], hair: [PALETTE.parentHair, new Color(0.15, 0.1, 0.08), new Color(0.75, 0.55, 0.3)][i], hairStyle: ['bob', 'crop', 'tuft'][i], skin: PALETTE.skin[i] });
+        const f = createFigure(app, { name: 'friend', model: `friend-${i}`, height: hasPerson(`friend-${i}`) ? LOOK.people.height.friend : 0.72, headScale: 1.35, top: fColors[i], hair: [PALETTE.parentHair, new Color(0.15, 0.1, 0.08), new Color(0.75, 0.55, 0.3)][i], hairStyle: ['bob', 'crop', 'tuft'][i], skin: PALETTE.skin[i] });
         f.root.reparent(root);
         // Off to the side of the gate and the door, so none of them stands in front of your child.
         f.root.setLocalPosition(14.95 + i * 0.55, 0, -1.2 - (i % 2) * 0.45);
