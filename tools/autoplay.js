@@ -6,7 +6,9 @@
 
 // steer: keys to hold down while a held moment has not completed yet, for moments you walk
 // through (chapter 4's walk to school: ['KeyD', 'KeyS'] heads for the gate).
-export async function autoplay({ maxSeconds = 300, holdMax = 40, through = false, steer = [] } = {}) {
+// timers: also yield to the browser's timers each step, so the music scheduler (a 25 ms
+// interval) keeps running; use it with tools/audiometer.js.
+export async function autoplay({ maxSeconds = 300, holdMax = 40, through = false, steer = [], timers = false } = {}) {
     const game = window.game;
     const keys = game.input._keys;
     const start = game.state().chapter;
@@ -63,6 +65,7 @@ export async function autoplay({ maxSeconds = 300, holdMax = 40, through = false
         }
         game.step(dt);
         for (let k = 0; k < 30; k++) await null;
+        if (timers) await new Promise(r => setTimeout(r, 0));
         t += dt;
     }
     lift();

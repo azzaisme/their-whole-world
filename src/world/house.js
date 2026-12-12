@@ -89,12 +89,12 @@ export function buildHouse(app) {
     // The wall ends in a trimmed edge. (A lintel and lone post here read as a goalpost in the cutaway.)
     prim(div, 'box', { pos: [0, H / 2, -1.3], scale: [T + 0.02, H, 0.06], color: PALETTE.wallTrim });
 
-    // Garden doorway (open frame) at x 8.5.
+    // Garden side at x 8.5: the wall ends in a trimmed edge and the room opens onto the garden.
+    // (A front post and lintel here stood between the camera and the dining table, the crayon
+    // drawing and the goodbye hug.)
     const gd = node(root, 'garden-door', [8.5, 0, 0]);
     prim(gd, 'box', { pos: [0, H / 2, -1.7], scale: [T, H, 1.6], color: PALETTE.wall });
-    prim(gd, 'box', { pos: [0, 1.0, -0.86], scale: [0.1, 2.0, 0.1], color: PALETTE.wallTrim });
-    prim(gd, 'box', { pos: [0, 1.0, 1.15], scale: [0.1, 2.0, 0.1], color: PALETTE.wallTrim });
-    prim(gd, 'box', { pos: [0, 2.02, 0.15], scale: [0.12, 0.08, 2.1], color: PALETTE.wallTrim });
+    prim(gd, 'box', { pos: [0, H / 2, -0.88], scale: [T + 0.02, H, 0.06], color: PALETTE.wallTrim });
 
     // ---- Nursery / the child's room ----
     const nursery = node(root, 'nursery');

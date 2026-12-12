@@ -5,6 +5,9 @@ import { settings } from './settings.js';
 import { Music } from './music.js';
 import { Sfx } from './sfx.js';
 
+/** Gain before the limiter, about +12 dB. */
+const MAKEUP_GAIN = 4;
+
 export class AudioDirector {
     constructor() {
         this.ctx = null;
@@ -40,7 +43,14 @@ export class AudioDirector {
         limiter.ratio.value = 20;
         limiter.attack.value = 0.002;
         limiter.release.value = 0.12;
-        this.master.connect(limiter);
+        // Make-up gain: the piano and the soft effects are recorded and synthesised quietly, so
+        // the whole mix sat about 20 dB under a normal game level (measured with
+        // tools/audiometer.js). The limiter after it keeps the loudest moments from clipping.
+        const makeup = ctx.createGain();
+        makeup.gain.value = MAKEUP_GAIN;
+        this.master.connect(makeup);
+        makeup.connect(limiter);
+        this.output = limiter; // what the speakers get (metered by tools/audiometer.js)
         limiter.connect(ctx.destination);
         const comp = ctx.createDynamicsCompressor();
         comp.threshold.value = -18;
