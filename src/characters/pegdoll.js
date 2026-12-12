@@ -139,8 +139,13 @@ export function createFigure(app, opts = {}) {
             o.hair ??= parts.person.mats.hair?.[0]?.diffuse.clone() ?? new Color(0.3, 0.2, 0.12);
             if (o.scarf) {
                 const e = new Entity('scarf');
-                e.addComponent('render', { meshInstances: [new MeshInstance(snoodMesh(d), knit(o.scarf, [10, 2]))], castShadows: true, receiveShadows: true });
+                const scarfM = knit(o.scarf, [10, 2]);
+                e.addComponent('render', { meshInstances: [new MeshInstance(snoodMesh(d), scarfM)], castShadows: true, receiveShadows: true });
                 const S = LOOK.people.scarf;
+                // The two ends hanging down the front, one longer than the other.
+                for (const [x, y, z, rx, rz, w, len, dp] of S.tails) {
+                    prim(parts.neck, 'capsule', { name: 'scarf-tail', pos: [x * s, y * s, z * s], rot: [rx, 0, rz], scale: [w * s, len * s, dp * s], material: scarfM });
+                }
                 e.setLocalPosition(0, S.y * s, S.z * s);
                 e.setLocalEulerAngles(S.tilt, 0, 0);
                 e.setLocalScale(S.radius * s, S.height * s, S.depth * s);
@@ -326,6 +331,8 @@ export class Figure {
         this.eyesClosed = 0;
         this.eyesClosedTarget = 0;
         this.aim = { left: null, right: null }; // functions returning world positions a hand reaches for
+        this.handTurn = { left: null, right: null }; // wrist turns (degrees) while reaching
+        this.aimPole = { left: null, right: null };
         this.aimRate = { left: null, right: null };
         this.waving = null; // 'left' | 'right' | null
         this.lookTarget = null; // function returning a world position the head turns toward
@@ -367,8 +374,11 @@ export class Figure {
     }
 
     /** Reach a hand toward a world position (a function returning Vec3), or null to go back to the pose. */
-    reachFor(side, getTarget, { tight = false } = {}) {
+    reachFor(side, getTarget, { tight = false, turn = null, pole = null } = {}) {
         this.aim[side] = getTarget;
+        // Where the elbow goes (shoulder space, x outward): by default down, back and out.
+        this.aimPole[side] = getTarget ? pole : null;
+        this.handTurn[side] = getTarget ? turn : null;
         // A tight reach keeps the hand on a moving thing (a block being carried) instead of trailing it.
         this.aimRate[side] = tight ? 24 : null;
     }
@@ -450,6 +460,7 @@ export class Figure {
     }
 
     update(dt) {
+        if (!this.root.parent) return; // removed from the scene: nothing left to pose
         this._t += dt;
         const p = this.pose, t = this.target, r = this.rate;
         const parts = this.parts;
@@ -515,7 +526,9 @@ export class Figure {
                 const bend = 180 - (Math.acos(cosB) * 180) / Math.PI;
                 const alpha = Math.acos(cosA);
                 _dir.mulScalar(1 / dist);
-                _pole.set(arm.side * 0.45, -1, -0.5);
+                const pl = this.aimPole[side];
+                if (pl) _pole.set(arm.side * pl[0], pl[1], pl[2]);
+                else _pole.set(arm.side * 0.45, -1, -0.5);
                 _pole.sub(_tmp.copy(_dir).mulScalar(_pole.dot(_dir)));
                 if (_pole.lengthSq() < 1e-6) _pole.set(0, 0, -1);
                 _pole.normalize();
@@ -551,6 +564,11 @@ export class Figure {
                 p.bend[side] = damp(p.bend[side], t.bend[side], r, dt);
             }
             arm.elbow.setLocalEulerAngles(-p.bend[side], 0, 0);
+            // The wrist's turn, eased (a hand offered palm down, a finger to a newborn).
+            const ht = this.handTurn[side];
+            const hp = (p.hand ??= { left: [0, 0, 0], right: [0, 0, 0] })[side];
+            for (let i = 0; i < 3; i++) hp[i] = damp(hp[i], ht ? ht[i] : 0, r, dt);
+            arm.hand.setLocalEulerAngles(hp[0], hp[1], hp[2]);
         }
 
         // Blinking, and closing the eyes to sleep.

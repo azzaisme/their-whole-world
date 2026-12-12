@@ -166,6 +166,7 @@ export function buildPerson(app, o) {
     root.addChild(model);
     const skin = new Skin(app.graphicsDevice, ibms, JOINTS);
     const mats = {};
+    const meshes = {}; // mesh instances by part (body, top, bottom, shoes, hair...)
     const morphs = {};
     for (const r of model.findComponents('render')) {
         for (const mi of r.meshInstances) {
@@ -177,6 +178,7 @@ export function buildPerson(app, o) {
             const m = mi.material.clone();
             mi.material = m;
             (mats[m.name] ??= []).push(m);
+            (meshes[m.name] ??= []).push(mi);
             // Morphs by name: the blink round the eyes, the years on an adult.
             const targets = mi.morphInstance?.morph.targets ?? [];
             for (const [i, t] of targets.entries()) (morphs[t.name] ??= []).push([mi.morphInstance, i]);
@@ -214,7 +216,7 @@ export function buildPerson(app, o) {
     return {
         root, body, hips, legPivot, legs, knees, ankles, knee: knees[0], chest, neck, head,
         face: null, eyes: [], hair: [], arms, legLen: J.hips.y, thigh, shin,
-        person: { model, mats, morphs, setAge, info, k, eyeY: info.extra['eye-left'][1] * k - J.head.y }
+        person: { model, mats, meshes, morphs, setAge, info, k, eyeY: info.extra['eye-left'][1] * k - J.head.y }
     };
 }
 

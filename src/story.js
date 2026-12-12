@@ -44,7 +44,14 @@ export function setChild(game, age) {
 
 /** Remove the extra actors a chapter added (friends, partner). */
 export function clearExtras(game) {
-    for (const a of game.extras) a.destroy();
+    // One extra failing to clean up must not leave the rest behind (still updated, still drawn).
+    for (const a of game.extras) {
+        try {
+            a.destroy();
+        } catch (e) {
+            console.error('[extras] could not remove', e);
+        }
+    }
     game.extras.clear();
     game.tickers.clear();
 }

@@ -42,6 +42,7 @@ for i, person in enumerate(PERSONS):
         spec = dict(person, age=years, warp=warp)
         if age == 'adult':
             spec['old'] = OLD
+            spec['pregnant'] = 1.0  # the hospital, when this person is the one in labour
         PEOPLE[f'p{i}-{age}'] = spec
 
 # Newborns, one per person: a one-year-old warped younger (the pack's youngest targets),
@@ -53,7 +54,7 @@ for i, person in enumerate(PERSONS):
 # The child's partner (the father variant of the hospital): a gown, dark hair.
 PEOPLE['partner'] = dict(gender=0.0, age=30, ethnic=(0.85, 0.05, 0.1), race='african', body='female_generic', skin='young_african_female',
                          outfit='male_casualsuit06', shoes='shoes02', hair='bob02', hairColor=(0.2, 0.13, 0.1), eyebrows='eyebrow009',
-                         eyelashes='eyelashes02', eyes='darkbrown', top=(0.72, 0.66, 0.84), bottom=(0.62, 0.74, 0.8))
+                         eyelashes='eyelashes02', eyes='darkbrown', top=(0.72, 0.66, 0.84), bottom=(0.62, 0.74, 0.8), pregnant=1.0)
 # Friends at the park (chapter 5): school age.
 for i, (g, eth, race, skin, hair, top) in enumerate([
         (0.0, (0.05, 0.05, 0.9), 'caucasian', 'young_caucasian_female', 'ponytail01', (0.9, 0.55, 0.45)),

@@ -26,6 +26,9 @@ export async function ending(game) {
     await Promise.all([fade(game, 1, 2.8), light.setRelationship(0, light.radius, 2.6), stage.light('night', 2.6)]);
     audio.sfx.setAmbience(null);
     audio.music?.stop();
+    // The next parent and their newborn are fetched in the background from the start; if they
+    // are not here yet, the black waits for them a little (never long: the dolls stand in).
+    await Promise.race([loadPeople(game.app, [`p${(game.gen + 1) % 4}-adult`, `p${(game.gen + 2) % 4}-baby`]), clock.wait(LOOK.ending.waitForPeople)]);
     await clock.wait(0.6);
 
     // In the dark, the next generation steps onto the marks. The black hides the swap completely.

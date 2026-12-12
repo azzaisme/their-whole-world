@@ -118,10 +118,15 @@ export async function chapter1(game, { continued = false } = {}) {
             letGo++; // a fresh hold cancels what a release had left to happen
             // Finger and fist meet just above the baby's chest, on the side toward the light, where
             // you can see them: the little arm comes up, your hand comes down to it.
-            const fist = () => baby.parts.shoulder.getPosition().clone().add(new Vec3(0, 1, 0).add(TO_CAMERA_FLAT).normalize().mulScalar(baby.reachLength * 0.9));
-            const finger = () => fist().add(new Vec3(0, 0.035, 0));
+            const fist = () => baby.parts.shoulder.getPosition().clone().add(new Vec3(0, LOOK.newborn.fistUp, 0).add(TO_CAMERA_FLAT).normalize().mulScalar(baby.reachLength * 0.9));
+            // Your fingertips at the little fist, the palm a finger's length back toward your
+            // shoulder and turned down, so the fist shows wrapped round your finger.
+            const finger = () => {
+                const f = fist();
+                return f.sub(TO_CAMERA_FLAT.clone().normalize().mulScalar(LOOK.newborn.finger[1])).add(new Vec3(0, LOOK.newborn.finger[0], 0));
+            };
             parent.fingerPose();
-            parent.figure.reachFor('right', finger);
+            parent.figure.reachFor('right', finger, { turn: LOOK.newborn.fingerTurn, pole: LOOK.newborn.fingerElbow });
             baby.reachTo = fist;
             clock.wait(0.35).then(() => {
                 if (moment.state === 'holding') baby.gripTarget = 1;

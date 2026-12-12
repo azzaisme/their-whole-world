@@ -24,6 +24,7 @@ export const LOOK = {
 
     // The ending: the grandparent's reach, and where the family sits under the title.
     ending: {
+        waitForPeople: 8, // seconds the black may wait for the next generation's figures to arrive
         reachRate: 1.6, // slow
         reachHeight: 0.66,
         reachOut: 0.42, // how far forward of the grandparent the lifted hand goes
@@ -67,6 +68,10 @@ export const LOOK = {
         // The detailed baby: length crown to heel (game metres); where the neck sits along the
         // swaddle and how the body lies in it (up, toward the camera); the arm folded on the chest (shoulder forward, out, elbow) and its bend when reaching;
         // the hood round the head (up, back, then its size, all in head lengths).
+        // The finger offered for the newborn to hold: the fist out toward the camera and this much
+        // up (0 level, 1 at 45 degrees); your palm this far above it and back from it (about a
+        // finger's length, so the fingertips are at the fist), and the wrist's turn.
+        fistUp: 0.35, finger: [0.015, 0.085], fingerElbow: [1, -0.6, 0], fingerTurn: [0, 90, 0],
         length: 0.52, neckAt: -0.13, lie: [0.0, 0.01], tuck: [4, -8, -8], reachBend: -20,
         // The blanket: the bundle's profile (radius, along the body from the feet at -0.29 to the
         // neck), its depth; the corner wrapped across the chest (profile, tilt), the bottom
@@ -110,6 +115,7 @@ export const LOOK = {
 
     // Chapter 8: the hospital room and the hand-hold.
     hospital: {
+        bump: 1.7, // how far along the one in labour is (the detailed figure's pregnancy morph)
         orthoHeight: 1.85,
         orthoHeightHold: 1.5, // closer while you hold their hand, so the two hands read
         parentLean: 16,
@@ -143,7 +149,9 @@ export const LOOK = {
         legOut: 0.3, // how much of the modelled legs' stance the resting legs keep // how much of the modelled arms' outward angle the resting arms keep
         oldSkinAt: 0.4, // from this age weight the parent wears the older skin (wrinkles, age spots)
         headLift: 6, // degrees the head rests tilted up
-        scarf: { y: 0.05, z: 0.0, tilt: -6, radius: 0.052, height: 0.06, depth: 0.05 }
+        scarf: { y: 0.012, z: 0.01, tilt: 14, radius: 0.046, height: 0.042, depth: 0.047,
+            // ends hanging down the chest: x, y, z, tilt forward, tilt sideways, width, half length, depth
+            tails: [[0.03, -0.07, 0.062, -8, 6, 0.032, 0.055, 0.012], [0.005, -0.055, 0.066, -6, -4, 0.03, 0.042, 0.012]] }
     },
 
     // Most pixels the 3D scene renders per frame before it is scaled to the screen (1080p is 2.07 M).

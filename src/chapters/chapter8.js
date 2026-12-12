@@ -20,7 +20,11 @@ function dressForLabour(actor) {
     const parts = actor.figure.parts;
     const s = parts.scale;
     const torso = parts.chest.findByName('torso')?.render?.meshInstances?.[0]?.material;
-    const bump = prim(parts.hips, 'sphere', {
+    // A detailed person carries the bump in their own body (a baked morph, clothes and all).
+    const grow = parts.person?.morphs.pregnant;
+    const setBump = w => grow.forEach(([mi, i]) => mi.setWeight(i, w));
+    // (Clearing the scene may remove the figure first: then there is nothing to reset.)
+    const bump = grow ? { destroy: () => actor.figure.root.parent && setBump(0) } : prim(parts.hips, 'sphere', {
         name: 'bump',
         pos: [0, 0.15 * s, 0.085 * s],
         scale: [0.29 * s, 0.27 * s, 0.25 * s],
@@ -31,9 +35,11 @@ function dressForLabour(actor) {
     const shoes = actor.figure.root.find(e => e.name === 'shoe' || e.name === 'sole' || e.name === 'turn-up');
     const showShoes = on => {
         for (const e of shoes) e.enabled = on;
+        for (const mi of parts.person?.meshes.shoes ?? []) mi.visible = on;
         actor.figure.markDirty?.();
     };
     showShoes(false);
+    if (grow) setBump(LOOK.hospital.bump);
     return {
         destroy: () => {
             bump.destroy();

@@ -557,7 +557,7 @@ def make_parts(assets, body, spec):
     return parts
 
 
-MORPHS = ['blink', 'age', 'grip']
+MORPHS = ['blink', 'age', 'grip', 'pregnant']
 
 
 def bake(assets, targets, pid, spec):
@@ -578,6 +578,14 @@ def bake(assets, targets, pid, spec):
             d = q.position - p.position
             d[:, 1] -= old_ground - ground
             p.morphs['age'] = d
+    if spec.get('pregnant'):
+        # Late pregnancy as a morph, for the hospital: the clothes are refitted over it.
+        mods = {**(spec.get('modifiers') or {}), 'stomach/stomach-pregnant-incr': spec['pregnant']}
+        big = Body(assets, {**spec, 'modifiers': mods}, targets)
+        for p, q in zip(parts, make_parts(assets, big, spec)):
+            d = q.position - p.position
+            if np.abs(d).max() > 1e-6:
+                p.morphs['pregnant'] = d
     if spec.get('grip'):
         # A newborn's grasp as a morph: the same body with the fingers closed round a finger.
         fist = Body(assets, {**spec, 'curl': spec['grip'][:3], 'thumbCurl': spec['grip'][3]}, targets)
