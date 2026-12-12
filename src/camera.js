@@ -17,9 +17,32 @@ export class CameraDirector {
         this.follow = null; // a function returning a Vec3 to keep framed
         this.rate = 2.2;
 
+        const v = LOOK.post.vignette;
+        this.vignette = { intensity: v.intensity, inner: v.inner, outer: v.outer };
+        this.vignetteTarget = { ...this.vignette };
+
         camera.setEulerAngles(LOOK.camera.pitch, LOOK.camera.yaw, 0);
         this._forward = camera.forward.clone();
         this._apply();
+    }
+
+    /** How close the dark sits round the world for this chapter (LOOK.post.closeness). Eases slowly. */
+    setCloseness(chapter, snap = false) {
+        const v = LOOK.post.vignette;
+        const c = LOOK.post.closeness[chapter] ?? v;
+        this.vignetteTarget = { intensity: c.intensity, inner: c.inner, outer: c.outer };
+        if (snap) Object.assign(this.vignette, this.vignetteTarget);
+        this._applyVignette(true);
+    }
+
+    _applyVignette(force = false) {
+        const f = this.frame.vignette, v = this.vignette;
+        const q = x => Math.round(x * 200) / 200; // rebuild the post chain only on visible steps
+        if (!force && q(f.intensity) === q(v.intensity) && q(f.inner) === q(v.inner) && q(f.outer) === q(v.outer)) return;
+        f.intensity = v.intensity;
+        f.inner = v.inner;
+        f.outer = v.outer;
+        this.frame.update();
     }
 
     /** The menu's own close-up camera: perspective, looking at the candle. */
@@ -67,6 +90,8 @@ export class CameraDirector {
         this.focus.y = damp(this.focus.y, this.focusTarget.y, r, dt);
         this.focus.z = damp(this.focus.z, this.focusTarget.z, r, dt);
         this.height = damp(this.height, this.heightTarget, settings.reducedMotion ? 6 : 1.6, dt);
+        for (const k of ['intensity', 'inner', 'outer']) this.vignette[k] = damp(this.vignette[k], this.vignetteTarget[k], 0.5, dt);
+        this._applyVignette();
         this._apply();
     }
 

@@ -61,6 +61,7 @@ export async function ending(game) {
     game.extras.add(grandparent);
 
     stageOpening(game);
+    camera.setCloseness(1, true); // chapter 1's dark, exactly
     light.snapRelationship(0, REVEAL.radiusFlicker);
     document.getElementById('fade').style.opacity = '0';
 

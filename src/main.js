@@ -185,6 +185,7 @@ async function journey(from, { continued = false } = {}) {
         }
         // A fault in one chapter never ends the journey. Chapters 2 to 8 rebuild their own set,
         // so a failed one is played once more from its start; if it fails again, the story moves on.
+        game.camera.setCloseness(c, c === 1);
         for (let attempt = 0; attempt < (c === 1 ? 1 : 2); attempt++) {
             try {
                 await CHAPTERS[c](game, c === 1 ? { continued } : undefined);

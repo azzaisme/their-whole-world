@@ -36,6 +36,15 @@ export const LOOK = {
         exposure: 1.0,
         bloom: { intensity: 0.022, blurLevel: 16 },
         vignette: { intensity: 0.55, inner: 0.35, outer: 1.25, curvature: 0.6 },
+        // How close the dark sits round the little world, by chapter: a small warm diorama while
+        // they are small, giving way as they grow. Chapters not listed use the vignette above.
+        closeness: {
+            1: { intensity: 0.85, inner: 0.2, outer: 1.0 },
+            2: { intensity: 0.82, inner: 0.22, outer: 1.02 },
+            3: { intensity: 0.76, inner: 0.26, outer: 1.08 },
+            4: { intensity: 0.68, inner: 0.3, outer: 1.15 },
+            5: { intensity: 0.6, inner: 0.33, outer: 1.2 }
+        },
         // Tilt-shift: the depth of field keeps a band around the focus point sharp, so the
         // top and bottom of the isometric view go soft and the room reads as a miniature.
         dof: { focusRange: 2.6, blurRadius: 5, nearBlur: true },
