@@ -163,7 +163,7 @@ export async function chapter7(game) {
     await clock.wait(0.6);
 
     // At the door they put the box down and turn round.
-    const door = SPOTS.gardenDoor.clone().add(new Vec3(-0.4, 0, 0));
+    const door = SPOTS.gardenDoor.clone().add(new Vec3(-1.0, 0, 0)); // inside, clear of the door posts
     await child.walkTo(door, 0.8);
     child.faceTo(parent.position);
     const boxWorld = carryBox.getPosition().clone();
@@ -173,46 +173,116 @@ export async function chapter7(game) {
     child.figure.setArm('right', -95, 40);
     child.figure.lookTarget = () => parent.headPosition();
 
+    // The goodbye hug. They hold you as long as you hold them; then they let go first.
+    // Two pats on your back, and they ease out of your arms while yours are still round them.
+    let phase = 0, token = 0;
+    const wide = camera.heightTarget;
+    const later = (sec, fn) => {
+        const mine = token;
+        return clock.wait(sec).then(() => mine === token && fn());
+    };
+    const away = () => {
+        const d = child.position.clone().sub(parent.position);
+        d.y = 0;
+        return d.length() > 1e-3 ? d.normalize() : new Vec3(1, 0, 0);
+    };
     const hug = new Moment({
         id: 'goodbye-hug',
         range: 1.0,
         where: () => child.position,
         hint: () => child.position,
         hintSize: 0.8,
-        lingerMax: 5,
+        lingerMax: 10,
         onSignal: () => {
             child.figure.setArm('left', -95, -40);
             child.figure.setArm('right', -95, 40);
+            child.figure.lookTarget = () => parent.headPosition();
         },
         onHoldStart: () => {
+            token++;
+            phase = 0;
+            camera.heightTarget = 1.75; // in close, slowly
             parent.canWalk = false;
             parent.faceTo(child.position);
             parent.faceLocked = true;
             parent.armsBusy = true;
             parent.figure.hugPose();
             child.figure.hugPose();
-            child.walkTo(parent.position.clone().add(new Vec3(child.position.x - parent.position.x, 0, child.position.z - parent.position.z).normalize().mulScalar(0.34)), 0.4);
+            child.walkTo(parent.position.clone().add(away().mulScalar(0.34)), 0.4);
             light.gatherTarget = 1;
             audio.startHeartbeat(l => light.pulse(l));
             audio.sfx.cloth();
+            game.input.rumble(0.3, 140);
         },
         onHold: (dt, { heldFor }) => heldFor > 2.2,
-        onRelease: () => {
+        onLinger: (dt, lingered) => {
+            if (lingered > 1.3 && phase === 0) {
+                // Pat, pat.
+                phase = 1;
+                const pat = () => {
+                    child.figure.setArm('right', -80, 18);
+                    audio.sfx.cloth(0.35);
+                    game.input.rumble(0.12, 60);
+                    later(0.2, () => child.figure.setArm('right', -80, 40));
+                };
+                pat();
+                later(0.45, pat);
+            }
+            if (lingered > 2.6 && phase === 1) {
+                // They let go first. You are still holding on.
+                phase = 2;
+                child.figure.rate = 2.5;
+                child.figure.armsDown();
+                child.autoFace = false;
+                child.walkTo(parent.position.clone().add(away().mulScalar(0.75)), 0.28).then(() => (child.autoFace = true));
+                child.figure.lookTarget = () => parent.headPosition();
+                parent.figure.target.lean = 14; // into the space where they were
+                parent.figure.lookTarget = () => child.headPosition();
+                light.gatherTarget = 0.55;
+                audio.heartbeat(0.55);
+            }
+            if (lingered > 4.4 && phase === 2) {
+                // A small smile: a nod, from just out of reach.
+                phase = 3;
+                child.figure.rate = 6;
+                child.figure.target.headTilt = 14;
+                later(0.6, () => (child.figure.target.headTilt = 0));
+            }
+        },
+        onRelease: early => {
+            token++;
+            const empty = phase >= 2;
+            camera.heightTarget = wide;
             parent.canWalk = true;
             parent.faceLocked = false;
-            parent.armsBusy = false;
-            parent.figure.armsDown();
-            parent.figure.target.lean = parent.stoop ?? 0;
-            child.figure.armsDown();
             light.gatherTarget = 0;
             audio.stopHeartbeat();
+            child.figure.rate = 6;
+            if (empty) {
+                // Your arms come down slowly from round no one.
+                parent.figure.rate = 2.5;
+                parent.figure.armsDown();
+                parent.figure.target.lean = parent.stoop ?? 0;
+                later(1.4, () => {
+                    parent.figure.rate = 6;
+                    parent.armsBusy = false;
+                });
+            } else {
+                parent.armsBusy = false;
+                parent.figure.armsDown();
+                parent.figure.target.lean = parent.stoop ?? 0;
+                child.figure.armsDown();
+                if (!early) child.walkTo(parent.position.clone().add(away().mulScalar(0.6)), 0.4);
+            }
         },
         memory: { key: 'goodbye-hug', value: true }
     });
     await interactions.run(hug);
 
     // They pick up the box and go. One wave at the gate.
-    await clock.wait(0.8);
+    parent.figure.lookTarget = () => child.headPosition(); // you watch them all the way to the gate
+    await clock.wait(phase >= 2 ? 1.6 : 0.8);
+    child.autoFace = true;
     carryBox.reparent(child.figure.parts.chest);
     carryBox.setLocalPosition(0, 0.05, 0.3);
     carryBox.setLocalEulerAngles(0, 0, 0);
@@ -226,6 +296,7 @@ export async function chapter7(game) {
     await clock.wait(1.6);
     child.figure.setArm('right', -70, 30);
     await child.walkTo(new Vec3(14.5, 0, 0.45), 0.85);
+    parent.figure.lookTarget = null;
     setChild(game, null);
 
     // The quiet house. Familiar layers drop away; the ambience comes forward.
@@ -236,16 +307,104 @@ export async function chapter7(game) {
     camera.follow = frameBoth(game, 0);
     narrator.say('c7_quiet', { delay: 7 });
 
-    const spots = [SPOTS.doorframe, SPOTS.fridge, SPOTS.nurseryRug, SPOTS.tree, SPOTS.sofaSeatLeft.clone().add(new Vec3(0, 0, 0.67))];
-    const visited = new Set();
-    let walked = 0;
+    // Old places. Hold at one and the light gathers there, around no one; something of them
+    // comes back, faintly. Walk on whenever you like.
+    const echoes = [
+        { at: new Vec3(0.1, 0, 0.7), touch: new Vec3(0.1, 0.05, 0.2), lean: 40, giggle: 1.55 }, // the nursery rug
+        { at: new Vec3(-1.85, 0, 0.62), touch: new Vec3(-2.48, 0.9, 0.62), lean: 6, giggle: 1.3 }, // the height marks
+        { at: new Vec3(7.85, 0, -0.95), touch: new Vec3(7.85, 0.95, -1.45), lean: 6, giggle: 1.2 }, // the fridge
+        { at: new Vec3(5.25, 0, -1.0), touch: new Vec3(5.48, 0.5, -1.62), lean: 26, giggle: 0 }, // their side of the sofa
+        { at: new Vec3(11.2, 0, -0.65), touch: new Vec3(11.2, 1.0, -1.1), lean: 4, giggle: 1.1 } // the tree
+    ];
+    const held = new Set();
+    let here = null, holding = false, walked = 0, echoToken = 0;
+    const nearestEcho = () => {
+        let best = null, bd = Infinity;
+        for (const e of echoes) {
+            if (held.has(e)) continue;
+            const d = dist(parent.position, e.at);
+            if (d < bd) {
+                bd = d;
+                best = e;
+            }
+        }
+        return best;
+    };
+    const glowBase = light.level;
+    // The pool brightens where you stand, and fades back when you let go.
+    const glowTo = (to, sec) => {
+        const mine = echoToken, from = light.level;
+        clock.tween(sec, k => mine === echoToken && (light.level = from + (to - from) * k));
+    };
+    const restore = () => {
+        light.follow = lightBetween(game);
+        light.gatherTarget = 0;
+        glowTo(glowBase, 1.5);
+        parent.figure.rate = 2.5;
+        parent.figure.reachFor('right', null);
+        parent.figure.armsDown();
+        parent.figure.target.lean = parent.stoop ?? 0;
+        parent.faceLocked = false;
+        parent.canWalk = true;
+        const mine = echoToken;
+        clock.wait(1.2).then(() => {
+            if (mine !== echoToken) return;
+            parent.figure.rate = 6;
+            parent.armsBusy = false;
+        });
+    };
+    let wandering = true;
+    const wander = (async () => {
+        while (wandering && held.size < echoes.length) {
+            const m = new Moment({
+                id: 'echo',
+                range: 0.75,
+                where: () => (here = nearestEcho())?.at ?? null,
+                hint: () => nearestEcho()?.at ?? parent.position,
+                hintSize: 0.5,
+                lingerMax: 6,
+                onHoldStart: () => {
+                    const e = (here = nearestEcho());
+                    const mine = ++echoToken;
+                    holding = true;
+                    parent.canWalk = false;
+                    parent.armsBusy = true;
+                    parent.faceTo(e.touch);
+                    parent.faceLocked = true;
+                    parent.figure.rate = 2.5;
+                    parent.figure.target.lean = e.lean;
+                    parent.figure.reachFor('right', () => e.touch);
+                    const pool = e.touch.clone();
+                    pool.y = 0;
+                    light.follow = () => pool;
+                    light.gatherTarget = 1;
+                    glowTo(glowBase * 1.9, 1.6);
+                    clock.wait(0.8).then(() => {
+                        if (mine !== echoToken) return;
+                        audio.flourish(0.35);
+                        if (e.giggle) audio.sfx.giggle(e.giggle, 0.22);
+                    });
+                },
+                onHold: (dt, { heldFor }) => heldFor > 2.4,
+                onComplete: () => held.add(here),
+                onRelease: () => {
+                    echoToken++;
+                    holding = false;
+                    restore();
+                },
+                memory: null
+            });
+            await interactions.run(m);
+        }
+    })();
     await clock.every(dt => {
         walked += dt;
-        spots.forEach((s, i) => {
-            if (dist(parent.position, s) < 1.0) visited.add(i);
-        });
-        return (visited.size >= 3 && walked > 8) || walked > 20;
+        // Three old places, or a while walking; never in the middle of a hold.
+        return !holding && (held.size >= 3 || walked > 40);
     });
+    wandering = false;
+    interactions.cancel();
+    await wander;
 
     // A warm light at the gate. No phone, no message: just somewhere to go.
     const gate = SPOTS.gardenGate.clone().add(new Vec3(-0.3, 0, 0));
