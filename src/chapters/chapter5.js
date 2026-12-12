@@ -101,7 +101,11 @@ export async function chapter5(game) {
         t += (speed * dt) / perimeterScale;
         travelled += speed * dt;
         const { pos } = parkPath(t);
-        const behind = pos.clone().sub(tan.clone().mulScalar(0.55 + 0.12 * boost)); // arm stretched out
+        // Clear of the back wheel, and a step to the far side so your arm reaches forward to the
+        // seat in plain view instead of your legs running through the wheel.
+        const away = new Vec3(tan.z, 0, -tan.x);
+        if (away.x + away.z > 0) away.mulScalar(-1);
+        const behind = pos.clone().sub(tan.clone().mulScalar(0.74 + 0.12 * boost)).add(away.mulScalar(0.16)); // arm stretched out
         parent.velocity.set((behind.x - parent.position.x) / Math.max(dt, 1e-3), 0, (behind.z - parent.position.z) / Math.max(dt, 1e-3));
         parent.position.set(behind.x, 0, behind.z);
         parent.faceYaw((Math.atan2(tan.x, tan.z) * 180) / Math.PI);
@@ -196,7 +200,8 @@ export async function chapter5(game) {
         t += (speed * dt) / perimeterScale;
         rollTarget = Math.sin(clock.time * 1.3) * 2;
         camera.heightTarget = Math.min(4.8, Math.max(near, 1.1 + 0.62 * dist(child.position, parent.position)));
-        return t - start > Math.PI * 1.7 && dist(parkPath(t).pos, parent.position) < 1.6;
+        // Back to you; or, if you've wandered off the path, they stop after a second lap anyway.
+        return (t - start > Math.PI * 1.7 && dist(parkPath(t).pos, parent.position) < 1.6) || t - start > Math.PI * 3.9;
     });
     camera.heightTarget = near;
     await clock.every(dt => {
@@ -211,7 +216,15 @@ export async function chapter5(game) {
     child.figure.reachFor('right', null);
     child.figure.wave('right');
     audio.sfx.giggle(1.05, 0.7);
-    await clock.wait(2.6);
+    // You turn to them and wave back.
+    parent.faceTo(child.position);
+    parent.figure.lookTarget = () => child.headPosition();
+    await clock.wait(0.4);
+    parent.armsBusy = true;
+    parent.figure.wave('right');
+    await clock.wait(2.2);
+    parent.figure.stopWave();
+    parent.armsBusy = false;
     child.figure.stopWave();
     child.figure.reachFor('right', () => bike.findByName('grip-right').getPosition());
     audio.arrange('independence', 6);
@@ -219,4 +232,5 @@ export async function chapter5(game) {
     game.tickers.clear();
     audio.sfx.wheels(0);
     delete child.update; // back to a normal actor
+    parent.figure.lookTarget = null;
 }

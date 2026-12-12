@@ -6,7 +6,7 @@
 import { Vec3 } from 'playcanvas';
 import { Moment } from '../interaction.js';
 import { SPOTS } from '../world/house.js';
-import { transition, setChild, atHome, frameBoth, lightBetween, until, dist, dir, bounce, tug, emptyHand } from '../story.js';
+import { transition, setChild, atHome, frameBoth, lightBetween, until, dist, dir, bounce, tug, emptyHand, holdHands } from '../story.js';
 
 export async function chapter2(game) {
     const { parent, light, camera, clock, narrator, audio, interactions, stage } = game;
@@ -78,13 +78,12 @@ export async function chapter2(game) {
             parent.faceTo(child.position);
             parent.armsBusy = true;
             parent.figure.target.lean = 32;
-            parent.figure.reachFor('left', () => child.handPosition('right'));
-            parent.figure.reachFor('right', () => child.handPosition('left'));
             parent.speedScale = 0.32;
             child.figure.standPose();
             child.figure.target.headTilt = -25;
-            child.figure.reachFor('left', () => parent.handPosition('right'));
-            child.figure.reachFor('right', () => parent.handPosition('left'));
+            // Both hands in yours: each pair meets at one point, low between you.
+            holdHands(parent, 'left', child, 'right');
+            holdHands(parent, 'right', child, 'left');
             child.wobble = 1;
             child.autoFace = false;
             child.driven = true;
@@ -106,6 +105,7 @@ export async function chapter2(game) {
                 parent.figure.setArm('left', 0, 6);
                 child.figure.reachFor('right', null);
                 child.figure.setArm('right', -40, 60);
+                holdHands(parent, 'right', child, 'left'); // the other pair stays together
             }
             if (stage2 === 1 && progress > 1.8) {
                 // Ready: they shift their weight and look past you, at somewhere to go.
@@ -140,6 +140,9 @@ export async function chapter2(game) {
             parent.figure.reachFor('left', null);
             parent.figure.reachFor('right', null);
             parent.figure.armsDown();
+            // You straighten up slowly, not in a snap.
+            parent.figure.rate = 2.2;
+            clock.wait(1.2).then(() => (parent.figure.rate = 6));
             parent.figure.target.lean = parent.stoop ?? 0;
             parent.speedScale = 1;
             child.figure.reachFor('left', null);
@@ -154,12 +157,16 @@ export async function chapter2(game) {
             if (early) {
                 // A wobble and a safe sit-down. Then they ask again.
                 sat = true;
+                // A wobble one way, then the other, and down on their bottom.
+                child.figure.rate = 4;
                 child.figure.target.sway = 14;
-                clock.wait(0.25).then(() => {
+                clock.wait(0.3).then(() => (child.figure.target.sway = -9));
+                clock.wait(0.6).then(() => {
                     child.figure.sitPose(0.06);
                     child.figure.target.sway = 0;
                     audio.sfx.step(0.6);
                 });
+                clock.wait(1.4).then(() => (child.figure.rate = 6));
                 narrator.say('c2_sitdown', { delay: 0.8 });
             }
         },
@@ -242,13 +249,39 @@ export async function chapter2(game) {
     parent.faceLocked = false;
 
     // The first height mark on the doorframe, at the toddler's height. Unlabelled.
-    const mark = stage.house.addHeightMark(0.5);
-    game.hint.show(() => SPOTS.doorframe, 0.6);
+    // They toddle to the doorframe and stand against it, very straight, waiting for you.
     child.figure.lookTarget = null;
-    child.follow(() => parent.position, 0.7, 0.3);
+    const marks = SPOTS.heightMarks;
+    await child.walkTo(marks.clone().add(new Vec3(0.1, 0, 0)), 0.5);
+    child.faceYaw(90);
+    child.figure.target.lean = -4;
+    child.figure.lookTarget = () => parent.headPosition();
+    // Your place is beside them, never in front: the camera sees them both against the wall.
+    const beside = marks.clone().add(new Vec3(0.38, 0, -0.42));
+    game.hint.show(() => beside, 0.6);
     narrator.say('c2_mark', { delay: 1.5 });
-    await until(game, () => dist(parent.position, SPOTS.doorframe) < 1.2, 9);
+    await until(game, () => dist(parent.position, marks) < 1.2, 9);
     game.hint.hide();
-    await clock.wait(3);
+    // The line goes on the wall above their head: your hand draws it, then they step out, turn
+    // to look at it and laugh.
+    parent.faceTo(marks);
+    parent.armsBusy = true;
+    parent.figure.reachFor('right', () => marks.clone().add(new Vec3(0.02, 0.5, 0)));
+    await clock.wait(0.5);
+    const mark = stage.house.addHeightMark(0.5);
+    audio.sfx.scribble?.();
+    await clock.wait(0.5);
+    parent.figure.reachFor('right', null);
+    parent.figure.armsDown();
+    parent.armsBusy = false;
+    child.figure.target.lean = 0;
+    await child.walkTo(marks.clone().add(new Vec3(0.42, 0, 0.32)), 0.5);
+    child.faceTo(mark.getPosition());
+    child.figure.lookTarget = () => mark.getPosition().clone();
+    audio.sfx.giggle(1.3, 0.6);
+    await clock.wait(1.4);
+    child.figure.lookTarget = () => parent.headPosition();
+    child.follow(() => parent.position, 0.7, 0.3);
+    await clock.wait(1.6);
     return mark;
 }

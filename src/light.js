@@ -165,10 +165,11 @@ export class LightDirector {
         const radius = this.radius * (1 - 0.1 * g);
 
         const a = this.anchor;
-        // While the pool is small the light sits low, at the pair's chest, so the first flickers
-        // glow around parent and baby. As it grows it rises and moves toward the camera side.
+        // While the pool is small the light sits low, just in front of the pair's chest, so the
+        // first flickers glow on parent and baby and their shadow falls behind them, never across
+        // the pool at their feet. As it grows it rises and moves further toward the camera side.
         const k = clamp(radius / REVEAL.radiusFinal);
-        this.key.setPosition(a.x + 0.75 * k, a.y + 0.75 + 0.8 * k, a.z + 0.85 * k);
+        this.key.setPosition(a.x + 0.35 + 0.4 * k, a.y + 0.85 + 0.7 * k, a.z + 0.4 + 0.45 * k);
         this.key.light.intensity = level * (2.0 + 0.5 * g);
         this.key.light.range = radius * 1.5;
 

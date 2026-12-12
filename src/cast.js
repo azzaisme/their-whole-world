@@ -53,9 +53,11 @@ export function makePartner(app) {
 
 /** The parent ages: greying hair, a slight stoop, a slower walk. */
 export function ageParent(parent, chapter) {
-    const grey = [0, 0, 0, 0, 0.08, 0.18, 0.32, 0.5, 0.95][chapter] ?? 0;
+    // Visible from chapter to chapter: a first grey in the school years, salt and pepper by the
+    // teenage sofa, grey by the leaving, white at the hospital.
+    const grey = [0, 0, 0, 0, 0.12, 0.25, 0.45, 0.65, 0.95][chapter] ?? 0;
     parent.figure.setGrey(grey);
-    parent.stoop = chapter >= 8 ? 12 : chapter >= 7 ? 4 : 0;
+    parent.stoop = chapter >= 8 ? 12 : chapter >= 7 ? 5 : chapter >= 6 ? 2 : 0;
     parent.figure.target.lean = parent.stoop;
     parent.speed = chapter >= 8 ? 0.62 : chapter >= 7 ? 0.95 : 1.05;
 }

@@ -117,6 +117,7 @@ function tick(dt) {
     game.light.update(dt);
     game.hint.update(dt);
     game.camera.update(dt);
+    game.stage.followSun(game.camera.focus);
 }
 
 let userPaused = false; // the player's own pause (Escape, P, pad Start)

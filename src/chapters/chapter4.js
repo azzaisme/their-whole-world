@@ -208,6 +208,13 @@ export async function chapter4(game) {
         child.place([OUT.homeGate.x + 0.3, 0, OUT.homeGate.z + 0.3], 90);
     });
     child.speed = 1.7;
+    // You follow at your own pace, and the frame leans after them: you see the wave back from the
+    // gate, a long way ahead of you now.
+    camera.follow = frameBoth(game, 0.6);
+    const street = OUT.gate.clone().sub(OUT.homeGate);
+    street.y = 0;
+    street.normalize();
+    parent.walkTo(OUT.gate.clone().sub(street.mulScalar(2.6)), 0.95);
     audio.sfx.giggle(1.1, 0.5);
     narrator.say('c4_runahead', { delay: 2.0 });
     await child.walkTo(new Vec3(OUT.gate.x, 0, OUT.homeGate.z + 0.3), 1.6);

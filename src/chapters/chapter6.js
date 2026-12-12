@@ -69,6 +69,7 @@ export async function chapter6(game) {
     const settle = () => {
         teen.figure.lookTarget = null;
         teen.figure.target.sway = 0;
+        teen.figure.target.headRoll = 0;
         teen.figure.target.lean = 10;
         teen.figure.target.headTilt = 30;
     };
@@ -109,8 +110,9 @@ export async function chapter6(game) {
                 // Then their shoulder comes to rest on yours, and their hand finds yours: they reach first,
                 // the way a small fist once found your finger.
                 reached = true;
-                teen.figure.target.sway = -9; // toward you
-                teen.figure.target.headTilt = 12;
+                teen.figure.target.sway = LOOK.sofa.sway; // toward you
+                teen.figure.target.headRoll = LOOK.sofa.headRoll; // head on your shoulder
+                teen.figure.target.headTilt = LOOK.sofa.headTilt;
                 teen.figure.target.lean = 4;
                 teen.armsBusy = true;
                 teen.figure.reachFor('right', meet);
@@ -120,7 +122,8 @@ export async function chapter6(game) {
                 // Your hand comes to rest on theirs, and you lean in a little too.
                 parent.armsBusy = true;
                 parent.figure.reachFor('left', () => teen.handPosition('right').add(new Vec3(0, 0.03, 0)));
-                parent.figure.target.sway = 6;
+                parent.figure.target.sway = LOOK.sofa.parentSway;
+                parent.figure.target.headRoll = LOOK.sofa.parentRoll; // your cheek to their hair
                 light.gatherTarget = 1;
                 audio.startHeartbeat(level => {
                     light.pulse(level * 0.7);
@@ -139,8 +142,9 @@ export async function chapter6(game) {
             if (lingered > 3.5 && !dozing) {
                 dozing = true;
                 teen.figure.eyesClosedTarget = 1;
-                teen.figure.target.sway = -12;
-                teen.figure.target.headTilt = 18;
+                teen.figure.target.sway = LOOK.sofa.dozeSway;
+                teen.figure.target.headRoll = LOOK.sofa.dozeRoll;
+                teen.figure.target.headTilt = LOOK.sofa.dozeTilt;
             }
         },
         onRelease: (early, outlasted) => {
@@ -155,6 +159,7 @@ export async function chapter6(game) {
                 parent.canWalk = true;
                 parent.figure.standPose();
                 parent.figure.target.sway = 0;
+                parent.figure.target.headRoll = 0;
                 if (seated) parent.position.add(new Vec3(0, 0, 0.7));
                 parent.faceLocked = false;
                 parent.stop();
@@ -202,6 +207,7 @@ export async function chapter6(game) {
     teen.figure.armsDown();
     teen.armsBusy = false;
     teen.figure.target.sway = 0;
+    teen.figure.target.headRoll = 0;
     teen.figure.target.headTilt = 0;
     teen.figure.target.lean = 0;
     teen.figure.standPose();
@@ -219,6 +225,7 @@ export async function chapter6(game) {
     teen.figure.lookTarget = null;
     parent.figure.standPose();
     parent.figure.target.sway = 0;
+    parent.figure.target.headRoll = 0;
     parent.position.add(new Vec3(0, 0, 0.7));
     parent.driven = false;
     parent.faceLocked = false;

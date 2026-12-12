@@ -20,7 +20,10 @@ export function buildCandle(app, clock) {
 
     const holder = node(root, 'holder');
     prim(holder, 'cylinder', { pos: [0, 0.015, 0], scale: [0.22, 0.03, 0.22], color: new Color(0.6, 0.48, 0.3), material: mat(new Color(0.6, 0.48, 0.3), { gloss: 0.6 }) });
-    prim(holder, 'cylinder', { pos: [0, 0.14, 0], scale: [0.075, 0.22, 0.075], color: new Color(0.96, 0.92, 0.84), material: mat(new Color(0.96, 0.92, 0.84), { gloss: 0.4, emissive: new Color(1, 0.7, 0.4), emissiveIntensity: 0.08 }) });
+    // Its own material (not the shared cache): the wax's glow goes out with the flame.
+    const waxMat = mat(new Color(0.96, 0.92, 0.84), { gloss: 0.4, emissive: new Color(1, 0.7, 0.4), emissiveIntensity: 0.08 }).clone();
+    prim(holder, 'cylinder', { pos: [0, 0.14, 0], scale: [0.075, 0.22, 0.075], material: waxMat });
+    let waxLit = 1;
     prim(holder, 'cylinder', { pos: [0, 0.26, 0], scale: [0.006, 0.03, 0.006], color: new Color(0.1, 0.08, 0.06) });
 
     const flameMat = new StandardMaterial();
@@ -64,6 +67,11 @@ export function buildCandle(app, clock) {
             // Gentle, slow candle flicker, never a strobe.
             const f = 1 + 0.06 * Math.sin(state.t * 7.1) * Math.sin(state.t * 2.3) + 0.03 * Math.sin(state.t * 13.7);
             light.light.intensity = 1.6 * f * state.lit;
+            if (Math.abs(state.lit - waxLit) > 0.02 || (state.lit === 0 && waxLit !== 0)) {
+                waxLit = state.lit;
+                waxMat.emissiveIntensity = 0.08 * waxLit;
+                waxMat.update();
+            }
             flame.setLocalScale(state.lit * (1 + 0.04 * Math.sin(state.t * 9)), state.lit * f, state.lit);
             flame.setLocalEulerAngles(0, 0, Math.sin(state.t * 1.7) * 4);
         },

@@ -29,6 +29,16 @@ export const LOOK = {
         titleShift: 0.12 // of the view's width, to the right of the words
     },
 
+    // The newborn: the blanket's pale tint and the head's size.
+    newborn: {
+        blanket: new Color(0.95, 0.92, 0.86),
+        pale: 0.6,
+        head: 1.18
+    },
+
+    // Chapter 6, the sofa: how far the teen leans onto your shoulder (negative sway is toward you,
+    // on their right), and how far further when they doze off there.
+    sofa: { sway: -15, headRoll: -16, headTilt: 10, dozeSway: -19, dozeRoll: -24, dozeTilt: 16, parentSway: 7, parentRoll: 8 },
     // The house: how low the camera-facing garden wall is cut, so the kitchen shows behind it.
     house: {
         cutWall: 0.5
@@ -90,7 +100,7 @@ export const LOOK = {
     light: {
         // The sun: soft shadows from a wide filter on a modest map. (PCSS was tried: on thin floor
         // slabs it self-shadows into grain.)
-        sun: { shadowResolution: 1024, shadowDistance: 12, shadowBias: 0.25, normalOffsetBias: 0.06 },
+        sun: { shadowResolution: 1024, shadowDistance: 12, shadowBias: 0.25, normalOffsetBias: 0.06, bounds: { across: 7, height: 4.5 } },
         // Sky fill from above and ground bounce from below: a cheap hemisphere, so faces that
         // look up are cool and faces that look down pick up the warm floor. Colours per preset.
         skyAngle: [70, 20],

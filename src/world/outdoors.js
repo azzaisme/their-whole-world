@@ -113,7 +113,7 @@ export function buildOutdoors(app) {
         seg.setEulerAngles(0, rot, 0);
     }
     for (const [x, z, g] of [[19, -2.5, 0.8], [28.6, -2.3, 0.9], [23.5, -2.8, 0.6], [28.9, -1.4, 0.5], [18.3, -1.5, 0.55]]) {
-        P.kitTree(park, [x, 0, z], ['tree1', 'tree2', 'tree3', 'tree4', 'tree1'][Math.round(x * 3) % 5], 2.2 + 1.6 * g, x * 37);
+        P.kitTree(park, [x, 0, z], ['tree1', 'tree2', 'tree3', 'tree4', 'tree1'][Math.round(x * 3) % 5], 1.8 + 0.9 * g, x * 37); // the park's trees stay below the people's frame
     }
     P.scatter(park, [['bush2', 20.2, -2.2, 0.5], ['bush4', 26.6, -2.5, 0.45], ['bush1', 21.6, -2.6, 0.4], ['rock3', 25.7, -2.2, 0.3], ['rock1', 18.8, 0.4, 0.25], ['grass1', 22.3, -2.0, 0.22], ['grass2', 27.4, 1.0, 0.22], ['grass1', 29.0, -0.6, 0.22], ['bush4', 29.4, -2.2, 0.4]]);
     const bench = node(park, 'bench', [23.5, 0, -0.1]);

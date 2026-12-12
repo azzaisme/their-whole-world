@@ -2,7 +2,7 @@
 // At first only the warm relationship light exists. As the child grows, the wider world gets
 // its own natural light; the parent's warmth remains, but the child's world no longer depends on it.
 
-import { Entity, Color, SHADOW_PCF5_32F, SHADOWUPDATE_NONE, SHADOWUPDATE_REALTIME, SHADOWUPDATE_THISFRAME } from 'playcanvas';
+import { Entity, Color, Vec3, BoundingBox, SHADOW_PCF5_32F, SHADOWUPDATE_NONE, SHADOWUPDATE_REALTIME, SHADOWUPDATE_THISFRAME } from 'playcanvas';
 import { buildHouse } from './world/house.js';
 import { buildOutdoors } from './world/outdoors.js';
 import { buildHospital } from './world/hospital.js';
@@ -59,6 +59,12 @@ export class Stage {
             normalOffsetBias: L.sun.normalOffsetBias
         });
         app.root.addChild(this.sun);
+        // The sun's shadow covers a fixed box round the camera's focus. (Fitting it to the view
+        // frustum, the default, only shades the first shadowDistance metres in front of the lens,
+        // and the orthographic camera stands far back, so the scene itself got no sun shadow.)
+        const B = L.sun.bounds;
+        this._sunBox = new BoundingBox(new Vec3(0, B.height / 2, 0), new Vec3(B.across, B.height / 2, B.across));
+        this.sun.light.shadowBounds = this._sunBox; // set once here: the first set recompiles shaders
 
         // Hemisphere fill: no shadows, no specular, just the colour of the sky and the ground.
         const fill = (name, angle) => {
@@ -142,6 +148,12 @@ export class Stage {
 
     update(dt) {
         if (this.current === 'candle') this.candle.update(dt);
+    }
+
+    /** Keep the sun's shadow box centred on what the camera looks at. */
+    followSun(focus) {
+        this._sunBox.center.set(focus.x, this._sunBox.halfExtents.y, focus.z);
+        this.sun.light.shadowBounds = this._sunBox;
     }
 }
 

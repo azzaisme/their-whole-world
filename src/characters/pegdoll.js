@@ -253,7 +253,7 @@ function fromTo(a, b) {
     return new Quat().setFromAxisAngle(_axis, (Math.acos(d) * 180) / Math.PI);
 }
 
-const POSE_KEYS = ['lean', 'sway', 'headTilt', 'headTurn', 'bob', 'sit', 'seatHeight', 'pitch', 'kneel', 'stride'];
+const POSE_KEYS = ['lean', 'sway', 'headTilt', 'headRoll', 'headTurn', 'bob', 'sit', 'seatHeight', 'pitch', 'kneel', 'stride'];
 
 /**
  * Pose control. Arm poses are Euler angles at the shoulder (x = forward swing, negative is forward;
@@ -270,6 +270,7 @@ export class Figure {
             lean: 0, // forward lean of the chest, degrees
             sway: 0, // side to side, degrees
             headTilt: 0, // nod down (+)
+            headRoll: 0, // rest the head toward the figure's own left (+), like sway
             headTurn: 0, // turn left (+)
             bob: 0, // vertical offset
             sit: 0, // 0 standing .. 1 seated on seatHeight
@@ -432,7 +433,7 @@ export class Figure {
             this._look = damp(this._look ?? 0, 0, 4, dt);
             turn += this._look;
         }
-        parts.head.setLocalEulerAngles(p.headTilt, turn, 0);
+        parts.head.setLocalEulerAngles(p.headTilt, turn, p.headRoll);
 
         // Arms.
         for (const side of ['left', 'right']) {
@@ -490,9 +491,13 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
     const body = node(root, 'body');
     const fold = new Color(Math.min(1, swaddle.r + 0.05), Math.min(1, swaddle.g + 0.05), Math.min(1, swaddle.b + 0.2));
     const wrap = texMat(swaddle, 'weave', [4, 3], { gloss: 0.1 });
-    prim(body, 'capsule', { name: 'swaddle', rot: [0, 0, 90], scale: [0.2, 0.19, 0.18], material: wrap });
+    // The blanket is a soft pale tint of the signature colour; the hood keeps the full colour, so
+    // the face reads against it and the baby is not one bright lump in the warm light.
+    const pale = new Color().lerp(swaddle, LOOK.newborn.blanket, LOOK.newborn.pale);
+    prim(body, 'capsule', { name: 'swaddle', rot: [0, 0, 90], scale: [0.2, 0.19, 0.18], material: texMat(pale, 'weave', [4, 3], { gloss: 0.1 }) });
     prim(body, 'sphere', { name: 'swaddle-fold', pos: [0.06, 0.04, 0.02], scale: [0.16, 0.1, 0.15], material: texMat(fold, 'weave', [3, 2], { gloss: 0.1 }) });
     const head = node(body, 'head', [-0.2, 0.04, 0]);
+    head.setLocalScale(LOOK.newborn.head, LOOK.newborn.head, LOOK.newborn.head);
     prim(head, 'sphere', { name: 'face', scale: [0.15, 0.15, 0.15], material: woodHeadMaterial(app.graphicsDevice, { skin, hair, style: 'baby' }) });
     // The swaddle's hood, round the back of the head so the face peeks out.
     prim(head, 'sphere', { name: 'hood', pos: [-0.03, 0.012, -0.045], scale: [0.185, 0.18, 0.16], material: wrap });

@@ -100,7 +100,7 @@ export class Parent extends Actor {
         const mv = input.move;
         const want = new Vec3().add(SCREEN_RIGHT.clone().mulScalar(mv.x)).add(SCREEN_UP.clone().mulScalar(mv.y));
         const rocking = this.carrying && input.holding;
-        const sp = rocking ? this.speed * 0.18 : this.speed * this.speedScale;
+        const sp = rocking ? 0 : this.speed * this.speedScale; // rocking sways on the spot
         return want.mulScalar(sp);
     }
 
@@ -127,10 +127,10 @@ export class Parent extends Actor {
             this._rockPhase += dt * (2.2 + 1.2 * mag);
             const f = this.figure.target;
             if (rocking) {
-                f.sway = Math.sin(this._rockPhase) * 9 * this.rockAmount;
+                f.sway = Math.sin(this._rockPhase) * 13 * this.rockAmount;
                 f.bob = Math.abs(Math.sin(this._rockPhase)) * 0.015 * this.rockAmount;
             }
-            this.cradle.setLocalEulerAngles(0, 0, 8 + Math.sin(this._rockPhase) * 10 * this.rockAmount);
+            this.cradle.setLocalEulerAngles(0, 0, 8 + Math.sin(this._rockPhase) * 15 * this.rockAmount);
         }
         this._apply();
     }

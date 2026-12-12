@@ -1,6 +1,6 @@
 // Chapter 3 (internal label: The Little Things). Enjoyment, family chaos.
 // The home and garden open up. Stack a few blocks; the child gleefully knocks them over.
-// One messy beat: a mural on the kitchen wall. Then pick crayon colours for a drawing together,
+// One messy beat: a mural on the nursery wall. Then pick crayon colours for a drawing together,
 // which goes on the fridge. Later they build a tower of their own.
 
 import { Vec3 } from 'playcanvas';
@@ -16,6 +16,9 @@ const TOWER = new Vec3(0.2, 0, 0.75);
 const CHILD_SEAT = new Vec3(TOWER.x + 0.45, 0, TOWER.z - 0.5);
 const PARENT_SEAT = new Vec3(TOWER.x - 0.36, 0, TOWER.z + 0.36);
 const BLOCK = 0.12;
+// The tower of their own, on the living-room rug near the table where you were.
+const OWN = new Vec3(5.4, 0, 0.5);
+const OWN_SEAT = new Vec3(OWN.x + 0.4, 0, OWN.z - 0.42);
 const BLOCK_COLORS = [P.COLORS.red, P.COLORS.blue, P.COLORS.yellow, P.COLORS.green, P.COLORS.red, P.COLORS.blue];
 
 export async function chapter3(game) {
@@ -151,7 +154,7 @@ export async function chapter3(game) {
     child.figure.lookTarget = null;
     child.armsBusy = false;
     await clock.wait(0.6);
-    const wallSpot = new Vec3(SPOTS.scribbleWall.x, 0, -2.0);
+    const wallSpot = new Vec3(SPOTS.scribbleWall.x, 0, -2.05);
     await child.walkTo(wallSpot, 0.95);
     child.faceYaw(180);
     child.armsBusy = true;
@@ -204,9 +207,9 @@ export async function chapter3(game) {
             range: 0.95,
             where: () => {
                 const c = nearestCrayon();
-                return c ? floor(c.getPosition()) : null;
+                return c ? front(c.getPosition()) : null;
             },
-            hint: () => floor(nearestCrayon()?.getPosition() ?? new Vec3(6.9, 0, -0.2)),
+            hint: () => front(nearestCrayon()?.getPosition() ?? new Vec3(6.9, 0, -0.2)),
             hintSize: 0.5,
             lingerMax: 1.5,
             onHoldStart: () => {
@@ -277,13 +280,22 @@ export async function chapter3(game) {
     narrator.say('c3_fridge', { delay: 0.6 });
     await clock.wait(2.5);
 
-    // Later: a tower of their own, built alone on the rug while the parent watches or wanders.
+    // Later: a tower of their own, built alone on the living-room rug while you watch.
+    // A short dip to dark says time has passed; it also brings the blocks through from the nursery.
     child.figure.lookTarget = null;
-    await child.walkTo(CHILD_SEAT, 0.8);
-    child.faceTo(TOWER);
-    child.figure.sitPose(0.08);
+    await transition(game, async () => {
+        child.figure.sitPose(0.08);
+        child.place([OWN_SEAT.x, 0, OWN_SEAT.z], (Math.atan2(OWN.x - OWN_SEAT.x, OWN.z - OWN_SEAT.z) * 180) / Math.PI);
+        child.figure.snap();
+        blocks.forEach((b, i) => {
+            b.reparent(game.app.root);
+            b.setPosition(OWN_SEAT.x + 0.28 + (i % 2) * 0.14, BLOCK / 2, OWN_SEAT.z - 0.12 + Math.floor(i / 2) * 0.15);
+            b.setEulerAngles(0, i * 23, 0);
+        });
+        camera.snap(camera.follow(), camera.height);
+    }, { out: 0.8, inn: 1.0 });
     child.armsBusy = true;
-    const own = new Vec3(TOWER.x, 0, TOWER.z);
+    const own = OWN;
     for (let i = 0; i < 4; i++) {
         const b = blocks[i];
         child.figure.reachFor('right', () => b.getPosition().clone());
@@ -316,4 +328,6 @@ export async function chapter3(game) {
 }
 
 const floor = p => new Vec3(p.x, 0, p.z);
+// Where you stand to pick up a crayon: in front of the table, opposite the child.
+const front = p => new Vec3(p.x, 0, 0.14);
 const i2r = b => (b.getLocalPosition().x * 300) % 40;

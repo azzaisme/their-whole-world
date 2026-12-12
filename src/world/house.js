@@ -28,12 +28,12 @@ export const SPOTS = {
     doorframe: new Vec3(-2.2, 0, 1.3),
     heightMarks: new Vec3(-2.5 + 0.15, 0, 0.62),
     livingRug: new Vec3(5.3, 0, 0.2),
-    sofaSeatLeft: new Vec3(4.92, 0, -1.88), // close enough to lean on each other
-    sofaSeatRight: new Vec3(5.48, 0, -1.88),
+    sofaSeatLeft: new Vec3(4.97, 0, -1.88), // close enough to lean on each other
+    sofaSeatRight: new Vec3(5.43, 0, -1.88),
     table: new Vec3(6.9, 0, -0.55),
     tableChairChild: new Vec3(6.9, 0, -1.05),
     fridge: new Vec3(7.85, 0, -1.6),
-    scribbleWall: new Vec3(6.2, 0.55, -2.36),
+    scribbleWall: new Vec3(0.68, 0.45, -2.36), // low on the nursery wall, between the desk's spot and the drawers
     gardenDoor: new Vec3(8.5, 0, 0.6),
     gardenGate: new Vec3(12.95, 0, 0.4),
     tree: new Vec3(11.2, 0, -1.2),
@@ -49,7 +49,8 @@ const WALKABLE = [
 
 export const OBSTACLES = [
     { x: -1.2, z: 0.55, r: 0.4 }, // rocking chair
-    { x: 6.9, z: -0.55, r: 0.6 } // dining table
+    { x: 6.9, z: -0.55, r: 0.6 }, // dining table
+    { x: 7.66, z: -0.55, r: 0.3 } // the chair at its kitchen end
 ];
 
 export function buildHouse(app) {
@@ -182,7 +183,7 @@ export function buildHouse(app) {
     P.counter(living, [6.75, 0, -2.08], 1.4);
     P.table(living, [6.9, 0, -0.55], { w: 1.0, d: 0.7, h: 0.62 });
     P.chair(living, [6.9, 0, -1.08], 0);
-    P.chair(living, [6.2, 0, -0.55], 90); // at the living-room end, never between you and the table
+    P.chair(living, [7.62, 0, -0.55], -90); // at the kitchen end, never where you stand to hand over a crayon
     // The living room window.
     const win2 = node(living, 'window', [4.1, 1.4, -2.5 + T + 0.01]);
     const pane2 = prim(win2, 'box', { name: 'pane', scale: [1.2, 0.9, 0.03], color: new Color(0.05, 0.07, 0.13) });
@@ -209,8 +210,8 @@ export function buildHouse(app) {
     const fridgeSpot = fridge.findByName('drawing-spot');
     let fridgeDrawing = null;
 
-    // The scribble on the wall: chapter 3's messy beat. It stays.
-    const scribble = node(living, 'scribble', [6.2, 0.5, -2.5 + T + 0.012]);
+    // The scribble on the wall: chapter 3's messy beat. It stays, under every later poster.
+    const scribble = node(living, 'scribble', [SPOTS.scribbleWall.x, SPOTS.scribbleWall.y, -2.5 + T + 0.012]);
     [[P.COLORS.red, 10], [P.COLORS.blue, -25], [P.COLORS.red, 50]].forEach(([c, r], i) => prim(scribble, 'box', { pos: [i * 0.05 - 0.05, (i % 2) * 0.04, 0], rot: [0, 0, r], scale: [0.18, 0.012, 0.004], color: c, shadows: false }));
 
     // ---- Garden ----
