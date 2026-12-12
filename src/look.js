@@ -24,6 +24,9 @@ export const LOOK = {
     background: new Color(0, 0, 0),
     ambient: new Color(0.004, 0.003, 0.003),
 
+    // Characters: merge each figure's parts that share a material into one dynamic batch.
+    characters: { batch: true },
+
     // Most pixels the 3D scene renders per frame before it is scaled to the screen (1080p is 2.07 M).
     pixelBudget: 2.2e6,
     // Parts smaller than this (metres, largest side) don't cast shadows unless asked to.

@@ -6,7 +6,7 @@ import { Entity, Color, Vec3, Quat, Mat4, MeshInstance, Mesh, TorusGeometry } fr
 import { prim, node, mat, texMat } from '../world/build.js';
 import { lathe, shape } from './shapes.js';
 import { woodHeadMaterial, varnished } from './woodhead.js';
-import { PALETTE } from '../look.js';
+import { PALETTE, LOOK } from '../look.js';
 import { damp, lerp } from '../util.js';
 
 const EYE = new Color(0.1, 0.07, 0.05);
@@ -292,6 +292,23 @@ export class Figure {
         this.lookTarget = null; // function returning a world position the head turns toward
         this._t = Math.random() * 10;
         this._hairColor = parts.opts.hair.clone();
+        this._batchParts();
+    }
+
+    /**
+     * Draw the figure's parts in a few calls: parts that share a material are merged into one
+     * dynamic batch, whose pieces still follow their own pivots. Props put in a hand later are
+     * not part of it. A material swap (setGrey) rebuilds the batch.
+     */
+    _batchParts() {
+        const app = this.root._app;
+        if (!LOOK.characters?.batch || !app?.batcher) return;
+        Figure._count = (Figure._count ?? 0) + 1;
+        this._batch = app.batcher.addGroup(`figure-${Figure._count}`, true, 4);
+        this._app = app;
+        this.root.forEach(e => {
+            if (e.render) e.render.batchGroupId = this._batch.id;
+        });
     }
 
     get scale() {
@@ -360,6 +377,7 @@ export class Figure {
         const p = this.parts;
         p.face.render.meshInstances[0].material = woodHeadMaterial(p.device, { skin: p.opts.skin, hair: c, style: p.opts.hairStyle });
         for (const h of p.hair) h.render.meshInstances[0].material = varnished(c);
+        if (this._batch) this._app.batcher.markGroupDirty(this._batch.id);
     }
 
     snap() {
@@ -452,6 +470,8 @@ export class Figure {
 
     destroy() {
         this.root.destroy();
+        if (this._batch) this._app.batcher.removeGroup(this._batch.id);
+        this._batch = null;
     }
 }
 
