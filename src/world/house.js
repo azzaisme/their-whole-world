@@ -327,9 +327,10 @@ export function buildHouse(app) {
             gardenBike.enabled = era >= 5 && era <= 6;
             photoList.forEach((p, i) => (p.enabled = era >= 3 + i));
             const seasons = { 1: 'winter', 2: 'spring', 3: 'summer', 4: 'autumn', 5: 'spring', 6: 'autumn', 7: 'summer', 8: 'autumn' };
-            const leaf = { winter: new Color(0.55, 0.6, 0.5), spring: new Color(0.5, 0.72, 0.38), summer: COLORS_LEAF, autumn: new Color(0.85, 0.5, 0.22) }[seasons[era] ?? 'summer'];
+            const S = LOOK.yard.seasons;
+            const leaf = { ...S.leaf, summer: COLORS_LEAF }[seasons[era] ?? 'summer'];
             treeEnt.setGrowth(Math.min(1, 0.1 + era * 0.12), leaf);
-            const grass = { winter: new Color(0.55, 0.6, 0.52), spring: new Color(0.45, 0.65, 0.34), summer: P.COLORS.grass, autumn: new Color(0.52, 0.55, 0.32) }[seasons[era] ?? 'summer'];
+            const grass = { ...S.grass, summer: P.COLORS.grass }[seasons[era] ?? 'summer'];
             gardenGround.render.meshInstances[0].material = woodMat(lawnColor(grass), { tex: 'lawn', key: 'garden' });
             const colors = memory?.choices?.crayonColours;
             house.setFridgeDrawing(era >= 4 && colors ? colors.map(c => P.COLORS[c]) : null);
@@ -343,7 +344,7 @@ export function buildHouse(app) {
     return house;
 }
 
-const COLORS_LEAF = P.COLORS.leaf;
+const COLORS_LEAF = LOOK.yard.leaf;
 // The palette's grass colours were set for a flat texture; over the grey lawn scan they need lifting.
 const lawnColor = c => new Color(c.r * 1.3, c.g * 1.3, c.b * 1.3);
 

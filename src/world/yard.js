@@ -227,15 +227,31 @@ export function tree(parent, pos, { seed = 1 } = {}) {
     const crown = node(r, 'crown', [0, 1.1, 0]);
     // Crown laid out in the primitive tree's blobs (centre, two sides, top), each now a few clumps.
     const blobs = [[0, 0.2, 0, 0.55], [0.35, 0.0, 0.2, 0.36], [-0.3, 0.05, -0.2, 0.38], [0.05, 0.45, -0.1, 0.35], [-0.15, 0.1, 0.32, 0.3], [0.2, 0.3, -0.3, 0.3]];
-    const leafG = [];
+    // Each clump is knobbed with smaller leaf clusters so the outline is leafy, not a boulder;
+    // clumps fall into three tones by height (sunlit top, middle, shaded underside).
+    const tones = [[], [], []];
+    const addClump = (g, y) => tones[y > 0.3 ? 0 : y > 0.05 ? 1 : 2].push(g);
     blobs.forEach(([x, y, z, rad], i) => {
-        leafG.push(at(clump(rad, seed * 10 + i, { sx: 1 + (rr() - 0.5) * 0.2, sz: 1 + (rr() - 0.5) * 0.2 }), x, y, z));
+        const parts = [[x, y, z, rad, 1]];
         for (let k = 0; k < 2; k++) {
             const a = rr() * Math.PI * 2;
-            leafG.push(at(clump(rad * 0.5, seed * 10 + i * 3 + k + 50), x + Math.cos(a) * rad * 0.8, y + (rr() - 0.3) * rad * 0.6, z + Math.sin(a) * rad * 0.8));
+            parts.push([x + Math.cos(a) * rad * 0.8, y + (rr() - 0.3) * rad * 0.6, z + Math.sin(a) * rad * 0.8, rad * 0.5, 0.5]);
         }
+        parts.forEach(([px, py, pz, pr, big], j) => {
+            addClump(at(clump(pr, seed * 10 + i * 3 + j + (big < 1 ? 50 : 0), { sx: 1 + (rr() - 0.5) * 0.2, sz: 1 + (rr() - 0.5) * 0.2 }), px, py, pz), py + (rr() - 0.5) * 0.15);
+            // Knobs on its upper and outer surface.
+            const n = Math.round(Y().leafKnobs * big);
+            for (let k = 0; k < n; k++) {
+                const a = rr() * Math.PI * 2, el = (rr() * 1.2 - 0.35) * Math.PI / 2;
+                const kr = pr * (0.28 + rr() * 0.14);
+                const d = pr * 0.88;
+                const ky = py + Math.sin(el) * d * 0.85;
+                addClump(at(clump(kr, seed * 100 + i * 20 + j * 7 + k, { sides: 7 }), px + Math.cos(a) * Math.cos(el) * d, ky, pz + Math.sin(a) * Math.cos(el) * d), ky);
+            }
+        });
     });
-    const crownMesh = carved(crown, merge(...leafG), woodMat(Y().leaf, { tex: 'leaves', key: 'leaf' }), { name: 'leaves', texSize: 0.45 });
+    const toneMat = (leaf, k) => woodMat(new Color(leaf.r * Y().leafTones[k][0], leaf.g * Y().leafTones[k][1], leaf.b * Y().leafTones[k][2]), { tex: 'leaves', key: 'leaf' });
+    const crownMeshes = tones.map((gs, k) => gs.length ? [k, carved(crown, merge(...gs), toneMat(Y().leaf, k), { name: 'leaves', texSize: 0.45 })] : null).filter(Boolean);
     r.setGrowth = (grow, leaf = Y().leaf) => {
         const h = 0.6 + 1.6 * grow;
         const t = 0.06 + 0.14 * grow; // the old trunk's width
@@ -243,7 +259,7 @@ export function tree(parent, pos, { seed = 1 } = {}) {
         const c = 0.35 + 0.85 * grow;
         crown.setLocalScale(c, c, c);
         crown.setLocalPosition(lean[0] * t, h, lean[1] * t);
-        crownMesh.render.meshInstances[0].material = woodMat(leaf, { tex: 'leaves', key: 'leaf' });
+        for (const [k, e] of crownMeshes) e.render.meshInstances[0].material = toneMat(leaf, k);
     };
     r.setGrowth(0.3);
     return r;
@@ -257,7 +273,13 @@ export function bush(parent, pos, size = 0.4, seed = 1, rot = 0) {
     for (let i = 0; i < n; i++) {
         const rad = size * (0.35 + rr() * 0.25);
         const a = (i / n) * Math.PI * 2 + rr();
-        gs.push(at(clump(rad, seed + i), Math.cos(a) * size * 0.3, rad * 0.8, Math.sin(a) * size * 0.3));
+        const [x, y, z] = [Math.cos(a) * size * 0.3, rad * 0.8, Math.sin(a) * size * 0.3];
+        gs.push(at(clump(rad, seed + i), x, y, z));
+        // Leafy knobs over its top and sides, so it reads as a shrub and not a stone.
+        for (let k = 0; k < Y().leafKnobs; k++) {
+            const b = rr() * Math.PI * 2, el = (rr() * 1.1 - 0.2) * Math.PI / 2, d = rad * 0.88;
+            gs.push(at(clump(rad * (0.28 + rr() * 0.14), seed * 31 + i * 17 + k, { sides: 7 }), x + Math.cos(b) * Math.cos(el) * d, y + Math.sin(el) * d * 0.85, z + Math.sin(b) * Math.cos(el) * d));
+        }
     }
     return carved(parent, merge(...gs), woodMat(shade(Y().bush, 0.9 + rr() * 0.2), { tex: 'leaves', key: 'bush' }), { name: 'bush', pos, rot: [0, rot, 0], texSize: 0.35, shadows: size >= 0.25 });
 }

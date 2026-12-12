@@ -266,7 +266,7 @@ export const LOOK = {
 
     // The street, the school, the park and the garden (src/world/yard.js): worn, weathered outdoors.
     yard: {
-        lawn: new Color(0.42, 0.52, 0.3),
+        lawn: new Color(0.46, 0.5, 0.33),
         paving: new Color(0.78, 0.75, 0.7),
         kerb: new Color(0.72, 0.7, 0.66),
         asphalt: new Color(0.42, 0.41, 0.42),
@@ -274,7 +274,7 @@ export const LOOK = {
         linePaint: new Color(0.86, 0.84, 0.76),
         yardPaving: new Color(0.74, 0.7, 0.64),
         gravel: new Color(0.84, 0.74, 0.6),
-        roof: new Color(0.78, 0.66, 0.62),
+        roof: new Color(0.5, 0.52, 0.56), // old clay tiles (a cool tint mutes the orange scan), sun-bleached and lichened
         trim: new Color(0.85, 0.82, 0.74),
         plinth: new Color(0.62, 0.5, 0.46),
         chimney: new Color(0.9, 0.82, 0.78),
@@ -283,9 +283,18 @@ export const LOOK = {
         glass: new Color(0.1, 0.13, 0.17),
         fence: new Color(0.95, 0.93, 0.88),
         bark: new Color(0.62, 0.55, 0.5),
-        leaf: new Color(0.42, 0.62, 0.32),
-        bush: new Color(0.36, 0.52, 0.3),
-        tuft: new Color(0.5, 0.6, 0.34),
+        leaf: new Color(0.44, 0.54, 0.31),
+        // A crown in three tones (sunlit top, middle, shaded underside: the shade a little bluer),
+        // and how many leafy knobs break each clump's outline.
+        leafTones: [[1.14, 1.1, 0.95], [1, 1, 1], [0.74, 0.8, 0.86]],
+        leafKnobs: 9,
+        // The garden through the years (chapter eras): leaves, then the lawn.
+        seasons: {
+            leaf: { winter: new Color(0.55, 0.57, 0.5), spring: new Color(0.5, 0.62, 0.36), autumn: new Color(0.78, 0.5, 0.26) },
+            grass: { winter: new Color(0.55, 0.57, 0.5), spring: new Color(0.45, 0.56, 0.34), autumn: new Color(0.52, 0.52, 0.34) }
+        },
+        bush: new Color(0.38, 0.46, 0.3),
+        tuft: new Color(0.56, 0.58, 0.38),
         stem: new Color(0.34, 0.5, 0.28),
         rock: new Color(0.68, 0.64, 0.6),
         benchWood: new Color(0.62, 0.46, 0.32),
@@ -295,8 +304,9 @@ export const LOOK = {
         steel: new Color(0.7, 0.7, 0.7),
         tyre: new Color(0.13, 0.12, 0.12),
         saddle: new Color(0.2, 0.15, 0.12),
+        backpack: new Color(0.42, 0.5, 0.6), // faded denim canvas
         // Facades: the home in brick like its inside walls' warmth, neighbours in brick and render.
-        home: new Color(0.86, 0.8, 0.76),
+        home: new Color(0.7, 0.7, 0.72),
         neighbours: [new Color(0.86, 0.8, 0.7), new Color(0.95, 0.9, 0.86)],
         neighbourWalls: ['plaster', 'brick'],
         school: new Color(1.2, 1.1, 0.86),

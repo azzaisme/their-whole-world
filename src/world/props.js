@@ -6,6 +6,7 @@ import { prim, node, mat } from './build.js';
 import { PALETTE, LOOK } from '../look.js';
 import * as F from './furniture.js';
 import * as Yd from './yard.js';
+import { block as carveBlock, rod, curve, merge, transform, carved, woodMat } from './carve.js';
 
 export const COLORS = {
     red: new Color(0.86, 0.32, 0.28),
@@ -145,10 +146,25 @@ export function lampLight(parent, pos, color, intensity = 1, range = 3, { shadow
     return e;
 }
 
-export function backpack(parent, color = COLORS.blue) {
+/** A child's school bag: faded canvas, padded, a front pocket and a flap, straps into the shoulders. */
+export function backpack(parent, color = LOOK.yard.backpack) {
     const r = node(parent, 'backpack', [0, 0.22, -0.16]);
-    prim(r, 'box', { scale: [0.24, 0.26, 0.12], color });
-    prim(r, 'box', { pos: [0, -0.06, -0.065], scale: [0.18, 0.1, 0.02], color: new Color(color.r * 0.8, color.g * 0.8, color.b * 0.8) });
+    const soft = (w, h, d, seed, round, puff) => {
+        const g = carveBlock(w, h, d, { edge: round, rough: 0.002, cell: 0.05, seed, centred: true });
+        for (const p of g.v) if (p[2] < 0) p[2] -= puff * (1 - ((2 * p[0]) / w) ** 2) * (1 - ((2 * p[1]) / h) ** 2);
+        return g;
+    };
+    const canvas = woodMat(color, { tex: 'weave', key: 'backpack', bump: 1.1, gloss: 0.06 });
+    const trim = woodMat(new Color(color.r * 0.72, color.g * 0.72, color.b * 0.72), { tex: 'weave', key: 'backpack-trim', bump: 1.1, gloss: 0.06 });
+    carved(r, soft(0.24, 0.27, 0.1, 1, 0.035, 0.02), canvas, { name: 'bag', texSize: 0.12 });
+    carved(r, transform(soft(0.17, 0.1, 0.03, 2, 0.012, 0.012), { pos: [0, -0.06, -0.07] }), trim, { name: 'pocket', texSize: 0.12 });
+    // The flap over the top, hanging a little down the back.
+    const flap = carveBlock(0.21, 0.016, 0.12, { edge: 0.006, rough: 0.002, cell: 0.04, seed: 3, centred: true });
+    for (const p of flap.v) if (p[2] < -0.02) p[1] -= (-p[2] - 0.02) * 1.4;
+    carved(r, transform(flap, { pos: [0, 0.135, -0.01] }), trim, { name: 'flap', texSize: 0.12 });
+    const straps = [rod(curve([[-0.04, 0.13, -0.005], [0, 0.17, 0.0], [0.04, 0.13, -0.005]], 6), 0.007, { sides: 5 })];
+    for (const sx of [-1, 1]) straps.push(rod(curve([[sx * 0.07, 0.12, 0.05], [sx * 0.075, 0.15, 0.09], [sx * 0.08, 0.14, 0.13]], 5), 0.012, { sides: 5 }));
+    carved(r, merge(...straps), trim, { name: 'straps', texSize: 0.12 });
     return r;
 }
 
