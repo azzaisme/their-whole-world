@@ -7,7 +7,8 @@ import { Vec3 } from 'playcanvas';
 import { Moment } from '../interaction.js';
 import { OUT } from '../world/outdoors.js';
 import * as P from '../world/props.js';
-import { transition, setChild, frameBoth, lightBetween, until, dist, dir, clearExtras, tug, emptyHand, holdHands } from '../story.js';
+import { transition, setChild, frameBoth, lightBetween, until, dist, dir, clearExtras, tug, emptyHand, holdHands, hugAround } from '../story.js';
+import { LOOK } from '../look.js';
 import { ageParent } from '../cast.js';
 import { SCREEN_RIGHT } from '../parent.js';
 
@@ -201,6 +202,8 @@ export async function chapter4(game) {
     const gate = OUT.gate.clone();
     await until(game, () => dist(parent.position, gate) > 3.2, 14);
 
+    await pickup();
+
     // A later morning: they run ahead on the same route.
     clearExtras(game);
     await transition(game, async () => {
@@ -226,4 +229,131 @@ export async function chapter4(game) {
     await child.walkTo(OUT.yard, 1.2);
     await clock.wait(3);
     clearExtras(game);
+
+    // Home time, the same day. You are first at the gate. The door opens and they come running,
+    // straight across the yard to you. Hold, and you kneel with your arms open; they run into
+    // them. (If you don't, they still come: arms round your middle.)
+    async function pickup() {
+        const K = LOOK.pickup;
+        clearExtras(game);
+        const wait = OUT.gate.clone().add(new Vec3(K.wait[0], 0, K.wait[1]));
+        await transition(game, async () => {
+            setup();
+            stage.light('afternoon', 0);
+            parent.place([wait.x, 0, wait.z], 60);
+            child.place([OUT.yard.x, 0, OUT.yard.z - 0.05], 200);
+            child.figure.snap();
+            camera.follow = frameBoth(game, 0.45);
+            camera.snap(camera.follow(), 2.4);
+        });
+        await clock.wait(1.6);
+        audio.sfx.door();
+        child.speed = 1.6;
+        child.figure.lookTarget = () => parent.headPosition();
+        audio.sfx.giggle(1.15, 0.6);
+        let kneeling = false, arrived = false, hugging = false;
+        const kneel = on => {
+            kneeling = on;
+            parent.figure.target.kneel = on ? K.kneel : 0;
+            parent.figure.target.lean = on ? 6 : 0;
+            if (on) {
+                parent.armsBusy = true;
+                parent.figure.hugPose(); // arms open
+                parent.figure.target.lean = 6;
+            } else if (!hugging) {
+                parent.figure.armsDown();
+                parent.armsBusy = false;
+            }
+        };
+        const hug = () => {
+            hugging = true;
+            child.armsBusy = parent.armsBusy = true;
+            child.faceTo(parent.position);
+            parent.faceTo(child.position);
+            parent.faceLocked = true;
+            // Kneeling, your arms go round their back and theirs round your neck; standing, theirs
+            // go round your middle and your hands rest on their back.
+            hugAround(child, parent, { height: kneeling ? 1 : 0.1 });
+            hugAround(parent, child, { height: 0.55 });
+            light.gatherTarget = 1;
+            audio.sfx.cloth();
+            game.input.rumble(0.35, 220);
+        };
+        const run = (async () => {
+            await child.walkTo(OUT.gateInside, 1.5);
+            await child.walkTo(OUT.gate.clone().add(new Vec3(0, 0, 0.1)), 1.4);
+            const to = parent.position.clone().add(dir(parent.position, child.position).mulScalar(0.36));
+            await child.walkTo(to, 1.2);
+            arrived = true;
+        })();
+        const moment = new Moment({
+            id: 'pickup',
+            range: 2.0,
+            where: () => parent.position,
+            hint: () => parent.position.clone(),
+            hintSize: 0.6,
+            lingerMax: K.linger,
+            onHoldStart: () => {
+                parent.canWalk = false;
+                parent.stop();
+                parent.faceTo(child.position);
+                kneel(true);
+                if (arrived && !hugging) hug();
+            },
+            onHold: dt => {
+                parent.faceTo(child.position);
+                if (arrived && !hugging) hug();
+                if (hugging) moment.hugged = (moment.hugged ?? 0) + dt;
+                return (moment.hugged ?? 0) > K.hug;
+            },
+            onComplete: () => narrator.say('c4_pickup', { delay: 0.6, duringHold: true }),
+            onRelease: early => {
+                if (early && !hugging) {
+                    kneel(false);
+                    parent.canWalk = true;
+                }
+            },
+            memory: null
+        });
+        // If you never open your arms, they come to you anyway.
+        const fallback = (async () => {
+            await run;
+            await clock.wait(1.2);
+            if (!hugging && moment.state === 'signal') {
+                hug();
+                await clock.wait(K.hug);
+                if (interactions.active === moment && moment.state === 'signal') interactions.cancel();
+            }
+        })();
+        await interactions.run(moment);
+        await fallback;
+        await clock.wait(0.6);
+        // Out of the hug, and the backpack is yours to carry; home, hand in hand.
+        light.gatherTarget = 0;
+        hugging = false;
+        kneel(false);
+        child.figure.reachFor('left', null);
+        child.figure.reachFor('right', null);
+        child.figure.armsDown();
+        parent.figure.reachFor('left', null);
+        parent.figure.reachFor('right', null);
+        parent.figure.armsDown();
+        parent.faceLocked = false;
+        parent.canWalk = true;
+        child.armsBusy = parent.armsBusy = false;
+        await clock.wait(0.9);
+        parent.armsBusy = child.armsBusy = true;
+        child.place([parent.position.x + 0.05, 0, parent.position.z + 0.42], 270);
+        holdHands(child, 'left', parent, 'right');
+        child.driven = true;
+        const home = new Vec3(parent.position.x - 2.6, 0, parent.position.z); // a few steps toward home, then a later morning
+        parent.walkTo(home, 0.55);
+        await clock.every(dt => {
+            child.position.lerp(child.position, parent.position.clone().add(new Vec3(0, 0, 0.42)), 1 - Math.exp(-10 * dt));
+            child.velocity.copy(parent.velocity);
+            child.faceYaw(270);
+            return dist(parent.position, home) < 0.2;
+        });
+        child.driven = false;
+    }
 }

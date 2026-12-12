@@ -66,6 +66,9 @@ export const LOOK = {
     // the floor), reach how far in front of you, spin your turn in degrees a second once they are
     // up, top the seconds up there before it counts, wait how long they keep asking.
     lift: { height: 0.95, reach: 0.3, spin: 70, top: 3.2, linger: 6, wait: 12 },
+    // Chapter 4, home time: where you wait outside the gate, how low you kneel, and how long they
+    // run toward you before they arrive whether or not you open your arms.
+    pickup: { wait: [-0.45, 0.48], kneel: 0.85, hug: 2.4, linger: 6 },
     // Chapter 3, the nap: the small child on the sofa beside you, nodding off against your side.
     // close is how far from your seat they end up; the sway and roll lean them onto you.
     nap: { seatHeight: 0.5, close: 0.3, wait: 10, sway: -12, headRoll: -22, headTilt: 18, droop: 0.55, quiet: 4.2, parentRoll: 10 },

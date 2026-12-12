@@ -23,6 +23,7 @@ export const SCRIPT = {
     c3_fridge: 'The fridge: the only gallery that never closes.',
     c3_nap: 'Out like a light. On you, naturally.',
     c4_gate: "They'll be fine. You, I'm less sure about.",
+    c4_pickup: 'Six hours apart. You both survived. Barely.',
     c4_runahead: 'They know the way now. Better than you, apparently.',
     c5_wobble: 'Gravity: undefeated, but tactful.',
     c5_seat: "You're still holding the seat. They know. Everyone knows.",
