@@ -13,6 +13,8 @@ npm run dev        # http://localhost:5173
 npm run build      # dist/ is the itch.io HTML5 upload (zip its contents)
 ```
 
+Every push to the default branch builds the game and pushes `dist/` to itch.io (`.github/workflows/itch.yml`, with butler, to the `html5` channel). It needs the repository secrets `ITCH_KEY` (an itch.io API key) and `ITCH_URL` (the game's page). It can also be run by hand from the Actions tab.
+
 Built on the [PlayCanvas engine](https://github.com/playcanvas/engine) (2.24, code only, no cloud editor) and Vite.
 
 ## Controls
