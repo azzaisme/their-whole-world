@@ -20,7 +20,8 @@ html, body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
+    gap: 3.2vh;
     padding: 9vh 0 10vh;
     box-sizing: border-box;
     background: transparent;
@@ -67,6 +68,18 @@ html, body {
     background: none;
     border: none;
     cursor: pointer;
+    padding: 0.3rem;
+    line-height: 0;
+    transition: color 0.3s ease, transform 0.6s ease;
+}
+
+.icon:hover, .icon:focus-visible {
+    color: rgba(243, 220, 182, 0.95);
+    outline: none;
+}
+
+#settings-open:hover, #settings-open:focus-visible {
+    transform: rotate(30deg);
 }
 
 .settings {
@@ -196,4 +209,98 @@ body.paused .subtitle {
     border-color: rgba(255, 170, 90, 0.95);
     background: rgba(255, 150, 70, 0.18);
     box-shadow: 0 0 14px rgba(255, 160, 80, 0.55);
+}
+
+/* Settings controls in the candle's colours: a soft pill switch and a thin warm slider. */
+.settings label {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: pointer;
+}
+
+.settings input[type='checkbox'] {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    width: 2.1rem;
+    height: 1.15rem;
+    margin: 0;
+    border-radius: 999px;
+    border: 1px solid rgba(243, 220, 182, 0.4);
+    background: rgba(243, 220, 182, 0.06);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+.settings input[type='checkbox']::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0.16rem;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    background: rgba(243, 220, 182, 0.55);
+    transform: translateY(-50%);
+    transition: left 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.settings input[type='checkbox']:checked {
+    background: rgba(255, 160, 80, 0.28);
+    border-color: rgba(255, 190, 120, 0.8);
+}
+
+.settings input[type='checkbox']:checked::after {
+    left: calc(100% - 0.96rem);
+    background: #ffd9a6;
+    box-shadow: 0 0 8px rgba(255, 170, 90, 0.8);
+}
+
+.settings input:focus-visible {
+    outline: 1px solid rgba(255, 200, 140, 0.9);
+    outline-offset: 3px;
+}
+
+.settings input[type='range'] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 8.5rem;
+    height: 1.2rem;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.settings input[type='range']::-webkit-slider-runnable-track {
+    height: 2px;
+    border-radius: 2px;
+    background: rgba(243, 220, 182, 0.35);
+}
+
+.settings input[type='range']::-moz-range-track {
+    height: 2px;
+    border-radius: 2px;
+    background: rgba(243, 220, 182, 0.35);
+}
+
+.settings input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 0.85rem;
+    height: 0.85rem;
+    margin-top: calc(-0.425rem + 1px);
+    border-radius: 50%;
+    background: #ffd9a6;
+    box-shadow: 0 0 8px rgba(255, 170, 90, 0.7);
+    border: none;
+}
+
+.settings input[type='range']::-moz-range-thumb {
+    width: 0.85rem;
+    height: 0.85rem;
+    border-radius: 50%;
+    background: #ffd9a6;
+    box-shadow: 0 0 8px rgba(255, 170, 90, 0.7);
+    border: none;
 }

@@ -192,7 +192,10 @@ export async function chapter1(game, { continued = false } = {}) {
     });
 
     await interactions.run(moment);
-    narrator.say('c1_asleep', { delay: 1.5 });
-    // A quiet moment with the sleeping baby before time moves on.
+    const asleep = narrator.say('c1_asleep', { delay: 1.5 });
+    // A quiet moment with the sleeping baby before time moves on: the line is finished and has
+    // a breath of silence after it before the next chapter, never carried over the toddler.
     await clock.wait(6);
+    await Promise.race([asleep, clock.wait(10)]);
+    await clock.wait(1.2);
 }

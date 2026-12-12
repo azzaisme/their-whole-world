@@ -120,7 +120,10 @@ export class Actor {
             f.sway = 0;
             f.bob = 0;
             f.stride = 0;
-            if (!this.armsBusy) this.figure.armsDown();
+            if (!this.armsBusy) {
+                if (this.figure.target.kneel > 0.5) this._crawlArms(0);
+                else this.figure.armsDown();
+            }
         }
         this._wasMoving = moving;
         if (!moving) return;
@@ -136,7 +139,14 @@ export class Actor {
             // Crawling: a rocking shuffle.
             f.bob = Math.abs(Math.sin(this._walkPhase * 0.7)) * 0.02;
             f.sway = Math.sin(this._walkPhase * 0.7) * 6;
+            if (!this.armsBusy) this._crawlArms(Math.sin(this._walkPhase * 0.7));
         }
+    }
+
+    /** Hands on the floor under the shoulders, one reaching ahead as the other comes back. */
+    _crawlArms(s) {
+        this.figure.setArm('left', -60 - s * 16, 6, 0, 4 + Math.max(0, s) * 14);
+        this.figure.setArm('right', -60 + s * 16, -6, 0, 4 + Math.max(0, -s) * 14);
     }
 
     _apply() {

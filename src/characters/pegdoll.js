@@ -387,8 +387,10 @@ export class Figure {
         this.target.sit = 0;
         this.target.kneel = 1;
         this.target.pitch = 62;
-        this.setArm('left', 60, 6, 0, 0);
-        this.setArm('right', 60, -6, 0, 0);
+        // Hands flat on the floor under the shoulders: the body pitches forward, the arms swing
+        // forward by the same amount to point straight down.
+        this.setArm('left', -60, 6, 0, 4);
+        this.setArm('right', -60, -6, 0, 4);
         this.target.headTilt = -45;
     }
 

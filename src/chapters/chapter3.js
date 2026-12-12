@@ -163,18 +163,30 @@ export async function chapter3(game) {
     child.faceYaw(180);
     child.armsBusy = true;
     const scribble = house.root.findByName('scribble');
-    for (let i = 0; i < 6; i++) {
-        child.figure.setArm('right', -120 + (i % 2) * 30, -10 + (i % 3) * 15);
+    // The frame leans toward the wall while they draw, so you see the mural happen.
+    camera.follow = frameBoth(game, 0.8);
+    const strokes = scribble ? scribble.children : [];
+    for (const st of strokes) st.enabled = false;
+    if (scribble) scribble.enabled = true;
+    const steps = 9;
+    for (let i = 0; i < steps; i++) {
+        // The hand goes to the wall where the next stroke lands, scrubbing back and forth.
+        const k = Math.min(strokes.length - 1, Math.floor((i * strokes.length) / steps));
+        const at = strokes[k]?.getPosition().clone().add(new Vec3(0, 0, 0.05));
+        if (at) child.figure.reachFor('right', () => at);
         audio.sfx.scribble();
-        await clock.wait(0.22);
-        if (i === 2 && scribble) scribble.enabled = true;
+        await clock.wait(0.32);
+        const upto = Math.ceil(((i + 1) * strokes.length) / steps);
+        for (let j = 0; j < upto; j++) strokes[j].enabled = true;
     }
+    child.figure.reachFor('right', null);
     memory.record('scribble');
     child.figure.armsDown();
     child.figure.lookTarget = () => parent.headPosition();
     audio.sfx.giggle(1.2, 0.7);
     narrator.say('c3_wall', { delay: 0.5 });
     await until(game, () => dist(parent.position, child.position) < 1.6, 7);
+    camera.follow = frameBoth(game, 0.45);
 
     // --- The drawing at the table ---
     child.armsBusy = false;

@@ -33,7 +33,7 @@ export const SPOTS = {
     table: new Vec3(6.9, 0, -0.55),
     tableChairChild: new Vec3(6.9, 0, -1.05),
     fridge: new Vec3(7.85, 0, -1.6),
-    scribbleWall: new Vec3(0.68, 0.45, -2.36), // low on the nursery wall, between the desk's spot and the drawers
+    scribbleWall: new Vec3(0.68, 0.42, -2.36), // low on the nursery wall, between the desk's spot and the drawers
     gardenDoor: new Vec3(8.5, 0, 0.6),
     gardenGate: new Vec3(12.95, 0, 0.4),
     tree: new Vec3(11.2, 0, -1.2),
@@ -212,7 +212,15 @@ export function buildHouse(app) {
 
     // The scribble on the wall: chapter 3's messy beat. It stays, under every later poster.
     const scribble = node(living, 'scribble', [SPOTS.scribbleWall.x, SPOTS.scribbleWall.y, -2.5 + T + 0.012]);
-    [[P.COLORS.red, 10], [P.COLORS.blue, -25], [P.COLORS.red, 50]].forEach(([c, r], i) => prim(scribble, 'box', { pos: [i * 0.05 - 0.05, (i % 2) * 0.04, 0], rot: [0, 0, r], scale: [0.18, 0.012, 0.004], color: c, shadows: false }));
+    // A toddler's mural at toddler height: a lopsided sun, a zigzag, a big loop, in fat crayon.
+    // Strokes are [x, y, angle, length, colour]; chapter 3 draws them in one at a time.
+    const R = P.COLORS.red, B = P.COLORS.blue, Y = new Color(0.95, 0.75, 0.2), G = P.COLORS.green;
+    const strokes = [
+        [-0.2, 0.08, 20, 0.26, R], [-0.08, 0.02, -35, 0.24, R], [0.04, 0.09, 30, 0.22, R], [0.14, 0.0, -40, 0.24, B],
+        [0.26, 0.06, 15, 0.2, B], [-0.14, -0.1, 0, 0.34, G], [0.1, -0.12, 8, 0.3, G],
+        [0.28, 0.22, 0, 0.09, Y], [0.28, 0.22, 60, 0.09, Y], [0.28, 0.22, 120, 0.09, Y], [0.28, 0.22, 90, 0.16, Y], [0.28, 0.22, 30, 0.16, Y], [0.28, 0.22, 150, 0.16, Y]
+    ];
+    for (const [x, y, r, l, c] of strokes) prim(scribble, 'box', { name: 'stroke', pos: [x, y, 0], rot: [0, 0, r], scale: [l, 0.022, 0.004], color: c, shadows: false });
 
     // ---- Garden ----
     const garden = node(root, 'garden');

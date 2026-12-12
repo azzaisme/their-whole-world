@@ -17,7 +17,7 @@ export const OUT = {
     homeGate: L(1.6, 0.7),
     gate: L(12.6, 0.55), // the school gate, on the pavement side
     gateInside: L(12.6, -1.0),
-    yard: L(13.4, -2.0),
+    yard: L(13.65, -1.6), // in front of the school door
     // The park loop the bicycle follows: an ellipse.
     park: { c: L(23.5, 0), rx: 4.2, rz: 1.7 },
     // Walkable areas by chapter.
@@ -81,7 +81,14 @@ export function buildOutdoors(app) {
     prim(school, 'box', { pos: [14.2, 1.0, -2.6], scale: [4.4, 2.0, 1.4], material: texMat(new Color(0.9, 0.84, 0.7), 'stone', [4, 2]) });
     prim(school, 'box', { pos: [14.2, 1.985, -2.6], scale: [4.5, 0.05, 1.5], color: PALETTE.woodDark });
     prim(school, 'box', { pos: [14.2, 2.1, -2.6], scale: [4.6, 0.25, 1.6], color: new Color(0.5, 0.58, 0.68) });
-    for (let i = 0; i < 4; i++) prim(school, 'box', { pos: [12.6 + i * 1.05, 1.2, -1.89], scale: [0.6, 0.5, 0.03], color: new Color(0.6, 0.75, 0.85) });
+    for (const i of [0, 2, 3]) prim(school, 'box', { pos: [12.6 + i * 1.05, 1.2, -1.89], scale: [0.6, 0.5, 0.03], color: new Color(0.6, 0.75, 0.85) });
+    // The front door, where the second window would be: the way in, so no one walks into a wall.
+    const doorX = 13.65;
+    prim(school, 'box', { name: 'door-frame', pos: [doorX, 0.55, -1.885], scale: [0.72, 1.1, 0.04], color: PALETTE.woodDark });
+    prim(school, 'box', { name: 'door', pos: [doorX, 0.52, -1.86], scale: [0.6, 1.02, 0.03], color: new Color(0.32, 0.5, 0.62) });
+    prim(school, 'box', { name: 'door-light', pos: [doorX, 0.82, -1.84], scale: [0.4, 0.22, 0.01], color: new Color(0.6, 0.75, 0.85) });
+    prim(school, 'sphere', { name: 'door-knob', pos: [doorX + 0.21, 0.5, -1.835], scale: [0.05, 0.05, 0.04], color: new Color(0.8, 0.66, 0.3) });
+    prim(school, 'box', { name: 'door-step', pos: [doorX, 0.03, -1.78], scale: [0.86, 0.06, 0.26], color: new Color(0.7, 0.66, 0.6) });
     prim(school, 'box', { pos: [14.2, 0.01, -1.0], scale: [4.4, 0.02, 1.8], color: new Color(0.78, 0.74, 0.66), shadows: false });
     P.fence(school, [10.6, 0.1], [12.15, 0.1], { h: 0.75, color: new Color(0.3, 0.42, 0.36) });
     P.fence(school, [13.05, 0.1], [16.2, 0.1], { h: 0.75, color: new Color(0.3, 0.42, 0.36) });
@@ -95,7 +102,8 @@ export function buildOutdoors(app) {
     for (let i = 0; i < 3; i++) {
         const f = createFigure(app, { name: 'friend', height: 0.72, headScale: 1.35, top: fColors[i], hair: [PALETTE.parentHair, new Color(0.15, 0.1, 0.08), new Color(0.75, 0.55, 0.3)][i], hairStyle: ['bob', 'crop', 'tuft'][i], skin: PALETTE.skin[i] });
         f.root.reparent(root);
-        f.root.setLocalPosition(13.2 + i * 0.7, 0, -1.3 - (i % 2) * 0.5);
+        // Off to the side of the gate and the door, so none of them stands in front of your child.
+        f.root.setLocalPosition(14.4 + i * 0.6, 0, -1.25 - (i % 2) * 0.45);
         f.root.setLocalEulerAngles(0, 200 - i * 40, 0);
         f.snap();
         friends.push(f);

@@ -16,7 +16,8 @@ export async function chapter2(game) {
         atHome(game, 2, 'evening', 2);
         parent.place([-0.55, 0, -0.35], 40); // facing the camera, so the toddler stays in view
         child = setChild(game, 'toddler');
-        child.place([1.05, 0, 0.95], 225);
+        // Off to your right on screen, so the crawl to you is seen from the side, never from behind.
+        child.place([0.95, 0, -0.45], -86);
         // The red ball waits across the room: somewhere to go, once they can.
         stage.house.ball.setPosition(1.55, 0.1, 0.95);
         child.figure.crawlPose();

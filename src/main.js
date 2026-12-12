@@ -195,6 +195,9 @@ async function journey(from, { continued = false } = {}) {
         for (let attempt = 0; attempt < (c === 1 ? 1 : 2); attempt++) {
             try {
                 await CHAPTERS[c](game, c === 1 ? { continued } : undefined);
+                // A line still being spoken finishes before the next chapter starts (or gives up
+                // after a while: the story never waits forever on the narrator).
+                await Promise.race([game.narrator.queue, game.clock.wait(8)]);
                 break;
             } catch (err) {
                 crashed(`chapter ${c}`, err);
