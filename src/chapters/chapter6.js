@@ -27,8 +27,51 @@ export async function chapter6(game) {
     });
     narrator.say('c6_room', { delay: 2.0 });
 
+    // They no longer follow you around. At the desk, back to the room, absorbed. You come over;
+    // they glance up, a half wave without turning round, and back to it. Then they're off out.
+    {
+        const desk = setChild(game, 'teen');
+        desk.place([LOOK.teenDesk.seat[0], 0, LOOK.teenDesk.seat[1]], 180);
+        desk.driven = true;
+        desk.armsBusy = true;
+        desk.figure.sitPose(LOOK.teenDesk.seatHeight);
+        desk.figure.target.lean = 12;
+        desk.figure.target.headTilt = 18;
+        const onDesk = sx => () => desk.root.getWorldTransform().transformPoint(new Vec3(sx * 0.14, 0.7, 0.36));
+        desk.figure.reachFor('left', onDesk(1));
+        desk.figure.reachFor('right', onDesk(-1));
+        desk.figure.snap();
+        const by = new Vec3(LOOK.teenDesk.visit[0], 0, LOOK.teenDesk.visit[1]);
+        game.hint.show(() => by, 0.6);
+        await until(game, () => dist(parent.position, by) < 0.6, LOOK.teenDesk.wait);
+        game.hint.hide();
+        await clock.wait(0.6);
+        desk.figure.lookTarget = () => parent.headPosition();
+        await clock.wait(0.9);
+        desk.figure.reachFor('right', null);
+        desk.figure.setArm('right', -100, -10, 0, 40); // a hand up: hi
+        await clock.wait(1.1);
+        desk.figure.reachFor('right', onDesk(-1));
+        desk.figure.lookTarget = null;
+        await clock.wait(LOOK.teenDesk.absorbed);
+        // Up, and out: past you without stopping, the door, gone.
+        desk.driven = false;
+        desk.figure.reachFor('left', null);
+        desk.figure.reachFor('right', null);
+        desk.figure.armsDown();
+        desk.figure.standPose();
+        desk.armsBusy = false;
+        desk.speed = 0.85;
+        await clock.wait(0.5);
+        parent.figure.lookTarget = () => desk.headPosition();
+        for (const [x, z] of LOOK.teenDesk.out) await Promise.race([desk.walkTo(new Vec3(x, 0, z), 0.85), clock.wait(9)]);
+        audio.sfx.door();
+        desk.root.enabled = false;
+        parent.figure.lookTarget = null;
+    }
+
     // The house is yours for a while. They come home when you have looked around, or soon after.
-    await until(game, () => parent.position.x > 2.7, 4);
+    await until(game, () => parent.position.x > 2.7, LOOK.teenDesk.alone);
     await clock.wait(0.8);
 
     teen = setChild(game, 'teen');

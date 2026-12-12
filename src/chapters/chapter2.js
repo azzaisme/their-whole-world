@@ -98,8 +98,8 @@ export async function chapter2(game) {
             child.velocity.copy(parent.velocity);
             child.faceYaw(parent.yaw + 180);
             parent.faceTo(child.position);
-            progress += Math.hypot(parent.velocity.x, parent.velocity.z) * dt + dt * 0.15;
-            if (stage2 === 0 && progress > 0.9) {
+            progress += Math.hypot(parent.velocity.x, parent.velocity.z) * dt + dt * 0.2;
+            if (stage2 === 0 && progress > 1.5) {
                 // Now one hand: the other goes out for balance.
                 stage2 = 1;
                 parent.figure.reachFor('left', null);
@@ -108,7 +108,7 @@ export async function chapter2(game) {
                 child.figure.setArm('right', -40, 60);
                 holdHands(parent, 'right', child, 'left'); // the other pair stays together
             }
-            if (stage2 === 1 && progress > 1.8) {
+            if (stage2 === 1 && progress > 3.0) {
                 // Ready: they shift their weight and look past you, at somewhere to go.
                 stage2 = 2;
                 child.figure.target.lean = 10;

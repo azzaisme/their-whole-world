@@ -137,10 +137,17 @@ export async function chapter1(game, { continued = false } = {}) {
         },
         onHold: (dt, { move }) => {
             // Rocking soothes fastest; just holding soothes too, so the game never waits forever.
+            // It takes a while, as it does: the wriggling eases, the eyes grow heavy, open once
+            // more, and close.
             const rocking = Math.min(1, move.length());
-            comfort += dt * (0.12 + 0.22 * rocking); // about 8 s holding still, 3 s rocking
-            baby.restlessTarget = lerp(0.6, 0.05, Math.min(1, comfort));
-            light.unsteadyTarget = 1 - Math.min(1, comfort);
+            comfort += dt * (LOOK.newborn.soothe + LOOK.newborn.sootheRocking * rocking);
+            const c = Math.min(1, comfort);
+            baby.restlessTarget = lerp(0.6, 0.05, c);
+            const heavy = Math.max(0, (c - 0.55) / 0.45);
+            // One last look up at you, just before they go.
+            const peek = c > 0.82 && c < 0.88 ? 0.6 : 0;
+            baby.eyesClosedTarget = Math.max(0, heavy * 0.85 - peek);
+            light.unsteadyTarget = 1 - c;
             return comfort >= 1;
         },
         onComplete: () => {
@@ -195,7 +202,7 @@ export async function chapter1(game, { continued = false } = {}) {
     const asleep = narrator.say('c1_asleep', { delay: 1.5 });
     // A quiet moment with the sleeping baby before time moves on: the line is finished and has
     // a breath of silence after it before the next chapter, never carried over the toddler.
-    await clock.wait(6);
+    await clock.wait(LOOK.newborn.asleepLinger);
     await Promise.race([asleep, clock.wait(10)]);
     await clock.wait(1.2);
 }

@@ -31,11 +31,25 @@ export const LOOK = {
         titleShift: 0.12 // of the view's width, to the right of the words
     },
 
+    // Chapter 6's first beat: the teen at their desk, back to the room.
+    teenDesk: {
+        seat: [0.0, -1.42], // the desk chair
+        seatHeight: 0.5,
+        visit: [0.62, -1.0], // where you stand beside them
+        wait: 9, // they glance up even if you never come over
+        absorbed: 2.2, // back to it, before they head out
+        out: [[1.4, 0.3], [3.2, 0.6], [8.3, 0.6]], // out through the living room and the garden door
+        alone: 7 // the house to yourself, before they come home
+    },
+
     // Where a parent's hands sit under the newborn, in the cradle's space (the baby lies along x,
     // head toward -x): the right hand under the back and head, the left under the bottom.
     cradle: { support: { right: [-0.08, -0.09, 0.05], left: [0.13, -0.08, 0.06] } },
     // The newborn: the blanket's pale tint and the head's size.
     newborn: {
+        soothe: 0.055, // settling per second while simply held: about 18 s
+        sootheRocking: 0.1, // extra per second while rocking: about 6.5 s at a full sway
+        asleepLinger: 9, // seconds with the sleeping baby before time moves on
         blanket: new Color(0.95, 0.92, 0.86),
         pale: 0.6,
         head: 1.18

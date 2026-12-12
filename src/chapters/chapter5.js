@@ -139,7 +139,7 @@ export async function chapter5(game) {
         },
         onHold: dt => {
             ride(dt);
-            if (!ready && travelled > 3.4) {
+            if (!ready && travelled > 6.5) { // most of a long side of the loop: steady, but slow
                 // They look forward and steady themselves.
                 ready = true;
                 glancing = false;
