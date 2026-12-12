@@ -8,6 +8,7 @@ import { buildOutdoors } from './world/outdoors.js';
 import { buildHospital } from './world/hospital.js';
 import { buildCandle } from './world/candle.js';
 import { batchStatics } from './world/build.js';
+import { UNDERSIDE_MASK } from './world/diorama.js';
 import { LOOK } from './look.js';
 import { lerp } from './util.js';
 
@@ -67,6 +68,14 @@ export class Stage {
         const B = L.sun.bounds;
         this._sunBox = new BoundingBox(new Vec3(0, B.height / 2, 0), new Vec3(B.across, B.height / 2, B.across));
         this.sun.light.shadowBounds = this._sunBox; // set once here: the first set recompiles shaders
+
+        // The night under the chunk: a soft light from the camera's side and a little below that
+        // reaches only the earth, roots and joists, so the floating island reads in the dark.
+        const U = LOOK.diorama.earth.light;
+        this.underside = new Entity('underside-light');
+        this.underside.addComponent('light', { type: 'directional', color: U.color, intensity: U.intensity, castShadows: false, affectSpecularity: false, mask: UNDERSIDE_MASK });
+        this.underside.setEulerAngles(U.angle[0], U.angle[1], 0);
+        app.root.addChild(this.underside);
 
         // Hemisphere fill: no shadows, no specular, just the colour of the sky and the ground.
         const fill = (name, angle) => {

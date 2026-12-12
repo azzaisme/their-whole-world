@@ -145,6 +145,7 @@ export const LOOK = {
     // snood on the neck (neck-pivot space, scaled with the figure: s = height / 1.15).
     // Carved wooden people (src/characters/carvedperson.js). Radii in metres at adult height 1.56.
     figure: {
+        bump: { y: 0.13, radius: 0.085, depth: 0.08, sink: 0.025, full: 1.7 }, // full: the chapters' morph weight at which it is fully grown
         wood: new Color(0.82, 0.62, 0.43), // the honey wood every figure is whittled from
         skinTint: 0.25, // how far bare wood leans toward each person's skin tone
         stain: 0.55, // how far a stained garment leans from the wood toward its colour
@@ -234,7 +235,10 @@ export const LOOK = {
     // The carved world (src/world/carve.js): how glossy worn wood is under its grime, and how deep
     // each scan's normal map reads (grain weathered boards, fine the figures, worn old planks,
     // weave the rug and baskets).
-    carve: { gloss: 0.18, bump: { grain: 1.1, fine: 0.7, worn: 1.0, weave: 0.9, plaster: 0.8, rock: 1.2, rug: 0.9, quilt: 0.8 } },
+    carve: { gloss: 0.18,
+        // Mean of each roughness map (green of *_arm.jpg), so a material's gloss is what it shows on average.
+        roughMean: { asphalt: 0.77, bark: 0.9, brick: 0.53, fine: 0.44, grain: 0.51, lawn: 0.69, leaves: 0.93, lino: 0.31, paving: 0.86, plaster: 0.91, quilt: 0.58, rock: 0.82, roof: 0.92, rug2: 0.58, rug: 0.58, weave: 0.58, worn: 0.67 },
+        bump: { grain: 1.1, fine: 0.7, worn: 1.0, weave: 0.9, plaster: 0.8, rock: 1.2, rug: 0.9, quilt: 0.8 } },
 
     // The floating diorama's structure (src/world/diorama.js). Sizes in metres. Colours multiply
     // a grey scan whose mean is about 0.72, so they read about 0.72 times as bright as written.
@@ -246,7 +250,9 @@ export const LOOK = {
         joist: { size: 0.12, out: 0.16, color: new Color(0.5, 0.35, 0.24) },
         // depth below the floor, how far it pinches in toward the bottom (0..1) and how sharply,
         // facet size, how knocked about, roots.
-        earth: { depth: 1.5, pinch: 0.62, curve: 1.4, cell: 0.42, rough: 0.09, texSize: 1.6, color: new Color(0.56, 0.42, 0.32), roots: 22, rootLength: [0.35, 0.9], rootRadius: 0.018, rootColor: new Color(0.36, 0.26, 0.2), glow: new Color(0.05, 0.04, 0.035) },
+        earth: { depth: 1.5, pinch: 0.6, curve: 2.6, cell: 0.42, rough: 0.09, texSize: 1.6, color: new Color(0.56, 0.42, 0.32), roots: 22, rootLength: [0.35, 0.9], rootRadius: 0.018, rootColor: new Color(0.36, 0.26, 0.2), glow: new Color(0.05, 0.04, 0.035),
+            // its own night light (from the camera's side, a little below): colour, strength, [pitch, yaw]
+            light: { color: new Color(0.7, 0.72, 0.85), intensity: 0.9, angle: [100, 20] } },
         wall: { cell: 0.32, broken: 0.12, rough: 0.012, texSize: 1.3, lift: 1.3, nursery: new Color(0.84, 0.72, 0.58), living: new Color(0.8, 0.74, 0.62) }, // lift: plaster is written in the room's palette colours, lifted to undo the scan's grey
         rug: { thick: 0.012, lump: 0.0025, fringe: 0.07, fringeStep: 0.022 }
     },
@@ -315,7 +321,8 @@ export const LOOK = {
         box: { card: new Color(0.88, 0.68, 0.46), tape: new Color(0.9, 0.82, 0.62) },
         guitar: { body: new Color(0.95, 0.6, 0.32), neck: new Color(0.45, 0.3, 0.2) },
         armchair: { cloth: new Color(0.7, 0.52, 0.48), feet: new Color(0.42, 0.28, 0.2) },
-        hospital: { frame: new Color(0.8, 0.82, 0.8), panel: new Color(0.72, 0.6, 0.46), sheet: new Color(0.96, 0.95, 0.9), duvet: new Color(0.66, 0.76, 0.8), cabinet: new Color(0.84, 0.82, 0.76), curtain: new Color(0.68, 0.76, 0.7), pot: new Color(0.72, 0.42, 0.3), wall: new Color(0.84, 0.82, 0.72), floor: new Color(0.8, 0.76, 0.68), skirting: new Color(0.62, 0.68, 0.64) },
+        hospital: { frame: new Color(0.8, 0.82, 0.8), panel: new Color(0.72, 0.6, 0.46), sheet: new Color(0.96, 0.95, 0.9), duvet: new Color(0.66, 0.76, 0.8), cabinet: new Color(0.84, 0.82, 0.76), curtain: new Color(0.68, 0.76, 0.7), pot: new Color(0.72, 0.42, 0.3), wall: new Color(0.84, 0.82, 0.72), floor: new Color(0.8, 0.76, 0.68), skirting: new Color(0.62, 0.68, 0.64),
+            slab: { color: new Color(0.56, 0.53, 0.48), edge: 0.03, rough: 0.012, chips: 14, chipSize: [0.12, 0.34], texSize: 0.9 } },
         frame: new Color(0.46, 0.32, 0.22),
         paper: new Color(0.9, 0.86, 0.76),
         paint: { fade: { grey: 0.3, wood: 0.18 }, wood: new Color(0.62, 0.5, 0.38) },

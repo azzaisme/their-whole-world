@@ -7,7 +7,7 @@
 // Geometry is plain arrays ({ v: [[x,y,z]...], t: [[a,b,c]...] }) until toMesh() turns it into a
 // PlayCanvas mesh. Everything is deterministic: the same seed always carves the same piece.
 
-import { Entity, Mesh, MeshInstance, StandardMaterial, calculateTangents, Color } from 'playcanvas';
+import { Entity, Mesh, MeshInstance, StandardMaterial, Color } from 'playcanvas';
 import { LOOK } from '../look.js';
 
 // ---- Random -------------------------------------------------------------------------------
@@ -279,7 +279,7 @@ export function curve(pts, steps = 8) {
  * (1 / texSize repeats per metre), with the grain (the texture's v) along `grain` ('x'|'y'|'z').
  */
 export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, planar = null } = {}) {
-    const P = [], N = [], U = [], I = [];
+    const P = [], N = [], U = [], I = [], T = [];
     const ga = { x: 0, y: 1, z: 2 }[grain];
     const r = rng(uvSeed + 7);
     const off = [r(), r()];
@@ -302,6 +302,18 @@ export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, plan
             if (planar) U.push((p[planar.u[0]] - planar.u[1]) / planar.u[2], (p[planar.v[0]] - planar.v[1]) / planar.v[2]);
             else U.push(p[uAxis] / texSize + off[0], p[vAxis] / texSize + off[1]);
         }
+        // The tangent follows u exactly: u and v are each a straight measure along one axis, so the
+        // tangent is that axis laid onto the facet. (Solving it from the UVs divides by the facet's
+        // UV area, which on a sliver facet blows up and lights the facet white.)
+        const [ua, us, va, vs] = planar ? [planar.u[0], Math.sign(planar.u[2]), planar.v[0], Math.sign(planar.v[2])] : [uAxis, 1, vAxis, 1];
+        const eu = [0, 0, 0], ev = [0, 0, 0];
+        eu[ua] = us;
+        ev[va] = vs;
+        let t = sub(eu, n.map(x => x * n[ua] * us));
+        if (Math.hypot(...t) < 1e-6) t = sub(ev, n.map(x => x * n[va] * vs)); // u runs straight through the facet
+        t = norm(t);
+        const w = Math.sign(cross(n, t).reduce((s, x, i) => s + x * ev[i], 0)) || 1;
+        for (let j = 0; j < 3; j++) T.push(t[0], t[1], t[2], w);
         const k = P.length / 3;
         I.push(k - 3, k - 2, k - 1);
     }
@@ -310,7 +322,7 @@ export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, plan
     mesh.setNormals(N);
     mesh.setUvs(0, U);
     mesh.setIndices(I);
-    mesh.setVertexStream('TANGENT', calculateTangents(P, N, U, I), 4);
+    mesh.setVertexStream('TANGENT', T, 4);
     mesh.update();
     return mesh;
 }
@@ -349,14 +361,18 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
         m.aoMapChannel = 'r';
         m.glossMap = t.arm;
         m.glossMapChannel = 'g';
+        // Inverted, the engine shows 1 - gloss x map: so gloss here scales the roughness map, set
+        // for the map's mean to give the glossiness asked for (a raw 0.18 would read as 0.9: a mirror).
         m.glossInvert = true;
-        m.gloss = gloss ?? W.gloss;
+        m.gloss = Math.min(1.1, (1 - (gloss ?? W.gloss)) / (W.roughMean[tex] ?? 0.7));
     } else {
         m.gloss = 0.25;
     }
     if (spec !== null) {
         // Less shine than bare varnish: a flat facet must never flash white in a low sun.
-        m.useSpecularityFactor = true;
+        // (The engine reads the factor only with the metalness specular colour on; white keeps it untinted.)
+        m.useMetalnessSpecularColor = true;
+        m.specular = new Color(1, 1, 1);
         m.specularityFactor = spec;
     }
     m.update();

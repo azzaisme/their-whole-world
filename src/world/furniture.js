@@ -495,7 +495,7 @@ export function hospitalBed(parent, pos, rot = 0) {
     };
     carved(r, at(soft(0.84, 0.12, 1.5, 5, 0.04), 0, 0.46, 0.15), cloth(F.sheet), { name: 'mattress', texSize: 0.3 });
     carved(r, at(soft(0.84, 0.06, 0.55, 6, 0.025), 0, 0.66, -0.72, { rotX: 35 }), cloth(F.sheet), { name: 'backrest', texSize: 0.3 });
-    carved(r, at(soft(0.46, 0.1, 0.26, 7, 0.045, 0.03), 0, 0.8, -0.8, { rotX: 35 }), cloth(F.sheet), { name: 'pillow', texSize: 0.25 });
+    carved(r, at(soft(0.46, 0.1, 0.26, 7, 0.032, 0.03), 0, 0.8, -0.8, { rotX: 35 }), cloth(F.sheet), { name: 'pillow', texSize: 0.25 });
     // The duvet: thick, its long edges rolled over the mattress sides, slumped where the legs are.
     const duvet = soft(0.88, 0.22, 1.04, 8, 0.1, 0.03);
     for (const p of duvet.v) if (Math.abs(p[0]) > 0.3 && p[1] < 0) p[0] *= 1 + 0.04 * (-p[1] / 0.11);

@@ -158,11 +158,15 @@ export function carvePerson(app, o, P, J, info, k) {
     const front = y => radiusAt(torso, y) * L.depth + lean(y);
     garment(P.chest, o, { put, topM, ribM, skinM, H, u, torso, front, yn, ysh, neckR, waist, seed });
 
-    const bump = put(P.chest, lathe([[0, -0.11], [0.5, -0.1], [0.85, -0.04], [1, 0.05], [0.8, 0.16], [0.4, 0.21], [0, 0.22]].map(([r, y]) => [r * 0.13 * H, y * H]), { sides: 12, sz: 0.85, rough, seed }), topM, 'bump', { pos: [0, yh + 0.17 * H, front(yh + 0.17 * H) * 0.45] });
+    // The bump: a dome on the lower belly, its base sunk into the jumper, grown from there.
+    const by = yh + L.bump.y * H;
+    const dome = lathe([[1, 0], [0.96, 0.3], [0.82, 0.6], [0.52, 0.86], [0, 1]].map(([r, y]) => [r * L.bump.radius * H, y * L.bump.depth * H]), { sides: 14, sz: 1.1, rough, seed });
+    transform(dome, { rotX: 90 });
+    const bump = put(P.chest, dome, topM, 'bump', { pos: [0, by, front(by) - L.bump.sink * H] });
     bump.setLocalScale(0.001, 0.001, 0.001);
     bump.enabled = false;
     const setBump = w => {
-        const s = Math.max(0.001, w);
+        const s = Math.max(0.001, Math.min(1, w / L.bump.full));
         bump.enabled = w > 0.01;
         bump.setLocalScale(s, s, s);
     };

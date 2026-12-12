@@ -6,9 +6,9 @@ import { LOOK } from '../look.js';
 import * as P from './props.js';
 import * as FUR from './furniture.js';
 import * as Yard from './yard.js';
-import { earth, plasterWall, skirting } from './diorama.js';
+import { earth, plasterWall, skirting, underside } from './diorama.js';
 import { fireflies, sunbeamDust } from './air.js';
-import { block, boxGeo, lathe, rod, carved, woodMat } from './carve.js';
+import { block, boxGeo, lathe, rod, carved, woodMat, transform, rng } from './carve.js';
 
 export const HOSPITAL_ORIGIN = new Vec3(-40, 0, 0);
 const L = (x, z) => new Vec3(HOSPITAL_ORIGIN.x + x, 0, HOSPITAL_ORIGIN.z + z);
@@ -37,7 +37,7 @@ export function buildHospital(app) {
     const C = LOOK.furniture.hospital;
     // A floating room like the house: worn linoleum on a concrete slab, earth and roots below.
     Yard.ground(root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3, top: 0.01, thick: 0.03, tex: 'lino', color: C.floor, seed: 81, name: 'floor', texSize: 1.8, ragged: 0.01 });
-    Yard.ground(root, { x0: -2.52, x1: 2.52, z0: -2.32, z1: 2.32, top: -0.02, thick: 0.2, tex: 'paving', color: new Color(0.6, 0.6, 0.58), seed: 82, name: 'slab', texSize: 1.0, ragged: 0.05 });
+    concreteSlab(root, { w: 5.04, d: 4.64, top: -0.02, thick: 0.2, seed: 82 });
     earth(root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3, seed: 83, top: -0.2, depth: 1.2 });
     fireflies(app, root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3 });
     plasterWall(root, [-2.5 + T / 2, 2.3], [-2.5 + T / 2, -2.3], { height: H, thick: T, color: C.wall, seed: 84, brokenEnd: [true, false], name: 'wall-x' });
@@ -77,4 +77,32 @@ export function buildHospital(app) {
     carved(root, folded, woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'folded' }), { name: 'folded-blanket', pos: [-1.9, 0.43, 1.2], texSize: 0.4 });
 
     return { root, bed, chair, lamp, pane, setWindowLight, dynamic: [pane] };
+}
+
+/**
+ * The poured slab under the lino: cast concrete with its rim knocked and spalled in places,
+ * the aggregate showing, the sides stained by the soil it was poured on.
+ */
+function concreteSlab(parent, { w, d, top, thick, seed }) {
+    const S = LOOK.furniture.hospital.slab;
+    const g = block(w, thick, d, { edge: S.edge, rough: S.rough, cell: 0.12, seed, centred: true });
+    const r = rng(seed);
+    const chips = Array.from({ length: S.chips }, () => {
+        const side = Math.floor(r() * 4), u = r() - 0.5;
+        const at = side < 2 ? [u * w, (side ? 1 : -1) * d / 2] : [(side === 2 ? 1 : -1) * w / 2, u * d];
+        return { at, size: S.chipSize[0] + r() * (S.chipSize[1] - S.chipSize[0]), depth: 0.4 + r() * 0.6 };
+    });
+    for (const p of g.v) {
+        for (const c of chips) {
+            const dist = Math.hypot(p[0] - c.at[0], p[2] - c.at[1]);
+            if (dist > c.size) continue;
+            const f = (1 - dist / c.size) ** 1.5 * c.depth;
+            const up = (p[1] + thick / 2) / thick; // the top edge spalls most
+            p[1] -= f * c.size * 0.5 * up;
+            p[0] -= Math.sign(p[0]) * f * c.size * 0.35 * (Math.abs(p[0]) > w / 2 - 0.05 ? 1 : 0);
+            p[2] -= Math.sign(p[2]) * f * c.size * 0.35 * (Math.abs(p[2]) > d / 2 - 0.05 ? 1 : 0);
+        }
+    }
+    transform(g, { pos: [0, top - thick / 2, 0] });
+    return underside(carved(parent, g, woodMat(S.color, { tex: 'rock', key: 'slab' }), { name: 'slab', grain: 'x', texSize: S.texSize, shadows: false }));
 }

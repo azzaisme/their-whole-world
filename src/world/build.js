@@ -89,6 +89,7 @@ export function batchStatics(app, name, root, keepOut = []) {
     const walk = e => {
         if (skip.has(e)) return;
         const r = e.render;
+        if (e.tags.has('nobatch')) return void e.children.forEach(walk);
         if (r && r.meshInstances?.length && r.meshInstances.every(mi => mi.material && mi.material.blendType === BLEND_NONE)) {
             r.batchGroupId = group.id;
             n++;

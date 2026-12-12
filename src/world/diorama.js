@@ -3,7 +3,7 @@
 // hanging from it, faceted plaster walls with broken tops, and woven rugs with fringes.
 // Everything is seeded, so the house is carved the same way every time it is built.
 
-import { Color } from 'playcanvas';
+import { Color, MASK_AFFECT_DYNAMIC, MASK_AFFECT_LIGHTMAPPED } from 'playcanvas';
 import { block, boxGeo, jitter, transform, merge, rod, curve, rng, carved, woodMat } from './carve.js';
 import { node } from './build.js';
 import { LOOK } from '../look.js';
@@ -49,6 +49,18 @@ export function plankFloor(parent, { x0, x1, z0, z1, seed = 1, ragged = { front:
     return root;
 }
 
+/**
+ * The light-mask bit of the night light that reaches only the underside (earth, roots, joists).
+ * The engine allows only its own three bits; nothing here is lightmapped, so that one is free.
+ */
+export const UNDERSIDE_MASK = MASK_AFFECT_LIGHTMAPPED;
+/** Let a carved underside piece take the night light: kept out of the static batches, which drop masks. */
+export function underside(e) {
+    for (const mi of e.render.meshInstances) mi.mask = MASK_AFFECT_DYNAMIC | UNDERSIDE_MASK;
+    e.tags.add('nobatch');
+    return e;
+}
+
 /** Joists under the floor, running along x and poking out past both ends. */
 export function joists(parent, { x0, x1, zs, seed = 2 } = {}) {
     const J = LOOK.diorama.joist;
@@ -58,7 +70,7 @@ export function joists(parent, { x0, x1, zs, seed = 2 } = {}) {
         const g = block(len, J.size, J.size * 0.9, { edge: 0.015, rough: 0.006, cell: 0.3, seed: seed * 10 + i });
         return transform(g, { pos: [(x0 + x1) / 2 + (r() - 0.5) * J.out, -LOOK.diorama.floor.thick - J.size - 0.004, z] });
     });
-    return carved(parent, merge(...gs), woodMat(J.color, { tex: 'worn' }), { name: 'joists', grain: 'x', texSize: 0.9 });
+    return underside(carved(parent, merge(...gs), woodMat(J.color, { tex: 'worn' }), { name: 'joists', grain: 'x', texSize: 0.9 }));
 }
 
 /**
@@ -82,7 +94,7 @@ export function earth(parent, { x0, x1, z0, z1, seed = 3, top = -LOOK.diorama.fl
     for (const p of g.v) if (p[1] > E.depth / 2 - 0.01) p[1] = E.depth / 2;
     transform(g, { pos: [(x0 + x1) / 2, top - E.depth / 2, (z0 + z1) / 2] });
     const root = node(parent, 'earth');
-    carved(root, g, woodMat(E.color, { tex: 'rock', glow: E.glow }), { name: 'earth-chunk', grain: 'y', texSize: E.texSize, shadows: false });
+    underside(carved(root, g, woodMat(E.color, { tex: 'rock', glow: E.glow }), { name: 'earth-chunk', grain: 'y', texSize: E.texSize, shadows: false }));
     // Roots: thin, crooked, tapering, hanging from the sides and underneath.
     const roots = [];
     for (let i = 0; i < E.roots; i++) {
@@ -102,7 +114,7 @@ export function earth(parent, { x0, x1, z0, z1, seed = 3, top = -LOOK.diorama.fl
         const b = pts[k];
         roots.push(rod(curve([b, [b[0] + (r() - 0.5) * 0.25, b[1] - 0.12, b[2] + (r() - 0.5) * 0.25], [b[0] + (r() - 0.5) * 0.35, b[1] - 0.3, b[2] + (r() - 0.5) * 0.35]], 6), s => E.rootRadius * 0.5 * (1 - s * 0.8), { sides: 4, seed: seed + i + 50 }));
     }
-    if (roots.length) carved(root, merge(...roots), woodMat(E.rootColor, { tex: 'grain', glow: E.glow }), { name: 'roots', grain: 'y', texSize: 0.4, shadows: false });
+    if (roots.length) underside(carved(root, merge(...roots), woodMat(E.rootColor, { tex: 'grain', glow: E.glow }), { name: 'roots', grain: 'y', texSize: 0.4, shadows: false }));
     return root;
 }
 
