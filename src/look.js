@@ -47,6 +47,10 @@ export const LOOK = {
     cradle: { support: { right: [-0.08, -0.09, 0.05], left: [0.13, -0.08, 0.06] } },
     // The newborn: the blanket's pale tint and the head's size.
     newborn: {
+        // Laying them down in the cot: the ring in front of it; where you stand (behind it, facing
+        // the room, so the baby lies between you and the camera); where they lie; how far you bend;
+        // and how long settling takes.
+        cotRing: [-1.4, -0.95], cotStand: [-1.68, -2.17], cotBed: [-1.7, 0.49, -1.7], cotLean: 30, settle: 3.2,
         soothe: 0.055, // settling per second while simply held: about 18 s
         sootheRocking: 0.1, // extra per second while rocking: about 6.5 s at a full sway
         asleepLinger: 9, // seconds with the sleeping baby before time moves on
@@ -58,6 +62,10 @@ export const LOOK = {
     // Chapter 6, the sofa: how far the teen leans onto your shoulder (negative sway is toward you,
     // on their right), and how far further when they doze off there.
     sofa: { close: 0.27, sway: -14, headRoll: -16, headTilt: 10, dozeSway: -19, dozeRoll: -24, dozeTilt: 16, parentSway: 7, parentRoll: 8 },
+    // Chapter 2, up high: the toddler asks to be lifted. height is how high they go (their feet off
+    // the floor), reach how far in front of you, spin your turn in degrees a second once they are
+    // up, top the seconds up there before it counts, wait how long they keep asking.
+    lift: { height: 0.95, reach: 0.3, spin: 70, top: 3.2, linger: 6, wait: 12 },
     // Chapter 3, the nap: the small child on the sofa beside you, nodding off against your side.
     // close is how far from your seat they end up; the sway and roll lean them onto you.
     nap: { seatHeight: 0.5, close: 0.3, wait: 10, sway: -12, headRoll: -22, headTilt: 18, droop: 0.55, quiet: 4.2, parentRoll: 10 },
@@ -77,7 +85,9 @@ export const LOOK = {
         parentLean: 16,
         contraction: 5.2, // seconds from one wave to the next
         wave: 2.6, // seconds each wave lasts
-        curl: 24 // how far forward they curl at the height of a wave
+        curl: 24, // how far forward they curl at the height of a wave
+        alone: 1.4, // the wave they are in when you come in lasts this many waves' length
+        keepsake: [-0.97, 0.64, -1.8] // on the bedside table: what they took from home
     },
 
     // The relationship light: one warm colour shared by the menu candle and the birth reveal.

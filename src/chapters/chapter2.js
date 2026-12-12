@@ -4,6 +4,8 @@
 // then choose to come back for a hug. The first doorframe height mark appears.
 
 import { Vec3 } from 'playcanvas';
+import { LOOK } from '../look.js';
+import { damp } from '../util.js';
 import { Moment } from '../interaction.js';
 import { SPOTS } from '../world/house.js';
 import { transition, setChild, atHome, frameBoth, lightBetween, until, dist, dir, bounce, tug, emptyHand, holdHands } from '../story.js';
@@ -282,8 +284,143 @@ export async function chapter2(game) {
     child.figure.lookTarget = () => mark.getPosition().clone();
     audio.sfx.giggle(1.3, 0.6);
     await clock.wait(1.4);
+    await upHigh(game, child);
     child.figure.lookTarget = () => parent.headPosition();
     child.follow(() => parent.position, 0.7, 0.3);
     await clock.wait(1.6);
     return mark;
+}
+
+// Up! They come to you with both arms in the air. Hold, and you lift them high and turn round
+// with them, giggling; let go, and they are set down on their feet, wobbling, and ask again.
+// If you don't, after a while they toddle off happy anyway.
+async function upHigh(game, child) {
+    const { parent, light, camera, clock, narrator, audio, interactions, input } = game;
+    const L = LOOK.lift;
+    // Out onto the open rug, clear of the wall and the chair, where there is room to turn round.
+    await child.walkTo(SPOTS.nurseryRug.clone().add(new Vec3(0.25, 0, 0.3)), 0.42);
+    const ask = () => {
+        child.faceTo(parent.position);
+        child.armsBusy = true;
+        child.figure.setArm('left', -170, 12);
+        child.figure.setArm('right', -170, -12);
+        child.figure.lookTarget = () => parent.headPosition();
+        bounce(game, child, 2);
+        audio.sfx.giggle(1.2, 0.4);
+    };
+    ask();
+
+    const start = new Vec3();
+    let u = 0, uTarget = 0, spin = 0, top = 0, asked = 0, lifted = false, said = false, nextGiggle = 0;
+    const right = yaw => new Vec3(-Math.cos((yaw * Math.PI) / 180), 0, Math.sin((yaw * Math.PI) / 180));
+    const fwd = yaw => new Vec3(Math.sin((yaw * Math.PI) / 180), 0, Math.cos((yaw * Math.PI) / 180));
+    const ease = x => x * x * (3 - 2 * x);
+    const tick = dt => {
+        if (!lifted) return;
+        u = damp(u, uTarget, uTarget > 0 ? 2.2 : 3, dt);
+        const e = ease(u);
+        spin = damp(spin, uTarget > 0 && u > 0.92 ? L.spin : 0, 2.5, dt);
+        parent.yaw = parent.yawTarget = parent.yaw + spin * dt;
+        const p = parent.position.clone().add(fwd(parent.yaw).mulScalar(L.reach - 0.06 * e));
+        if (uTarget > 0 && u < 0.5) p.lerp(start, p, Math.min(1, u * 2)); // in to you first
+        p.y = L.height * e;
+        child.position.copy(p);
+        child.yaw = child.yawTarget = parent.yaw + 180;
+        parent.figure.target.lean = -8 * e;
+        parent.figure.target.headTilt = -22 * e;
+        // Arms out like wings once they're up, and giggling as you turn.
+        child.figure.target.headTilt = -10 * e;
+        if (spin > 20 && clock.time > nextGiggle) {
+            nextGiggle = clock.time + 1.1 + Math.random() * 0.6;
+            audio.sfx.giggle(1.25 + Math.random() * 0.15, 0.6);
+        }
+        if (uTarget === 0 && u < 0.03) {
+            // Back on their feet.
+            lifted = false;
+            u = 0;
+            child.position.y = 0;
+            child.driven = false;
+            child.velocity.set(0, 0, 0);
+            child.figure.target.headTilt = 0;
+            parent.figure.reachFor('left', null);
+            parent.figure.reachFor('right', null);
+            parent.figure.armsDown();
+            parent.armsBusy = false;
+            parent.faceLocked = false;
+            parent.canWalk = true;
+            parent.figure.target.lean = 0;
+            parent.figure.target.headTilt = 0;
+            parent.figure.lookTarget = null;
+            child.wobble = 0.6;
+            clock.wait(0.8).then(() => (child.wobble = 0));
+        }
+    };
+    game.tickers.add(tick);
+    // Your hands under their arms, either side of their chest.
+    const hold = side => () => child.figure.parts.chest.getPosition().clone().add(right(parent.yaw).mulScalar(side * 0.1)).add(new Vec3(0, -0.02, 0));
+    const moment = new Moment({
+        id: 'up',
+        range: 1.0,
+        where: () => child.position,
+        hint: () => new Vec3(child.position.x, 0, child.position.z),
+        hintSize: 0.6,
+        lingerMax: L.linger,
+        onHoldStart: () => {
+            asked = 0;
+            top = 0;
+            parent.canWalk = false;
+            parent.stop();
+            parent.faceTo(child.position);
+            parent.faceLocked = true;
+            // Scooped up from where they stand, toward you, then up they go.
+            start.set(child.position.x, 0, child.position.z);
+            parent.yaw = parent.yawTarget = (Math.atan2(child.position.x - parent.position.x, child.position.z - parent.position.z) * 180) / Math.PI;
+            parent.armsBusy = true;
+            parent.figure.reachFor('left', hold(-1));
+            parent.figure.reachFor('right', hold(1));
+            parent.figure.lookTarget = () => child.headPosition();
+            child.figure.setArm('left', -20, 75);
+            child.figure.setArm('right', -20, -75);
+            child.stop();
+            child.driven = true;
+            lifted = true;
+            uTarget = 1;
+            light.gatherTarget = 0.8;
+            audio.sfx.cloth(0.6);
+            input.rumble(0.3, 140);
+        },
+        onHold: dt => {
+            if (u > 0.92) top += dt;
+            return top > L.top;
+        },
+        onComplete: () => {
+            if (!said) {
+                said = true;
+                narrator.say('c2_up', { delay: 0.4, duringHold: true });
+            }
+        },
+        onRelease: early => {
+            uTarget = 0;
+            light.gatherTarget = 0;
+            // Set down after only a moment: they ask again, once they're steady.
+            if (early) clock.wait(1.4).then(() => moment.state === 'signal' && ask());
+        },
+        memory: { key: 'up', value: true }
+    });
+    // While they ask and you don't lift them, they give up after a while: never forever.
+    const wait = dt => {
+        if (moment.state === 'signal' && !lifted) asked += dt;
+        if (asked > L.wait && interactions.active === moment && moment.state === 'signal') interactions.cancel();
+    };
+    game.tickers.add(wait);
+    await interactions.run(moment);
+    game.tickers.delete(wait);
+    await until(game, () => !lifted, 4);
+    game.tickers.delete(tick);
+    child.driven = false;
+    child.position.y = 0;
+    child.armsBusy = false;
+    child.figure.armsDown();
+    audio.sfx.giggle(1.15, 0.5);
+    await clock.wait(1.2);
 }

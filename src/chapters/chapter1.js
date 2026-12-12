@@ -4,11 +4,11 @@
 // only input with no text. Swaying while holding rocks the baby. They relax, the light steadies,
 // and the music fades in softly.
 
-import { Vec3 } from 'playcanvas';
+import { Vec3, Quat } from 'playcanvas';
 import { Moment } from '../interaction.js';
 import { MARKS } from '../world/house.js';
 import { LOOK } from '../look.js';
-import { lerp } from '../util.js';
+import { lerp, damp } from '../util.js';
 import { atHome } from '../story.js';
 import { ageParent } from '../cast.js';
 import { TO_CAMERA_FLAT } from '../parent.js';
@@ -200,9 +200,183 @@ export async function chapter1(game, { continued = false } = {}) {
 
     await interactions.run(moment);
     const asleep = narrator.say('c1_asleep', { delay: 1.5 });
-    // A quiet moment with the sleeping baby before time moves on: the line is finished and has
-    // a breath of silence after it before the next chapter, never carried over the toddler.
+    // A quiet moment with the sleeping baby, then the line has a breath of silence after it.
     await clock.wait(LOOK.newborn.asleepLinger);
     await Promise.race([asleep, clock.wait(10)]);
     await clock.wait(1.2);
+    await layDown(game, baby);
 }
+
+// The first time you let go: you carry them to the cot and lower them in. They stir as your arms
+// leave them; your hand stays on them until they settle. Letting go early lifts them back to you.
+async function layDown(game, baby) {
+    const { light, camera, parent, audio, clock, interactions, narrator, input } = game;
+    const N = LOOK.newborn;
+    const stand = new Vec3(N.cotStand[0], 0, N.cotStand[1]);
+    const ring = new Vec3(N.cotRing[0], 0, N.cotRing[1]);
+    // Round the end of the cot to its far side.
+    const route = [new Vec3(-0.8, 0, -1.25), new Vec3(-0.8, 0, stand.z), stand];
+    const bed = new Vec3(...N.cotBed);
+    // Lying on their back on the mattress, head toward you.
+    const bedRot = new Quat().setFromEulerAngles(-90, 0, 0);
+    const inArms = new Quat().setFromEulerAngles(-50, 0, 0);
+    // Room to walk over to the cot, past the edge of the first pool.
+    const pool = parent.walkable;
+    parent.walkable = [
+        ...pool,
+        { x0: ring.x - 0.2, x1: 0.9, z0: -1.2, z1: -0.8 }, // in front of the cot
+        { x0: -0.95, x1: 0.9, z0: -2.27, z1: -0.8 }, // the gap between the cot and the drawers
+        { x0: stand.x - 0.2, x1: -0.8, z0: -2.27, z1: -2.05 } // behind the cot, against the wall
+    ];
+
+    let down = 0, downTarget = 0, inCot = false, settled = 0;
+    const lie = new Vec3(), rot = new Quat(), from = new Quat();
+    const tick = dt => {
+        if (!inCot) return;
+        down = damp(down, downTarget, 1.9, dt);
+        const s = smoothstep(down);
+        // From your arms to the mattress: the cradle's place now, eased to the bed.
+        from.copy(parent.cradle.getRotation()).mul(inArms);
+        lie.lerp(parent.cradle.getPosition(), bed, s);
+        lie.y += Math.sin(s * Math.PI) * 0.04;
+        rot.slerp(from, bedRot, s);
+        baby.root.setPosition(lie);
+        baby.root.setRotation(rot);
+        parent.figure.target.lean = N.cotLean * s;
+        parent.figure.target.headTilt = 16 - 4 * s; // bent over them, face still to the room
+        // Back in your arms after a let-go: hold them as before.
+        if (downTarget === 0 && down < 0.02) {
+            inCot = false;
+            parent.cradleBaby(baby);
+        }
+    };
+    game.tickers.add(tick);
+    // Down to the cot with you: the frame centres between you and the mattress, not on your chest.
+    const follow = camera.follow;
+    camera.follow = () => {
+        if (!inCot && down < 0.02) return follow();
+        const f = new Vec3().lerp(parent.position, bed, 0.5);
+        f.y = 0.45;
+        return f;
+    };
+    // Your hands go with them, under their back and head, then one rests on their chest.
+    const under = (along, lift) => () => {
+        const p = baby.parts.body.getPosition().clone();
+        const ax = new Vec3(1, 0, 0);
+        baby.root.getRotation().transformVector(ax, ax);
+        return p.add(ax.mulScalar(along)).add(new Vec3(0, lift, 0));
+    };
+    const chest = under(-0.02, 0.1);
+    const lower = () => {
+        // Out of the cradle: the baby is placed by hand from here (see tick).
+        parent.carrying = null;
+        parent.armsBusy = true;
+        baby.root.reparent(game.app.root);
+        inCot = true;
+        downTarget = 1;
+        parent.figure.reachFor('right', under(-0.14, -0.02));
+        parent.figure.reachFor('left', under(0.1, -0.03));
+        audio.sfx?.cloth(0.6);
+    };
+    const moment = new Moment({
+        id: 'cot',
+        range: 0.9,
+        where: () => (inCot ? stand : ring),
+        hint: () => (inCot ? stand : ring),
+        hintSize: 0.6,
+        lingerMax: 7,
+        onHoldStart: () => {
+            light.gatherTarget = 0.8;
+            parent.canWalk = false;
+            // Your hand back on them, if they are already down.
+            if (inCot && downTarget === 1) {
+                parent.figure.reachFor('right', chest);
+                return;
+            }
+            // Walking, not rocking: they ride in your arms as you cross the room.
+            parent.carrying = null;
+            const go = () => {
+                if (moment.state !== 'holding') return;
+                parent.faceLocked = true;
+                parent.yawTarget = 0; // over the cot, toward the room
+                lower();
+            };
+            (async () => {
+                for (const w of route) {
+                    if (moment.state !== 'holding') return;
+                    await parent.walkTo(w, 0.6);
+                }
+                go();
+            })();
+        },
+        onHold: dt => {
+            if (!inCot || down < 0.9) return false;
+            // Out of your arms, they stir: a wriggle, eyes half open, a hand up. Your hand stays.
+            if (settled === 0) {
+                baby.restlessTarget = 0.45;
+                baby.eyesClosedTarget = 0.4;
+                parent.figure.reachFor('right', chest);
+                parent.figure.reachFor('left', null);
+                input.rumble(0.25, 120);
+            }
+            settled += dt;
+            const c = Math.min(1, settled / N.settle);
+            baby.restlessTarget = lerp(0.45, 0, c);
+            baby.eyesClosedTarget = lerp(0.4, 1, c);
+            return settled >= N.settle;
+        },
+        onComplete: () => {
+            light.gatherTarget = 1;
+            audio.arrange('birth', 4);
+        },
+        onRelease: early => {
+            light.gatherTarget = 0;
+            if (early && down >= 0.9) {
+                // Your hand hovers just above them; they wriggle a little, waiting for it.
+                const at = chest().add(new Vec3(0, 0.1, 0));
+                parent.figure.reachFor('right', () => at);
+                baby.restlessTarget = 0.35;
+                return;
+            }
+            if (early) {
+                // Not yet: you lift them back into your arms.
+                downTarget = 0;
+                parent.figure.reachFor('right', null);
+                parent.figure.reachFor('left', null);
+                parent.cradlePose();
+                parent.faceLocked = false;
+                parent.canWalk = true;
+                if (!inCot) parent.cradleBaby(baby);
+                return;
+            }
+            // Your hand lifts away slowly, and you straighten up, watching them.
+            baby.restlessTarget = 0;
+            baby.eyesClosedTarget = 1;
+            const at = chest().add(new Vec3(0, 0.12, 0));
+            parent.figure.reachFor('right', () => at);
+            clock.wait(1.1).then(() => {
+                parent.figure.reachFor('right', null);
+                parent.figure.armsDown();
+                downTarget = 1;
+            });
+        },
+        memory: { key: 'cot', value: true }
+    });
+    await interactions.run(moment);
+    narrator.say('c1_cot', { delay: 1.8 });
+    await clock.wait(1.2);
+    parent.figure.target.lean = 8;
+    parent.figure.target.headTilt = 18;
+    parent.figure.lookTarget = () => baby.parts.head.getPosition();
+    camera.heightTarget = LOOK.camera.orthoHeightTight;
+    await Promise.race([narrator.queue, clock.wait(8)]);
+    await clock.wait(2.5);
+    game.tickers.delete(tick); // the frame stays on the cot until the dark; the next chapter sets its own
+    parent.figure.lookTarget = null;
+    parent.armsBusy = false;
+    parent.faceLocked = false;
+    parent.canWalk = true;
+    parent.walkable = pool;
+}
+
+const smoothstep = x => x * x * (3 - 2 * x);

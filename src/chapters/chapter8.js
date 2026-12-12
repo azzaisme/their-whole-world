@@ -13,6 +13,7 @@ import { prim } from '../world/build.js';
 import { transition, setChild, frameBoth, lightBetween, clasp } from '../story.js';
 import { ageParent, makePartner } from '../cast.js';
 import { LOOK } from '../look.js';
+import * as P from '../world/props.js';
 
 /** The round of the bump under their jumper, and bare feet under the duvet, for whoever is in labour. */
 function dressForLabour(actor) {
@@ -93,6 +94,15 @@ export async function chapter8(game) {
             child.figure.snap();
         }
         game.extras.add(dressForLabour(labouring));
+        // What they took from home when they left, brought along tonight, on the bedside table.
+        const kept = game.memory.choices.keptObject;
+        const k = H.keepsake;
+        const root = game.app.root;
+        const keepsake = kept === 'photo' ? P.photo(root, [k[0], k[1] + 0.13, k[2]], [0, 20, 0], P.COLORS.blue)
+            : kept === 'toy' ? P.softToy(root, [k[0], k[1], k[2]], [0, 30, 0])
+            : kept === 'drawing' ? P.drawing(root, [k[0], k[1] + 0.004, k[2]], [0, 15, 0], (game.memory.choices.crayonColours ?? ['yellow', 'blue']).map(c => P.COLORS[c]))
+            : null;
+        if (keepsake) game.extras.add(keepsake);
         light.snapRelationship(0.45, 1.5);
         light.follow = lightBetween(game, 0.5);
         light.setAnchor(parent.position, true);
@@ -102,6 +112,35 @@ export async function chapter8(game) {
         audio.sfx.setAmbience('hospital');
         narrator.enabled = false; // the narrator stays silent for the whole hospital scene
     });
+
+    // When you come in they are in the middle of a wave, breathing through it on their own,
+    // eyes shut. Only as it lets go do they see you there; then they reach for you.
+    {
+        const lf = labouring.figure;
+        const len = H.wave * H.alone;
+        let w = 0;
+        if (variant === 'mother') child.figure.lookTarget = null;
+        await clock.every(dt => {
+            w += dt;
+            const c = w < len ? Math.sin((Math.PI * w) / len) : 0;
+            lf.target.lean = H.curl * c;
+            lf.target.headTilt = -10 + 26 * c;
+            lf.target.sway = Math.sin(w * 0.9) * 3 * c;
+            lf.target.bob = Math.sin(w * (1.6 + 5 * c)) * (0.008 + 0.01 * c);
+            lf.eyesClosedTarget = c > 0.25 ? 1 : 0;
+            if (variant === 'father') child.figure.target.lean = 14 + 12 * c;
+            return w > len + 1.4;
+        });
+        lf.target.lean = 0;
+        lf.target.headTilt = -6;
+        lf.target.sway = 0;
+        lf.target.bob = 0;
+        lf.eyesClosedTarget = 0;
+        if (variant === 'father') child.figure.target.lean = 14;
+        // They see you. A breath out.
+        child.figure.lookTarget = () => parent.headPosition();
+        await clock.wait(1.2);
+    }
 
     // They reach for the parent's hand: the mother from the bed, the father over his shoulder.
     const near = camera.heightTarget;
