@@ -340,7 +340,6 @@ export async function chapter5(game) {
                 held += dt;
                 return held > B.watch;
             },
-            onComplete: () => narrator.say('c5_laps', { delay: 0.5, duringHold: true }),
             onRelease: early => {
                 if (early) standUp();
             },
@@ -444,7 +443,7 @@ export async function chapter5(game) {
                 child.figure.eyesClosedTarget = 0;
                 audio.sfx.giggle(1.0, 0.25); // a wet little laugh, nearly
                 audio.arrange('independence', 6);
-                narrator.say('c5_scrape', { delay: 0.8, duringHold: true });
+                narrator.say('c5_scrape', { delay: 0.8, patience: 11 }); // after you let go
             },
             onRelease: early => {
                 holding = false;

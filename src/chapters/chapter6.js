@@ -80,7 +80,6 @@ export async function chapter6(game) {
         parent.place([by.x - 1.6, 0, by.z - 0.6], 60);
         camera.snap(camera.follow(), camera.height);
     }, { out: 1.2, inn: 1.4 });
-    narrator.say('c6_late', { delay: 1.2 });
     {
         const by = SPOTS.gardenDoor.clone().add(new Vec3(LOOK.teenDesk.waitBy[0], 0, LOOK.teenDesk.waitBy[1]));
         const door = SPOTS.gardenDoor.clone();

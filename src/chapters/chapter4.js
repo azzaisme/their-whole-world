@@ -306,7 +306,7 @@ export async function chapter4(game) {
                 if (hugging) moment.hugged = (moment.hugged ?? 0) + dt;
                 return (moment.hugged ?? 0) > K.hug;
             },
-            onComplete: () => narrator.say('c4_pickup', { delay: 0.6, duringHold: true }),
+            onComplete: () => narrator.say('c4_pickup', { delay: 0.6, patience: 9 }), // after the hug, never over it
             onRelease: early => {
                 if (early && !hugging) {
                     kneel(false);

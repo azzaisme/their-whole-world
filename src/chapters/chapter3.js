@@ -451,7 +451,7 @@ async function nap(game, child) {
             child.figure.eyesClosedTarget = 1;
             child.figure.target.headTilt = N.headTilt + 6;
             audio.arrange('birth', 6);
-            narrator.say('c3_nap', { delay: 1.5 });
+            narrator.say('c3_nap', { delay: 1.5, patience: 12 });
         },
         onLinger: dt => closer(dt),
         onRelease: early => {

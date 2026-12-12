@@ -396,7 +396,7 @@ async function upHigh(game, child) {
         onComplete: () => {
             if (!said) {
                 said = true;
-                narrator.say('c2_up', { delay: 0.4, duringHold: true });
+                narrator.say('c2_up', { delay: 0.4, patience: 9 }); // once they are set down: never over the hold
             }
         },
         onRelease: early => {
