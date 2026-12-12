@@ -256,8 +256,9 @@ export async function chapter2(game) {
     child.faceYaw(90);
     child.figure.target.lean = -4;
     child.figure.lookTarget = () => parent.headPosition();
-    // Your place is beside them, never in front: the camera sees them both against the wall.
-    const beside = marks.clone().add(new Vec3(0.38, 0, -0.42));
+    // Your place is in the doorway at their side, never in front of them or behind the rocking
+    // chair: the camera sees you both against the wall.
+    const beside = marks.clone().add(new Vec3(0.35, 0, 0.72));
     game.hint.show(() => beside, 0.6);
     narrator.say('c2_mark', { delay: 1.5 });
     await until(game, () => dist(parent.position, marks) < 1.2, 9);
@@ -275,7 +276,7 @@ export async function chapter2(game) {
     parent.figure.armsDown();
     parent.armsBusy = false;
     child.figure.target.lean = 0;
-    await child.walkTo(marks.clone().add(new Vec3(0.42, 0, 0.32)), 0.5);
+    await child.walkTo(marks.clone().add(new Vec3(0.4, 0, 0.12)), 0.5);
     child.faceTo(mark.getPosition());
     child.figure.lookTarget = () => mark.getPosition().clone();
     audio.sfx.giggle(1.3, 0.6);

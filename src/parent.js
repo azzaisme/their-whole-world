@@ -93,6 +93,25 @@ export class Parent extends Actor {
         return v;
     }
 
+    /**
+     * Scripted walks only ever aim where you can stand: a goal past the walkable edge or inside
+     * an obstacle is moved to the nearest place you can reach, so a walk always arrives.
+     */
+    walkTo(pos, speed, arrive) {
+        const p = new Vec3(pos.x ?? pos[0], 0, pos.z ?? pos[2]);
+        clampToRects(p, this.walkable);
+        for (const o of this.obstacles ?? []) {
+            const dx = p.x - o.x, dz = p.z - o.z;
+            const d = Math.hypot(dx, dz);
+            if (d < o.r) {
+                const k = d > 1e-4 ? (o.r + 0.02) / d : 0;
+                p.x = d > 1e-4 ? o.x + dx * k : o.x + o.r + 0.02;
+                p.z = d > 1e-4 ? o.z + dz * k : o.z;
+            }
+        }
+        return super.walkTo(p, speed, arrive);
+    }
+
     _desired() {
         const v = super.desiredVelocity();
         const input = this.input;

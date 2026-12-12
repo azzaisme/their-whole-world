@@ -201,11 +201,11 @@ export async function chapter5(game) {
         rollTarget = Math.sin(clock.time * 1.3) * 2;
         camera.heightTarget = Math.min(4.8, Math.max(near, 1.1 + 0.62 * dist(child.position, parent.position)));
         // Back to you; or, if you've wandered off the path, they stop after a second lap anyway.
-        return (t - start > Math.PI * 1.7 && dist(parkPath(t).pos, parent.position) < 1.6) || t - start > Math.PI * 3.9;
+        return (t - start > Math.PI * 1.7 && dist(parkPath(t).pos, parent.position) < 2.5) || t - start > Math.PI * 3.9;
     });
     camera.heightTarget = near;
     await clock.every(dt => {
-        speed = damp(speed, 0, 3, dt);
+        speed = damp(speed, 0, 5, dt); // brakes on, a couple of bike lengths short of you
         t += (speed * dt) / perimeterScale;
         return speed < 0.03;
     });
