@@ -433,6 +433,7 @@ export async function chapter5(game) {
         const fallen = child.position.clone();
         // You go to them. Hold: you kneel and hold them until the crying stops.
         let soothed = 0, waited = 0;
+        const comfortWide = camera.heightTarget;
         const comfort = new Moment({
             id: 'scrape',
             range: 1.1,
@@ -456,6 +457,9 @@ export async function chapter5(game) {
                     // They turn to you.
                     child.yawTarget = yawTo(child.position, parent.position);
                     parent.figure.target.kneel = 0.85;
+                    // In close, so both faces read.
+                    camera.follow = frameBoth(game, 0.5);
+                    camera.heightTarget = LOOK.camera.orthoHeightTight;
                     parent.armsBusy = true;
                     hugAround(parent, child, { height: 0.5 });
                     child.figure.lookTarget = () => parent.headPosition();
@@ -486,6 +490,7 @@ export async function chapter5(game) {
             },
             onRelease: early => {
                 holding = false;
+                camera.heightTarget = comfortWide;
                 audio.stopHeartbeat();
                 light.gatherTarget = 0;
                 if (early) {
