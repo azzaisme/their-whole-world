@@ -236,7 +236,7 @@ export async function chapter7(game) {
     camera.follow = frameBoth(game, 0);
     narrator.say('c7_quiet', { delay: 7 });
 
-    const spots = [SPOTS.doorframe, SPOTS.fridge, SPOTS.nurseryRug, SPOTS.tree, SPOTS.sofaSeatLeft.clone().add(new Vec3(0, 0, 0.5))];
+    const spots = [SPOTS.doorframe, SPOTS.fridge, SPOTS.nurseryRug, SPOTS.tree, SPOTS.sofaSeatLeft.clone().add(new Vec3(0, 0, 0.67))];
     const visited = new Set();
     let walked = 0;
     await clock.every(dt => {

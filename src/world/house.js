@@ -28,8 +28,8 @@ export const SPOTS = {
     doorframe: new Vec3(-2.2, 0, 1.3),
     heightMarks: new Vec3(-2.5 + 0.15, 0, 0.62),
     livingRug: new Vec3(5.3, 0, 0.2),
-    sofaSeatLeft: new Vec3(4.85, 0, -1.55),
-    sofaSeatRight: new Vec3(5.55, 0, -1.55),
+    sofaSeatLeft: new Vec3(4.92, 0, -1.72), // close enough to lean on each other
+    sofaSeatRight: new Vec3(5.48, 0, -1.72),
     table: new Vec3(6.9, 0, -0.55),
     tableChairChild: new Vec3(6.9, 0, -1.05),
     fridge: new Vec3(7.85, 0, -1.6),

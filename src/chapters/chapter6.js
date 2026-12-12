@@ -6,6 +6,7 @@
 import { Vec3 } from 'playcanvas';
 import { Moment } from '../interaction.js';
 import { SPOTS } from '../world/house.js';
+import { LOOK } from '../look.js';
 import { transition, setChild, atHome, frameBoth, lightBetween, until, dist } from '../story.js';
 
 export async function chapter6(game) {
@@ -42,6 +43,7 @@ export async function chapter6(game) {
     teen.faceYaw(0);
     await clock.wait(0.5);
     teen.driven = true;
+    teen.velocity.set(0, 0, 0);
     teen.position.copy(SPOTS.sofaSeatRight);
     teen.figure.sitPose(0.46);
     teen.figure.target.lean = 10;
@@ -51,68 +53,145 @@ export async function chapter6(game) {
     audio.arrange('quiet', 5);
 
     const seat = SPOTS.sofaSeatLeft.clone();
-    let seated = false, quiet = 0;
+    const wide = camera.heightTarget;
+    // Their hand and yours meet on the cushion between you, a little forward, where you can see it.
+    const meet = () => {
+        const m = new Vec3().lerp(parent.position, teen.position, 0.5);
+        return m.add(new Vec3(0, 0.55, 0.3)); // on your knees, in sight
+    };
+    let seated = false, quiet = 0, reached = false, dozing = false, token = 0;
+    const settle = () => {
+        teen.figure.lookTarget = null;
+        teen.figure.target.sway = 0;
+        teen.figure.target.lean = 10;
+        teen.figure.target.headTilt = 30;
+    };
     const moment = new Moment({
         id: 'sofa',
         range: 1.25,
         where: () => seat,
         hint: () => seat.clone().add(new Vec3(0, 0, 0.5)),
         hintSize: 0.7,
-        lingerMax: 8,
+        lingerMax: 9,
         onHoldStart: () => {
+            token++;
             quiet = 0;
+            reached = false;
             parent.canWalk = false;
-            parent.walkTo(seat.clone().add(new Vec3(0, 0, 0.55)), 0.7).then(() => {
+            parent.walkTo(seat.clone().add(new Vec3(0, 0, 0.7)), 0.7).then(() => {
                 if (moment.state !== 'holding') return;
                 parent.driven = true;
+                parent.velocity.set(0, 0, 0); // a driven actor keeps its last velocity, which would turn it
+                parent.faceLocked = true;
                 parent.position.copy(seat);
                 parent.faceYaw(0);
                 parent.figure.sitPose(0.46);
                 audio.sfx.cloth(0.7);
                 seated = true;
+                camera.heightTarget = LOOK.camera.orthoHeightTight; // in close, beside them
             });
         },
         onHold: dt => {
             if (!seated) return false;
+            const was = quiet;
             quiet += dt;
-            if (quiet > 2.6 && quiet - dt <= 2.6) {
-                // They lean on your shoulder, and reach for your hand.
-                teen.figure.target.sway = 16;
+            const at = s => quiet >= s && was < s;
+            // You say nothing. They glance at you, and away again.
+            if (at(1.1)) teen.figure.lookTarget = () => parent.headPosition();
+            if (at(1.9)) teen.figure.lookTarget = null;
+            if (at(2.8)) {
+                // Then their shoulder comes to rest on yours, and their hand finds yours: they reach first,
+                // the way a small fist once found your finger.
+                reached = true;
+                teen.figure.target.sway = -9; // toward you
                 teen.figure.target.headTilt = 12;
                 teen.figure.target.lean = 4;
-                teen.figure.lookTarget = null;
                 teen.armsBusy = true;
-                teen.figure.reachFor('right', () => parent.handPosition('left'));
-                parent.armsBusy = true;
-                parent.figure.reachFor('left', () => teen.handPosition('right'));
-                light.gatherTarget = 1;
-                audio.startHeartbeat(l => light.pulse(l * 0.6));
-                game.input.rumble(0.2, 200);
+                teen.figure.reachFor('right', meet);
+                audio.sfx.cloth(0.5);
             }
-            return quiet > 4.6;
+            if (at(3.4)) {
+                // Your hand comes to rest on theirs, and you lean in a little too.
+                parent.armsBusy = true;
+                parent.figure.reachFor('left', () => teen.handPosition('right').add(new Vec3(0, 0.03, 0)));
+                parent.figure.target.sway = 6;
+                light.gatherTarget = 1;
+                audio.startHeartbeat(level => {
+                    light.pulse(level * 0.7);
+                    game.input.rumble(0.18 * level, 90);
+                });
+                game.input.rumble(0.35, 140);
+            }
+            return quiet > 4.8;
         },
-        onRelease: early => {
-            parent.figure.reachFor('left', null);
-            parent.armsBusy = false;
+        onComplete: () => {
+            // The old lullaby, from the night they were born.
+            audio.arrange('birth', 6);
+        },
+        onLinger: (dt, lingered) => {
+            // Held long enough, they rest their eyes on your shoulder, as they once did in your arms.
+            if (lingered > 3.5 && !dozing) {
+                dozing = true;
+                teen.figure.eyesClosedTarget = 1;
+                teen.figure.target.sway = -12;
+                teen.figure.target.headTilt = 18;
+            }
+        },
+        onRelease: (early, outlasted) => {
+            const mine = ++token;
+            const later = (s, fn) => clock.wait(s).then(() => mine === token && fn());
             light.gatherTarget = 0;
             audio.stopHeartbeat();
             if (early) {
+                parent.figure.reachFor('left', null);
+                parent.armsBusy = false;
                 parent.driven = false;
                 parent.canWalk = true;
                 parent.figure.standPose();
+                parent.figure.target.sway = 0;
+                if (seated) parent.position.add(new Vec3(0, 0, 0.7));
+                parent.faceLocked = false;
                 parent.stop();
                 seated = false;
-                teen.figure.reachFor('right', null);
-                teen.figure.target.sway = 0;
-                teen.figure.target.headTilt = 30;
+                camera.heightTarget = wide;
+                if (reached) teen.figure.reachFor('right', null);
+                teen.armsBusy = false;
+                settle();
+                return;
             }
+            if (outlasted) {
+                // They are asleep on you. Your hand stays where it is.
+                const at = parent.handPosition('left');
+                parent.figure.reachFor('left', () => at);
+                return;
+            }
+            // Your hand draws back to your knee; theirs keeps hold a moment, then lets go.
+            const knee = () => parent.position.clone().add(new Vec3(0.12, 0.5, 0.3));
+            parent.figure.reachFor('left', knee);
+            teen.figure.reachFor('right', () => parent.handPosition('left'));
+            later(1.0, () => teen.figure.reachFor('right', meet));
+            later(1.5, () => {
+                parent.figure.reachFor('left', null);
+                parent.armsBusy = false;
+            });
         },
         memory: { key: 'sofa', value: true }
     });
     await interactions.run(moment);
+    audio.arrange('quiet', 8);
 
-    // A while longer, side by side. Then they get up, a small nod, and go to their room.
-    await clock.wait(3);
+    // A while longer, side by side. If they dozed off, they wake first, slowly, still leaning on you.
+    await clock.wait(dozing ? 3.5 : 2.5);
+    if (dozing) {
+        teen.figure.eyesClosedTarget = 0;
+        await clock.wait(1.4);
+        teen.figure.target.sway = -7;
+        teen.figure.lookTarget = () => parent.headPosition();
+        await clock.wait(1.2);
+        parent.figure.reachFor('left', null);
+        parent.armsBusy = false;
+    }
+    teen.figure.lookTarget = null;
     teen.figure.reachFor('right', null);
     teen.figure.armsDown();
     teen.armsBusy = false;
@@ -120,8 +199,10 @@ export async function chapter6(game) {
     teen.figure.target.headTilt = 0;
     teen.figure.target.lean = 0;
     teen.figure.standPose();
-    teen.position.add(new Vec3(0, 0, 0.55));
+    teen.position.add(new Vec3(0, 0, 0.7));
     teen.driven = false;
+    camera.heightTarget = wide;
+    audio.sfx.cloth(0.6);
     await clock.wait(0.6);
     teen.faceTo(parent.position);
     teen.figure.lookTarget = () => parent.headPosition();
@@ -131,13 +212,26 @@ export async function chapter6(game) {
     await clock.wait(0.8);
     teen.figure.lookTarget = null;
     parent.figure.standPose();
-    parent.position.add(new Vec3(0, 0, 0.5));
+    parent.figure.target.sway = 0;
+    parent.position.add(new Vec3(0, 0, 0.7));
     parent.driven = false;
+    parent.faceLocked = false;
     parent.canWalk = true;
+    parent.figure.lookTarget = () => teen.headPosition();
     teen.speed = 0.8;
     await teen.walkTo(new Vec3(2.6, 0, 0.4), 0.8);
     await teen.walkTo(new Vec3(0.3, 0, -0.5), 0.8);
-    await clock.wait(3);
+    // At the hallway they stop, and look back at you. A small lift of the hand.
+    teen.faceTo(parent.position);
+    teen.figure.lookTarget = () => parent.headPosition();
+    await clock.wait(0.7);
+    teen.figure.wave('right');
+    await clock.wait(1.1);
+    teen.figure.stopWave();
+    await clock.wait(0.5);
+    teen.figure.lookTarget = null;
+    parent.figure.lookTarget = null;
+    await clock.wait(2.5);
 }
 
 export { dist };

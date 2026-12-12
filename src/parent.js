@@ -109,8 +109,9 @@ export class Parent extends Actor {
         const rocking = this.carrying && input?.holding;
         this.autoFace = !rocking && !this.faceLocked;
         super.update(dt);
-        clampToRects(this.position, this.walkable);
-        for (const o of this.obstacles ?? []) {
+        // A moment that drives the parent (onto the sofa, beside the bike) places them itself.
+        if (!this.driven) clampToRects(this.position, this.walkable);
+        for (const o of this.driven ? [] : this.obstacles ?? []) {
             const dx = this.position.x - o.x, dz = this.position.z - o.z;
             const d = Math.hypot(dx, dz);
             if (d < o.r && d > 1e-4) {
