@@ -51,6 +51,9 @@ export async function chapter6(game) {
     teen.driven = true;
     teen.velocity.set(0, 0, 0);
     teen.position.copy(SPOTS.sofaSeatRight);
+    // Facing the room. (Set outright: the last of the walk's velocity would otherwise turn them
+    // back toward the way they came, sitting sideways with their legs in the cushions.)
+    teen.yaw = teen.yawTarget = 0;
     teen.figure.sitPose(0.46);
     teen.figure.target.lean = 10;
     teen.figure.target.headTilt = 30;
@@ -91,7 +94,7 @@ export async function chapter6(game) {
                 parent.velocity.set(0, 0, 0); // a driven actor keeps its last velocity, which would turn it
                 parent.faceLocked = true;
                 parent.position.copy(seat);
-                parent.faceYaw(0);
+                parent.yaw = parent.yawTarget = 0;
                 parent.figure.sitPose(0.46);
                 audio.sfx.cloth(0.7);
                 seated = true;

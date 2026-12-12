@@ -216,7 +216,14 @@ export async function chapter5(game) {
     child.figure.reachFor('right', null);
     child.figure.wave('right');
     audio.sfx.giggle(1.05, 0.7);
-    // You turn to them and wave back.
+    // You go to them: to their side on screen, so neither of you hides the other. Then wave back.
+    {
+        const d = parent.position.clone().sub(child.position);
+        const side = d.dot(SCREEN_RIGHT) >= 0 ? 1 : -1;
+        const spot = child.position.clone().add(SCREEN_RIGHT.clone().mulScalar(0.62 * side)).add(SCREEN_UP.clone().mulScalar(-0.12));
+        spot.y = 0;
+        await Promise.race([parent.walkTo(spot, 0.9), clock.wait(2.5)]);
+    }
     parent.faceTo(child.position);
     parent.figure.lookTarget = () => child.headPosition();
     await clock.wait(0.4);
