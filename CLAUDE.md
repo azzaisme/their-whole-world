@@ -17,6 +17,7 @@ PlayCanvas engine 2.24 used from code (no cloud editor), Vite, plain JavaScript 
 
 - `npm run dev`, `npm run build`.
 - Look checks: `node tools/screenshot.mjs "<url>?skipMenu=1&manualTime=1" <dir> "<steps>"` (see README). Headless Chromium renders at about 1 fps, so always use `manualTime` and `t<seconds>` steps; `?chapter=N` jumps to a chapter.
+- Play-through checks: `|t3|eval:import('/tools/autoplay.js').then(m=>m.autoplay())` plays the current chapter to its end and returns a log with any crashes (chapter 4 needs `{steer:['KeyD','KeyS']}`; `{through:true}` continues past the title).
 - Character checks: add `|eval:import('/tools/lineup.js').then(m=>m.lineup())|t2|s:lineup` to a screenshot run to stand every generation at every age in a row.
 - Characters are lathed shapes (`src/characters/shapes.js`) on the pivots in `pegdoll.js`; keep the part names (hips, chest, neck, head, arms.*.hand), chapters attach props to them.
 - Heads and hands are varnished wooden beads; hair, cheeks and grain are painted into each head's texture (`src/characters/woodhead.js`, hairlines per style).

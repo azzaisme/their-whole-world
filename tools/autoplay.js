@@ -1,0 +1,72 @@
+// Autoplay for checks: plays the current chapter to its end the way a patient player would.
+// Walks the parent onto each moment (or to any hint ring), holds until the moment resolves,
+// lets go, and repeats. Dev server only, with manualTime:
+//   node tools/screenshot.mjs "http://localhost:5179/?skipMenu=1&manualTime=1&chapter=4" out "t3|eval:import('/tools/autoplay.js').then(m=>m.autoplay())"
+// Resolves with a log of what happened, and any crash the game recorded on the way.
+
+// steer: keys to hold down while a held moment has not completed yet, for moments you walk
+// through (chapter 4's walk to school: ['KeyD', 'KeyS'] heads for the gate).
+export async function autoplay({ maxSeconds = 300, holdMax = 40, through = false, steer = [] } = {}) {
+    const game = window.game;
+    const keys = game.input._keys;
+    const start = game.state().chapter;
+    const log = [];
+    const dt = 1 / 30;
+    let t = 0, held = 0, holding = null, idle = 0;
+    const press = () => keys.add('Space');
+    const lift = () => keys.delete('Space');
+    const ended = () => document.getElementById('end')?.classList.contains('show');
+    localStorage.removeItem('twww.crashes');
+
+    while (t < maxSeconds) {
+        const m = game.interactions.active;
+        if (holding) {
+            held += dt;
+            for (const k of steer) (held > 1.5 && !holding.complete ? keys.add(k) : keys.delete(k));
+            const gone = !m || m !== holding || m.state === 'signal' || m.state === 'done';
+            if (gone || held > holdMax) {
+                log.push(`${t.toFixed(1)} release ${holding.spec.id} after ${held.toFixed(1)}s${held > holdMax ? ' (gave up)' : ''}`);
+                lift();
+                for (const k of steer) keys.delete(k);
+                holding = null;
+            }
+        } else if (m && m.state === 'signal' && !m.needFresh) {
+            const w = m.spec.where?.();
+            if (w) game.parent.place([w.x, 0, w.z]);
+            press();
+            holding = m;
+            held = 0;
+            log.push(`${t.toFixed(1)} hold ${m.spec.id}`);
+        } else if (!m && game.hint.target && game.input.enabled) {
+            // A ring with no moment: somewhere to walk to (the gate in chapter 7).
+            idle += dt;
+            if (idle > 3) {
+                const p = game.hint.target();
+                game.parent.place([p.x, 0, p.z]);
+                log.push(`${t.toFixed(1)} walk to ring`);
+                idle = 0;
+            }
+        }
+        if (ended()) {
+            log.push(`${t.toFixed(1)} title shown`);
+            if (!through) break;
+            lift();
+            game.step(0.5);
+            press();
+            game.step(0.2);
+            lift();
+            through = false;
+        }
+        if (game.state().chapter !== start && !holding) {
+            log.push(`${t.toFixed(1)} chapter ${game.state().chapter}`);
+            break;
+        }
+        game.step(dt);
+        for (let k = 0; k < 30; k++) await null;
+        t += dt;
+    }
+    lift();
+    if (t >= maxSeconds) log.push(`${t.toFixed(1)} stopped: out of time`);
+    log.push(`crashes: ${localStorage.getItem('twww.crashes') ?? 'none'}`);
+    return log.join('\n');
+}
