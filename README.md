@@ -36,6 +36,7 @@ Settings (the gear on the title screen): toggle-to-hold, reduced flicker, reduce
 | Camera director | `src/camera.js` | Fixed-angle orthographic framing, follow and ease-in. Never orbits. A perspective close-up only for the menu candle |
 | Characters | `src/characters/` | Detailed people (`people.js`: skinned figures from `public/models/people/`, posed on the figure's pivots), the peg-doll fallback, the newborn, and `Actor` (walking, facing, following) |
 | People bake | `tools/people/` | `python3 -I tools/people/bake.py <ara3d-data>/package/assets [ids]` bakes the people in `people.py` (every person at every age, newborns, partner, friends) from the CC0 MakeHuman data in the npm package `ara3d-data` into `public/models/people/`. Then `python3 -I tools/people/wood.py` rigs the author's wooden grown-ups (`tools/people/wood/`) to the same joints and points the adult and partner ids at them |
+| Joint audit | `tools/people/jointaudit.py`, `tools/posesample.js` | Poses the wood grown-ups through every chapter as played and measures each shoulder, elbow, wrist, hip, knee, waist and neck (thickness kept, bulge, torn skin); `--show` draws a frame with stretched skin coloured. Sampling steps are in the script's header |
 | Parent | `src/parent.js` | Camera-relative movement; moving while holding a baby rocks them |
 | Cast | `src/cast.js` | The family across generations: signature colours, ages, ageing the parent |
 | Interaction system | `src/interaction.js` | The steps every milestone follows: signal, approach, align, hold, respond, resolve |

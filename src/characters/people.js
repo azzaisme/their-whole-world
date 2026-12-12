@@ -64,6 +64,11 @@ export const bodyOf = id => index?.[id]?.body;
 export const hasPerson = id => !!id && !!index?.[id] && (LOOK.people.carved || assets.has(fileOf(id)));
 
 const DOWN = new Vec3(0, -1, 0);
+const _q = new Quat();
+const _v = new Vec3();
+// The wood bodies' half-joints by the pivots they join (the order of MIDS in tools/people/wood.py):
+// waist, neck; shoulder, elbow, wrist per arm; hip, knee, ankle per leg; the head on the neck.
+const MIDS = [[0, 1], [1, 2], [1, 4], [4, 5], [5, 6], [1, 7], [7, 8], [8, 9], [0, 10], [10, 11], [11, 12], [0, 13], [13, 14], [14, 15], [2, 3]];
 const _a = new Vec3(), _b = new Vec3();
 function fromTo(a, b) {
     _a.copy(a).normalize();
@@ -168,7 +173,41 @@ export function buildPerson(app, o) {
     };
     flat(false);
     const scale = new Mat4().setScale(k, k, k);
-    const ibms = pivots.map(p => new Mat4().copy(p.getWorldTransform()).invert().mul(scale));
+    // The wood bodies' half-joints (tools/people/wood.py MIDS): hidden bones at each bend, turned
+    // halfway between the two bones they join, so the skin both share keeps its thickness.
+    // The hands' skin turns about the wrist, on the end of the forearm. The hand pivot (that
+    // reaches and holds) is in the palm, and a hand skinned to it would swing about the palm and
+    // slide off the forearm when the wrist bends.
+    const wristOf = { 6: 'hand-left', 9: 'hand-right' };
+    const local = (e, p) => e.getWorldTransform().clone().invert().transformPoint(p);
+    const skinHands = wood ? Object.entries(wristOf).map(([i, jn]) => {
+        const w = v3(info.joints[jn]).mulScalar(k);
+        const hand = pivots[i];
+        return { i: +i, hand, elbow: hand.parent, inHand: local(hand, w), inElbow: local(hand.parent, w), e: node(root, 'hand-skin') };
+    }) : [];
+    // The wood bodies' half-joints (tools/people/wood.py MIDS): hidden bones at each bend, turned
+    // halfway between the two bones they join, so the skin both share keeps its thickness. Each
+    // turns about its joint (for a hand, the wrist).
+    const skinBones = pivots.slice();
+    for (const h of skinHands) skinBones[h.i] = h.e;
+    const mids = wood ? MIDS.map(([a, b]) => ({ a: skinBones[a], b: skinBones[b], at: skinHands.find(h => h.i === b)?.inHand ?? new Vec3(), e: node(root, 'mid') })) : [];
+    const _p = new Vec3();
+    const turnMids = () => {
+        for (const h of skinHands) {
+            const r = h.hand.getRotation();
+            h.e.setRotation(r);
+            // Placed so the wrist (as the hand holds it) lands where the forearm holds it.
+            h.elbow.getWorldTransform().transformPoint(h.inElbow, _p);
+            h.e.setPosition(_p.sub(h.hand.getWorldTransform().transformVector(h.inHand, _v)));
+        }
+        for (const m of mids) {
+            m.e.setPosition(m.b.getWorldTransform().transformPoint(m.at, _p));
+            m.e.setRotation(_q.slerp(m.a.getRotation(), m.b.getRotation(), 0.5));
+        }
+    };
+    turnMids();
+    const bones = [...skinBones, ...mids.map(m => m.e)];
+    const ibms = bones.map(p => new Mat4().copy(p.getWorldTransform()).invert().mul(scale));
     for (const e of bind.keys()) e.setLocalRotation(Quat.IDENTITY);
     for (const [, ankle] of feet) ankle.setLocalRotation(Quat.IDENTITY);
     flat(true);
@@ -181,14 +220,22 @@ export function buildPerson(app, o) {
     const model = asset.resource.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
     model.name = 'person';
     root.addChild(model);
-    const skin = new Skin(app.graphicsDevice, ibms, JOINTS);
+    const skin = new Skin(app.graphicsDevice, ibms, bones.map((b, i) => JOINTS[i] ?? `mid-${i}`));
+    // Half-joints follow the pose every frame, after the story and the figures have moved.
+    if (mids.length) {
+        const onRender = () => root.enabled && turnMids();
+        app.on('prerender', onRender);
+        root.once('destroy', () => app.off('prerender', onRender));
+        root.woodBody = info.body;
+        root.turnMids = turnMids; // for tools that read the skin between frames (tools/posesample.js)
+    }
     const mats = {};
     const meshes = {}; // mesh instances by part (body, top, bottom, shoes, hair...)
     const morphs = {};
     for (const r of model.findComponents('render')) {
         for (const mi of r.meshInstances) {
             const si = new SkinInstance(skin);
-            si.bones = pivots;
+            si.bones = bones;
             si.rootBone = root;
             mi.skinInstance = si;
             if (wood) {

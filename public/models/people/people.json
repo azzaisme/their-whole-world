@@ -538,7 +538,7 @@
   },
   "kind": "wood",
   "stature": 1.0,
-  "triangles": 8368
+  "triangles": 8366
  },
  "p0-baby": {
   "crown": 1.064,
@@ -2334,7 +2334,7 @@
   },
   "kind": "wood",
   "stature": 1.0,
-  "triangles": 8368
+  "triangles": 8366
  },
  "p2-baby": {
   "crown": 1.0445,
@@ -4130,6 +4130,6 @@
   },
   "kind": "wood",
   "stature": 1.0,
-  "triangles": 8368
+  "triangles": 8366
  }
 }

@@ -9,7 +9,10 @@ parts a figure is dressed in (skin, hair, top, bottom, shoes), and skins it to t
 as every other person (hips, chest, neck, head; shoulder, elbow, hand, leg, knee, ankle per
 side). Weights come from the body's own parts: each arm and leg is found by flooding the
 surface from the hand or foot up to a cut at the shoulder or hip, and blended across each
-joint over a short band. UVs are a planar projection per facet direction (as the game's
+joint over a short band. Each bend has a hidden half-joint (MIDS) the game turns halfway, which
+carries the skin both bones share, so shoulders, elbows, hips and knees keep their thickness;
+where the carving touches itself (an inner arm on the ribs) the surface is parted and capped.
+Check the result with tools/people/jointaudit.py. UVs are a planar projection per facet direction (as the game's
 carved pieces are), so the game's wood textures sit on them.
 
 Writes public/models/people/<file>.glb and the index entries in people.json for the ids
@@ -21,6 +24,21 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bake import GLB, JOINTS, JI, PARENT, OUT  # noqa: E402
+
+# Half-joints: one hidden bone per bend that the game turns halfway between the two bones it joins
+# (src/characters/people.js). The skin both bones share rides it, so a bent elbow, knee, hip or
+# shoulder keeps its thickness instead of collapsing as a plain blend of the two bones does.
+# Name, the bone it bends from, the bone it moves; the order is the game's (after the 16 joints).
+MIDS = [('mid-waist', 'hips', 'chest'), ('mid-neck', 'chest', 'neck'),
+        ('mid-shoulder-left', 'chest', 'shoulder-left'), ('mid-elbow-left', 'shoulder-left', 'elbow-left'),
+        ('mid-wrist-left', 'elbow-left', 'hand-left'),
+        ('mid-shoulder-right', 'chest', 'shoulder-right'), ('mid-elbow-right', 'shoulder-right', 'elbow-right'),
+        ('mid-wrist-right', 'elbow-right', 'hand-right'),
+        ('mid-hip-left', 'hips', 'leg-left'), ('mid-knee-left', 'leg-left', 'knee-left'),
+        ('mid-ankle-left', 'knee-left', 'ankle-left'),
+        ('mid-hip-right', 'hips', 'leg-right'), ('mid-knee-right', 'leg-right', 'knee-right'),
+        ('mid-ankle-right', 'knee-right', 'ankle-right'), ('mid-head', 'neck', 'head')]
+SKIN = JOINTS + [m[0] for m in MIDS]
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -258,7 +276,8 @@ def limbs(P, Nv, J, extra, spec, eye):
         s = 1 if side == 'left' else -1
         # Each limb stays on its own side, the arms below the collar, the legs below the hem.
         arm = np.where((s * x > 0.1) & (y < spec['collar'] - 0.02), arm, np.inf)
-        leg = np.where((s * x > -0.015) & (y < spec['hem'] + 0.02), leg, np.inf)
+        # (and inside the thigh's own width: the palms resting on the thighs face them, but are hand)
+        leg = np.where((s * x > -0.015) & (s * x < 0.16) & (y < spec['hem'] + 0.02), leg, np.inf)
         bones += [(f'arm-{side}', arm), (f'leg-{side}', leg)]
     # Below the hip joint only the crotch seam is the trunk's.
     low = (y < Y['leg']) & (ax > 0.015)
@@ -494,7 +513,29 @@ def build(name, spec, levels):
         W[seat, JI[f'leg-{side}']] += share[seat]
     W[eye_mask] = 0
     W[eye_mask, JI['head']] = 1
-    # Smooth the seams where parts meet: averaging over the surface (the eyes and hair stay rigid).
+    # Smooth the seams where parts meet: averaging over the surface (the eyes and hair stay rigid),
+    # but only across the joints themselves. The carving fuses the hands to the thighs and the
+    # inner arms to the ribs; weight that crossed there would leave a sliver of hand behind on the
+    # leg when the arm lifts, drawn out into a spike.
+    grp = np.array([{'trunk': 'body', 'neck': 'body', 'head': 'body'}.get(l, l) for l in label]).astype(str)
+
+    def joined(i, j):
+        """Whether the surface between points i and j is one piece in play (not a carved contact)."""
+        ga, gb = grp[i], grp[j]
+        ylo, yhi = np.minimum(yy[i], yy[j]), np.maximum(yy[i], yy[j])
+        arm_e = ((ga == 'body') & np.char.startswith(gb, 'arm')) | ((gb == 'body') & np.char.startswith(ga, 'arm'))
+        leg_e = ((ga == 'body') & np.char.startswith(gb, 'leg')) | ((gb == 'body') & np.char.startswith(ga, 'leg'))
+        legs_e = np.char.startswith(ga, 'leg') & np.char.startswith(gb, 'leg') & (ga != gb)
+        return ((ga == gb) | (arm_e & (ylo > Y['shoulder'] - 0.16) & (label[i] != 'head') & (label[j] != 'head'))
+                | (leg_e & (yhi < Y['hips'] + 0.04)) | (legs_e & (ylo > Y['leg'] - 0.05)))
+
+    ok = joined(E[:, 0], E[:, 1])
+    cut = {}
+    for a_, b_ in zip(grp[E[~ok, 0]], grp[E[~ok, 1]]):
+        k_ = '/'.join(sorted((a_, b_)))
+        cut[k_] = cut.get(k_, 0) + 1
+    print('    carved contacts cut', cut)
+    E = E[ok]
     adjw = np.zeros((n, len(JOINTS)))
     cnt = np.zeros(n)
     free = ~eye_mask & ~(headm & (yy > Y['head'] + 0.03))
@@ -507,9 +548,102 @@ def build(name, spec, levels):
         np.add.at(cnt, E[:, 1], 1)
         Ws = 0.5 * W + 0.5 * adjw / np.maximum(cnt, 1)[:, None]
         W[free] = Ws[free]
+    # Smoothing also carries a little of each limb's upper bone down past the next joint (the
+    # forearm and shin are short), which bows the forearm when only the elbow bends: fade it out.
+    for side in ('left', 'right'):
+        sh, el, wr = J[f'shoulder-{side}'], J[f'elbow-{side}'], J[f'hand-{side}']
+        below_el = (V - el) @ ((sh - el) / np.linalg.norm(sh - el))  # >0 above the elbow
+        below_wr = (V - wr) @ ((el - wr) / np.linalg.norm(el - wr))  # >0 above the wrist
+        a = arms[side]
+        W[a, JI[f'shoulder-{side}']] *= smoothstep(-0.06, -0.02, below_el[a])
+        W[a, JI['chest']] *= smoothstep(-0.06, -0.02, below_el[a])
+        W[a, JI[f'elbow-{side}']] *= smoothstep(-0.05, -0.015, below_wr[a])
+        kn, an = J[f'knee-{side}'], J[f'ankle-{side}']
+        lg = legs[side]
+        W[lg, JI[f'leg-{side}']] *= smoothstep(kn[1] - 0.07, kn[1] - 0.03, yy[lg])
+        W[lg, JI['hips']] *= smoothstep(kn[1] - 0.07, kn[1] - 0.03, yy[lg])
+        W[lg, JI[f'knee-{side}']] *= smoothstep(an[1] - 0.04, an[1] - 0.01, yy[lg])
     W /= W.sum(1, keepdims=True)
+    # What two bones share goes to the half-joint between them: a point split evenly rides it
+    # alone, one split 3 to 1 is half on it and half on the nearer bone.
+    W = np.concatenate([W, np.zeros((n, len(MIDS)))], 1)
+    for i, (_, a, b) in enumerate(MIDS):
+        m = np.minimum(W[:, JI[a]], W[:, JI[b]])
+        W[:, JI[a]] -= m
+        W[:, JI[b]] -= m
+        W[:, len(JOINTS) + i] += 2 * m
 
+    V, F, W, fpart, added = part_contacts(V, F, W, fpart, grp, joined)
+    pad = np.zeros(added, bool)
+    arms = {k_: np.r_[v_, pad] for k_, v_ in arms.items()}
+    legs = {k_: np.r_[v_, pad] for k_, v_ in legs.items()}
+    headm = np.r_[headm, pad]
     return dict(V=V, F=F, W=W, J=J, extra=extra, fpart=fpart, arms=arms, legs=legs, head=headm)
+
+
+def part_contacts(V, F, W, fpart, grp, joined):
+    """Take away the faces that join parts only where the carving touches (a hand on a thigh, an
+    inner arm on the ribs) and close each side's opening with a fan, so the parts come apart
+    whole when the figure moves instead of drawing out a web of skin."""
+    bridge = ~(joined(F[:, 0], F[:, 1]) & joined(F[:, 1], F[:, 2]) & joined(F[:, 2], F[:, 0]))
+    keepF, keepP = F[~bridge], fpart[~bridge]
+    cutV = set(F[bridge].ravel().tolist())
+    # Open edges, each in the direction its face runs; the cap runs the other way.
+    he = np.concatenate([keepF[:, [0, 1]], keepF[:, [1, 2]], keepF[:, [2, 0]]])
+    hp = np.concatenate([keepP, keepP, keepP])
+    key = {(a, b) for a, b in he.tolist()}
+    open_ = [(a, b, p) for (a, b), p in zip(he.tolist(), hp) if (b, a) not in key]
+    nxt = {}
+    for a, b, p in open_:
+        nxt.setdefault(a, []).append((b, p))
+    newV, newW, newF, newP = [], [], [], []
+    seen = set()
+    n = len(V)
+    loops = 0
+    for a0, b0, _ in open_:
+        if (a0, b0) in seen:
+            continue
+        loop, a = [], a0
+        b, p = b0, None
+        while (a, b) not in seen:
+            seen.add((a, b))
+            p = next(pp for bb, pp in nxt[a] if bb == b)
+            loop.append((a, p))
+            if b not in nxt:
+                break
+            a, b = b, next((bb for bb, _ in nxt[b] if (b, bb) not in seen), nxt[b][0][0])
+        # Only the openings the cut made (the carving's own open edges stay as they are).
+        if len(loop) < 3 or not any(v in cutV for v, _ in loop):
+            continue
+        # A loop that held a bridge runs along both parts: cap each part's run on its own.
+        g = [grp[v] for v, _ in loop]
+        k = next((i for i in range(len(loop)) if g[i] != g[i - 1]), 0)
+        loop, g = loop[k:] + loop[:k], g[k:] + g[:k]
+        runs, cur = [], [loop[0]]
+        for i in range(1, len(loop)):
+            if g[i] == g[i - 1]:
+                cur.append(loop[i])
+            else:
+                runs.append(cur)
+                cur = [loop[i]]
+        runs.append(cur)
+        for run in runs:
+            if len(run) < 3:
+                continue
+            vs = [v for v, _ in run]
+            c = n + len(newV)
+            newV.append(V[vs].mean(0))
+            newW.append(W[vs].mean(0))
+            loops += 1
+            for i in range(len(vs) - 1 + (len(runs) == 1)):
+                a, b = vs[i], vs[(i + 1) % len(vs)]
+                newF.append([b, a, c])
+                newP.append(run[i][1])
+    print(f'    {int(bridge.sum())} contact faces taken away, {loops} openings closed')
+    if not newV:
+        return V, keepF, W, keepP, 0
+    return (np.r_[V, np.array(newV)], np.r_[keepF, np.array(newF)], np.r_[W, np.array(newW)],
+            np.r_[keepP, np.array(newP)], len(newV))
 
 
 def write(name, r):
@@ -524,15 +658,18 @@ def write(name, r):
     for jn in JOINTS:
         if PARENT[jn]:
             nodes[JI[PARENT[jn]]]['children'].append(JI[jn])
+    for mn, a, b in MIDS:
+        nodes[JI[a]]['children'].append(len(nodes))
+        nodes.append({'name': mn, 'translation': (np.array(J[b]) - np.array(J[a])).tolist()})
     for nd in nodes:
-        if not nd['children']:
+        if not nd.get('children', 1):
             del nd['children']
-    ibm = np.zeros((len(JOINTS), 16), np.float32)
-    for i, jn in enumerate(JOINTS):
+    ibm = np.zeros((len(SKIN), 16), np.float32)
+    for i, jn in enumerate(SKIN):
         mtx = np.eye(4, dtype=np.float32)
-        mtx[3, :3] = -np.array(J[jn])
+        mtx[3, :3] = -np.array(J[jn if i < len(JOINTS) else MIDS[i - len(JOINTS)][2]])
         ibm[i] = mtx.reshape(-1)
-    g.j['skins'].append({'joints': list(range(len(JOINTS))), 'skeleton': 0, 'inverseBindMatrices': g.accessor(ibm, 'MAT4', 5126, target=None)})
+    g.j['skins'].append({'joints': list(range(len(SKIN))), 'skeleton': 0, 'inverseBindMatrices': g.accessor(ibm, 'MAT4', 5126, target=None)})
     # A face's part is the part most of its corners are in.
     names = ['skin', 'hair', 'top', 'bottom', 'shoes', 'eyes']
     fp = r['fpart']
@@ -588,7 +725,7 @@ def write(name, r):
         g.j['meshes'].append({'name': f'{name}-{pn}', 'primitives': [prim]})
         nodes.append({'name': f'{name}-{pn}', 'mesh': len(g.j['meshes']) - 1, 'skin': 0})
         tris += len(Fs)
-    first = len(JOINTS)
+    first = len(SKIN)
     nodes.append({'name': name, 'children': [0] + list(range(first, len(nodes)))})
     g.j['scenes'][0]['nodes'] = [len(nodes) - 1]
     g.write(os.path.join(OUT, f'{name}.glb'))
