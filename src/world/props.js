@@ -31,10 +31,11 @@ export function bed(parent, pos, rot = 0, { length = 1.6, width = 0.85, cover = 
 
 export function sofa(parent, pos, rot = 0, color = new Color(0.45, 0.52, 0.62)) {
     const r = node(parent, 'sofa', pos, [0, rot, 0]);
-    prim(r, 'box', { pos: [0, 0.2, 0], scale: [1.7, 0.3, 0.7], color });
-    prim(r, 'box', { name: 'seat', pos: [0, 0.4, 0.04], scale: [1.5, 0.12, 0.62], color: new Color(color.r * 1.1, color.g * 1.1, color.b * 1.1) });
+    // Shallow enough that a figure sitting back on it has its knees past the front edge.
+    prim(r, 'box', { pos: [0, 0.2, -0.08], scale: [1.7, 0.3, 0.54], color });
+    prim(r, 'box', { name: 'seat', pos: [0, 0.4, -0.05], scale: [1.5, 0.12, 0.46], color: new Color(color.r * 1.1, color.g * 1.1, color.b * 1.1) });
     prim(r, 'box', { name: 'back', pos: [0, 0.62, -0.28], scale: [1.7, 0.6, 0.18], color });
-    for (const x of [-0.8, 0.8]) prim(r, 'box', { name: 'arm', pos: [x, 0.42, 0], scale: [0.16, 0.42, 0.7], color });
+    for (const x of [-0.8, 0.8]) prim(r, 'box', { name: 'arm', pos: [x, 0.42, -0.08], scale: [0.16, 0.42, 0.54], color });
     prim(r, 'box', { name: 'cushion', pos: [-0.55, 0.58, -0.16], rot: [-15, 10, 0], scale: [0.32, 0.3, 0.1], color: PALETTE.childSignature });
     return r;
 }
@@ -48,7 +49,7 @@ export function table(parent, pos, { w = 1.1, d = 0.7, h = 0.62, color = PALETTE
     return r;
 }
 
-export function chair(parent, pos, rot = 0, { h = 0.42, color = null } = {}) {
+export function chair(parent, pos, rot = 0, { h = 0.42, color = null, back = true } = {}) {
     if (!color) {
         const k = model('chair', parent, { pos, rot, height: h * 1.9 });
         if (k) return k;
@@ -56,7 +57,7 @@ export function chair(parent, pos, rot = 0, { h = 0.42, color = null } = {}) {
     color ??= PALETTE.wood;
     const r = node(parent, 'chair', pos, [0, rot, 0]);
     prim(r, 'box', { name: 'seat', pos: [0, h, 0], scale: [0.42, 0.05, 0.42], color });
-    prim(r, 'box', { name: 'back', pos: [0, h + 0.3, -0.19], scale: [0.42, 0.55, 0.04], color });
+    if (back) prim(r, 'box', { name: 'back', pos: [0, h + 0.3, -0.19], scale: [0.42, 0.55, 0.04], color });
     for (const [x, z] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) prim(r, 'box', { pos: [x, h / 2, z], scale: [0.04, h, 0.04], color });
     return r;
 }
@@ -265,7 +266,8 @@ export function hospitalBed(parent, pos, rot = 0) {
     prim(r, 'box', { name: 'mattress', pos: [0, 0.46, 0.15], scale: [0.84, 0.12, 1.5], color: COLORS.white });
     prim(r, 'box', { name: 'backrest', pos: [0, 0.66, -0.72], rot: [35, 0, 0], scale: [0.84, 0.06, 0.55], color: frame });
     prim(r, 'box', { name: 'pillow', pos: [0, 0.8, -0.8], rot: [35, 0, 0], scale: [0.46, 0.1, 0.26], color: COLORS.white });
-    prim(r, 'box', { name: 'blanket', pos: [0, 0.54, 0.35], scale: [0.88, 0.06, 1.0], color: new Color(0.62, 0.74, 0.8) });
+    // A thick duvet from the hips to the foot, deep enough that legs lying under it stay hidden.
+    prim(r, 'box', { name: 'blanket', pos: [0, 0.59, 0.37], scale: [0.88, 0.18, 0.96], color: new Color(0.62, 0.74, 0.8) });
     for (const [x, z] of [[-0.4, -0.85], [0.4, -0.85], [-0.4, 0.85], [0.4, 0.85]]) prim(r, 'cylinder', { pos: [x, 0.13, z], scale: [0.05, 0.26, 0.05], color: frame });
     prim(r, 'box', { pos: [0, 0.75, -0.98], scale: [0.95, 0.6, 0.05], color: frame });
     return r;

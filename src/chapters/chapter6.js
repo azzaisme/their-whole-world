@@ -27,21 +27,27 @@ export async function chapter6(game) {
     narrator.say('c6_room', { delay: 2.0 });
 
     // The house is yours for a while. They come home when you have looked around, or soon after.
-    await until(game, () => parent.position.x > 2.7, 6);
-    await clock.wait(1.5);
+    await until(game, () => parent.position.x > 2.7, 4);
+    await clock.wait(0.8);
 
     teen = setChild(game, 'teen');
     const door = SPOTS.gardenDoor.clone();
-    teen.place([door.x + 0.6, 0, door.z], 270);
-    teen.speed = 0.55;
+    teen.place([door.x + 0.3, 0, door.z], 270);
+    teen.speed = 0.62;
     // Slumped: shoulders in, head down, a slow walk.
     teen.figure.target.lean = 14;
     teen.figure.target.headTilt = 26;
     audio.sfx.door();
-    await teen.walkTo(new Vec3(door.x - 0.5, 0, door.z), 0.55);
-    await teen.walkTo(SPOTS.sofaSeatRight.clone().add(new Vec3(0, 0, 0.6)), 0.55);
+    // You hear the door and look round; the room opens out so you see them come in.
+    parent.figure.lookTarget = () => teen.headPosition();
+    const roomHeight = camera.heightTarget;
+    camera.heightTarget = LOOK.camera.orthoHeightArrive;
+    await teen.walkTo(new Vec3(door.x - 0.5, 0, door.z), 0.62);
+    await teen.walkTo(SPOTS.sofaSeatRight.clone().add(new Vec3(0, 0, 0.6)), 0.62);
     teen.faceYaw(0);
     await clock.wait(0.5);
+    camera.heightTarget = roomHeight;
+    parent.figure.lookTarget = null;
     teen.driven = true;
     teen.velocity.set(0, 0, 0);
     teen.position.copy(SPOTS.sofaSeatRight);

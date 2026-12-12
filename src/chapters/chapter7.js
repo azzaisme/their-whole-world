@@ -7,8 +7,16 @@ import { Vec3, Color } from 'playcanvas';
 import { Moment } from '../interaction.js';
 import { SPOTS } from '../world/house.js';
 import * as P from '../world/props.js';
-import { transition, setChild, atHome, frameBoth, lightBetween, until, dist, arc, fade } from '../story.js';
-import { PALETTE } from '../look.js';
+import { transition, setChild, hugAround, atHome, frameBoth, lightBetween, until, dist, arc, fade } from '../story.js';
+import { PALETTE, LOOK } from '../look.js';
+
+// The keepsake sits on the top box of the pile, then on the box they carry out.
+const KEEP_ON_PILE = new Vec3(1.25, 0.64, -1.22);
+const BOX_TOP = 0.29;
+const SIT_UP = { photo: 0.12, drawing: 0.004 }; // the frame stands on its edge; the toy sits on its base
+// The goodbye hug: where the child waits (from the garden doorway), and the line between you,
+// turned across the camera so neither of you hides the other.
+const HUG = { child: new Vec3(-0.35, 0, -0.35), dir: new Vec3(0.95, 0, -0.31).normalize(), apart: 0.36 };
 
 export async function chapter7(game) {
     const { parent, light, camera, clock, narrator, audio, interactions, stage, memory, app } = game;
@@ -30,6 +38,8 @@ export async function chapter7(game) {
             { name: 'drawing', ent: P.drawing(app.root, [7.85, 0.85, -1.73], [90, 0, 0], colors.map(c => P.COLORS[c])) },
             { name: 'toy', ent: P.softToy(app.root, [-1.55, 0.45, -1.0], [0, 60, 0]) }
         ];
+        // The packing boxes are solid: you walk round them, not through them.
+        parent.obstacles = [...stage.house.obstacles, { x: 1.35, z: -0.98, r: 0.5 }];
         light.snapRelationship(0.55, 1.6);
         light.follow = lightBetween(game);
         light.setAnchor(parent.position, true);
@@ -145,8 +155,8 @@ export async function chapter7(game) {
     await child.walkTo(new Vec3(1.2, 0, -0.75), 0.8);
     child.faceTo(SPOTS.boxes);
     child.figure.setArm('right', -40, 10);
-    await arc(game, carried.ent, SPOTS.boxes.clone().add(new Vec3(0, 0.3, 0)), 0.4, 0.15);
-    carried.ent.destroy();
+    // On top of the box, where you can see it go with them.
+    await arc(game, carried.ent, KEEP_ON_PILE, 0.4, 0.15);
     for (const o of objects) if (o !== carried) o.ent.destroy();
     const boxes = house.root.findByName('boxes');
     // A copy of the top box leaves with them: the house's own boxes stay for the next generation.
@@ -157,25 +167,36 @@ export async function chapter7(game) {
     child.figure.parts.chest.addChild(carryBox);
     carryBox.setLocalPosition(0, 0.05, 0.3);
     carryBox.setLocalEulerAngles(0, 0, 0);
+    const keepsake = carried.ent;
+    const onBox = () => {
+        keepsake.reparent(carryBox.parent);
+        const b = carryBox.getLocalPosition();
+        keepsake.setLocalPosition(b.x, b.y + BOX_TOP + (SIT_UP[carried.name] ?? 0), b.z - 0.02);
+        keepsake.setLocalEulerAngles(0, 0, 0);
+    };
+    onBox();
     child.figure.setArm('left', -70, -30);
     child.figure.setArm('right', -70, 30);
     child.figure.lookTarget = null;
     await clock.wait(0.6);
 
     // At the door they put the box down and turn round.
-    const door = SPOTS.gardenDoor.clone().add(new Vec3(-1.0, 0, 0)); // inside, clear of the door posts
+    // On the threshold of the open garden doorway, side on to you, so the hug reads as two people.
+    const door = SPOTS.gardenDoor.clone().add(HUG.child);
+    const hugAt = door.clone().sub(HUG.dir.clone().mulScalar(HUG.apart));
     await child.walkTo(door, 0.8);
-    child.faceTo(parent.position);
-    const boxWorld = carryBox.getPosition().clone();
+    child.faceTo(hugAt);
     carryBox.reparent(game.app.root);
-    carryBox.setPosition(boxWorld.x + 0.35, 0, boxWorld.z + 0.2);
+    carryBox.setPosition(door.x + 0.35, 0, door.z - 0.3);
+    carryBox.setEulerAngles(0, 20, 0);
+    onBox();
     child.figure.setArm('left', -95, -40);
     child.figure.setArm('right', -95, 40);
     child.figure.lookTarget = () => parent.headPosition();
 
     // The goodbye hug. They hold you as long as you hold them; then they let go first.
     // Two pats on your back, and they ease out of your arms while yours are still round them.
-    let phase = 0, token = 0;
+    let phase = 0, token = 0, pat = 0, inHug = false;
     const wide = camera.heightTarget;
     const later = (sec, fn) => {
         const mine = token;
@@ -189,9 +210,9 @@ export async function chapter7(game) {
     const hug = new Moment({
         id: 'goodbye-hug',
         range: 1.0,
-        where: () => child.position,
-        hint: () => child.position,
-        hintSize: 0.8,
+        where: () => hugAt,
+        hint: () => hugAt,
+        hintSize: 0.7,
         lingerMax: 10,
         onSignal: () => {
             child.figure.setArm('left', -95, -40);
@@ -201,14 +222,24 @@ export async function chapter7(game) {
         onHoldStart: () => {
             token++;
             phase = 0;
-            camera.heightTarget = 1.75; // in close, slowly
+            camera.heightTarget = LOOK.camera.orthoHeightHug; // in close, slowly
             parent.canWalk = false;
-            parent.faceTo(child.position);
-            parent.faceLocked = true;
             parent.armsBusy = true;
-            parent.figure.hugPose();
-            child.figure.hugPose();
-            child.walkTo(parent.position.clone().add(away().mulScalar(0.34)), 0.4);
+            // A step in to where they stand, and both of you put your arms round each other:
+            // yours over their shoulders, theirs round your back.
+            inHug = true;
+            parent.walkTo(hugAt, 0.45, 0.03).then(() => {
+                if (!inHug || phase > 1) return;
+                parent.velocity.set(0, 0, 0);
+                parent.faceLocked = true;
+                parent.faceTo(child.position);
+            });
+            parent.faceTo(child.position);
+            child.faceTo(hugAt);
+            hugAround(parent, child, { height: 0.95 });
+            hugAround(child, parent, { height: 0.45, lift: side => (side === 'right' ? pat : 0) });
+            parent.figure.target.lean = 6;
+            child.figure.target.lean = 6;
             light.gatherTarget = 1;
             audio.startHeartbeat(l => light.pulse(l));
             audio.sfx.cloth();
@@ -219,20 +250,23 @@ export async function chapter7(game) {
             if (lingered > 1.3 && phase === 0) {
                 // Pat, pat.
                 phase = 1;
-                const pat = () => {
-                    child.figure.setArm('right', -80, 18);
+                const patOnce = () => {
+                    pat = 0.09;
                     audio.sfx.cloth(0.35);
                     game.input.rumble(0.12, 60);
-                    later(0.2, () => child.figure.setArm('right', -80, 40));
+                    later(0.2, () => (pat = 0));
                 };
-                pat();
-                later(0.45, pat);
+                patOnce();
+                later(0.45, patOnce);
             }
             if (lingered > 2.6 && phase === 1) {
                 // They let go first. You are still holding on.
                 phase = 2;
                 child.figure.rate = 2.5;
                 child.figure.armsDown();
+                // Your arms stay where they were, round where they were.
+                parent.figure.hugPose();
+                child.figure.target.lean = 0;
                 child.autoFace = false;
                 child.walkTo(parent.position.clone().add(away().mulScalar(0.75)), 0.28).then(() => (child.autoFace = true));
                 child.figure.lookTarget = () => parent.headPosition();
@@ -251,6 +285,7 @@ export async function chapter7(game) {
         },
         onRelease: early => {
             token++;
+            inHug = false;
             const empty = phase >= 2;
             camera.heightTarget = wide;
             parent.canWalk = true;
@@ -272,6 +307,7 @@ export async function chapter7(game) {
                 parent.figure.armsDown();
                 parent.figure.target.lean = parent.stoop ?? 0;
                 child.figure.armsDown();
+                child.figure.target.lean = 0;
                 if (!early) child.walkTo(parent.position.clone().add(away().mulScalar(0.6)), 0.4);
             }
         },
@@ -286,6 +322,7 @@ export async function chapter7(game) {
     carryBox.reparent(child.figure.parts.chest);
     carryBox.setLocalPosition(0, 0.05, 0.3);
     carryBox.setLocalEulerAngles(0, 0, 0);
+    onBox();
     child.figure.setArm('left', -70, -30);
     child.figure.setArm('right', -70, 30);
     child.figure.lookTarget = null;
@@ -313,7 +350,7 @@ export async function chapter7(game) {
         { at: new Vec3(0.1, 0, 0.7), touch: new Vec3(0.1, 0.05, 0.2), lean: 40, giggle: 1.55 }, // the nursery rug
         { at: new Vec3(-1.85, 0, 0.62), touch: new Vec3(-2.48, 0.9, 0.62), lean: 6, giggle: 1.3 }, // the height marks
         { at: new Vec3(7.85, 0, -0.95), touch: new Vec3(7.85, 0.95, -1.45), lean: 6, giggle: 1.2 }, // the fridge
-        { at: new Vec3(5.25, 0, -1.0), touch: new Vec3(5.48, 0.5, -1.62), lean: 26, giggle: 0 }, // their side of the sofa
+        { at: new Vec3(5.25, 0, -1.0), touch: new Vec3(5.48, 0.5, -1.8), lean: 26, giggle: 0 }, // their side of the sofa
         { at: new Vec3(11.2, 0, -0.65), touch: new Vec3(11.2, 1.0, -1.1), lean: 4, giggle: 1.1 } // the tree
     ];
     const held = new Set();

@@ -5,6 +5,8 @@
 import { Vec3 } from 'playcanvas';
 import { makeChild, ageParent } from './cast.js';
 import { clamp, lerp } from './util.js';
+import { SCREEN_RIGHT, SCREEN_UP } from './parent.js';
+import { LOOK } from './look.js';
 
 const fadeEl = () => document.getElementById('fade');
 
@@ -72,6 +74,7 @@ export function frameBoth(game, weight = 0.5, height = 0.6) {
     return () => {
         const p = game.parent.position;
         const c = game.child?.position;
+        if (c) game.camera.fit = fitHeight(game, p, c, weight);
         const f = c ? new Vec3().lerp(p, c, weight) : p.clone();
         const off = f.clone().sub(p);
         const max = game.camera.height * 0.75;
@@ -79,6 +82,22 @@ export function frameBoth(game, weight = 0.5, height = 0.6) {
         f.y = height;
         return f;
     };
+}
+
+/**
+ * The camera height that keeps two people framed about a point `weight` of the way from a to b:
+ * the far one's distance from the middle of the frame, across and up the screen, plus room for
+ * their whole body.
+ */
+export function fitHeight(game, a, b, weight = 0.5) {
+    const d = b.clone().sub(a);
+    const k = Math.max(weight, 1 - weight);
+    const g = game.app.graphicsDevice;
+    const aspect = g.width / Math.max(1, g.height);
+    const across = Math.abs(d.dot(SCREEN_RIGHT)) * k;
+    const up = Math.abs(d.dot(SCREEN_UP)) * k * Math.sin((-LOOK.camera.pitch * Math.PI) / 180);
+    const m = LOOK.camera.fitMargin;
+    return Math.max((across + m.across) / aspect, up + m.up);
 }
 
 /** The relationship light gathers between parent and child. */
@@ -228,3 +247,54 @@ export async function emptyHand(game, actor, side = 'right', seconds = 1.1, { wa
 }
 
 export { clamp, lerp };
+
+/**
+ * Arms round someone: each hand reaches past their side to their back, so the arms wrap the body
+ * instead of pointing through it. `height` is how far up the back (0 waist, 1 shoulders);
+ * `lift(side)` adds a little height for a pat.
+ */
+export function hugAround(actor, other, { height = 0.6, lift = () => 0 } = {}) {
+    for (const side of ['left', 'right']) {
+        actor.figure.reachFor(side, () => {
+            const f = other.position.clone().sub(actor.position);
+            f.y = 0;
+            if (f.lengthSq() < 1e-6) f.set(0, 0, 1);
+            f.normalize();
+            // Facing +z, a figure's left is +x: left = (f.z, 0, -f.x).
+            const sx = side === 'left' ? 1 : -1;
+            const across = new Vec3(f.z * sx, 0, -f.x * sx);
+            const s = other.figure.scale;
+            const back = other.figure.parts.chest.getPosition();
+            back.add(across.mulScalar(0.13 * s)).add(f.mulScalar(0.13 * s));
+            back.y += (0.12 + 0.26 * height) * s + lift(side);
+            return back;
+        });
+    }
+}
+
+const UP = new Vec3(0, 1, 0);
+
+/**
+ * Where a hand should aim so that two rigid arms, from shoulders a and b with lengths la and lb,
+ * end at the same point: the lower crossing of the two reach spheres in the upright plane through
+ * both shoulders. Out of reach, the hands stop short on the line between them.
+ */
+export function clasp(a, b, la, lb, pull = 0) {
+    const u = b.clone().sub(a);
+    const d = u.length();
+    u.mulScalar(1 / Math.max(d, 1e-4));
+    if (d >= la + lb - 1e-3) return a.clone().add(u.clone().mulScalar(d * (la / (la + lb)) - pull));
+    const x = (d * d + la * la - lb * lb) / (2 * d);
+    const h = Math.sqrt(Math.max(0, la * la - x * x));
+    // Straight down, made square to the line between the shoulders.
+    const down = UP.clone().mulScalar(-1).sub(u.clone().mulScalar(-u.y)).normalize();
+    return a.clone().add(u.mulScalar(x)).add(down.mulScalar(h));
+}
+
+/** Hand in hand: a's hand on `sideA` and b's on `sideB` meet at one point between their shoulders. */
+export function holdHands(a, sideA, b, sideB) {
+    const arm = (f, side) => Math.abs(f.parts.arms[side].hand.getLocalPosition().y);
+    const at = () => clasp(a.figure.parts.arms[sideA].shoulder.getPosition(), b.figure.parts.arms[sideB].shoulder.getPosition(), arm(a.figure, sideA), arm(b.figure, sideB));
+    a.figure.reachFor(sideA, at);
+    b.figure.reachFor(sideB, at);
+}

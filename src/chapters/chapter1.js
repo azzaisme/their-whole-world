@@ -68,7 +68,13 @@ export async function chapter1(game, { continued = false } = {}) {
         hands.y = 0;
         return new Vec3().lerp(parent.position, hands, light.gather * 0.6);
     };
-    camera.follow = () => parent.position.clone().add(new Vec3(0, CHEST_HEIGHT, 0));
+    // Carried on from the ending, the grandparent sits in the next pool of light: frame between
+    // you, nearer you, so they stay whole in the picture while you play.
+    camera.follow = () => {
+        const f = parent.position.clone();
+        if (game.grandparent) f.lerp(f, game.grandparent.position, LOOK.camera.grandparentWeight);
+        return f.add(new Vec3(0, CHEST_HEIGHT, 0));
+    };
     camera.heightTarget = LOOK.camera.orthoHeightTight;
     light.unsteadyTarget = 1;
     input.enabled = true;

@@ -9,13 +9,43 @@
 import { Vec3 } from 'playcanvas';
 import { Moment } from '../interaction.js';
 import { HOSP } from '../world/hospital.js';
-import { transition, setChild, frameBoth, lightBetween } from '../story.js';
+import { prim } from '../world/build.js';
+import { transition, setChild, frameBoth, lightBetween, clasp } from '../story.js';
 import { ageParent, makePartner } from '../cast.js';
+import { LOOK } from '../look.js';
+
+/** The round of the bump under their jumper, and bare feet under the duvet, for whoever is in labour. */
+function dressForLabour(actor) {
+    const parts = actor.figure.parts;
+    const s = parts.scale;
+    const torso = parts.chest.findByName('torso')?.render?.meshInstances?.[0]?.material;
+    const bump = prim(parts.hips, 'sphere', {
+        name: 'bump',
+        pos: [0, 0.15 * s, 0.085 * s],
+        scale: [0.29 * s, 0.27 * s, 0.25 * s],
+        material: torso,
+        color: actor.figure.parts.opts?.top
+    });
+    // Their legs lie under the bed's duvet; under it they are barefoot, so the shoes go.
+    const shoes = actor.figure.root.find(e => e.name === 'shoe' || e.name === 'sole' || e.name === 'turn-up');
+    const showShoes = on => {
+        for (const e of shoes) e.enabled = on;
+        actor.figure.markDirty?.();
+    };
+    showShoes(false);
+    return {
+        destroy: () => {
+            bump.destroy();
+            if (actor.figure.root.parent) showShoes(true); // unless the figure has already gone
+        }
+    };
+}
 
 export async function chapter8(game) {
     const { parent, light, camera, clock, audio, interactions, stage, memory, narrator } = game;
     memory.hospitalVariant ??= Math.random() < 0.5 ? 'mother' : 'father';
     const variant = memory.hospitalVariant;
+    const H = LOOK.hospital;
     let child, partner = null;
     let labouring; // whoever is giving birth
 
@@ -51,72 +81,83 @@ export async function chapter8(game) {
             game.extras.add(partner);
             recline(partner, HOSP.bed.x, HOSP.bed.z - 0.25);
             labouring = partner;
+            // Beside the bed, by their partner's head, holding their hand with their left.
             child.place([HOSP.chair.x, 0, HOSP.chair.z], -90);
             child.driven = true;
             child.figure.sitPose(0.42);
             child.armsBusy = partner.armsBusy = true;
-            child.figure.reachFor('right', () => partner.handPosition('left'));
-            partner.figure.reachFor('left', () => child.handPosition('right'));
+            child.figure.reachFor('left', () => partner.handPosition('left'));
+            partner.figure.reachFor('left', () => child.handPosition('left'));
+            child.figure.lookTarget = () => partner.headPosition();
             child.figure.target.lean = 14;
             child.figure.snap();
         }
+        game.extras.add(dressForLabour(labouring));
         light.snapRelationship(0.45, 1.5);
         light.follow = lightBetween(game, 0.5);
         light.setAnchor(parent.position, true);
         camera.follow = frameBoth(game, 0.55);
-        camera.snap(camera.follow(), 1.85);
+        camera.snap(camera.follow(), H.orthoHeight);
         audio.arrange('hospital', 3);
         audio.sfx.setAmbience('hospital');
         narrator.enabled = false; // the narrator stays silent for the whole hospital scene
     });
 
-    // They reach for the parent's hand.
+    // They reach for the parent's hand: the mother from the bed, the father over his shoulder.
     const near = camera.heightTarget;
-    const reachSide = variant === 'mother' ? 'right' : 'left';
+    const reachSide = 'right';
+    // Where the parent stands to hold it: at the bedside facing the camera, or by the window behind
+    // the chair, so nothing stands between you and the two hands.
+    const spot = variant === 'mother' ? HOSP.holdMother : HOSP.holdFather;
     child.armsBusy = true;
     const reachOut = () => child.figure.reachFor(reachSide, () => parent.headPosition().add(new Vec3(0, -0.45, 0)));
     reachOut();
-    child.figure.lookTarget = () => parent.headPosition();
+    if (variant === 'mother') child.figure.lookTarget = () => parent.headPosition();
 
     let t = 0;
     let contractions = 0;
     let squeeze = 0; // 0..1, how hard they hold your hand right now
-    // Your hand and theirs meet between you, as a finger and a small fist once did in chapter 1.
-    // When a contraction comes they pull your hand in toward them.
-    const meet = () => {
-        const a = child.figure.parts.chest.getPosition().clone();
-        const b = parent.figure.parts.chest.getPosition();
-        const m = a.lerp(a, b, 0.5 - 0.08 * squeeze);
-        m.y -= 0.16;
-        // Beside the chair the parent stands between you and the pair: hold hands at their side, in view.
-        if (variant === 'father') m.x += 0.16;
-        return m;
-    };
+    let held = false;
+    const arm = (figure, side) => Math.abs(figure.parts.arms[side].hand.getLocalPosition().y);
+    const shoulder = (figure, side) => figure.parts.arms[side].shoulder.getPosition();
+    // Your hand and theirs meet between you, as a finger and a small fist once did in chapter 1:
+    // both arms end at one point, so the hands touch whatever the two of them are doing.
+    const meet = () => clasp(shoulder(child.figure, reachSide), shoulder(parent.figure, 'right'), arm(child.figure, reachSide), arm(parent.figure, 'right'), 0.02 * squeeze);
+    // Your other hand comes over the top of theirs.
+    const cover = () => meet().add(new Vec3(0, 0.075, 0));
+
     const moment = new Moment({
         id: 'hospital-hand',
-        range: 1.05,
-        where: () => {
-            const p = child.position.clone();
-            return variant === 'mother' ? new Vec3(p.x - 0.65, 0, p.z + 0.1) : new Vec3(p.x, 0, p.z + 0.55);
-        },
-        hint: () => {
-            const p = child.position.clone();
-            return variant === 'mother' ? new Vec3(p.x - 0.75, 0, p.z + 0.1) : new Vec3(p.x, 0, p.z + 0.6);
-        },
-        hintSize: 0.7,
+        range: 0.9,
+        where: () => spot.clone(),
+        hint: () => spot.clone(),
+        hintSize: 0.6,
         lingerMax: 9,
-        onSignal: reachOut,
+        onSignal: () => {
+            reachOut();
+            if (variant === 'father') child.figure.lookTarget = () => parent.headPosition();
+        },
         onHoldStart: () => {
             t = 0;
+            held = true;
             parent.canWalk = false;
-            parent.faceTo(child.position);
-            parent.faceLocked = true;
             parent.armsBusy = true;
-            parent.figure.target.lean = 18;
+            // A slow step to their side, so you are close enough to take the hand.
+            parent.walkTo(spot, 0.45, 0.03).then(() => {
+                if (!held) return;
+                parent.velocity.set(0, 0, 0);
+                parent.faceLocked = true;
+                parent.faceTo(child.position);
+            });
+            parent.faceTo(child.position);
+            parent.figure.target.lean = H.parentLean;
             parent.figure.reachFor('right', meet);
+            parent.figure.lookTarget = () => child.headPosition();
             child.figure.reachFor(reachSide, meet);
+            child.figure.lookTarget = () => parent.headPosition();
+            clock.wait(1.1).then(() => held && parent.figure.reachFor('left', cover));
             light.gatherTarget = 1;
-            camera.heightTarget = near * 0.9;
+            camera.heightTarget = H.orthoHeightHold;
             // The same touch as the night they were born: the same heartbeat, the same pulse in your hands.
             audio.startHeartbeat(level => {
                 light.pulse(level);
@@ -127,17 +168,26 @@ export async function chapter8(game) {
         },
         onHold: dt => {
             t += dt;
-            // Contractions come in waves: posture curls, the grip tightens, breathing quickens.
-            const cycle = 5.2;
+            // Contractions come in waves: they curl forward round the bump, eyes shut, breath quick
+            // and shallow, and grip hard; between waves they sink back into the pillow and breathe slow.
+            const cycle = H.contraction;
             const phase = t % cycle;
-            const c = phase < 2.4 ? Math.sin((Math.PI * phase) / 2.4) : 0;
+            const c = phase < H.wave ? Math.sin((Math.PI * phase) / H.wave) : 0;
             squeeze = c;
             contractions = Math.floor(t / cycle) + 1;
-            labouring.figure.target.pitch = -45 + 18 * c;
-            labouring.figure.target.headTilt = -10 + 22 * c;
-            labouring.figure.target.bob = Math.sin(t * (2 + 3 * c)) * 0.01;
-            if (variant === 'father') child.figure.target.lean = 14 + 10 * c;
-            parent.figure.target.lean = 18 + 6 * c;
+            const lf = labouring.figure;
+            lf.target.lean = H.curl * c;
+            lf.target.headTilt = -10 + 26 * c;
+            lf.target.sway = Math.sin(t * 0.9) * 3 * c;
+            lf.target.bob = Math.sin(t * (1.6 + 5 * c)) * (0.008 + 0.01 * c);
+            lf.eyesClosedTarget = c > 0.35 ? 1 : 0;
+            if (variant === 'father') {
+                // He leans in to her through the wave, and looks back to you when it lets go.
+                child.figure.target.lean = 14 + 12 * c;
+                child.figure.lookTarget = c > 0.3 ? () => partner.headPosition() : () => parent.headPosition();
+            }
+            parent.figure.target.lean = H.parentLean + 8 * c;
+            parent.figure.target.headTilt = 8 * c;
             audio.heartbeat(1 + 0.6 * c, c);
             if (c > 0.95 && !moment.squeezed) {
                 moment.squeezed = true;
@@ -145,32 +195,48 @@ export async function chapter8(game) {
                 game.input.rumble(0.45, 260);
             }
             if (c < 0.1) moment.squeezed = false;
-            return contractions >= 3 && phase > 3.4;
+            return contractions >= 3 && phase > H.wave + 1;
         },
         onComplete: () => {
             squeeze = 0;
-            labouring.figure.target.pitch = -45;
-            labouring.figure.target.headTilt = -6;
-            labouring.figure.target.bob = 0;
+            const lf = labouring.figure;
+            lf.target.lean = 0;
+            lf.target.headTilt = -6;
+            lf.target.sway = 0;
+            lf.target.bob = 0;
+            lf.eyesClosedTarget = 0;
+            parent.figure.target.headTilt = 6;
             audio.heartbeat(0.8, 0);
             // The wave passes. They turn their head to you, and stay holding on.
             child.figure.lookTarget = () => parent.headPosition();
+            if (variant === 'father') child.figure.target.lean = 16;
         },
         onRelease: early => {
+            held = false;
             light.gatherTarget = early ? 0 : 0.45;
             audio.stopHeartbeat();
             camera.heightTarget = near;
             parent.figure.target.lean = 10;
+            parent.figure.target.headTilt = 0;
+            parent.figure.reachFor('left', null);
+            parent.figure.armsDown();
             squeeze = 0;
+            const lf = labouring.figure;
+            lf.target.lean = 0;
+            lf.target.sway = 0;
+            lf.target.bob = 0;
+            lf.eyesClosedTarget = 0;
             if (early) {
                 parent.figure.reachFor('right', null);
                 parent.armsBusy = false;
                 parent.faceLocked = false;
                 parent.canWalk = true;
+                parent.figure.lookTarget = null;
                 parent.figure.target.lean = parent.stoop ?? 0;
                 return;
             }
             // You ease your grip. They don't let go: your hand stays in theirs.
+            parent.figure.reachFor('right', meet);
             game.input.rumble(0.15, 120);
         },
         memory: { key: 'hospital', value: true }

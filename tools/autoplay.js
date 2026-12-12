@@ -8,7 +8,9 @@
 // through (chapter 4's walk to school: ['KeyD', 'KeyS'] heads for the gate).
 // timers: also yield to the browser's timers each step, so the music scheduler (a 25 ms
 // interval) keeps running; use it with tools/audiometer.js.
-export async function autoplay({ maxSeconds = 300, holdMax = 40, through = false, steer = [], timers = false } = {}) {
+// pauseAt: stop after this many seconds of play and keep everything (a held key stays held), so a
+// screenshot step can run; call autoplay({ resume: true, pauseAt: ... }) to carry on from there.
+export async function autoplay({ maxSeconds = 300, holdMax = 40, through = false, steer = [], timers = false, pauseAt = Infinity, resume = false } = {}) {
     const game = window.game;
     const keys = game.input._keys;
     const start = game.state().chapter;
@@ -18,9 +20,17 @@ export async function autoplay({ maxSeconds = 300, holdMax = 40, through = false
     const press = () => keys.add('Space');
     const lift = () => keys.delete('Space');
     const ended = () => document.getElementById('end')?.classList.contains('show');
-    localStorage.removeItem('twww.crashes');
+    if (resume && window.__autoplay) {
+        ({ t, held, holding, idle, through } = window.__autoplay);
+        log.push(...window.__autoplay.log);
+    } else localStorage.removeItem('twww.crashes');
 
+    const startChapter = resume && window.__autoplay ? window.__autoplay.start : start;
     while (t < maxSeconds) {
+        if (t >= pauseAt) {
+            window.__autoplay = { t, held, holding, idle, through, log: [], start: startChapter };
+            return `paused at ${t.toFixed(1)}\n${log.join('\n')}`;
+        }
         const m = game.interactions.active;
         if (holding) {
             held += dt;
@@ -59,7 +69,7 @@ export async function autoplay({ maxSeconds = 300, holdMax = 40, through = false
             lift();
             through = false;
         }
-        if (game.state().chapter !== start && !holding) {
+        if (game.state().chapter !== startChapter && !holding) {
             log.push(`${t.toFixed(1)} chapter ${game.state().chapter}`);
             break;
         }

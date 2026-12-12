@@ -12,8 +12,16 @@ export const HOSP = {
     enter: L(2.0, 1.7),
     bed: L(0.2, -0.7), // bed centre; head toward -z
     bedSide: L(-0.75, -0.55), // where the hand-hold happens (parent's spot)
-    chair: L(1.05, -0.35), // the father variant sits here, by the partner
-    walk: [{ x0: L(-1.9, 0).x, x1: L(2.2, 0).x, z0: -0.2, z1: 1.9 }, { x0: L(-1.9, 0).x, x1: L(-0.55, 0).x, z0: -1.6, z1: 0.2 }]
+    chair: L(1.0, -1.2), // the father variant sits here, by the partner's head
+    // Where the parent stands to take the hand: the bedside facing the camera (mother), or by the
+    // window behind the chair (father), so nobody stands between the camera and the two hands.
+    holdMother: L(-0.58, -1.05),
+    holdFather: L(1.15, -1.85),
+    walk: [
+        { x0: L(-1.9, 0).x, x1: L(2.2, 0).x, z0: -0.2, z1: 1.9 },
+        { x0: L(-1.9, 0).x, x1: L(-0.55, 0).x, z0: -1.6, z1: 0.2 },
+        { x0: L(0.75, 0).x, x1: L(2.2, 0).x, z0: -2.0, z1: 0.2 }
+    ]
 };
 
 export function buildHospital(app) {
@@ -36,7 +44,8 @@ export function buildHospital(app) {
     prim(root, 'box', { name: 'curtain', pos: [2.05, 1.25, -2.12], scale: [0.4, 2.0, 0.08], color: new Color(0.7, 0.78, 0.72) });
 
     const bed = P.hospitalBed(root, [0.2, 0, -0.7], 0);
-    const chair = P.chair(root, [1.05, 0, -0.35], -90, { color: new Color(0.55, 0.6, 0.65) });
+    // A backless visitor's stool, so it never stands between the camera and the hands.
+    const chair = P.chair(root, [1.0, 0, -1.2], -90, { color: new Color(0.55, 0.6, 0.65), back: false });
     const side = node(root, 'bedside', [-0.75, 0, -1.6]);
     prim(side, 'box', { pos: [0, 0.32, 0], scale: [0.45, 0.64, 0.4], color: new Color(0.82, 0.8, 0.74) });
     const plant = node(side, 'plant', [0.08, 0.64, 0]);

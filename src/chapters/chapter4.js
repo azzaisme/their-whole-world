@@ -7,7 +7,7 @@ import { Vec3 } from 'playcanvas';
 import { Moment } from '../interaction.js';
 import { OUT } from '../world/outdoors.js';
 import * as P from '../world/props.js';
-import { transition, setChild, frameBoth, lightBetween, until, dist, dir, clearExtras, tug, emptyHand } from '../story.js';
+import { transition, setChild, frameBoth, lightBetween, until, dist, dir, clearExtras, tug, emptyHand, holdHands } from '../story.js';
 import { ageParent } from '../cast.js';
 import { SCREEN_RIGHT } from '../parent.js';
 
@@ -83,9 +83,8 @@ export async function chapter4(game) {
         lingerMax: 5,
         onSignal: offerHand,
         onHoldStart: () => {
-            child.figure.reachFor('left', () => parent.handPosition('right'));
             parent.armsBusy = true;
-            parent.figure.reachFor('right', () => child.handPosition('left'));
+            holdHands(child, 'left', parent, 'right'); // the two hands meet, low between you
             parent.speedScale = 0.62;
             child.autoFace = false;
             child.driven = true;
@@ -167,6 +166,8 @@ export async function chapter4(game) {
     });
     await interactions.run(moment);
 
+    // A step back from the gate, so your hand never reaches into the post as you watch them go.
+    parent.walkTo(OUT.gate.clone().add(new Vec3(-1.05, 0, 0.3)), 0.6);
     // In through the gate, running.
     child.stop();
     child.autoFace = true;
@@ -177,7 +178,7 @@ export async function chapter4(game) {
     child.speed = 1.2;
     await child.walkTo(OUT.gateInside, 1.2);
     // To their friend's side (side by side on screen, so neither hides the other).
-    const beside = waver.root.getPosition().clone().add(SCREEN_RIGHT.clone().mulScalar(0.45));
+    const beside = waver.root.getPosition().clone().sub(SCREEN_RIGHT.clone().mulScalar(0.45));
     beside.y = 0;
     await child.walkTo(beside, 1.0);
     waver.lookTarget = null;
@@ -185,6 +186,7 @@ export async function chapter4(game) {
     child.figure.wave('right');
     await clock.wait(0.5);
     parent.armsBusy = true;
+    parent.faceTo(child.position);
     parent.figure.wave('right');
     await clock.wait(2.4);
     child.figure.stopWave();

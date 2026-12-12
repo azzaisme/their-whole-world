@@ -84,12 +84,16 @@ export class CameraDirector {
 
     update(dt) {
         if (this.menu) return;
+        // A follow function may ask for room (fit): enough height to keep two people in frame.
+        // The zoom eases out to it and back in; it never cuts.
+        this.fit = 0;
         if (this.follow) this.focusTarget.copy(this.follow());
         const r = settings.reducedMotion ? this.rate * 2.5 : this.rate;
         this.focus.x = damp(this.focus.x, this.focusTarget.x, r, dt);
         this.focus.y = damp(this.focus.y, this.focusTarget.y, r, dt);
         this.focus.z = damp(this.focus.z, this.focusTarget.z, r, dt);
-        this.height = damp(this.height, this.heightTarget, settings.reducedMotion ? 6 : 1.6, dt);
+        const want = Math.max(this.heightTarget, Math.min(this.fit, LOOK.camera.fitMax));
+        this.height = damp(this.height, want, settings.reducedMotion ? 6 : LOOK.camera.fitRate, dt);
         for (const k of ['intensity', 'inner', 'outer']) this.vignette[k] = damp(this.vignette[k], this.vignetteTarget[k], 0.5, dt);
         this._applyVignette();
         this._apply();

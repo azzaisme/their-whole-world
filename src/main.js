@@ -171,6 +171,7 @@ function afterNewborn() {
         game.baby?.destroy();
         game.baby = null;
         clearExtras(game); // the grandparent's chair and the grandparent, after the ending
+        game.grandparent = null;
         game.light.second.light.intensity = 0;
     };
 }

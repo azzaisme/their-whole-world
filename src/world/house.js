@@ -28,8 +28,8 @@ export const SPOTS = {
     doorframe: new Vec3(-2.2, 0, 1.3),
     heightMarks: new Vec3(-2.5 + 0.15, 0, 0.62),
     livingRug: new Vec3(5.3, 0, 0.2),
-    sofaSeatLeft: new Vec3(4.92, 0, -1.72), // close enough to lean on each other
-    sofaSeatRight: new Vec3(5.48, 0, -1.72),
+    sofaSeatLeft: new Vec3(4.92, 0, -1.88), // close enough to lean on each other
+    sofaSeatRight: new Vec3(5.48, 0, -1.88),
     table: new Vec3(6.9, 0, -0.55),
     tableChairChild: new Vec3(6.9, 0, -1.05),
     fridge: new Vec3(7.85, 0, -1.6),
@@ -92,9 +92,13 @@ export function buildHouse(app) {
     // Garden side at x 8.5: the wall ends in a trimmed edge and the room opens onto the garden.
     // (A front post and lintel here stood between the camera and the dining table, the crayon
     // drawing and the goodbye hug.)
+    // It faces the camera, so like the diorama's other near edges it is cut low: the kitchen and
+    // the fridge stay in view behind it.
     const gd = node(root, 'garden-door', [8.5, 0, 0]);
-    prim(gd, 'box', { pos: [0, H / 2, -1.7], scale: [T, H, 1.6], color: PALETTE.wall });
-    prim(gd, 'box', { pos: [0, H / 2, -0.88], scale: [T + 0.02, H, 0.06], color: PALETTE.wallTrim });
+    const low = LOOK.house.cutWall;
+    prim(gd, 'box', { pos: [0, low / 2, -1.7], scale: [T, low, 1.6], color: PALETTE.wall });
+    prim(gd, 'box', { pos: [0, low + 0.015, -1.7], scale: [T + 0.03, 0.03, 1.62], color: PALETTE.wallTrim });
+    prim(gd, 'box', { pos: [0, low / 2, -0.88], scale: [T + 0.02, low, 0.06], color: PALETTE.wallTrim });
 
     // ---- Nursery / the child's room ----
     const nursery = node(root, 'nursery');
@@ -178,7 +182,7 @@ export function buildHouse(app) {
     P.counter(living, [6.75, 0, -2.08], 1.4);
     P.table(living, [6.9, 0, -0.55], { w: 1.0, d: 0.7, h: 0.62 });
     P.chair(living, [6.9, 0, -1.08], 0);
-    P.chair(living, [6.9, 0, -0.02], 180);
+    P.chair(living, [6.2, 0, -0.55], 90); // at the living-room end, never between you and the table
     // The living room window.
     const win2 = node(living, 'window', [4.1, 1.4, -2.5 + T + 0.01]);
     const pane2 = prim(win2, 'box', { name: 'pane', scale: [1.2, 0.9, 0.03], color: new Color(0.05, 0.07, 0.13) });

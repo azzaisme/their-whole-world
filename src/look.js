@@ -13,7 +13,35 @@ export const LOOK = {
         distance: 30,
         orthoHeightTight: 1.45, // chapter 1: parent and newborn fill the frame
         orthoHeightHold: 1.3, // eases in slightly while holding
-        orthoHeightRoom: 2.6
+        orthoHeightRoom: 2.6,
+        fitMax: 2.9, // the furthest the camera eases out to keep parent and child both in frame
+        fitMargin: { across: 0.55, up: 0.95 }, // room round the far one: half a body across, a whole one up
+        fitRate: 1.6,
+        grandparentWeight: 0.34, // chapter 1 after the ending: how far the frame leans toward the grandparent
+        orthoHeightArrive: 3.1, // chapter 6: wide enough to see the teen come in at the far door
+        orthoHeightHug: 1.75 // chapter 7: in close, slowly, for the goodbye hug
+    },
+
+    // The ending: the grandparent's reach, and where the family sits under the title.
+    ending: {
+        reachRate: 1.6, // slow
+        reachHeight: 0.62,
+        titleShift: 0.12 // of the view's width, to the right of the words
+    },
+
+    // The house: how low the camera-facing garden wall is cut, so the kitchen shows behind it.
+    house: {
+        cutWall: 0.5
+    },
+
+    // Chapter 8: the hospital room and the hand-hold.
+    hospital: {
+        orthoHeight: 1.85,
+        orthoHeightHold: 1.5, // closer while you hold their hand, so the two hands read
+        parentLean: 16,
+        contraction: 5.2, // seconds from one wave to the next
+        wave: 2.6, // seconds each wave lasts
+        curl: 24 // how far forward they curl at the height of a wave
     },
 
     // The relationship light: one warm colour shared by the menu candle and the birth reveal.

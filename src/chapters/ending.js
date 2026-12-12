@@ -6,6 +6,7 @@
 // The title fades in with one option, Continue your journey, which carries straight on into
 // chapter 1 as the new parent.
 
+import { LOOK } from '../look.js';
 import { Vec3 } from 'playcanvas';
 import { MARKS } from '../world/house.js';
 import * as P from '../world/props.js';
@@ -59,6 +60,7 @@ export async function ending(game) {
     grandparent.figure.lookTarget = () => newParent.headPosition();
     grandparent.figure.snap();
     game.extras.add(grandparent);
+    game.grandparent = grandparent; // chapter 1, carried on from here, keeps them in frame
 
     stageOpening(game);
     camera.setCloseness(1, true); // chapter 1's dark, exactly
@@ -89,7 +91,15 @@ export async function ending(game) {
                         newParent.faceYaw(MARKS.parent.yaw + dy * 0.45);
                         newParent.figure.lookTarget = () => grandparent.headPosition();
                     });
-                    clock.wait(1.9).then(() => grandparent.figure.setArm('right', -78, 26));
+                    // A slow, open hand toward them, low, as a newborn once reached for this parent.
+                    clock.wait(1.9).then(() => {
+                        grandparent.figure.rate = LOOK.ending.reachRate;
+                        grandparent.figure.reachFor('right', () => {
+                            const to = new Vec3().lerp(grandparent.position, newParent.position, 0.5);
+                            to.y = LOOK.ending.reachHeight;
+                            return to;
+                        });
+                    });
                 }
             },
             second: { pos: grandparent.position.clone(), radius: 1.5 }
@@ -102,8 +112,9 @@ export async function ending(game) {
     // The family drifts to the right of the frame as it fades in, so the words never sit on them.
     {
         const aspect = game.app.graphicsDevice.width / Math.max(1, game.app.graphicsDevice.height);
-        const shift = 0.27 * 2 * camera.heightTarget * aspect; // about a quarter of the view's width
-        const focus = new Vec3().lerp(newParent.position, grandparent.position, 0.42);
+        // The middle of the two of them sits a little right of centre, below the words.
+        const shift = LOOK.ending.titleShift * 2 * camera.heightTarget * aspect;
+        const focus = new Vec3().lerp(newParent.position, grandparent.position, 0.5);
         focus.y = CHEST_HEIGHT * 0.8;
         focus.sub(SCREEN_RIGHT.clone().mulScalar(shift));
         camera.rate = 1.4;
@@ -133,6 +144,9 @@ export async function ending(game) {
         btn.blur();
     }
     end.classList.remove('show');
+    // The hand goes back to the arm of the chair, slowly; they stay watching.
+    grandparent.figure.reachFor('right', null);
+    grandparent.figure.setArm('right', -50, 20);
     newParent.figure.lookTarget = null;
     newParent.faceYaw(MARKS.parent.yaw); // back to the baby, on the mark, as play carries on
     rocker.enabled = true;

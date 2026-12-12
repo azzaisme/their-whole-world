@@ -380,6 +380,11 @@ export class Figure {
         if (this._batch) this._app.batcher.markGroupDirty(this._batch.id);
     }
 
+    /** After showing or hiding parts, so the figure's batch is rebuilt. */
+    markDirty() {
+        if (this._batch) this._app.batcher.markGroupDirty(this._batch.id);
+    }
+
     snap() {
         this.update(10);
     }
