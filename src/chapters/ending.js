@@ -78,6 +78,17 @@ export async function ending(game) {
                     camera.rate = 0.7;
                     camera.frameOn(mid, 1.95);
                     audio.arrange('second', 4);
+                    // As the glow reaches them, the new parent looks up from the baby to their own
+                    // parent, who lifts a hand from the arm of the chair: still here.
+                    clock.wait(1.4).then(() => {
+                        // Half a turn toward them, baby and all; the head does the rest.
+                        const d = grandparent.position.clone().sub(newParent.position);
+                        const to = (Math.atan2(d.x, d.z) * 180) / Math.PI;
+                        const dy = ((to - MARKS.parent.yaw + 540) % 360) - 180;
+                        newParent.faceYaw(MARKS.parent.yaw + dy * 0.45);
+                        newParent.figure.lookTarget = () => grandparent.headPosition();
+                    });
+                    clock.wait(1.9).then(() => grandparent.figure.setArm('right', -78, 26));
                 }
             },
             second: { pos: grandparent.position.clone(), radius: 1.5 }
@@ -121,6 +132,8 @@ export async function ending(game) {
         btn.blur();
     }
     end.classList.remove('show');
+    newParent.figure.lookTarget = null;
+    newParent.faceYaw(MARKS.parent.yaw); // back to the baby, on the mark, as play carries on
     rocker.enabled = true;
     input.forceRelease();
     newParent.canWalk = true;

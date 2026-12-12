@@ -71,6 +71,7 @@ export async function chapter8(game) {
     });
 
     // They reach for the parent's hand.
+    const near = camera.heightTarget;
     const reachSide = variant === 'mother' ? 'right' : 'left';
     child.armsBusy = true;
     const reachOut = () => child.figure.reachFor(reachSide, () => parent.headPosition().add(new Vec3(0, -0.45, 0)));
@@ -79,7 +80,18 @@ export async function chapter8(game) {
 
     let t = 0;
     let contractions = 0;
-    const handSpot = () => child.handPosition(reachSide);
+    let squeeze = 0; // 0..1, how hard they hold your hand right now
+    // Your hand and theirs meet between you, as a finger and a small fist once did in chapter 1.
+    // When a contraction comes they pull your hand in toward them.
+    const meet = () => {
+        const a = child.figure.parts.chest.getPosition().clone();
+        const b = parent.figure.parts.chest.getPosition();
+        const m = a.lerp(a, b, 0.5 - 0.08 * squeeze);
+        m.y -= 0.16;
+        // Beside the chair the parent stands between you and the pair: hold hands at their side, in view.
+        if (variant === 'father') m.x += 0.16;
+        return m;
+    };
     const moment = new Moment({
         id: 'hospital-hand',
         range: 1.05,
@@ -92,18 +104,26 @@ export async function chapter8(game) {
             return variant === 'mother' ? new Vec3(p.x - 0.75, 0, p.z + 0.1) : new Vec3(p.x, 0, p.z + 0.6);
         },
         hintSize: 0.7,
-        lingerMax: 0.1,
+        lingerMax: 9,
         onSignal: reachOut,
         onHoldStart: () => {
             t = 0;
             parent.canWalk = false;
             parent.faceTo(child.position);
+            parent.faceLocked = true;
             parent.armsBusy = true;
             parent.figure.target.lean = 18;
-            parent.figure.reachFor('right', () => handSpot());
-            child.figure.reachFor(reachSide, () => parent.handPosition('right'));
+            parent.figure.reachFor('right', meet);
+            child.figure.reachFor(reachSide, meet);
             light.gatherTarget = 1;
-            audio.startHeartbeat(l => light.pulse(l));
+            camera.heightTarget = near * 0.9;
+            // The same touch as the night they were born: the same heartbeat, the same pulse in your hands.
+            audio.startHeartbeat(level => {
+                light.pulse(level);
+                game.input.rumble(0.18 * level, 90);
+            });
+            audio.sfx.cloth();
+            game.input.rumble(0.35, 140);
         },
         onHold: dt => {
             t += dt;
@@ -111,11 +131,14 @@ export async function chapter8(game) {
             const cycle = 5.2;
             const phase = t % cycle;
             const c = phase < 2.4 ? Math.sin((Math.PI * phase) / 2.4) : 0;
+            squeeze = c;
             contractions = Math.floor(t / cycle) + 1;
             labouring.figure.target.pitch = -45 + 18 * c;
             labouring.figure.target.headTilt = -10 + 22 * c;
             labouring.figure.target.bob = Math.sin(t * (2 + 3 * c)) * 0.01;
             if (variant === 'father') child.figure.target.lean = 14 + 10 * c;
+            parent.figure.target.lean = 18 + 6 * c;
+            audio.heartbeat(1 + 0.6 * c, c);
             if (c > 0.95 && !moment.squeezed) {
                 moment.squeezed = true;
                 light.pulse(1);
@@ -125,16 +148,35 @@ export async function chapter8(game) {
             return contractions >= 3 && phase > 3.4;
         },
         onComplete: () => {
+            squeeze = 0;
             labouring.figure.target.pitch = -45;
             labouring.figure.target.headTilt = -6;
+            labouring.figure.target.bob = 0;
+            audio.heartbeat(0.8, 0);
+            // The wave passes. They turn their head to you, and stay holding on.
+            child.figure.lookTarget = () => parent.headPosition();
         },
-        onRelease: () => {
-            parent.figure.reachFor('right', null);
-            light.gatherTarget = 0;
+        onRelease: early => {
+            light.gatherTarget = early ? 0 : 0.45;
             audio.stopHeartbeat();
+            camera.heightTarget = near;
+            parent.figure.target.lean = 10;
+            squeeze = 0;
+            if (early) {
+                parent.figure.reachFor('right', null);
+                parent.armsBusy = false;
+                parent.faceLocked = false;
+                parent.canWalk = true;
+                parent.figure.target.lean = parent.stoop ?? 0;
+                return;
+            }
+            // You ease your grip. They don't let go: your hand stays in theirs.
+            game.input.rumble(0.15, 120);
         },
         memory: { key: 'hospital', value: true }
     });
     await interactions.run(moment);
+    // A while longer, hand in hand, before the room goes dark.
+    await clock.wait(4.5);
     narrator.enabled = true;
 }
