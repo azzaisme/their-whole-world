@@ -9,6 +9,8 @@ import { woodHeadMaterial, varnished } from './woodhead.js';
 import { PALETTE, LOOK } from '../look.js';
 import { damp, lerp } from '../util.js';
 import { buildPerson, hasPerson } from './people.js';
+import { torus } from './carvedperson.js';
+import { lathe as carveLathe, carved, woodMat } from '../world/carve.js';
 
 const EYE = new Color(0.1, 0.07, 0.05);
 const GREY = new Color(0.8, 0.79, 0.77);
@@ -137,7 +139,7 @@ export function createFigure(app, opts = {}) {
         if (parts) {
             const s = o.height / 1.15;
             o.hair ??= parts.person.mats.hair?.[0]?.diffuse.clone() ?? new Color(0.3, 0.2, 0.12);
-            if (o.scarf) {
+            if (o.scarf && !parts.person.carved) {
                 const e = new Entity('scarf');
                 const scarfM = knit(o.scarf, [10, 2]);
                 e.addComponent('render', { meshInstances: [new MeshInstance(snoodMesh(d), scarfM)], castShadows: true, receiveShadows: true });
@@ -433,6 +435,10 @@ export class Figure {
         const k = Math.round(amount * 20) / 20; // a few shades, so the painted heads are shared
         const c = new Color().lerp(this._hairColor, GREY, k);
         const p = this.parts;
+        if (p.person?.tintHair) {
+            p.person.tintHair(c);
+            return;
+        }
         if (p.person) {
             for (const m of p.person.mats.hair ?? []) {
                 m.diffuse.copy(c);
@@ -629,16 +635,30 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
     // the face reads against it and the baby is not one bright lump in the warm light.
     const pale = new Color().lerp(swaddle, N.blanket, N.pale);
     const blanket = texMat(pale, 'weave', [4, 3], { gloss: 0.1 });
-    const P = hasPerson(model) ? buildPerson(app, { model, height: N.length, name: 'newborn-body' }) : null;
+    const P = hasPerson(model) ? buildPerson(app, { model, height: N.length, name: 'newborn-body', skin, hair, hairStyle: 'baby', top: swaddle, bottom: swaddle }) : null;
+    let wrapCarved = null;
     if (P) {
         // A soft bundle, fuller at the chest and narrowing to the feet, wrapped: one corner
         // across the chest and the bottom turned up, each a little proud of the blanket under it.
         const d = app.graphicsDevice;
+        if (P.person.carved) {
+            // Carved: a bundle whittled from pale wood, stained a little toward the signature colour.
+            const F = LOOK.figure;
+            const tone = c => { const t = new Color().lerp(F.wood, c, F.stain); return new Color().lerp(t, F.blanketWhite, F.blanketPale); };
+            const blanketW = woodMat(tone(pale), { tex: 'fine', gloss: F.clothGloss, spec: F.spec, key: 'figure-cloth' });
+            const flapW = woodMat(tone(new Color().lerp(pale, swaddle, N.flapTint)), { tex: 'fine', gloss: F.clothGloss, spec: F.spec, key: 'figure-cloth' });
+            const ts = { texSize: 0.3, grain: 'x' };
+            carved(body, carveLathe(N.bundle, { sides: 14, sz: N.bundleDepth, rough: 0.0015, seed: 3 }), blanketW, { ...ts, rot: [0, 0, 90], name: 'swaddle' });
+            carved(body, carveLathe(N.wrap, { sides: 14, sz: N.bundleDepth, rough: 0.0015, seed: 4, cap: false }), flapW, { ...ts, rot: [0, 0, 90 + N.wrapTilt], name: 'swaddle-wrap' });
+            carved(body, carveLathe(N.foot, { sides: 14, sz: N.bundleDepth, rough: 0.0015, seed: 5, cap: false }), flapW, { ...ts, rot: [0, 0, 90], name: 'swaddle-foot' });
+            wrapCarved = flapW;
+        } else {
         const flap = texMat(new Color().lerp(pale, swaddle, N.flapTint), 'weave', [4, 2], { gloss: 0.1 });
         const along = { rot: [0, 0, 90], scale: [1, 1, 1] };
         shape(body, lathe(d, 'swaddle-bundle', N.bundle, { sz: N.bundleDepth, segments: 28 }), blanket, { ...along, name: 'swaddle' });
         shape(body, lathe(d, 'swaddle-wrap', N.wrap, { sz: N.bundleDepth, segments: 28, steps: 2 }), flap, { rot: [0, 0, 90 + N.wrapTilt], name: 'swaddle-wrap' });
         shape(body, lathe(d, 'swaddle-foot', N.foot, { sz: N.bundleDepth, segments: 28, steps: 2 }), flap, { ...along, name: 'swaddle-foot' });
+        }
     } else {
         prim(body, 'capsule', { name: 'swaddle', rot: [0, 0, 90], scale: [0.2, 0.19, 0.18], material: blanket });
         prim(body, 'sphere', { name: 'swaddle-fold', pos: [0.06, 0.04, 0.02], scale: [0.16, 0.1, 0.15], material: texMat(fold, 'weave', [3, 2], { gloss: 0.1 }) });
@@ -659,11 +679,19 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
         P.arms.right.shoulder.setLocalScale(none);
         // The hood round the back of the head, following it as it turns.
         const L = crown - headY;
+        let rim;
+        if (wrapCarved) {
+            const ball = carveLathe([[0, -0.5], [0.3, -0.44], [0.46, -0.22], [0.5, 0], [0.46, 0.22], [0.3, 0.44], [0, 0.5]], { sides: 12, rough: 0.004, seed: 6 });
+            carved(P.head, ball, wrapCarved, { texSize: 0.3, name: 'hood', pos: [0, L * N.hood[0], -L * N.hood[1]], scale: [L * N.hood[2], L * N.hood[3], L * N.hood[4]] });
+            // Its rim round the face: a unit ring (radius 1, tube 0.5), sized like the knitted one.
+            rim = carved(P.head, torus(1, 0.5, { sides: 16, tube: 7, rough: 0.03, seed: 7 }), wrapCarved, { texSize: 4, name: 'hood-rim' });
+        } else {
         prim(P.head, 'sphere', { name: 'hood', pos: [0, L * N.hood[0], -L * N.hood[1]], scale: [L * N.hood[2], L * N.hood[3], L * N.hood[4]], material: wrap });
         // Its soft rim round the face.
-        const rim = new Entity('hood-rim');
+        rim = new Entity('hood-rim');
         rim.addComponent('render', { meshInstances: [new MeshInstance(snoodMesh(app.graphicsDevice), wrap)], castShadows: true, receiveShadows: true });
         P.head.addChild(rim);
+        }
         rim.setLocalPosition(0, L * N.rim[0], L * N.rim[1]);
         rim.setLocalEulerAngles(90 + N.rim[2], 0, 0);
         rim.setLocalScale(L * N.rim[3], L * N.rim[3], L * N.rim[4]);

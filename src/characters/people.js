@@ -6,6 +6,7 @@
 import { Entity, Vec3, Quat, Mat4, Skin, SkinInstance } from 'playcanvas';
 import { node } from '../world/build.js';
 import { LOOK } from '../look.js';
+import { carvePerson } from './carvedperson.js';
 
 const BASE = './models/people/';
 const JOINTS = ['hips', 'chest', 'neck', 'head', 'shoulder-left', 'elbow-left', 'hand-left', 'shoulder-right', 'elbow-right', 'hand-right',
@@ -30,6 +31,8 @@ async function loadIndex() {
 /** Load figures by id (once each). Never throws: a figure that fails is skipped. */
 export async function loadPeople(app, ids) {
     await loadIndex();
+    // Carved people need only the skeletons in the index, not the skinned bodies.
+    if (LOOK.people.carved) return;
     await Promise.all(ids.filter(id => index[id]).map(id => {
         if (!pending.has(id)) {
             pending.set(id, new Promise(resolve => {
@@ -49,7 +52,7 @@ export async function loadPeople(app, ids) {
 /** Every figure of one person (all ages), by person number. */
 export const personIds = n => ['baby', 'toddler', 'small', 'school', 'bike', 'teen', 'adult'].map(a => `p${n}-${a}`);
 
-export const hasPerson = id => !!id && !!index?.[id] && assets.has(id);
+export const hasPerson = id => !!id && !!index?.[id] && (LOOK.people.carved || assets.has(id));
 
 const DOWN = new Vec3(0, -1, 0);
 const _a = new Vec3(), _b = new Vec3();
@@ -71,7 +74,7 @@ const v3 = a => new Vec3(a[0], a[1], a[2]);
 export function buildPerson(app, o) {
     const info = index[o.model];
     const asset = assets.get(o.model);
-    if (!info || !asset) return null;
+    if (!info || (!asset && !LOOK.people.carved)) return null;
     const k = o.height / info.stature;
     const J = {};
     for (const n of JOINTS) J[n] = v3(info.joints[n]).mulScalar(k);
@@ -160,6 +163,9 @@ export function buildPerson(app, o) {
     flat(true);
     // Faces lifted a touch toward the camera above.
     headSocket.setLocalEulerAngles(-LOOK.people.headLift, 0, 0);
+
+    const parts = { root, body, hips, legPivot, legs, knees, ankles, knee: knees[0], chest, neck, head, eyes: [], arms, legLen: J.hips.y, thigh, shin };
+    if (LOOK.people.carved) return { ...parts, ...carvePerson(app, o, parts, J, info, k) };
 
     const model = asset.resource.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
     model.name = 'person';

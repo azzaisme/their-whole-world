@@ -199,7 +199,9 @@ export function lathe(profile, { sides = 10, rough = 0.003, seed = 1, sx = 1, sz
         const n = cross(sub(b, a), sub(c, a));
         const m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
         const ys = [profile[0][1], profile[rows - 1][1]];
-        const out = Math.hypot(m[0], m[2]) < 1e-4 ? [0, m[1] - (ys[0] + ys[1]) / 2, 0] : [m[0], 0, m[2]];
+        // A facet lying nearly flat (an end closing to the axis) faces up or down, away from the middle.
+        const flat = Math.abs(n[1]) > 0.9 * Math.hypot(...n);
+        const out = Math.hypot(m[0], m[2]) < 1e-4 || flat ? [0, m[1] - (ys[0] + ys[1]) / 2, 0] : [m[0], 0, m[2]];
         if (dot(n, out) < 0) [tr[1], tr[2]] = [tr[2], tr[1]];
     }
     jitter(g, rough, seed);
@@ -283,7 +285,10 @@ export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, plan
     const off = [r(), r()];
     for (const tr of g.t) {
         const [a, b, c] = tr.map(i => g.v[i]);
-        const n = norm(cross(sub(b, a), sub(c, a)));
+        const raw = cross(sub(b, a), sub(c, a));
+        // A facet closed to a point (a lathe's pole) has no direction to face: leave it out.
+        if (Math.hypot(...raw) < 1e-12) continue;
+        const n = norm(raw);
         // Project on the plane the facet most nearly faces; grain runs along v where it can.
         const absn = n.map(Math.abs);
         const ax = absn.indexOf(Math.max(...absn));
@@ -321,9 +326,9 @@ const mats = new Map();
  * occlusion. tex is 'grain' (weathered), 'fine' (figures), 'worn' (old boards) or 'weave'.
  * Without the textures it falls back to the plain colour.
  */
-export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key = '', glow = null } = {}) {
+export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key = '', glow = null, spec = null } = {}) {
     const W = LOOK.carve;
-    const k = `${tex}|${color.toString()}|${gloss}|${bump}|${key}|${glow?.toString()}`;
+    const k = `${tex}|${color.toString()}|${gloss}|${bump}|${key}|${glow?.toString()}|${spec}`;
     if (mats.has(k)) return mats.get(k);
     const m = new StandardMaterial();
     m.diffuse = color.clone();
@@ -348,6 +353,11 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
         m.gloss = gloss ?? W.gloss;
     } else {
         m.gloss = 0.25;
+    }
+    if (spec !== null) {
+        // Less shine than bare varnish: a flat facet must never flash white in a low sun.
+        m.useSpecularityFactor = true;
+        m.specularityFactor = spec;
     }
     m.update();
     mats.set(k, m);

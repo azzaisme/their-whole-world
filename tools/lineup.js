@@ -5,6 +5,7 @@ import { Vec3, Entity, Color } from 'playcanvas';
 import { createFigure, createNewborn } from '/src/characters/pegdoll.js';
 import { person, AGES } from '/src/cast.js';
 import { prim } from '/src/world/build.js';
+import { LOOK } from '/src/look.js';
 
 export function lineup({ ages = ['toddler', 'school', 'teen', 'adult'], gens = [0, 1, 2, 3], height = 1.5, pose = null } = {}) {
     const game = window.game;
@@ -19,7 +20,8 @@ export function lineup({ ages = ['toddler', 'school', 'teen', 'adult'], gens = [
     prim(root, 'box', { pos: [origin.x, -0.05, origin.z], scale: [8, 0.1, 8], color: new Color(0.62, 0.52, 0.42) });
     const figs = [];
     gens.forEach((g, gi) => ages.forEach((a, ai) => {
-        const f = createFigure(app, { ...person(g), ...AGES[a], name: `lineup-${g}-${a}` });
+        const model = `p${g}-${a}`;
+        const f = createFigure(app, { ...person(g), ...AGES[a], model, height: window.game.people?.height?.[a] ?? LOOK.people.height[a] ?? AGES[a].height, name: `lineup-${g}-${a}` });
         root.addChild(f.root);
         // Rows along the camera's right vector so everyone faces the camera.
         const x = (ai - (ages.length - 1) / 2) * 0.62, z = (gi - (gens.length - 1) / 2) * 1.1;
@@ -29,7 +31,7 @@ export function lineup({ ages = ['toddler', 'school', 'teen', 'adult'], gens = [
         f.snap();
         figs.push(f);
     }));
-    const nb = createNewborn(app, person(1));
+    const nb = createNewborn(app, { ...person(1), swaddle: person(1).scarf, model: 'p1-baby' });
     root.addChild(nb.root);
     nb.root.setPosition(origin.x + 1.6, 0.25, origin.z + 1.6);
     game.tickers.add(dt => { for (const f of figs) f.update(dt); nb.update(dt); });

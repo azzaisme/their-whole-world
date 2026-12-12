@@ -143,7 +143,34 @@ export const LOOK = {
     characters: { batch: true },
     // Detailed people (tools/people/bake.py): game height by age, crown to sole, and the knitted
     // snood on the neck (neck-pivot space, scaled with the figure: s = height / 1.15).
+    // Carved wooden people (src/characters/carvedperson.js). Radii in metres at adult height 1.56.
+    figure: {
+        wood: new Color(0.82, 0.62, 0.43), // the honey wood every figure is whittled from
+        skinTint: 0.25, // how far bare wood leans toward each person's skin tone
+        stain: 0.55, // how far a stained garment leans from the wood toward its colour
+        hairStain: 0.7,
+        rib: 0.86, // collars, cuffs and hems a shade darker
+        skinGloss: 0.22, clothGloss: 0.16, spec: 0.3, // specular strength (1 is plain varnish)
+        shoe: new Color(0.36, 0.25, 0.18),
+        blanketWhite: new Color(0.93, 0.88, 0.8), blanketPale: 0.45, // the newborn's swaddle, carved pale
+        button: new Color(0.42, 0.28, 0.18),
+        texSize: 0.6, rough: 0.0022, hairRough: 2.2,
+        girth: 0.75, // radii follow height to this power: children are chubbier
+        thigh: 0.072, arm: 0.04, neck: 0.042, hand: 0.13, shoeWidth: 0.085, shoeHeight: 0.05,
+        depth: 0.66, // torso depth to width
+        headLength: 0.9, headWidth: 0.4, headDepth: 1.08, headForward: 0.06,
+        hair: {
+            bun: { front: 0.8, back: 0.32, side: 0.8, puff: 1.07 },
+            tuft: { front: 0.82, back: 0.4, puff: 1.06 },
+            bob: { front: 0.8, back: 0.14, side: 0.45, puff: 1.1, flare: 0.12 },
+            crop: { front: 0.84, back: 0.42, puff: 1.05 },
+            baby: { front: 0.9, back: 0.66, puff: 1.025 }
+        }
+    },
+
     people: {
+        // Carved wooden figures on the people's skeletons (carvedperson.js) instead of the skinned bodies.
+        carved: true,
         waitAtChapter: 6, // seconds a chapter's start may wait for its people to finish loading
         height: { toddler: 0.86, small: 1.02, school: 1.16, bike: 1.26, teen: 1.5, adult: 1.56, partner: 1.52, friend: 1.16 },
         armOut: 0.08, // how much of the modelled arms' outward angle the resting arms keep
