@@ -79,6 +79,10 @@ export class Parent extends Actor {
         this.figure.armsDown();
         this.figure.target.lean = 0;
         this.figure.target.headTilt = 0;
+        // Whatever the last chapter left you doing (seated, leaning on someone), you start the next on your feet.
+        this.figure.target.sway = 0;
+        this.figure.target.headRoll = 0;
+        this.driven = false;
     }
 
     /** The resting cradle: both hands under the baby, elbows down at the sides. */

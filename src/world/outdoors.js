@@ -20,6 +20,7 @@ export const OUT = {
     yard: L(13.65, -1.6), // in front of the school door
     // The park loop the bicycle follows: an ellipse.
     park: { c: L(23.5, 0), rx: 4.2, rz: 1.7 },
+    bench: L(23.5, -0.1), // in the middle of the loop, facing the near side of the path
     // Walkable areas by chapter.
     streetWalk: [{ x0: L(0.6, 0).x, x1: L(13.4, 0).x, z0: 0.3, z1: 1.1 }],
     parkWalk: [{ x0: L(18.2, 0).x, x1: L(29.2, 0).x, z0: -2.6, z1: 2.6 }]
@@ -125,7 +126,7 @@ export function buildOutdoors(app) {
         P.kitTree(park, [x, 0, z], kind, 1.8 + 0.9 * g, x * 37); // the park's trees stay below the people's frame
     }
     P.scatter(park, [['bush2', 20.2, -2.2, 0.5], ['bush4', 26.6, -2.5, 0.45], ['bush1', 21.6, -2.6, 0.4], ['rock3', 25.7, -2.2, 0.3], ['rock1', 18.8, 0.4, 0.25], ['grass1', 22.3, -2.0, 0.22], ['grass2', 27.4, 1.0, 0.22], ['grass1', 29.0, -0.6, 0.22], ['bush4', 29.4, -2.2, 0.4]]);
-    const bench = node(park, 'bench', [23.5, 0, -0.1]);
+    const bench = node(park, 'bench', [OUT.bench.x - OUTDOOR_ORIGIN.x, 0, OUT.bench.z - OUTDOOR_ORIGIN.z]);
     prim(bench, 'box', { pos: [0, 0.4, 0], scale: [1.2, 0.06, 0.35], color: PALETTE.wood });
     prim(bench, 'box', { pos: [0, 0.65, -0.16], scale: [1.2, 0.35, 0.05], color: PALETTE.wood });
     for (const x of [-0.5, 0.5]) prim(bench, 'box', { pos: [x, 0.2, 0], scale: [0.06, 0.4, 0.3], color: PALETTE.woodDark });

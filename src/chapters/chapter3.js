@@ -8,7 +8,8 @@ import { Moment } from '../interaction.js';
 import { SPOTS } from '../world/house.js';
 import * as P from '../world/props.js';
 import { transition, setChild, atHome, frameBoth, lightBetween, until, dist, arc, clap, bounce } from '../story.js';
-import { rand } from '../util.js';
+import { rand, damp } from '../util.js';
+import { LOOK } from '../look.js';
 
 const TOWER = new Vec3(0.2, 0, 0.75);
 // Across the tower from each other, side by side on screen: the child to the right with the
@@ -339,9 +340,150 @@ export async function chapter3(game) {
     child.figure.setArm('right', -165, 10);
     bounce(game, child, 2);
     await clock.wait(3);
+    // The block goes on top: the tower is finished.
+    show.reparent(game.app.root);
+    child.figure.reachFor('right', () => own.clone().add(new Vec3(0, BLOCK * 4.5, 0)));
+    await clock.wait(0.5);
+    show.setPosition(own.x, BLOCK / 2 + 4 * BLOCK, own.z);
+    show.setEulerAngles(0, rand(-8, 8), 0);
+    audio.sfx.clack(0.5, 1.2);
+    child.figure.reachFor('right', null);
     child.figure.armsDown();
     child.armsBusy = false;
+
+    await nap(game, child);
     for (const b of blocks) b.destroy();
+}
+
+// Worn out: a heavy head, a slow climb onto the sofa. You sit with them and they fall asleep
+// against you, the way they once did in your arms, and the way, years on, they will lean again.
+async function nap(game, child) {
+    const { parent, light, camera, clock, narrator, audio, interactions } = game;
+    const N = LOOK.nap;
+    await clock.wait(1.2);
+    child.figure.lookTarget = null;
+    child.figure.target.headTilt = 20;
+    child.figure.eyesClosedTarget = 0.35;
+    await clock.wait(1.6);
+    child.figure.standPose();
+    child.figure.target.headTilt = 16;
+    await clock.wait(0.8);
+    const sofa = SPOTS.sofaSeatRight.clone();
+    await child.walkTo(sofa.clone().add(new Vec3(0, 0, 0.55)), 0.42);
+    child.faceYaw(0);
+    await clock.wait(0.4);
+    child.driven = true;
+    child.velocity.set(0, 0, 0);
+    child.position.copy(sofa);
+    child.yaw = child.yawTarget = 0;
+    child.figure.sitPose(N.seatHeight);
+    child.figure.target.headTilt = N.headTilt;
+    child.figure.eyesClosedTarget = 0.4;
+    audio.sfx.cloth(0.6);
+    // A look for you: come and sit.
+    child.figure.lookTarget = () => parent.headPosition();
+
+    const seat = SPOTS.sofaSeatLeft.clone();
+    const wide = camera.heightTarget;
+    let seated = false, quiet = 0, leaning = false, asleep = false;
+    const closer = dt => {
+        if (leaning) child.position.x = damp(child.position.x, seat.x + N.close, 1.6, dt);
+    };
+    const upright = () => {
+        child.figure.target.sway = 0;
+        child.figure.target.headRoll = 0;
+        child.figure.target.headTilt = N.headTilt;
+        child.figure.eyesClosedTarget = 0.4;
+        child.figure.lookTarget = () => parent.headPosition();
+    };
+    // Your arm round their shoulders: a hand on the far side of their back.
+    const shoulder = () => child.figure.parts.chest.getPosition().clone().add(new Vec3(0.02, 0.05, -0.05));
+    const moment = new Moment({
+        id: 'nap',
+        range: 1.25,
+        where: () => seat,
+        hint: () => seat.clone().add(new Vec3(0, 0, 0.5)),
+        hintSize: 0.7,
+        lingerMax: N.wait,
+        onHoldStart: () => {
+            quiet = 0;
+            parent.canWalk = false;
+            parent.walkTo(seat.clone().add(new Vec3(0, 0, 0.7)), 0.7).then(() => {
+                if (moment.state !== 'holding') return;
+                parent.driven = true;
+                parent.velocity.set(0, 0, 0);
+                parent.faceLocked = true;
+                parent.position.copy(seat);
+                parent.yaw = parent.yawTarget = 0;
+                parent.figure.sitPose(0.52);
+                audio.sfx.cloth(0.7);
+                seated = true;
+                camera.heightTarget = LOOK.camera.orthoHeightTight;
+            });
+        },
+        onHold: dt => {
+            if (!seated) return false;
+            closer(dt);
+            const was = quiet;
+            quiet += dt;
+            const at = t => quiet >= t && was < t;
+            if (at(0.8)) child.figure.lookTarget = null;
+            if (at(1.4)) {
+                // They tip over onto your side, the way small children do: all at once.
+                leaning = true;
+                child.figure.target.sway = N.sway;
+                child.figure.target.headRoll = N.headRoll;
+                child.figure.eyesClosedTarget = N.droop;
+                audio.sfx.cloth(0.5);
+            }
+            if (at(2.4)) {
+                parent.armsBusy = true;
+                parent.figure.reachFor('left', shoulder);
+                parent.figure.target.headRoll = N.parentRoll;
+                light.gatherTarget = 1;
+                game.input.rumble(0.25, 120);
+            }
+            if (at(3.4)) child.figure.eyesClosedTarget = 0.85;
+            return quiet > N.quiet;
+        },
+        onComplete: () => {
+            asleep = true;
+            child.figure.eyesClosedTarget = 1;
+            child.figure.target.headTilt = N.headTilt + 6;
+            audio.arrange('birth', 6);
+            narrator.say('c3_nap', { delay: 1.5 });
+        },
+        onLinger: dt => closer(dt),
+        onRelease: early => {
+            light.gatherTarget = 0;
+            if (early) {
+                parent.figure.reachFor('left', null);
+                parent.armsBusy = false;
+                parent.driven = false;
+                parent.canWalk = true;
+                parent.figure.standPose();
+                parent.figure.target.headRoll = 0;
+                if (seated) parent.position.add(new Vec3(0, 0, 0.7));
+                parent.faceLocked = false;
+                parent.stop();
+                seated = false;
+                leaning = false;
+                camera.heightTarget = wide;
+                upright();
+                return;
+            }
+            // Asleep. Your arm stays where it is.
+            const at = parent.handPosition('left');
+            parent.figure.reachFor('left', () => at);
+        },
+        memory: { key: 'nap', value: true }
+    });
+    await interactions.run(moment);
+    // A while longer like this, before the evening carries on without either of you.
+    await Promise.race([narrator.queue, clock.wait(8)]);
+    await clock.wait(asleep ? 3 : 2);
+    audio.arrange('quiet', 6);
+    light.gatherTarget = 0;
 }
 
 const floor = p => new Vec3(p.x, 0, p.z);

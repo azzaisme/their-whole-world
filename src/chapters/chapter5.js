@@ -10,6 +10,7 @@ import { transition, setChild, frameBoth, lightBetween, until, dist, tug, emptyH
 import { outside } from './chapter4.js';
 import { SCREEN_RIGHT, SCREEN_UP } from '../parent.js';
 import { clamp, damp } from '../util.js';
+import { LOOK } from '../look.js';
 
 export async function chapter5(game) {
     const { parent, light, camera, clock, narrator, audio, interactions, stage, input } = game;
@@ -18,6 +19,7 @@ export async function chapter5(game) {
     // Path parameter (radians on the loop) and roll.
     let t = Math.PI * 0.95;
     let roll = 0, rollTarget = 0, speed = 0, wheelAngle = 0;
+    let riding = true; // while true, the bike carries the child
     const perimeterScale = (OUT.park.rx + OUT.park.rz) / 2;
 
     const placeBike = () => {
@@ -30,6 +32,7 @@ export async function chapter5(game) {
         bike.crank.setLocalEulerAngles(wheelAngle * 0.5, 0, 0);
         // A pedal stays level as it goes round.
         for (const p of bike.pedals) p.setLocalEulerAngles(-wheelAngle * 0.5, 0, 0);
+        if (!riding) return { pos, tan };
         // The child rides it.
         const seat = bike.findByName('seat-spot').getPosition();
         child.position.set(seat.x, 0, seat.z);
@@ -239,10 +242,161 @@ export async function chapter5(game) {
     child.figure.stopWave();
     child.figure.reachFor('right', () => bike.findByName('grip-right').getPosition());
     audio.arrange('independence', 6);
-    await clock.wait(4);
+    parent.figure.lookTarget = null;
+    await bench();
     game.tickers.clear();
     audio.sfx.wheels(0);
     delete child.update; // back to a normal actor
     child.figure.feet = null;
     parent.figure.lookTarget = null;
+
+    // Laps on their own. You sit on the bench in the middle of the loop and watch them go round;
+    // every time they pass in front of you they take a hand off to wave, and you wave back.
+    // Then they ride over, leave the bike, and sit down next to you.
+    async function bench() {
+        const B = LOOK.bench;
+        const where = OUT.bench.clone();
+        const front = where.clone().add(new Vec3(0, 0, 0.55));
+        const wide = camera.heightTarget;
+        let laps = true, homing = false, seated = false, held = 0, waving = false;
+        await clock.wait(0.8);
+        // Off again, round the loop.
+        const lapper = dt => {
+            if (!laps) return;
+            speed = damp(speed, B.lapSpeed, 1.2, dt);
+            t += (speed * dt) / perimeterScale;
+            rollTarget = Math.sin(clock.time * 1.1) * 2;
+            // Passing in front of the bench (the near side of the loop): a hand off the bars to wave.
+            const near = !homing && Math.sin(t) > 0.8;
+            if (near && !waving && seated) {
+                waving = true;
+                child.figure.lookTarget = () => parent.headPosition();
+                child.figure.reachFor('right', null);
+                child.figure.wave('right');
+                audio.sfx.giggle(1.1, 0.5);
+                parent.figure.lookTarget = () => child.headPosition();
+                parent.armsBusy = true;
+                parent.figure.wave('right');
+            } else if (!near && waving) {
+                waving = false;
+                child.figure.stopWave();
+                child.figure.lookTarget = null;
+                child.figure.reachFor('right', () => bike.findByName('grip-right').getPosition());
+                parent.figure.stopWave();
+                parent.figure.armsDown();
+                parent.armsBusy = false;
+                parent.figure.lookTarget = () => child.headPosition();
+            }
+        };
+        game.tickers.add(lapper);
+        const sitDown = () => {
+            parent.driven = true;
+            parent.velocity.set(0, 0, 0);
+            parent.faceLocked = true;
+            parent.position.copy(where).add(new Vec3(0, 0, 0.03));
+            parent.yaw = parent.yawTarget = 0;
+            parent.figure.sitPose(B.seatHeight);
+            parent.figure.lookTarget = () => child.headPosition();
+            audio.sfx.cloth(0.6);
+            seated = true;
+            // The whole loop in view, with you in the middle of it.
+            camera.follow = () => {
+                camera.fit = 0;
+                return new Vec3(where.x, 0.6, where.z + 0.4);
+            };
+            camera.heightTarget = B.view;
+        };
+        const standUp = () => {
+            parent.figure.stopWave();
+            parent.figure.armsDown();
+            parent.armsBusy = false;
+            parent.driven = false;
+            parent.canWalk = true;
+            parent.faceLocked = false;
+            parent.figure.standPose();
+            parent.figure.lookTarget = null;
+            if (seated) parent.position.copy(front);
+            parent.stop();
+            seated = false;
+            camera.follow = frameBoth(game, 0.5);
+            camera.heightTarget = wide;
+        };
+        const moment = new Moment({
+            id: 'bench',
+            range: 1.2,
+            where: () => front,
+            hint: () => front,
+            hintSize: 0.7,
+            lingerMax: B.linger,
+            onHoldStart: () => {
+                parent.canWalk = false;
+                parent.walkTo(front, 0.8).then(() => {
+                    if (moment.state === 'holding') sitDown();
+                });
+            },
+            // Sitting still and watching: the hold is the time you give it.
+            onHold: dt => {
+                if (!seated) return false;
+                held += dt;
+                return held > B.watch;
+            },
+            onComplete: () => narrator.say('c5_laps', { delay: 0.5, duringHold: true }),
+            onRelease: early => {
+                if (early) standUp();
+            },
+            memory: { key: 'bench', value: true }
+        });
+        await interactions.run(moment);
+        // If you got up, sit back down: they are coming over to you.
+        if (!seated) {
+            await Promise.race([parent.walkTo(front, 0.9), clock.wait(3)]);
+            sitDown();
+        }
+        // Round to the front of the bench, and brake. (No more waves: they are coming to you.)
+        homing = true;
+        await clock.every(() => Math.sin(t) > 0.9 && Math.cos(t) < 0.25); // just short of straight in front of you
+        laps = false;
+        await clock.every(dt => {
+            speed = damp(speed, 0, 4, dt);
+            t += (speed * dt) / perimeterScale;
+            return speed < 0.03;
+        });
+        speed = 0;
+        rollTarget = 0;
+        parent.figure.stopWave();
+        parent.figure.armsDown();
+        parent.armsBusy = false;
+        // Off the bike, and over to the bench beside you.
+        await clock.wait(0.5);
+        riding = false;
+        delete child.update;
+        child.figure.feet = null;
+        child.figure.reachFor('left', null);
+        child.figure.reachFor('right', null);
+        child.figure.armsDown();
+        child.armsBusy = false;
+        child.figure.standPose();
+        child.figure.target.lean = 0;
+        child.figure.target.sway = 0;
+        await clock.wait(0.6);
+        const beside = where.clone().add(new Vec3(B.side, 0, 0.03));
+        await Promise.race([child.walkTo(beside.clone().add(new Vec3(0, 0, 0.5)), 0.6), clock.wait(6)]);
+        child.faceYaw(0);
+        await clock.wait(0.4);
+        child.driven = true;
+        child.velocity.set(0, 0, 0);
+        child.position.copy(beside);
+        child.yaw = child.yawTarget = 0;
+        child.figure.sitPose(B.seatHeight);
+        audio.sfx.cloth(0.5);
+        // A look up at you, still out of breath; you look back. A while like this.
+        child.figure.lookTarget = () => parent.headPosition();
+        parent.figure.lookTarget = () => child.headPosition();
+        child.figure.target.sway = -6;
+        audio.sfx.giggle(1.0, 0.4);
+        await clock.wait(2.5);
+        child.figure.lookTarget = null;
+        child.figure.target.headTilt = 8;
+        await clock.wait(3.5);
+    }
 }

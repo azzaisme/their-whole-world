@@ -58,6 +58,13 @@ export const LOOK = {
     // Chapter 6, the sofa: how far the teen leans onto your shoulder (negative sway is toward you,
     // on their right), and how far further when they doze off there.
     sofa: { close: 0.27, sway: -14, headRoll: -16, headTilt: 10, dozeSway: -19, dozeRoll: -24, dozeTilt: 16, parentSway: 7, parentRoll: 8 },
+    // Chapter 3, the nap: the small child on the sofa beside you, nodding off against your side.
+    // close is how far from your seat they end up; the sway and roll lean them onto you.
+    nap: { seatHeight: 0.5, close: 0.3, wait: 10, sway: -12, headRoll: -22, headTilt: 18, droop: 0.55, quiet: 4.2, parentRoll: 10 },
+    // Chapter 5, the bench: you sit and watch them ride laps on their own. seatHeight is the bench's;
+    // lapSpeed their speed round the loop; watch how long you sit (held) before they ride over to you;
+    // view the camera height that shows the whole loop; side where they sit next to you.
+    bench: { seatHeight: 0.44, lapSpeed: 1.75, watch: 15, linger: 8, view: 3.4, side: 0.42 },
     // The house: how low the camera-facing garden wall is cut, so the kitchen shows behind it.
     house: {
         cutWall: 0.5
