@@ -9,7 +9,7 @@ import {
     LIGHTFALLOFF_INVERSESQUARED, SHADOW_PCF5_32F
 } from 'playcanvas';
 import { node, mat } from './build.js';
-import { block, lathe, rod, curve, merge, transform, carved, woodMat } from './carve.js';
+import { block, lathe, rod, curve, merge, transform, carved, woodMat, setAsBuilt } from './carve.js';
 import { plasterWall } from './diorama.js';
 import { LOOK, PALETTE } from '../look.js';
 import { settings } from '../settings.js';
@@ -338,7 +338,17 @@ function waxCandle(W) {
     return { v, t };
 }
 
+/** The menu's candle room, built exactly as approved (setAsBuilt: none of Phase G2's shared changes). */
 export function buildCandle(app, clock) {
+    setAsBuilt(true);
+    try {
+        return buildCandleRoom(app, clock);
+    } finally {
+        setAsBuilt(false);
+    }
+}
+
+function buildCandleRoom(app, clock) {
     const C = LOOK.candle;
     const device = app.graphicsDevice;
     const root = new Entity('candle-scene');

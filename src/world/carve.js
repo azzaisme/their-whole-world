@@ -31,6 +31,16 @@ function hash3(x, y, z, seed) {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+// ---- As built (the approved menu candle) --------------------------------------------------
+
+/**
+ * While on, the factories build exactly as before Phase G2: no added density, no swept bevels,
+ * per-vertex wobble, flat facets and no material kinds. The menu candle's room is built this way
+ * (owner: the menu candle is approved, leave it as it is).
+ */
+let asBuilt = false;
+export function setAsBuilt(on) { asBuilt = !!on; }
+
 // ---- Geometry -----------------------------------------------------------------------------
 
 /** Merge vertices that land on the same spot, so the surface stays closed when it is jittered. */
@@ -58,7 +68,7 @@ export function boxGeo(w, h, d, { cell = 0.12, rows = null, round = 0 } = {}) {
     // so the bevel is a smooth quarter round rather than one knife cut.
     const coords = [w, h, d].map((s, k) => {
         if (rows) return Array.from({ length: rows[k] + 1 }, (_, i) => -half[k] + (s * i) / rows[k]);
-        const r = Math.min(round, s / 2.2);
+        const r = asBuilt ? 0 : Math.min(round, s / 2.2);
         if (r <= 1e-5) {
             const m = Math.max(1, Math.round(s / cell));
             return Array.from({ length: m + 1 }, (_, i) => -half[k] + (s * i) / m);
@@ -144,6 +154,7 @@ export function chamfer(g, r, [w, h, d]) {
  */
 export function jitter(g, amp, seed = 1, axes = [1, 1, 1], cell = LOOK.geometry.roughCell) {
     if (!amp) return g;
+    if (asBuilt) cell = 0;
     for (const p of g.v) {
         const [x, y, z] = p;
         for (let k = 0; k < 3; k++) {
@@ -254,6 +265,7 @@ export function block(w, h, d, { edge = 0.012, rough = 0.004, cell = 0.1, seed =
  * spun round y in `sides` facets (few sides read as whittled, many as turned).
  */
 export function lathe(profile, { sides = 10, rough = 0.003, seed = 1, sx = 1, sz = 1, cap = true, adapt = true, size = 1 } = {}) {
+    if (asBuilt) adapt = false;
     // Shared density (LOOK.geometry): as many sides as its widest ring needs to look round, and
     // the profile refined along its smooth stretches. `adapt: false` keeps exactly what is asked
     // (the people's carved pieces, which are faceted on purpose).
@@ -310,6 +322,7 @@ export function rod(points, radius, { sides = 6, rough = 0.002, seed = 1, cap = 
     const v = [], t = [];
     const n = points.length;
     const rad = typeof radius === 'function' ? radius : () => radius;
+    if (asBuilt) adapt = false;
     if (adapt) {
         let rmax = 0;
         for (let i = 0; i < n; i++) rmax = Math.max(rmax, rad(i / Math.max(1, n - 1)));
@@ -363,7 +376,7 @@ export function curve(pts, steps = 8) {
     // bound of the curve's length), so a long bent rod stays a smooth bend at any zoom.
     let len = 0;
     for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
-    steps = Math.max(steps, Math.min(64, Math.ceil(len / LOOK.geometry.curveStep)));
+    if (!asBuilt) steps = Math.max(steps, Math.min(64, Math.ceil(len / LOOK.geometry.curveStep)));
     const out = [];
     for (let i = 0; i <= steps; i++) {
         const s = i / steps;
@@ -428,7 +441,7 @@ export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, plan
     // step) stays crisp. smooth: true smooths across every edge (soft cloth); flat: true keeps
     // one normal per triangle; `facet` is the people's carved facets.
     const groups = positionGroups(P);
-    if (!facet && !flat) creaseNormals(P, N, T, smooth ? 180 : LOOK.geometry.crease, groups);
+    if (!facet && !flat && (smooth || !asBuilt)) creaseNormals(P, N, T, smooth ? 180 : LOOK.geometry.crease, groups);
     if (facet > 0) facetNormals(P, N, T, facet);
     // Corners that agree in every stream are one vertex: a dense mesh shades each once.
     const W = weldStreams(P, N, U, U1, T, groups);
@@ -628,7 +641,8 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
     const W = LOOK.carve;
     // The shared definition of the material's kind (LOOK.materials): what it is made of decides
     // its sheen and specular unless the caller asks otherwise.
-    const M = LOOK.materials, K = M.kinds[kind ?? M.byTex[tex]] ?? null;
+    const M = LOOK.materials, K = asBuilt ? null : M.kinds[kind ?? M.byTex[tex]] ?? null;
+    if (asBuilt) key += '|as-built';
     gloss ??= K?.gloss ?? null;
     spec ??= K?.spec ?? null;
     const k = `${tex}|${color.toString()}|${gloss}|${bump}|${key}|${glow?.toString()}|${spec}|${kind}`;
