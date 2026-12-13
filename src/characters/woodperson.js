@@ -4,8 +4,7 @@
 // tools/paint/paint.py). Also the carved extras: the pregnancy bump and the signature scarf.
 
 import { Color } from 'playcanvas';
-import { prim } from '../world/build.js';
-import { lathe, block, transform, carved, woodMat, jitter } from '../world/carve.js';
+import { lathe, block, transform, carved, woodMat, jitter, fine } from '../world/carve.js';
 import { LOOK } from '../look.js';
 
 const mix = (a, b, k) => new Color(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k);
@@ -17,6 +16,22 @@ export const paint = (c, k = LOOK.figure.paint) => mix(LOOK.figure.wood, c, k);
 export function paintMat(color, { gloss = LOOK.figure.clothGloss, key = 'figure-cloth', spec = LOOK.figure.spec } = {}) {
     return woodMat(color, { tex: LOOK.figure.tex, gloss, spec, key });
 }
+
+/**
+ * The people's small painted accents (eye dots, brows, spectacles, a bun): one material for all
+ * of them, each piece painted its own colour per vertex, so a figure's accents draw as one batch.
+ */
+export function accentMat() {
+    const L = LOOK.figure;
+    const m = woodMat(new Color(1, 1, 1), { tex: L.tex, gloss: L.accentGloss, spec: L.spec, key: 'figure-accent' });
+    if (!m.diffuseVertexColor) {
+        m.diffuseVertexColor = true;
+        m.vertexColorGamma = true; // the colours are written as painted (sRGB), like every material's
+        m.update();
+    }
+    return m;
+}
+const rgb = c => [c.r, c.g, c.b];
 
 /** A ring (torus) lying flat round the y axis: ring radius R, tube radius r, scaled in z by sz. */
 export function torus(R, r, { sides = 14, tube = 6, sz = 1, rough = 0.001, seed = 1 } = {}) {
@@ -53,11 +68,11 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 /** A carved scarf: a thick roll round the neck and two ends hanging down the front. */
 function scarf(chest, o, { put, H, neckR, collarY, front, seed }) {
     const m = paintMat(paint(o.scarf));
-    put(chest, torus(neckR * 1.75, 0.03 * H, { sides: 14, tube: 7, sz: 0.95, rough: 0.002 * H, seed }), m, 'scarf', { pos: [0, collarY + 0.005 * H, 0.004 * H], rot: [-8, 0, 0] });
+    put(chest, torus(neckR * 1.75, 0.03 * H, { sides: 44, tube: 16, sz: 0.95, rough: 0.0008 * H, seed }), m, 'scarf', { pos: [0, collarY + 0.005 * H, 0.004 * H], rot: [-8, 0, 0] });
     const ends = [[0.045, 0.13, 6], [0.015, 0.1, -5]];
     for (const [x, len, rz] of ends) {
         const y = collarY - 0.02 * H;
-        const g = block(0.05 * H, len * H, 0.024 * H, { edge: 0.005 * H, cell: 0.03 * H, seed: seed + Math.round(x * 1000), centred: true });
+        const g = block(0.05 * H, len * H, 0.024 * H, { edge: 0.008 * H, rough: 0.0008 * H, cell: 0.006 * H, seed: seed + Math.round(x * 1000), centred: true });
         put(chest, g, m, 'scarf-tail', { pos: [x * H, y - (len * H) / 2, front(y - (len * H) / 2) + 0.012 * H], rot: [-6, 0, rz] });
     }
 }
@@ -95,19 +110,26 @@ export function dressWood(app, o, P, geo, meshes) {
     const style = LOOK.people.hair[o.hairStyle] ?? LOOK.people.hair.default;
     for (const [name, list] of Object.entries(meshes)) {
         const isHair = name === 'hair' || name.startsWith('hair-');
-        const isFace = name === 'face' || name === 'face-old';
         for (const mi of list) {
             mi.material = isHair ? hairM : mats[name] ?? mats.skin;
             if (isHair) mi.visible = name === (meshes[style.part] ? style.part : 'hair');
-            // The older face stands in for the face in old age.
-            if (isFace) mi.visible = name === (B.old && meshes['face-old'] ? 'face-old' : 'face');
+            // The skin carries the carving's older face as a morph (tools/people/wood.py): in old
+            // age the jaw and cheeks settle. One part, one draw, at every age.
+            if (mi.morphInstance) mi.morphInstance.setWeight(0, B.old ? 1 : 0);
         }
     }
+    // Carved accents: dense, lit in small facets about the size of the figure's own (LOOK.figure.facet,
+    // in units of the carving), painted per vertex on one shared material (accentMat).
+    const fs = L.facet * geo.k;
+    const accent = accentMat();
+    const hairPaintC = () => rgb(paint(hairColor, L.hairPaint));
+    const hairAccents = [];
+    const onHair = e => (hairAccents.push(e.render.meshInstances[0].mesh), e);
     if (style.bun && meshes[style.part]) {
         const hs = geo.headSize, [bx, by, bz, br] = style.bun;
-        const knot = lathe([[0, -1], [0.62, -0.86], [0.95, -0.4], [1, 0.05], [0.86, 0.55], [0.5, 0.88], [0, 1]].map(([r, y]) => [r * br * hs, y * br * hs * 0.86]), { sides: 14, rough: 0.0008, seed });
+        const knot = lathe(fine([[0, -1], [0.62, -0.86], [0.95, -0.4], [1, 0.05], [0.86, 0.55], [0.5, 0.88], [0, 1]], 4).map(([r, y]) => [r * br * hs, y * br * hs * 0.86]), { sides: 40, rough: 0.0003, seed });
         transform(knot, { rotX: 70 });
-        carved(P.head, knot, hairM, { name: 'bun', pos: [bx * hs, by * hs, bz * hs], smooth: true, ...ts });
+        onHair(carved(P.head, knot, accent, { name: 'bun', pos: [bx * hs, by * hs, bz * hs], facet: fs * 0.8, color: hairPaintC(), ...ts }));
     }
 
     // The front of the body at a height above the chest pivot (chest space).
@@ -123,9 +145,9 @@ export function dressWood(app, o, P, geo, meshes) {
     // The bump: a dome on the lower belly, its base sunk into the top, grown from there.
     const Bp = L.woodBump;
     const by = J.hips.y - J.chest.y + Bp.y * H;
-    const dome = lathe([[1, 0], [0.96, 0.3], [0.82, 0.6], [0.52, 0.86], [0, 1]].map(([r, y]) => [r * Bp.radius * H, y * Bp.depth * H]), { sides: 16, sz: 1.1, rough: 0.001, seed });
+    const dome = lathe(fine([[1, 0], [0.96, 0.3], [0.82, 0.6], [0.52, 0.86], [0, 1]], 5).map(([r, y]) => [r * Bp.radius * H, y * Bp.depth * H]), { sides: 48, sz: 1.1, rough: 0.0003, seed });
     transform(dome, { rotX: 90 });
-    const bump = carved(P.chest, dome, topM, { name: 'bump', pos: [0, by, front(by) - Bp.sink * H], smooth: true, ...ts });
+    const bump = carved(P.chest, dome, topM, { name: 'bump', pos: [0, by, front(by) - Bp.sink * H], facet: fs * 1.3, ...ts });
     bump.setLocalScale(0.001, 0.001, 0.001);
     bump.enabled = false;
     const setBump = w => {
@@ -137,11 +159,11 @@ export function dressWood(app, o, P, geo, meshes) {
     // Two painted dots for eyes, flush with the face (the carving has none): soft dark brown, a
     // little gloss like wet paint. They close to a line to blink and sleep.
     const E = L.eyeDot;
-    const eyeM = mats.eyes;
+    const dot = Array.from({ length: 9 }, (_, k) => { const a = (k / 8 - 0.5) * Math.PI; return [0.5 * Math.cos(a), 0.5 * Math.sin(a)]; });
     const dots = geo.eyes.map((p, i) => {
         const side = i === 0 ? 1 : -1;
         const sz = E.size.map(v => v * geo.headSize * (o.eyeScale ?? 1));
-        return prim(P.head, 'sphere', { name: 'eye', pos: [p.x * E.apart, p.y + E.up * geo.headSize, p.z - E.sink * geo.headSize], rot: [E.tilt, side * E.turn, 0], scale: sz, material: eyeM, shadows: false });
+        return carved(P.head, lathe(dot, { sides: 20, rough: 0, seed }), accent, { name: 'eye', pos: [p.x * E.apart, p.y + E.up * geo.headSize, p.z - E.sink * geo.headSize], rot: [E.tilt, side * E.turn, 0], scale: sz, shadows: false, smooth: true, color: rgb(L.eyes), ...ts });
     });
     const blink = { setWeight: (_i, w) => dots.forEach(d => { const sc = d.getLocalScale(); d.setLocalScale(sc.x, E.size[1] * geo.headSize * (1 - 0.88 * Math.min(1, w)), sc.z); }) };
 
@@ -151,21 +173,21 @@ export function dressWood(app, o, P, geo, meshes) {
         const Bw = L.brows, hs = geo.headSize;
         geo.eyes.forEach((p, i) => {
             const side = i === 0 ? 1 : -1;
-            const g = block(Bw.size[0] * hs, Bw.size[1] * hs, Bw.size[2] * hs, { edge: Bw.size[1] * hs * 0.45, cell: 0.01, seed: seed + i, centred: true });
-            carved(P.head, g, hairM, { name: 'brow', pos: [p.x * E.apart, p.y + Bw.up * hs, p.z + Bw.fwd * hs], rot: [0, side * E.turn * 0.8, -side * (B.old ? Bw.old : Bw.droop)], shadows: false, smooth: true, ...ts });
+            const g = block(Bw.size[0] * hs, Bw.size[1] * hs, Bw.size[2] * hs, { edge: Bw.size[1] * hs * 0.45, rough: 0.0002, cell: Bw.size[1] * hs * 0.25, seed: seed + i, centred: true });
+            onHair(carved(P.head, g, accent, { name: 'brow', pos: [p.x * E.apart, p.y + Bw.up * hs, p.z + Bw.fwd * hs], rot: [0, side * E.turn * 0.8, -side * (B.old ? Bw.old : Bw.droop)], shadows: false, facet: fs * 0.4, color: hairPaintC(), ...ts }));
         });
         if (B.old) {
             const S = L.specs;
-            const m = paintMat(S.color, { gloss: 0.55, key: 'figure-specs', spec: 0.6 });
+            const sc = { color: rgb(S.color), shadows: false, smooth: true, ...ts };
             geo.eyes.forEach((p, i) => {
                 const side = i === 0 ? 1 : -1;
-                const ring = torus(S.ring * hs, S.wire * hs, { sides: 16, tube: 5, rough: 0, seed: seed + 3 + i });
+                const ring = torus(S.ring * hs, S.wire * hs, { sides: 40, tube: 8, rough: 0, seed: seed + 3 + i });
                 transform(ring, { rotX: 90 });
-                carved(P.head, ring, m, { name: 'specs', pos: [p.x * E.apart, p.y, p.z + S.fwd * hs], rot: [0, side * E.turn * 0.55, 0], shadows: false });
+                carved(P.head, ring, accent, { name: 'specs', pos: [p.x * E.apart, p.y, p.z + S.fwd * hs], rot: [0, side * E.turn * 0.55, 0], ...sc });
             });
             const [a, b] = geo.eyes;
             const mid = [(a.x * E.apart + b.x * E.apart) / 2, (a.y + b.y) / 2 + S.ring * hs * 0.35, Math.max(a.z, b.z) + S.fwd * hs * 1.15];
-            carved(P.head, transform(block(Math.abs(a.x - b.x) * E.apart - 2 * S.ring * hs, S.wire * hs * 1.6, S.wire * hs * 1.6, { edge: 0.0005, cell: 0.01, centred: true }), {}), m, { name: 'specs-bridge', pos: mid, shadows: false });
+            carved(P.head, transform(block(Math.abs(a.x - b.x) * E.apart - 2 * S.ring * hs, S.wire * hs * 1.6, S.wire * hs * 1.6, { edge: S.wire * hs * 0.7, rough: 0, cell: S.wire * hs * 0.6, centred: true }), {}), accent, { name: 'specs-bridge', pos: mid, ...sc });
         }
     }
 
@@ -175,7 +197,7 @@ export function dressWood(app, o, P, geo, meshes) {
         const sH = geo.k * (B.girth ?? 1);
         const neckR = L.woodNeck * geo.k * (B.neckGirth ?? B.girth ?? 1);
         const collarY = J.neck.y - J.chest.y - 0.005 * sH;
-        const put = (parent, g, m, name, extra = {}) => carved(parent, g, m, { name, ...ts, ...extra });
+        const put = (parent, g, m, name, extra = {}) => carved(parent, g, m, { name, facet: fs, ...ts, ...extra });
         scarf(P.chest, o, { put, H: sH, neckR, collarY, front, seed });
     }
 
@@ -184,6 +206,14 @@ export function dressWood(app, o, P, geo, meshes) {
         tintHair: color => {
             hairM.diffuse.copy(paint(color, L.hairPaint));
             hairM.update();
+            // The brows and a bun are painted per vertex: repaint them (the figure rebuilds its batch).
+            const c = rgb(paint(color, L.hairPaint)).map(v => Math.round(Math.min(1, v) * 255));
+            for (const mesh of hairAccents) {
+                const n = mesh.vertexBuffer.numVertices, C = new Uint8Array(n * 4);
+                for (let i = 0; i < C.length; i += 4) C.set([c[0], c[1], c[2], 255], i);
+                mesh.setColors32(C);
+                mesh.update();
+            }
         },
         morphs: { pregnant: [[{ setWeight: (_i, w) => setBump(w) }, 0]], blink: [[blink, 0]] },
         setAge: () => {},

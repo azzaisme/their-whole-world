@@ -2,7 +2,8 @@
 // A profile is a list of [radius, y] points from bottom to top; it is smoothed, spun round the
 // y axis and squashed to an oval (sx across, sz front to back). Meshes are cached by name.
 
-import { Entity, Mesh, MeshInstance } from 'playcanvas';
+import { Entity, Mesh, MeshInstance, calculateTangents } from 'playcanvas';
+import { facetNormals } from '../world/carve.js';
 
 const cache = new Map();
 
@@ -23,10 +24,74 @@ function smooth(points, steps) {
 }
 
 /**
- * A lathe mesh. opts: segments around (default 20), steps of smoothing per profile span
- * (default 4), sx / sz oval squash.
+ * Carved facets on an indexed surface (the people are lit in small knife cuts, LOOK.figure.facet):
+ * every triangle gets its own corners, neighbours facing about the same way within a cell `facet`
+ * across (a number, or [x, y, z] in the mesh's own measure) share one flat normal. UVs are kept.
  */
-export function lathe(device, name, profile, { segments = 20, steps = 4, sx = 1, sz = 1 } = {}) {
+function faceted(device, positions, uvs, indices, facet) {
+    const P = [], N = [], U = [], T = [], I = [];
+    for (let t = 0; t < indices.length; t += 3) {
+        const [a, b, c] = [indices[t], indices[t + 1], indices[t + 2]];
+        const pa = positions.slice(a * 3, a * 3 + 3), pb = positions.slice(b * 3, b * 3 + 3), pc = positions.slice(c * 3, c * 3 + 3);
+        const e1 = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]], e2 = [pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]];
+        const n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+        const l = Math.hypot(...n);
+        if (l < 1e-14) continue; // a sliver closing to a pole
+        for (const [k, p] of [[a, pa], [b, pb], [c, pc]]) {
+            P.push(...p);
+            N.push(n[0] / l, n[1] / l, n[2] / l);
+            U.push(uvs[k * 2], uvs[k * 2 + 1]);
+            T.push(1, 0, 0, 1);
+            I.push(I.length);
+        }
+    }
+    facetNormals(P, N, T, facet);
+    const mesh = new Mesh(device);
+    mesh.setPositions(P);
+    mesh.setNormals(N);
+    mesh.setUvs(0, U);
+    mesh.setIndices(I);
+    mesh.setVertexStream('TANGENT', calculateTangents(P, N, U, I), 4);
+    mesh.update();
+    mesh.incRefCount(); // shared by every figure: never freed when one figure is destroyed
+    return mesh;
+}
+
+/**
+ * A dense sphere 1 across, lit in carved facets, with the engine's sphere UVs (so the painted
+ * peg-doll heads, woodhead.js, sit on it as on a primitive sphere). Cached by facet size.
+ */
+export function facetSphere(device, facet = 0.05, { lat = 36, lon = 64 } = {}) {
+    const name = `facet-sphere-${facet}-${lat}-${lon}`;
+    if (cache.has(name)) return cache.get(name);
+    const positions = [], uvs = [], indices = [];
+    for (let i = 0; i <= lat; i++) {
+        const th = (i * Math.PI) / lat;
+        const pole = i === 0 ? 0.5 / lon : i === lat ? -0.5 / lon : 0;
+        for (let j = 0; j <= lon; j++) {
+            const ph = (j * 2 * Math.PI) / lon - Math.PI / 2;
+            positions.push(Math.cos(ph) * Math.sin(th) * 0.5, Math.cos(th) * 0.5, Math.sin(ph) * Math.sin(th) * 0.5);
+            uvs.push(1 - j / lon + pole, i / lat);
+        }
+    }
+    for (let i = 0; i < lat; i++) {
+        for (let j = 0; j < lon; j++) {
+            const a = i * (lon + 1) + j, b = a + lon + 1;
+            if (i !== 0) indices.push(a + 1, b, a);
+            if (i !== lat - 1) indices.push(a + 1, b + 1, b);
+        }
+    }
+    const mesh = faceted(device, positions, uvs, indices, facet);
+    cache.set(name, mesh);
+    return mesh;
+}
+
+/**
+ * A lathe mesh, dense and lit in carved facets. opts: segments around (default 56), steps of
+ * smoothing per profile span (default 8), sx / sz oval squash, facet (cell size in the mesh's
+ * own measure, a number or [x, y, z]).
+ */
+export function lathe(device, name, profile, { segments = 56, steps = 8, sx = 1, sz = 1, facet = 0.02 } = {}) {
     if (cache.has(name)) return cache.get(name);
     // Profiles run bottom to top; one drawn top-down (a limb hanging from its joint) is flipped
     // here, or its normals and winding come out inside-out and its end caps look hollow.
@@ -64,13 +129,7 @@ export function lathe(device, name, profile, { segments = 20, steps = 4, sx = 1,
             indices.push(a, a + 1, b, a + 1, b + 1, b);
         }
     }
-    const mesh = new Mesh(device);
-    mesh.setPositions(positions);
-    mesh.setNormals(normals);
-    mesh.setUvs(0, uvs);
-    mesh.setIndices(indices);
-    mesh.update();
-    mesh.incRefCount(); // shared by every figure: never freed when one figure is destroyed
+    const mesh = faceted(device, positions, uvs, indices, facet);
     cache.set(name, mesh);
     return mesh;
 }

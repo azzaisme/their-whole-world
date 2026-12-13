@@ -264,6 +264,134 @@ def vertex_normals(V, F):
     return N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-12)
 
 
+# Carved facets (owner, 13 Dec: "not shade smooth ... that faceted carved look"). The surface stays
+# dense and round (its outline never shows a corner); only the shading is cut into facets: small
+# patches of the surface, each lit as one flat plane, like the knife cuts on a carved figure. Facet
+# size (figure units, about metres on a grown-up) by where it is: fine on the face and hands, a
+# little larger on the hair and the body. TILT: each facet's plane is turned up to this many
+# degrees off the surface it sits on (seeded), so even a flat back or belly shows its cuts.
+FACET = {'face': 0.02, 'hand': 0.013, 'hair': 0.024, 'body': 0.032, 'shoe': 0.024}
+TILT = 3
+
+
+def facet_patches(V, F, size, seed=1):
+    """Each face's facet: a geodesic Voronoi of the surface from seeds about `size` apart (per
+    face), grown over the faces and kept from running round a sharp crease. Returns the facet of
+    each face and its number of facets."""
+    import heapq
+    nF = len(F)
+    C = V[F].mean(1)
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12
+    # Neighbouring faces (across each shared edge) and the step between them.
+    E, inv = edges_of(F)
+    fid = np.tile(np.arange(nF), 3)
+    order = np.argsort(inv, kind='stable')
+    si, sf = inv[order], fid[order]
+    same = si[1:] == si[:-1]
+    a, b = sf[:-1][same], sf[1:][same]
+    step = np.linalg.norm(C[a] - C[b], axis=1) * (1 + 6 * (1 - np.clip((fn[a] * fn[b]).sum(1), -1, 1)))
+    adj = [[] for _ in range(nF)]
+    for x, y, w in zip(a.tolist(), b.tolist(), step.tolist()):
+        adj[x].append((y, w))
+        adj[y].append((x, w))
+    # Seeds: one face per cell of a grid the facet size across (per size), nearest a point
+    # jittered inside the cell.
+    rng = np.random.default_rng(seed)
+    seeds = []
+    for s in np.unique(size):
+        m = np.nonzero(size == s)[0]
+        off = rng.uniform(0, s, 3)
+        cell = np.floor((C[m] + off) / s).astype(np.int64)
+        h = (cell * np.array([73856093, 19349663, 83492791])).sum(1)
+        jit = np.stack([np.modf(np.abs(np.sin(h * (1.3 + k)) * 43758.5453))[0] for k in range(3)], 1) - 0.5
+        target = (cell + 0.5 + 0.6 * jit) * s - off
+        d = np.linalg.norm(C[m] - target, axis=1)
+        _, key = np.unique(cell, axis=0, return_inverse=True)
+        key = key.ravel()
+        o = np.lexsort((d, key))
+        first = np.r_[True, key[o][1:] != key[o][:-1]]
+        seeds += m[o[first]].tolist()
+    patch = -np.ones(nF, np.int64)
+    dist = np.full(nF, np.inf)
+
+    def grow(new):
+        heap = []
+        for f in new:
+            dist[f] = 0
+            patch[f] = f
+            heap.append((0.0, f))
+        heapq.heapify(heap)
+        while heap:
+            d0, f = heapq.heappop(heap)
+            if d0 > dist[f]:
+                continue
+            for g, w in adj[f]:
+                nd = d0 + w
+                if nd < dist[g]:
+                    dist[g] = nd
+                    patch[g] = patch[f]
+                    heapq.heappush(heap, (nd, g))
+    grow(seeds)
+    # Faces left far from any seed (the far side of a thin part, a piece of its own) seed again.
+    for _ in range(4):
+        far = np.nonzero((patch < 0) | (dist > 0.75 * size))[0]
+        if not len(far):
+            break
+        pick, taken = [], np.zeros(nF, bool)
+        for f in far[np.argsort(-np.where(patch[far] < 0, np.inf, dist[far]))]:
+            if taken[f]:
+                continue
+            pick.append(f)
+            # Faces near it this round are covered by it.
+            near = np.linalg.norm(C[far] - C[f], axis=1) < 0.6 * size[f]
+            taken[far[near]] = True
+        grow(pick)
+    # Even the facets out (Lloyd): each grows again from the face nearest its middle.
+    for _ in range(2):
+        _, pid = np.unique(patch, return_inverse=True)
+        n = int(pid.max()) + 1
+        cen = np.zeros((n, 3))
+        np.add.at(cen, pid, C)
+        cen /= np.bincount(pid, minlength=n)[:, None]
+        d = np.linalg.norm(C - cen[pid], axis=1)
+        o = np.lexsort((d, pid))
+        first = np.r_[True, pid[o][1:] != pid[o][:-1]]
+        patch[:] = -1
+        dist[:] = np.inf
+        grow(o[first].tolist())
+    # Straighten the borders: a face most of whose neighbours are in another facet joins it, so
+    # facets meet along clean cuts rather than the zigzag of the triangles.
+    nb = [[g for g, _ in adj[f]] for f in range(nF)]
+    for _ in range(3):
+        new = patch.copy()
+        for f in range(nF):
+            ns = [patch[g] for g in nb[f]]
+            if len(ns) >= 2:
+                for q in set(ns):
+                    if q != patch[f] and ns.count(q) >= 2:
+                        new[f] = q
+                        break
+        patch = new
+    _, pid = np.unique(patch, return_inverse=True)
+    return pid.ravel(), int(pid.max()) + 1
+
+
+def facet_normals(V, F, pid, n, seed=1):
+    """One normal per facet: the facet's mean surface direction, turned a little (seeded)."""
+    fn = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])  # area-weighted
+    N = np.zeros((n, 3))
+    np.add.at(N, pid, fn)
+    N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    rng = np.random.default_rng(seed + 17)
+    t = rng.normal(size=(n, 3))
+    t -= N * (t * N).sum(1, keepdims=True)
+    t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-12
+    ang = np.radians(TILT) * np.sqrt(rng.uniform(0, 1, n))
+    N = N + t * np.tan(ang)[:, None]
+    return N / np.linalg.norm(N, axis=1, keepdims=True)
+
+
 def joints_of(V, F, body, Y):
     """Joint centres at the named heights, each in the middle of its part's cross-section."""
     E, _ = edges_of(F)
@@ -595,7 +723,7 @@ def build(name, spec, levels):
     adjw = np.zeros((n, len(JOINTS)))
     cnt = np.zeros(n)
     free = ~eye_mask & ~(headm & (yy > Y['head'] + 0.03))
-    for _ in range(10):
+    for _ in range(10 * 4 ** (levels - 1)):
         adjw[:] = 0
         cnt[:] = 0
         np.add.at(adjw, E[:, 0], W[E[:, 1]])
@@ -732,7 +860,9 @@ def hair_variant(V, Fh, W, style, J):
     remap = -np.ones(len(V), int)
     remap[used] = np.arange(len(used))
     Vh, Fs, Wh = V[used].copy(), remap[Fh], W[used].copy()
-    Vh, Fs, Wh = subdivide(Vh, Fs, Wh)
+    # The figure is dense enough for a bob or a quiff; curls get finer still for their bumps.
+    if style == 'curls':
+        Vh, Fs, Wh = subdivide(Vh, Fs, Wh)
     c, rad = (np.array(v) for v in SKULL[name])
     rel = Vh - c
     e = np.sqrt(((rel / rad) ** 2).sum(1))
@@ -758,7 +888,7 @@ def hair_variant(V, Fh, W, style, J):
         # A quiff: the hair at the front of the crown lifts and sweeps forward and a little across.
         q = np.array([0.025, 0.965, 0.07])
         g = np.exp(-(((Vh - q) / np.array([0.075, 0.06, 0.07])) ** 2).sum(1))
-        out = e > 0.98
+        out = smoothstep(0.93, 1.0, e)  # eased in, so the lift never steps
         Vh = Vh + (g * out)[:, None] * np.array([0.012, 0.04, 0.03])
     elif style == 'curls':
         # Round curls all over the crop: soft bumps on a scatter of points over the hair, each
@@ -800,7 +930,6 @@ def older_face(V, fp, F, name, J):
 
 def write(name, r):
     V, F, W, J = r['V'], r['F'], r['W'], r['J']
-    N = vertex_normals(V, F)
     g = GLB()
     nodes = g.j['nodes']
     for jn in JOINTS:
@@ -823,43 +952,59 @@ def write(name, r):
         ibm[i] = mtx.reshape(-1)
     g.j['skins'].append({'joints': list(range(len(SKIN))), 'skeleton': 0, 'inverseBindMatrices': g.accessor(ibm, 'MAT4', 5126, target=None)})
     # A face's part is the part most of its corners are in.
-    names = ['skin', 'hair', 'top', 'bottom', 'shoes', 'eyes']
-    fp = r['fpart']
+    fp = r['fpart'].copy()
     tris = 0
-    # The face is its own part (so an older face can stand in for it): skin faces on the head.
     head = r['head']
     fcen_head = head[F].sum(1) >= 2
-    fp = fp.copy()
-    fp[(fp == 'skin') & fcen_head & (V[F][:, :, 1].mean(1) > r['J']['neck'][1] - 0.02)] = 'face'
-    names = ['skin', 'face', 'hair', 'top', 'bottom', 'shoes', 'eyes']
-    parts = [(pn, V, N, F[fp == pn], W) for pn in names]
-    # The face grown old: the jaw and cheeks soften and settle (FACE_OLD).
+    C = V[F].mean(1)
+    # The face (skin on the head): its own facets, and an older face as a morph of it.
+    face = (fp == 'skin') & fcen_head & (C[:, 1] > r['J']['neck'][1] - 0.02)
+    fp[face] = 'face'
     Vo = older_face(V, fp, F, name, J)
-    parts.append(('face-old', Vo, vertex_normals(Vo, F), F[fp == 'face'], W))
+    # Facet sizes by where each face is (FACET): the hands past the wrist, the face, the hair.
+    size = np.full(len(F), FACET['body'])
+    for side in ('left', 'right'):
+        el, wr = np.array(J[f'elbow-{side}']), np.array(J[f'hand-{side}'])
+        ax = (wr - el) / np.linalg.norm(wr - el)
+        hand = (r['arms'][side][F].sum(1) >= 2) & ((C - wr) @ ax > -0.012)
+        size[hand] = FACET['hand']
+    size[fp == 'face'] = FACET['face']
+    size[fp == 'hair'] = FACET['hair']
+    size[fp == 'shoes'] = FACET['shoe']
+    pid, npatch = facet_patches(V, F, size, seed=3)
+    Nf = facet_normals(V, F, pid, npatch, seed=3)
+    Nfo = facet_normals(Vo, F, pid, npatch, seed=3)
+    print(f'    {npatch} facets on {len(F)} triangles')
+    fp[fp == 'face'] = 'skin'
+    parts = [(pn, V, F[fp == pn], pid[fp == pn], Nf, W, None) for pn in ['skin', 'hair', 'top', 'bottom', 'shoes']]
+    # The skin carries the older face as a morph (one draw however old): positions and facet
+    # normals of the face grown old (older_face), weight 1 in old age (woodperson.js).
+    parts[0] = parts[0][:6] + ((Vo, Nfo),)
     # Hair variants carved from this figure's own hair (HAIR): written as extra parts named
-    # hair-<style>; the game shows one hair part per person.
+    # hair-<style>; the game shows one hair part per person. Each gets its own facets.
     for style in HAIR.get(name, []):
         Vh, Fh, Wh = hair_variant(V, F[fp == 'hair'], W, style, J)
-        parts.append((f'hair-{style}', Vh, vertex_normals(Vh, Fh), Fh, Wh))
-    for pn, V, N, Fs, W in parts:
+        hp, hn = facet_patches(Vh, Fh, np.full(len(Fh), FACET['hair']), seed=5)
+        parts.append((f'hair-{style}', Vh, Fh, hp, facet_normals(Vh, Fh, hp, hn, seed=5), Wh, None))
+    for pn, V, Fs, ps, Np, W, old in parts:
         if not len(Fs):
             continue
-        # Planar UVs per facet direction (as the game's carved pieces): one vertex per corner and
-        # direction, so a corner shared by facets facing the same way is shared.
-        fn = np.cross(V[Fs[:, 1]] - V[Fs[:, 0]], V[Fs[:, 2]] - V[Fs[:, 0]])
-        axis = np.argmax(np.abs(fn), 1)
-        key = Fs * 3 + axis[:, None]
+        # One vertex per corner and facet: every facet is lit as one plane. Corners split between
+        # facets keep one position and one set of weights, so a bend never opens a seam. UVs are
+        # planar on the plane each facet most nearly faces (as the game's carved pieces).
+        key = Fs.astype(np.int64) * len(Np) + ps[:, None]
         uk, inv = np.unique(key.ravel(), return_inverse=True)
-        src = uk // 3
-        ax = uk % 3
+        src = uk // len(Np)
+        fpid = uk % len(Np)
         P = V[src]
+        Nn = Np[fpid]
+        ax = np.argmax(np.abs(Nn), 1)
         # Grain runs up the figure (v along y) wherever the facet allows it.
         uaxis = np.where(ax == 0, 2, 0)
         vaxis = np.where(ax == 1, 2, 1)
         # About one repeat of the game's fine wood every 0.6 m on a 1.56 m figure (as carved figures).
         UV = np.stack([P[np.arange(len(P)), uaxis], P[np.arange(len(P)), vaxis]], 1) * 2.6
-        Nn = N[src]
-        # Tangent: the u axis laid onto the surface.
+        # Tangent: the u axis laid onto the facet.
         eu = np.zeros_like(P)
         eu[np.arange(len(P)), uaxis] = 1
         T = eu - Nn * (Nn * eu).sum(1, keepdims=True)
@@ -888,9 +1033,18 @@ def write(name, r):
         g.j['materials'].append({'name': pn, 'pbrMetallicRoughness': {'baseColorFactor': [0.8, 0.6, 0.4, 1], 'metallicFactor': 0, 'roughnessFactor': 0.6}})
         prim = {'attributes': attrs, 'indices': g.accessor(idx.ravel(), 'SCALAR', 5123 if idx.dtype == np.uint16 else 5125, target=34963),
                 'material': len(g.j['materials']) - 1}
-        g.j['meshes'].append({'name': f'{name}-{pn}', 'primitives': [prim]})
+        mesh = {'name': f'{name}-{pn}', 'primitives': [prim]}
+        if old is not None:
+            Vo_, No_ = old
+            dP = (Vo_[src] - P).astype(np.float32)
+            dN = (No_[fpid] - Nn).astype(np.float32)
+            prim['targets'] = [{'POSITION': g.accessor(dP, 'VEC3', 5126, minmax=True), 'NORMAL': g.accessor(dN, 'VEC3', 5126)}]
+            mesh['weights'] = [0]
+            mesh['extras'] = {'targetNames': ['old']}
+        g.j['meshes'].append(mesh)
         nodes.append({'name': f'{name}-{pn}', 'mesh': len(g.j['meshes']) - 1, 'skin': 0})
         tris += len(Fs)
+        print(f'    {pn}: {len(Fs)} triangles, {len(P)} vertices')
     first = len(SKIN)
     nodes.append({'name': name, 'children': [0] + list(range(first, len(nodes)))})
     g.j['scenes'][0]['nodes'] = [len(nodes) - 1]
@@ -902,7 +1056,7 @@ def write(name, r):
 
 def main():
     args = sys.argv[1:]
-    levels = int(args[args.index('--levels') + 1]) if '--levels' in args else 1
+    levels = int(args[args.index('--levels') + 1]) if '--levels' in args else 2
     index_path = os.path.join(OUT, 'people.json')
     index = json.load(open(index_path)) if os.path.exists(index_path) else {}
     results = {}

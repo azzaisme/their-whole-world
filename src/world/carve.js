@@ -278,7 +278,7 @@ export function curve(pts, steps = 8) {
  * Turn a geometry into a flat-shaded PlayCanvas mesh. UVs are projected per facet in metres
  * (1 / texSize repeats per metre), with the grain (the texture's v) along `grain` ('x'|'y'|'z').
  */
-export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, planar = null, smooth = false } = {}) {
+export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, planar = null, smooth = false, facet = 0, color = null } = {}) {
     const P = [], N = [], U = [], U1 = [], I = [], T = [];
     const ga = { x: 0, y: 1, z: 2 }[grain];
     const r = rng(uvSeed + 7);
@@ -337,6 +337,7 @@ export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, plan
             T[i / 3 * 4] = t[0]; T[i / 3 * 4 + 1] = t[1]; T[i / 3 * 4 + 2] = t[2];
         }
     }
+    if (facet > 0) facetNormals(P, N, T, facet);
     const mesh = new Mesh(device);
     mesh.setPositions(P);
     mesh.setNormals(N);
@@ -344,8 +345,70 @@ export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, plan
     mesh.setUvs(1, U1);
     mesh.setIndices(I);
     mesh.setVertexStream('TANGENT', T, 4);
+    if (color) {
+        // A painted colour per vertex (the people's accents share one material: woodperson.js).
+        const c = color.map ? color : [color.r, color.g, color.b];
+        const C = new Uint8Array((P.length / 3) * 4);
+        for (let i = 0; i < C.length; i += 4) C.set([c[0] * 255, c[1] * 255, c[2] * 255, 255], i);
+        mesh.setColors32(C);
+    }
     mesh.update();
     return mesh;
+}
+
+/**
+ * Carved facets on a dense surface (the people, owner 13 Dec): neighbouring triangles that face
+ * about the same way within a cell `size` metres across are lit as one flat plane, so a fine,
+ * round mesh shades as small knife cuts while its outline stays smooth. P, N, T are the flat
+ * per-corner streams toMesh builds (three corners per triangle); N and T are rewritten.
+ */
+export function facetNormals(P, N, T, size) {
+    const nt = P.length / 9;
+    const sz = Array.isArray(size) ? size : [size, size, size]; // a cell may be longer one way (a limb built at unit length)
+    const off = [0.37 * sz[0], 0.61 * sz[1], 0.13 * sz[2]];
+    const sums = new Map(), keys = new Array(nt);
+    for (let t = 0; t < nt; t++) {
+        const o = t * 9;
+        const a = [P[o], P[o + 1], P[o + 2]], b = [P[o + 3], P[o + 4], P[o + 5]], c = [P[o + 6], P[o + 7], P[o + 8]];
+        const raw = cross(sub(b, a), sub(c, a));
+        const n = [N[o], N[o + 1], N[o + 2]];
+        const m = [0, 1, 2].map(k => Math.floor(((a[k] + b[k] + c[k]) / 3 + off[k]) / sz[k]));
+        // A cell holds one facet per direction (the two sides of a thin piece stay apart).
+        const key = `${m[0]},${m[1]},${m[2]}|${Math.round(n[0] * 1.3)},${Math.round(n[1] * 1.3)},${Math.round(n[2] * 1.3)}`;
+        keys[t] = key;
+        const s0 = sums.get(key) ?? [0, 0, 0];
+        s0[0] += raw[0]; s0[1] += raw[1]; s0[2] += raw[2];
+        sums.set(key, s0);
+    }
+    for (let t = 0; t < nt; t++) {
+        const n = norm(sums.get(keys[t]));
+        if (!Number.isFinite(n[0])) continue;
+        for (let j = 0; j < 3; j++) {
+            const i = t * 3 + j;
+            N[i * 3] = n[0]; N[i * 3 + 1] = n[1]; N[i * 3 + 2] = n[2];
+            const tt = [T[i * 4], T[i * 4 + 1], T[i * 4 + 2]];
+            let q = sub(tt, scale3(n, dot(n, tt)));
+            if (Math.hypot(...q) < 1e-6) q = norm(cross(n, Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+            q = norm(q);
+            T[i * 4] = q[0]; T[i * 4 + 1] = q[1]; T[i * 4 + 2] = q[2];
+        }
+    }
+}
+
+/** A profile ([radius, y] pairs) made finer: Catmull-Rom, `steps` points per span. */
+export function fine(profile, steps = 4) {
+    const out = [];
+    const n = profile.length;
+    for (let i = 0; i < n - 1; i++) {
+        const p0 = profile[Math.max(0, i - 1)], p1 = profile[i], p2 = profile[i + 1], p3 = profile[Math.min(n - 1, i + 2)];
+        for (let k = 0; k < steps; k++) {
+            const t = k / steps, t2 = t * t, t3 = t2 * t;
+            const f = j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3);
+            out.push([Math.max(0, f(0)), f(1)]);
+        }
+    }
+    out.push(profile[n - 1]);
+    return out;
 }
 
 const woodTextures = new Map(); // name -> { diff, nor, arm, broad }
@@ -414,8 +477,8 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
 }
 
 /** A child entity that renders a carved geometry with a material. */
-export function carved(parent, g, material, { name = 'carved', pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], shadows = true, texSize, grain, uvSeed, planar, smooth } = {}) {
-    const mesh = toMesh(carved.device, g, { texSize, grain, uvSeed, planar, smooth });
+export function carved(parent, g, material, { name = 'carved', pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], shadows = true, texSize, grain, uvSeed, planar, smooth, facet, color } = {}) {
+    const mesh = toMesh(carved.device, g, { texSize, grain, uvSeed, planar, smooth, facet, color });
     const e = new Entity(name);
     e.addComponent('render', { meshInstances: [new MeshInstance(mesh, material)], castShadows: shadows, receiveShadows: true });
     e.setLocalPosition(...pos);

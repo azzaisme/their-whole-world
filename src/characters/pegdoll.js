@@ -5,15 +5,15 @@
 // figure's file fails to load, painted the same way (woodperson.js paint): matte toy paint over
 // the wood, natural skin, painted eye dots.
 
-import { Entity, Color, Vec3, Quat, Mat4, MeshInstance, Mesh, TorusGeometry } from 'playcanvas';
+import { Entity, Color, Vec3, Quat, Mat4, MeshInstance } from 'playcanvas';
 import { prim, node, mat } from '../world/build.js';
-import { lathe, shape } from './shapes.js';
+import { lathe, shape, facetSphere } from './shapes.js';
 import { woodHeadMaterial } from './woodhead.js';
 import { PALETTE, LOOK } from '../look.js';
 import { damp, lerp } from '../util.js';
 import { buildPerson, hasPerson } from './people.js';
 import { torus, paint, paintMat } from './woodperson.js';
-import { lathe as carveLathe, carved, woodMat } from '../world/carve.js';
+import { lathe as carveLathe, carved, woodMat, fine, toMesh } from '../world/carve.js';
 
 const GREY = new Color(0.8, 0.79, 0.77);
 const SOLE = new Color(0.86, 0.82, 0.75);
@@ -39,6 +39,20 @@ const PROFILES = {
     // A lock of hair: round at the root, tapering to a soft point. Unit length along +y, unit width.
     lock: [[0, -0.1], [0.28, -0.07], [0.45, 0.08], [0.5, 0.26], [0.42, 0.5], [0.25, 0.76], [0.08, 0.95], [0, 1]]
 };
+
+// The primitive capsule's shape (2 tall, 1 across) as a lathe profile, for the faceted stand-in.
+const CAPSULE = [[0, -1], [0.3, -0.92], [0.45, -0.75], [0.5, -0.5], [0.5, 0.5], [0.45, 0.75], [0.3, 0.92], [0, 1]];
+
+/**
+ * A ball for the peg doll (as prim's sphere, 1 across), dense and lit in carved facets about the
+ * people's size (LOOK.figure.facet). Small balls cast no shadow, as with prim.
+ */
+function ball(parent, { pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], material = null, color = null, shadows = 'auto', name = 'sphere' } = {}) {
+    const big = Math.max(...scale.map(Math.abs));
+    const f = Math.max(0.04, Math.min(0.3, Math.round(((LOOK.figure.facet * 0.9) / Math.max(big, 1e-3)) * 50) / 50));
+    const casts = shadows === 'auto' ? big >= LOOK.shadowMinSize : !!shadows;
+    return shape(parent, facetSphere(carved.device, f), material ?? mat(color), { pos, rot, scale, shadows: casts, name });
+}
 
 /** The jumper's front surface at height y (chest space, adult scale): where buttons and pockets sit. */
 function frontZ(y) {
@@ -86,13 +100,13 @@ function keep(mesh) {
 let _snood = null;
 /** A fat unit ring for the scarf: ring radius 1, tube 0.5. */
 function snoodMesh(device) {
-    return (_snood ??= keep(Mesh.fromGeometry(device, new TorusGeometry({ tubeRadius: 0.5, ringRadius: 1, segments: 28, sides: 14 }))));
+    return (_snood ??= keep(toMesh(device, torus(1, 0.5, { sides: 56, tube: 20, rough: 0 }), { facet: 0.15 })));
 }
 
 let _torus = null;
 /** A unit ring for collars, cuffs, hems and the scarf: ring radius 1, tube 0.12, lying flat. */
 function ringMesh(device) {
-    return (_torus ??= keep(Mesh.fromGeometry(device, new TorusGeometry({ tubeRadius: 0.12, ringRadius: 1, segments: 28, sides: 10 }))));
+    return (_torus ??= keep(toMesh(device, torus(1, 0.12, { sides: 56, tube: 12, rough: 0 }), { facet: [0.15, 0.5, 0.15] })));
 }
 function ring(parent, device, material, { pos, radius, tube, sz = 1, sy = 1, rot = [0, 0, 0], name = 'rib' }) {
     const e = new Entity(name);
@@ -137,7 +151,11 @@ export function createFigure(app, opts = {}) {
             return new Figure(parts.root, { ...parts, scale: s, opts: o, device: d });
         }
     }
-    const L = name => lathe(d, `figure-${name}`, PROFILES[name], { sz: name === 'jumper' || name === 'hips' ? 0.74 : 1 });
+    // Dense and lit in carved facets (LOOK.figure.facet); limbs are built at unit length, so their
+    // facets are longer in that measure.
+    const unitLong = ['thigh', 'shin', 'upperArm', 'forearm', 'lock'];
+    const F = LOOK.figure.facet;
+    const L = name => lathe(d, `figure-${name}`, PROFILES[name], { sz: name === 'jumper' || name === 'hips' ? 0.74 : 1, facet: unitLong.includes(name) ? [F, F * 5, F] : F });
     const s = o.height / 1.15; // proportions are tuned at adult height 1.15
     const hs = o.headScale;
     // Children have short legs and big heads; grown-ups have long legs and smaller heads.
@@ -166,7 +184,7 @@ export function createFigure(app, opts = {}) {
         shape(leg, L('thigh'), bottomM, { name: 'thigh', scale: [s, legLen * 0.5, s] });
         const knee = node(leg, 'knee', [0, -legLen * 0.5, 0]);
         // A round knee covers the join, so a bent leg never shows the flat ends of its two halves.
-        prim(knee, 'sphere', { name: 'kneecap', scale: [0.12 * s, 0.12 * s, 0.12 * s], material: bottomM });
+        ball(knee, { name: 'kneecap', scale: [0.12 * s, 0.12 * s, 0.12 * s], material: bottomM });
         shape(knee, L('shin'), bottomM, { name: 'shin', scale: [s, legLen * 0.47, s] });
         ring(knee, d, bottomM, { name: 'turn-up', pos: [0, -legLen * 0.44, 0], radius: 0.052 * s, tube: 0.012 * s });
         // A rounded shoe on a pale sole, toes forward.
@@ -191,13 +209,13 @@ export function createFigure(app, opts = {}) {
     const head = node(neck, 'head', [0, 0.13 * s * hs, 0]);
     head.setLocalScale(hs, hs, hs);
     // A turned wooden bead, painted: skin, the hair and soft cheeks.
-    const face = prim(head, 'sphere', { name: 'face', scale: [0.26 * s, 0.26 * s, 0.26 * s], material: woodHeadMaterial(d, { skin: o.skin, hair: o.hair, style: o.hairStyle }) });
+    const face = ball(head, { name: 'face', scale: [0.26 * s, 0.26 * s, 0.26 * s], material: woodHeadMaterial(d, { skin: o.skin, hair: o.hair, style: o.hairStyle }) });
     // Two painted dots, as on the wooden people: a soft dark brown, a little gloss. (Discs, so they can still blink.)
     const eyeM = paintMat(LOOK.figure.eyes, { gloss: LOOK.figure.eyeGloss, key: 'figure-eyes' });
     const eyes = [-1, 1].map(side => prim(head, 'sphere', { name: 'eye', pos: [side * LOOK.face.eyeApart * s, LOOK.face.eyeHeight * s, 0.1195 * s], rot: [5, side * 21, 0], scale: [0.026 * s, 0.034 * s, 0.01 * s], material: eyeM, shadows: false }));
     // Only a bun or an updo stands proud of the bead: a second little bead, painted the hair colour.
     const hair = [];
-    if (o.hairStyle === 'bun' || o.hairStyle === 'updo') hair.push(prim(head, 'sphere', { name: 'bun', pos: [0, (o.hairStyle === 'bun' ? 0.02 : 0.1) * s, -0.1 * s], scale: [0.115 * s, 0.11 * s, 0.115 * s], material: hairPaint(o.hair) }));
+    if (o.hairStyle === 'bun' || o.hairStyle === 'updo') hair.push(ball(head, { name: 'bun', pos: [0, (o.hairStyle === 'bun' ? 0.02 : 0.1) * s, -0.1 * s], scale: [0.115 * s, 0.11 * s, 0.115 * s], material: hairPaint(o.hair) }));
 
         if (o.scarf) {
         // A chunky knitted snood resting on the shoulders: big enough to read from the camera.
@@ -219,11 +237,11 @@ export function createFigure(app, opts = {}) {
         const shoulder = node(chest, `shoulder-${side}`, [sx * 0.172 * s, 0.4 * s, 0]);
         shape(shoulder, L('upperArm'), topM, { name: 'arm', scale: [s, half, s] });
         const elbow = node(shoulder, 'elbow', [0, -half, 0]);
-        prim(elbow, 'sphere', { name: 'elbow-knit', scale: [0.104 * s, 0.104 * s, 0.104 * s], material: topM });
+        ball(elbow, { name: 'elbow-knit', scale: [0.104 * s, 0.104 * s, 0.104 * s], material: topM });
         shape(elbow, L('forearm'), topM, { name: 'forearm', scale: [s, half, s] });
         ring(elbow, d, ribM, { name: 'cuff', pos: [0, -half * 0.72, 0], radius: 0.047 * s, tube: 0.011 * s });
         const hand = node(elbow, 'hand', [0, -half, 0]);
-        prim(hand, 'sphere', { name: 'bead', pos: [0, -0.01 * s, 0], scale: [0.074 * s, 0.074 * s, 0.074 * s], material: skinM });
+        ball(hand, { name: 'bead', pos: [0, -0.01 * s, 0], scale: [0.074 * s, 0.074 * s, 0.074 * s], material: skinM });
         arms[side] = { shoulder, elbow, hand, upper: half, lower: half, length: armLen, side: sx };
     }
 
@@ -244,7 +262,7 @@ function buildGarment(chest, d, o, s, ribM, skinM) {
     } else if (o.garment === 'hoodie') {
         ring(chest, d, ribM, { name: 'collar', pos: [0, 0.455 * s, 0], radius: 0.075 * s, tube: 0.02 * s, sz: 0.8 });
         // The hood bunched behind the neck (under a scarf, there's no room for it).
-        if (!o.scarf) prim(chest, 'sphere', { name: 'hood', pos: [0, 0.45 * s, -0.075 * s], rot: [20, 0, 0], scale: [0.21 * s, 0.11 * s, 0.11 * s], material: knit(o.top) });
+        if (!o.scarf) ball(chest, { name: 'hood', pos: [0, 0.45 * s, -0.075 * s], rot: [20, 0, 0], scale: [0.21 * s, 0.11 * s, 0.11 * s], material: knit(o.top) });
         prim(chest, 'sphere', { name: 'pocket', pos: [0, 0.15 * s, front(0.15) - 0.008 * s], scale: [0.19 * s, 0.09 * s, 0.03 * s], material: ribM });
         for (const x of [-0.03, 0.03]) prim(chest, 'cylinder', { name: 'drawstring', pos: [x * s, 0.4 * s, front(0.4) + 0.004 * s], rot: [-8, 0, 0], scale: [0.008 * s, 0.09 * s, 0.008 * s], color: SOLE, shadows: false });
     } else if (o.garment === 'shirt') {
@@ -418,6 +436,7 @@ export class Figure {
         const p = this.parts;
         if (p.person?.tintHair) {
             p.person.tintHair(c);
+            this.markDirty();
             return;
         }
         if (p.person) {
@@ -666,14 +685,15 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
         const tone = c => new Color().lerp(paint(c), F.blanketWhite, F.blanketPale);
         const blanketW = paintMat(tone(pale));
         const flapW = paintMat(tone(new Color().lerp(pale, swaddle, N.flapTint)));
-        const ts = { texSize: 0.3, grain: 'x' };
-        carved(body, carveLathe(N.bundle, { sides: 14, sz: N.bundleDepth, rough: 0.0015, seed: 3 }), blanketW, { ...ts, rot: [0, 0, 90], name: 'swaddle' });
-        carved(body, carveLathe(N.wrap, { sides: 14, sz: N.bundleDepth, rough: 0.0015, seed: 4, cap: false }), flapW, { ...ts, rot: [0, 0, 90 + N.wrapTilt], name: 'swaddle-wrap' });
-        carved(body, carveLathe(N.foot, { sides: 14, sz: N.bundleDepth, rough: 0.0015, seed: 5, cap: false }), flapW, { ...ts, rot: [0, 0, 90], name: 'swaddle-foot' });
+        // Dense and round, lit in small carved facets like the people's (LOOK.figure.facet).
+        const ts = { texSize: 0.3, grain: 'x', facet: F.facet * N.facet };
+        carved(body, carveLathe(fine(N.bundle, 4), { sides: 48, sz: N.bundleDepth, rough: 0.0005, seed: 3 }), blanketW, { ...ts, rot: [0, 0, 90], name: 'swaddle' });
+        carved(body, carveLathe(fine(N.wrap, 4), { sides: 48, sz: N.bundleDepth, rough: 0.0005, seed: 4, cap: false }), flapW, { ...ts, rot: [0, 0, 90 + N.wrapTilt], name: 'swaddle-wrap' });
+        carved(body, carveLathe(fine(N.foot, 4), { sides: 48, sz: N.bundleDepth, rough: 0.0005, seed: 5, cap: false }), flapW, { ...ts, rot: [0, 0, 90], name: 'swaddle-foot' });
         wrapCarved = flapW;
     } else {
-        prim(body, 'capsule', { name: 'swaddle', rot: [0, 0, 90], scale: [0.2, 0.19, 0.18], material: blanket });
-        prim(body, 'sphere', { name: 'swaddle-fold', pos: [0.06, 0.04, 0.02], scale: [0.16, 0.1, 0.15], material: knit(fold) });
+        shape(body, lathe(app.graphicsDevice, 'capsule', CAPSULE, { facet: 0.12 }), blanket, { name: 'swaddle', rot: [0, 0, 90], scale: [0.2, 0.19, 0.18] });
+        ball(body, { name: 'swaddle-fold', pos: [0.06, 0.04, 0.02], scale: [0.16, 0.1, 0.15], material: knit(fold) });
     }
 
     // The detailed baby (tools/people), lying in the swaddle along -x, face up out of it: the
@@ -694,10 +714,12 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
         P.arms.right.shoulder.setLocalScale(none);
         // The hood round the back of the head, following it as it turns.
         const L = crown - headY;
-        const ball = carveLathe([[0, -0.5], [0.3, -0.44], [0.46, -0.22], [0.5, 0], [0.46, 0.22], [0.3, 0.44], [0, 0.5]], { sides: 12, rough: 0.004, seed: 6 });
-        carved(P.head, ball, wrapCarved, { texSize: 0.3, name: 'hood', pos: [0, L * N.hood[0], -L * N.hood[1]], scale: [L * N.hood[2], L * N.hood[3], L * N.hood[4]] });
+        // (Built at unit size and scaled: facets in the unit piece's own measure.)
+        const fu = (LOOK.figure.facet * N.facet) / L;
+        const ball = carveLathe(Array.from({ length: 13 }, (_, k) => { const a = (k / 12 - 0.5) * Math.PI; return [0.5 * Math.cos(a), 0.5 * Math.sin(a)]; }), { sides: 40, rough: 0.0015, seed: 6 });
+        carved(P.head, ball, wrapCarved, { texSize: 0.3, name: 'hood', facet: fu * 0.6, pos: [0, L * N.hood[0], -L * N.hood[1]], scale: [L * N.hood[2], L * N.hood[3], L * N.hood[4]] });
         // Its rim round the face: a unit ring (radius 1, tube 0.5), sized like the knitted one.
-        const rim = carved(P.head, torus(1, 0.5, { sides: 16, tube: 7, rough: 0.03, seed: 7 }), wrapCarved, { texSize: 4, name: 'hood-rim' });
+        const rim = carved(P.head, torus(1, 0.5, { sides: 44, tube: 14, rough: 0.008, seed: 7 }), wrapCarved, { texSize: 4, name: 'hood-rim', facet: fu * 1.4 });
         rim.setLocalPosition(0, L * N.rim[0], L * N.rim[1]);
         rim.setLocalEulerAngles(90 + N.rim[2], 0, 0);
         rim.setLocalScale(L * N.rim[3], L * N.rim[3], L * N.rim[4]);
@@ -709,9 +731,9 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
 
     const head = node(body, 'head', [-0.2, 0.04, 0]);
     head.setLocalScale(N.head, N.head, N.head);
-    prim(head, 'sphere', { name: 'face', scale: [0.15, 0.15, 0.15], material: woodHeadMaterial(app.graphicsDevice, { skin, hair, style: 'baby' }) });
+    ball(head, { name: 'face', scale: [0.15, 0.15, 0.15], material: woodHeadMaterial(app.graphicsDevice, { skin, hair, style: 'baby' }) });
     // The swaddle's hood, round the back of the head so the face peeks out.
-    prim(head, 'sphere', { name: 'hood', pos: [-0.03, 0.012, -0.045], scale: [0.185, 0.18, 0.16], material: wrap });
+    ball(head, { name: 'hood', pos: [-0.03, 0.012, -0.045], scale: [0.185, 0.18, 0.16], material: wrap });
     const eyes = [-1, 1].map(() => prim(head, 'sphere', { name: 'eye', scale: [0.014, 0.018, 0.012], material: paintMat(LOOK.figure.eyes, { gloss: LOOK.figure.eyeGloss, key: 'figure-eyes' }), shadows: false }));
     eyes[0].setLocalPosition(0.035, 0.01, 0.065);
     eyes[1].setLocalPosition(-0.01, 0.01, 0.07);
@@ -719,9 +741,9 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
     // The hand that grabs a finger. Its pivot sits at the shoulder under the swaddle.
     const shoulder = node(body, 'shoulder', [-0.08, 0.05, 0.06]);
     const arm = node(shoulder, 'arm');
-    prim(arm, 'capsule', { pos: [0, 0.08, 0], scale: [0.05, 0.085, 0.05], material: knit(swaddle) });
+    shape(arm, lathe(app.graphicsDevice, 'capsule', CAPSULE, { facet: 0.12 }), knit(swaddle), { pos: [0, 0.08, 0], scale: [0.05, 0.085, 0.05] });
     const hand = node(arm, 'hand', [0, 0.17, 0]);
-    const handMesh = prim(hand, 'sphere', { scale: [0.06, 0.06, 0.06], material: skinPaint(skin) });
+    const handMesh = ball(hand, { scale: [0.06, 0.06, 0.06], material: skinPaint(skin) });
 
     return new Newborn(root, { body, head, eyes, shoulder, arm, hand, handMesh });
 }

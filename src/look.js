@@ -76,6 +76,7 @@ export const LOOK = {
         // finger's length, so the fingertips are at the fist), and the wrist's turn.
         fistUp: 0.35, finger: [0.01, 0.057], fingerElbow: [1, -0.6, 0], fingerTurn: [0, 90, 0],
         // scale: the whole bundle and baby, sized to the 67% grown-ups (owner, 13 Dec).
+        facet: 0.6, // the swaddle's and hood's carved facets, as a share of the grown-ups' (LOOK.figure.facet)
         scale: 0.67, length: 0.52, neckAt: -0.13, lie: [0.0, 0.01], tuck: [4, -8, -8], reachBend: -20,
         // The blanket: the bundle's profile (radius, along the body from the feet at -0.29 to the
         // neck), its depth; the corner wrapped across the chest (profile, tilt), the bottom
@@ -332,6 +333,11 @@ export const LOOK = {
         hairPaint: 0.94,
         // Matte, never waxy: glossiness (0 rough .. 1 mirror) and specular strength (1 plain varnish).
         skinGloss: 0.3, clothGloss: 0.12, hairGloss: 0.2, shoeGloss: 0.32, eyeGloss: 0.45, spec: 0.28,
+        accentGloss: 0.34, // the small painted accents (eyes, brows, spectacles, a bun), one material
+        // Carved facets on the pieces built in code (scarf, bump, bun, brows, the newborn's swaddle
+        // and hood), in units of the carving (about metres on a grown-up), to match the facets
+        // tools/people/wood.py cuts into the figures (FACET there).
+        facet: 0.024,
         eyes: new Color(0.13, 0.09, 0.07), // painted dots, a soft dark brown, never a black socket
         // The dots, in the adult carving's units times the age's head scale: size (across, up,
         // deep), how far apart (share of the carving's eye spacing), up, sunk into the face, turn.
