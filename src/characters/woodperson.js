@@ -129,7 +129,7 @@ export function dressWood(app, o, P, geo, meshes) {
         const hs = geo.headSize, [bx, by, bz, br] = style.bun;
         const knot = lathe(fine([[0, -1], [0.62, -0.86], [0.95, -0.4], [1, 0.05], [0.86, 0.55], [0.5, 0.88], [0, 1]], 4).map(([r, y]) => [r * br * hs, y * br * hs * 0.86]), { sides: 40, rough: 0.0003, seed });
         transform(knot, { rotX: 70 });
-        onHair(carved(P.head, knot, accent, { name: 'bun', pos: [bx * hs, by * hs, bz * hs], facet: fs * 0.8, color: hairPaintC(), ...ts }));
+        onHair(carved(P.head, knot, accent, { name: 'bun', pos: [bx * hs, by * hs, bz * hs], shadows: false, facet: fs * 0.8, color: hairPaintC(), ...ts }));
     }
 
     // The front of the body at a height above the chest pivot (chest space).
