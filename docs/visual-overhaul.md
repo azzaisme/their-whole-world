@@ -17,6 +17,7 @@
 - **Owner note, 13 Dec:** "I think you need to scale the big headed dolls down to about 67%". The grown-up wooden figures are too big against the world and the other people. Phase D scales them to about 67% overall, and every age is sized consistently from that new adult height. Holds, reaches, carries, props attached to hands, MARKS spacing and framing must all still work.
 - **Owner note, 13 Dec, hand-painted texture pass:** "add a hand-painted texture pass after geometry. And make sure to keep that warm feel. Right now, the textures are too grungy (maybe go for a cute candy kind of look I think that helps explain where to go)", then: "But like, not too candy. More toy than Candy". After Phase C comes **Phase P: painted textures**. Every photo/scan texture is replaced with clean, hand-painted ones that read like a lovingly made **toy set**: painted wooden toys and toy-town scenery, smooth surfaces, soft rounded shapes, gentle painted highlights, simple friendly colour and a little honest wear such as soft scuffs on edges. No grit, cracks, noise or dirt. Not sugary, not candy, not neon: colours stay warm, cosy and slightly muted, as in section 4's palette, just cleaner and cuter.
 - **Owner note, 13 Dec, faceted people:** "Can you not shade smooth for the characters so that we get that faceted carved look." Every person is flat-shaded, so each carved facet reads as its own plane, like tool-marked carved wood. Facets should read from the gameplay camera without looking low-poly or broken. (Done in Phase D2.)
+- **Owner note, 13 Dec, geometry density:** "You need to increase the polygon count for everything. Stop holding back". Every mesh gets the density its form deserves: round things are round at every zoom (lathe and cylinder segment counts, sphere detail), bevels have enough segments to catch light, and plants, fabrics, hair, hands and props are modelled rather than suggested. People keep the faceted *shading* (many small carved facets on dense meshes), never low-poly silhouettes. Performance is protected by measurement (batching, instancing, LOD), not by cutting detail. This is **Phase G: geometry density**, after Phase D2 and before Phase E.
 - `docs/reference/ch4-before.png` is the Chapter 4 screenshot this brief audits.
 
 ## 1. Assignment and non-negotiables
@@ -340,6 +341,8 @@ This is illustrative pseudoconfiguration, not an engine API. Translate to the ac
 **Phase C — Environment geometry:** fix fence/gate, terrain boundary, kerbs, openings, props and vegetation. Add restrained environmental life and welcoming details. Preserve navmesh/collision/interaction locations; rebuild only where geometry actually changes gameplay geometry.
 
 **Phase P — Painted textures (owner addition):** see section 0. Runs after Phase C and before Phase D.
+
+**Phase G — Geometry density (owner addition):** see section 0. Runs after Phase D2 and before Phase E.
 
 **Phase D — Characters:** establish lineup and scale, harmonise materials, fix grounding, interaction alignment and emotional poses. Verify all age variants, not just Chapter 4.
 
