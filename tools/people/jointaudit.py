@@ -192,9 +192,16 @@ def main():
             pass
     samples = []
     for path in args:
+        got, rest = [], []
         for line in open(path):
             if line.startswith('POSES '):
-                samples += json.loads(line[6:])
+                got = json.loads(line[6:])
+            elif line.startswith('RESTS '):
+                rest = json.loads(line[6:])
+        # Each sample measured against its own figure at rest (every age has its own proportions).
+        for s_ in got:
+            s_['restMats'] = rest[s_['rest']] if s_.get('rest') is not None and s_['rest'] < len(rest) else None
+        samples += got
     print(len(samples), 'samples')
     if show:
         b = next(b for b in bodies.values() if b['name'] == show[0])
@@ -208,19 +215,33 @@ def main():
             continue
         V, W, E, L0 = body['V'], body['W'], body['E'], body['L0']
         P, M = pose(V, W, s['mats'])
-        k = abs(np.linalg.det(M[0][:3, :3])) ** (1 / 3)
+        if s.get('restMats'):
+            # Against this figure at rest: the same proportions, unbent.
+            V, Mr = pose(body['V'], W, s['restMats'])
+            L0 = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1)
+            k = 1.0
+        else:
+            Mr = None
+            k = abs(np.linalg.det(M[0][:3, :3])) ** (1 / 3)
         L = np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1) / k
         r = L / np.maximum(L0, 1e-9)
         for name, (a, b) in AUDIT.items():
             ring, ek = body['regions'][name]
             if not ring.any():
                 continue
-            Ra, Rb = M[JI[a]][:3, :3], M[JI[b]][:3, :3]
-            rel = (Ra / k).T @ (Rb / k)
+            def turn(Mx):
+                # A bone's turn, without its scale (an age scales each bone in its own frame).
+                u, _, vt = np.linalg.svd(Mx[:3, :3])
+                return u @ vt
+            if Mr is not None:
+                rel = (turn(Mr[JI[a]]).T @ turn(M[JI[a]])).T @ (turn(Mr[JI[b]]).T @ turn(M[JI[b]]))
+            else:
+                rel = turn(M[JI[a]]).T @ turn(M[JI[b]])
             bend = np.degrees(np.arccos(np.clip((np.trace(rel) - 1) / 2, -1, 1)))
-            # Thickness: the ring's distance from the joint centre, posed against bind.
-            c0 = body['J'][b if name not in ('waist',) else 'chest']
-            c1 = (M[JI[b]] @ np.r_[c0, 1])[:3]
+            # Thickness: the ring's distance from the joint centre, posed against rest (or bind).
+            cb = body['J'][b if name not in ('waist',) else 'chest']
+            c0 = (Mr[JI[b]] @ np.r_[cb, 1])[:3] if Mr is not None else cb
+            c1 = (M[JI[b]] @ np.r_[cb, 1])[:3]
             d0 = np.linalg.norm(V[ring] - c0, axis=1)
             d1 = np.linalg.norm(P[ring] - c1, axis=1) / k
             # Points almost on the joint's centre would read a tiny move as a large share.
@@ -230,13 +251,14 @@ def main():
             torn = float(((r[ek] > STRETCH) | (r[ek] < SQUEEZE)).mean())
             mean = float(np.mean(d1) / np.mean(d0))
             rip = float(((r[ek] > 3) | (r[ek] < 0.25)).mean())
-            key = (body['name'], name)
+            age = s.get('age') or s['who']
+            key = (f"{body['name']}/{age}" if Mr is not None else body['name'], name)
             w = worst.setdefault(key, dict(bend=0, keep=9, bulge=0, torn=0, mean=9, rip=0, at={}))
             for key2, v, better in (('bend', bend, max), ('keep', keep, min), ('bulge', bulge, max), ('torn', torn, max), ('mean', mean, min), ('rip', rip, max)):
                 if better(w[key2], v) != w[key2]:
                     w[key2] = v
                     w['at'][key2] = (s['ch'], s['moment'], s['t'], s['who'])
-    print(f"{'body':12}{'joint':16}{'bend':>6}{'keep':>7}{'mean':>7}{'bulge':>7}{'torn%':>7}{'rip%':>6}  worst frame")
+    print(f"{'body':22}{'joint':16}{'bend':>6}{'keep':>7}{'mean':>7}{'bulge':>7}{'torn%':>7}{'rip%':>6}  worst frame")
     bad = 0
     for (b, n), w in sorted(worst.items()):
         flag = ''
@@ -244,7 +266,7 @@ def main():
             flag = '  <-'
             bad += 1
         at = w['at'].get('rip' if w['rip'] > 0.03 else 'bulge' if w['bulge'] > 1.25 else 'mean')
-        print(f"{b:12}{n:16}{w['bend']:6.0f}{w['keep']:7.2f}{w['mean']:7.2f}{w['bulge']:7.2f}{100 * w['torn']:7.1f}{100 * w['rip']:6.1f}  ch{at[0]} {at[1]} t{at[2]} {at[3]}{flag}")
+        print(f"{b:22}{n:16}{w['bend']:6.0f}{w['keep']:7.2f}{w['mean']:7.2f}{w['bulge']:7.2f}{100 * w['torn']:7.1f}{100 * w['rip']:6.1f}  ch{at[0]} {at[1]} t{at[2]} {at[3]}{flag}")
     print('joints out of band:', bad)
 
 

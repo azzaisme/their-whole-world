@@ -483,7 +483,7 @@ export function bench(parent, pos, { w = 1.32 } = {}) {
     }
     piece(root, 'iron', iron, woodMat(Y().iron, { tex: 'worn', key: 'iron', gloss: Y().ironGloss, bump: 0.3, spec: 0.6 }), { texSize: 0.3 });
     piece(root, 'arms', arms, woodMat(Y().benchWood, { tex: 'grain', key: 'bench' }), { grain: 'z', texSize: 0.4 });
-    return root;
+    return FUR.fit(root, 'bench');
 }
 
 /** A fire hydrant: a satin coral body with a domed bonnet, a collar and two side nozzles; smooth turned shapes. */

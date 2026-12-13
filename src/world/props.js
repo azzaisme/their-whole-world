@@ -110,7 +110,7 @@ export function photo(parent, pos, rot = [0, 0, 0], tint = COLORS.blue) {
     const { root, face } = F.frame(parent, pos, rot, { seed: Math.round(pos[0] * 10) });
     // A little tower of blocks in the photo, its colours gone soft with years of sun.
     [COLORS.red, tint, PALETTE.childSignature].forEach((c, i) => prim(face, 'box', { pos: [0, -0.07 + i * 0.045, 0], scale: [0.04, 0.04, 0.003], color: F.chalky(c), shadows: false }));
-    return root;
+    return F.fit(root, 'photo');
 }
 
 export function softToy(parent, pos, rot = [0, 0, 0]) {

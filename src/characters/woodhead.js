@@ -1,11 +1,14 @@
-// Wooden peg-doll heads: a turned bead, varnished, with the hair, cheeks and grain painted on.
+// Wooden peg-doll heads (the stand-in if a carved figure fails to load): a turned bead painted
+// like the wooden people (LOOK.figure): matte toy paint over the wood, natural skin, soft cheeks,
+// the hair painted on in the person's style, a whisper of the painted toy surface's grain.
 // Each head is one sphere with a painted texture. The sphere's UVs are equirectangular:
 // u = 0.5 is the front (+z), u = 0.75 the figure's left (+x), v = 0 the crown.
 // Hairlines are written as the elevation (degrees above the eyes' equator) at each azimuth.
 
 import { Color, StandardMaterial, Texture, PIXELFORMAT_SRGBA8, FILTER_LINEAR_MIPMAP_LINEAR, FILTER_LINEAR, ADDRESS_REPEAT, ADDRESS_CLAMP_TO_EDGE } from 'playcanvas';
-import { texture } from '../world/models.js';
+import { getWoodTextures } from '../world/carve.js';
 import { LOOK } from '../look.js';
+import { paint } from './woodperson.js';
 
 const W = 512, H = 256;
 const X = az => (az / 360 + 0.5) * W;
@@ -38,6 +41,13 @@ const HAIRLINES = {
         const a = Math.abs(az);
         return 46 + az * 0.12 - 30 * smooth(55, 110, a);
     },
+    // Gathered up and back (with a bead for the knot): as the bun's line.
+    updo: az => HAIRLINES.bun(az),
+    // Round curls: a scalloped line all the way round, short at the back.
+    curls: az => {
+        const a = Math.abs(az);
+        return 42 + 4 * Math.cos(az * 0.5) - 30 * smooth(60, 120, a);
+    },
     // A newborn: a little soft hair on the crown.
     baby: az => 58 + 6 * Math.cos(az * 0.1)
 };
@@ -56,17 +66,18 @@ export function woodHeadMaterial(device, { skin, hair, style, cheeks = true }) {
     c.height = H;
     const g = c.getContext('2d');
 
-    // Painted skin over the wood, the grain showing through.
-    g.fillStyle = css(skin);
+    // Painted skin over the wood, as on the wooden people.
+    const F = LOOK.figure;
+    g.fillStyle = css(paint(skin, F.skinPaint));
     g.fillRect(0, 0, W, H);
-    grain(g, 0.6);
+    grain(g, 0.35);
 
     if (cheeks) {
         for (const side of [-1, 1]) {
             const cx = X(side * 34), cy = Y(-16);
             const grad = g.createRadialGradient(cx, cy, 0, cx, cy, 15);
-            grad.addColorStop(0, 'rgba(226,104,96,0.62)');
-            grad.addColorStop(0.6, 'rgba(226,104,96,0.35)');
+            grad.addColorStop(0, 'rgba(226,120,104,0.34)');
+            grad.addColorStop(0.6, 'rgba(226,120,104,0.18)');
             grad.addColorStop(1, 'rgba(226,104,96,0)');
             g.fillStyle = grad;
             g.save();
@@ -85,7 +96,8 @@ export function woodHeadMaterial(device, { skin, hair, style, cheeks = true }) {
     for (let az = -180; az <= 180; az += 2) g.lineTo(X(az), Y(line(az)));
     g.lineTo(W, 0);
     g.closePath();
-    g.fillStyle = css(hair);
+    const hairPaint = paint(hair, F.hairPaint);
+    g.fillStyle = css(hairPaint);
     g.fill();
     g.save();
     g.clip();
@@ -93,8 +105,8 @@ export function woodHeadMaterial(device, { skin, hair, style, cheeks = true }) {
     for (let az = -180; az < 180; az += 7) {
         const end = line(az) + 3;
         for (const [k, a, w] of [[0.72, 0.35, 2.2], [1.25, 0.25, 1.4]]) {
-            g.strokeStyle = css(hair, k);
-            g.globalAlpha = a;
+            g.strokeStyle = css(hairPaint, k);
+            g.globalAlpha = a * 0.6;
             g.lineWidth = w;
             g.beginPath();
             const sway = style === 'crop' ? -18 : style === 'tuft' ? 6 : 0;
@@ -109,8 +121,8 @@ export function woodHeadMaterial(device, { skin, hair, style, cheeks = true }) {
     // The brush edge: a slightly darker line where the paint stops.
     g.beginPath();
     for (let az = -180; az <= 180; az += 2) (az === -180 ? g.moveTo : g.lineTo).call(g, X(az), Y(line(az)));
-    g.strokeStyle = css(hair, 0.7);
-    g.globalAlpha = 0.6;
+    g.strokeStyle = css(hairPaint, 0.85);
+    g.globalAlpha = 0.5;
     g.lineWidth = 1.6;
     g.stroke();
     g.globalAlpha = 1;
@@ -128,62 +140,29 @@ export function woodHeadMaterial(device, { skin, hair, style, cheeks = true }) {
         anisotropy: 4
     });
     tex.setSource(c);
-    const m = varnished(new Color(1, 1, 1), tex);
+    // Matte paint, like the wooden people's skin: no varnish, no wax.
+    const m = new StandardMaterial();
+    m.diffuse = new Color(1, 1, 1);
+    m.diffuseMap = tex;
+    m.useMetalness = true;
+    m.metalness = 0;
+    m.gloss = F.skinGloss;
+    m.useMetalnessSpecularColor = true;
+    m.specular = new Color(1, 1, 1);
+    m.specularityFactor = F.spec;
+    m.update();
     cache.set(key, m);
     return m;
 }
 
-/** The wood grain, multiplied over whatever is painted, at a given strength. */
+/** A whisper of the painted toy surface's grain (tools/paint/paint.py), multiplied over the paint. */
 function grain(g, alpha) {
-    const wood = texture('wood')?.getSource();
-    if (!wood) return;
+    const toy = getWoodTextures('toy')?.diff?.getSource();
+    if (!toy) return;
     g.save();
     g.globalCompositeOperation = 'multiply';
     g.globalAlpha = alpha;
     // The bead is turned on a lathe, so the grain runs round it.
-    for (let x = 0; x < W; x += 256) g.drawImage(wood, x, 0, 256, H);
+    for (let x = 0; x < W; x += H) g.drawImage(toy, x, 0, H, H);
     g.restore();
-    // Fine rings from the lathe, wavering a little: a fixed pattern, the same on every head.
-    g.save();
-    g.globalCompositeOperation = 'multiply';
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let y = 4; y < H; y += 3 + rnd() * 6) {
-        g.globalAlpha = alpha * (0.12 + rnd() * 0.22);
-        g.strokeStyle = 'rgb(150,105,70)';
-        g.lineWidth = 0.6 + rnd() * 1.4;
-        const amp = 1 + rnd() * 2.5, f = 2 + Math.floor(rnd() * 3), ph = rnd() * 6;
-        g.beginPath();
-        for (let x = 0; x <= W; x += 8) {
-            const yy = y + amp * Math.sin((x / W) * Math.PI * 2 * f + ph);
-            x === 0 ? g.moveTo(x, yy) : g.lineTo(x, yy);
-        }
-        g.stroke();
-    }
-    g.restore();
-}
-
-const plainCache = new Map();
-
-/**
- * Varnished wood in a painted colour, for hands, necks and the hair bun: lacquer over paint,
- * the grain just showing. Pass a texture to use instead of the wood detail.
- */
-export function varnished(color, map = null) {
-    const key = map ? null : color.toString();
-    if (key && plainCache.has(key)) return plainCache.get(key);
-    const V = LOOK.wood;
-    const m = new StandardMaterial();
-    m.diffuse = color.clone();
-    const wood = texture('wood');
-    m.diffuseMap = map ?? wood;
-    if (!map && wood) m.diffuseMapTiling.set(1, 1);
-    m.useMetalness = true;
-    m.metalness = 0;
-    m.gloss = V.gloss;
-    m.clearCoat = V.clearCoat;
-    m.clearCoatGloss = V.clearCoatGloss;
-    m.update();
-    if (key) plainCache.set(key, m);
-    return m;
 }

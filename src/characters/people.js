@@ -36,7 +36,7 @@ async function loadIndex() {
 
 /**
  * Who a model id is: which of the two figures, and at what age.
- * `p<n>-<age>` (n 0..3; ages baby, toddler, small, school, bike, teen, adult), `partner`, `friend-<n>`.
+ * `p<n>-<age>` (n 0..3; ages baby, toddler, small, school, bike, teen, adult, midlife, elder), `partner`, `friend-<n>`.
  */
 export function whoIs(id) {
     if (!id) return null;
@@ -71,7 +71,7 @@ export async function loadPeople(app, ids) {
 }
 
 /** Every figure of one person (all ages), by person number. */
-export const personIds = n => ['baby', 'toddler', 'small', 'school', 'bike', 'teen', 'adult'].map(a => `p${n}-${a}`);
+export const personIds = n => ['baby', 'toddler', 'small', 'school', 'bike', 'teen', 'adult', 'midlife', 'elder'].map(a => `p${n}-${a}`);
 
 /** 'male' or 'female' for a figure. */
 export const bodyOf = id => {
@@ -135,7 +135,7 @@ function ageSkeleton(info, P) {
     const len = (a, b) => A[b].clone().sub(A[a]);
     const Q = { hips: Quat.IDENTITY, chest: Quat.IDENTITY, neck: Quat.IDENTITY, head: Quat.IDENTITY };
     const S = {
-        hips: [P.girth, P.body, P.girth], chest: [P.girth, P.body, P.girth],
+        hips: [P.waist ?? P.girth, P.body, P.waist ?? P.girth], chest: [P.shoulders ?? P.girth, P.body, P.girth],
         neck: [P.neckGirth ?? P.girth, P.neck, P.neckGirth ?? P.girth], head: [P.head, P.head, P.head]
     };
     for (const s of ['left', 'right']) {
@@ -345,8 +345,12 @@ export function buildPerson(app, o) {
     flat(true);
     // Faces lifted a touch toward the camera above.
     headSocket.setLocalEulerAngles(-LOOK.people.headLift, 0, 0);
+    // The skin at rest, for the joint audit (tools/posesample.js, tools/people/jointaudit.py):
+    // every age is measured against its own rest pose, not the adult carving's.
+    turnMids();
+    root.restPalette = bones.map((b, i) => new Mat4().copy(b.getWorldTransform()).mul(ibms[i]));
 
-    const parts = { root, body, hips, legPivot, legs, knees, ankles, knee: knees[0], chest, neck, head, eyes: [], arms, legLen: J.hips.y, thigh, shin };
+    const parts = { root, body, hips, legPivot, legs, knees, ankles, knee: knees[0], chest, neck, head, eyes: [], arms, legLen: J.hips.y, thigh, shin, ankleY: J['ankle-left'].y };
     const model = asset.resource.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
     model.name = 'person';
     root.addChild(model);
@@ -356,6 +360,7 @@ export function buildPerson(app, o) {
     app.on('prerender', onRender);
     root.once('destroy', () => app.off('prerender', onRender));
     root.woodBody = info.body;
+    root.woodAge = who.age;
     root.turnMids = turnMids; // for tools that read the skin between frames (tools/posesample.js)
     const meshes = {}; // mesh instances by part (skin, hair, top, bottom, shoes, eyes)
     for (const r of model.findComponents('render')) {

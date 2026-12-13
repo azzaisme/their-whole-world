@@ -181,7 +181,7 @@
   },
   "kind": "wood",
   "stature": 1.0,
-  "triangles": 8366
+  "triangles": 22150
  },
  "wood-male": {
   "body": "male",
@@ -365,6 +365,6 @@
   },
   "kind": "wood",
   "stature": 1.0,
-  "triangles": 8960
+  "triangles": 19656
  }
 }

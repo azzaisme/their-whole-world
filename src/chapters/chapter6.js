@@ -37,7 +37,7 @@ export async function chapter6(game) {
         desk.figure.sitPose(LOOK.teenDesk.seatHeight);
         desk.figure.target.lean = 12;
         desk.figure.target.headTilt = 18;
-        const onDesk = sx => () => desk.root.getWorldTransform().transformPoint(new Vec3(sx * 0.14, 0.7, 0.36));
+        const onDesk = sx => () => desk.root.getWorldTransform().transformPoint(new Vec3(sx * 0.1, LOOK.interior.top.desk + 0.02, 0.2));
         desk.figure.reachFor('left', onDesk(1));
         desk.figure.reachFor('right', onDesk(-1));
         desk.figure.snap();
@@ -234,7 +234,7 @@ export async function chapter6(game) {
     // Facing the room. (Set outright: the last of the walk's velocity would otherwise turn them
     // back toward the way they came, sitting sideways with their legs in the cushions.)
     teen.yaw = teen.yawTarget = 0;
-    teen.figure.sitPose(0.52); // on the cushion, not in it
+    teen.figure.sitPose(LOOK.interior.sit.sofa); // on the cushion, not in it
     teen.figure.target.lean = 10;
     teen.figure.target.headTilt = 30;
     audio.sfx.cloth(0.8);
@@ -280,7 +280,7 @@ export async function chapter6(game) {
                 parent.faceLocked = true;
                 parent.position.copy(seat);
                 parent.yaw = parent.yawTarget = 0;
-                parent.figure.sitPose(0.52);
+                parent.figure.sitPose(LOOK.interior.sit.sofa);
                 audio.sfx.cloth(0.7);
                 seated = true;
                 camera.heightTarget = LOOK.camera.orthoHeightTight; // in close, beside them

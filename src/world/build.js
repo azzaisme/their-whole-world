@@ -2,9 +2,8 @@
 // Placeholder geometry until the chosen low-poly kit (see ASSETS.md) is dropped in;
 // the kit models replace these calls one prop at a time.
 
-import { Entity, StandardMaterial, BLEND_NONE, Color, Vec2, Texture, PIXELFORMAT_RGBA8, ADDRESS_CLAMP_TO_EDGE, SHADOW_PCF3_32F, SHADOWUPDATE_THISFRAME, LIGHTFALLOFF_INVERSESQUARED } from 'playcanvas';
+import { Entity, StandardMaterial, BLEND_NONE, Color, Texture, PIXELFORMAT_RGBA8, ADDRESS_CLAMP_TO_EDGE, SHADOW_PCF3_32F, SHADOWUPDATE_THISFRAME, LIGHTFALLOFF_INVERSESQUARED } from 'playcanvas';
 import { LOOK } from '../look.js';
-import { texture } from './models.js';
 
 const materialCache = new Map();
 
@@ -29,28 +28,6 @@ export function mat(color, { gloss = 0.25, emissive = null, emissiveIntensity = 
         m.blendType = 2; // BLEND_NORMAL
         m.depthWrite = false;
     }
-    m.update();
-    materialCache.set(key, m);
-    return m;
-}
-
-/**
- * The same matte material with a painted detail texture multiplied over the colour, repeated
- * `tiling` times across each face. Falls back to the plain colour if the texture isn't there.
- */
-export function texMat(color, name, tiling = [1, 1], { gloss = 0.2, offset = [0, 0] } = {}) {
-    const tex = texture(name);
-    if (!tex) return mat(color, { gloss });
-    const key = `tex|${name}|${color.toString()}|${tiling.join(',')}|${offset.join(',')}|${gloss}`;
-    if (materialCache.has(key)) return materialCache.get(key);
-    const m = new StandardMaterial();
-    m.diffuse = color.clone();
-    m.diffuseMap = tex;
-    m.diffuseMapTiling = new Vec2(tiling[0], tiling[1]);
-    m.diffuseMapOffset = new Vec2(offset[0], offset[1]);
-    m.useMetalness = true;
-    m.metalness = 0;
-    m.gloss = gloss;
     m.update();
     materialCache.set(key, m);
     return m;

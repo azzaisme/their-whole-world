@@ -1,20 +1,21 @@
 // Peg-doll characters built from simple shapes. Readable through silhouette and posture,
 // faces at most two dots. Age is scale and proportion; signature colour and hair shape stay for life.
 // Every motion is a scripted tween on these pivots: no animation files.
+// The wooden people (people.js) are posed on the same pivots; a peg doll only stands in if a
+// figure's file fails to load, painted the same way (woodperson.js paint): matte toy paint over
+// the wood, natural skin, painted eye dots.
 
 import { Entity, Color, Vec3, Quat, Mat4, MeshInstance, Mesh, TorusGeometry } from 'playcanvas';
-import { prim, node, mat, texMat } from '../world/build.js';
+import { prim, node, mat } from '../world/build.js';
 import { lathe, shape } from './shapes.js';
-import { woodHeadMaterial, varnished } from './woodhead.js';
+import { woodHeadMaterial } from './woodhead.js';
 import { PALETTE, LOOK } from '../look.js';
 import { damp, lerp } from '../util.js';
 import { buildPerson, hasPerson } from './people.js';
 import { torus, paint, paintMat } from './woodperson.js';
 import { lathe as carveLathe, carved, woodMat } from '../world/carve.js';
 
-const EYE = new Color(0.1, 0.07, 0.05);
 const GREY = new Color(0.8, 0.79, 0.77);
-const SHOE = new Color(0.22, 0.16, 0.13);
 const SOLE = new Color(0.86, 0.82, 0.75);
 const SOLE_SHOE = new Color(0.5, 0.4, 0.32);
 const BUTTON = new Color(0.45, 0.3, 0.2);
@@ -68,19 +69,13 @@ function radiusAt(p, y) {
     return 0;
 }
 
-const knitCache = new Map();
-/** Knitted cloth: the painted weave, plus a soft sheen at grazing angles like real wool. */
-function knit(color, tiling = [5, 3]) {
-    const key = `${color.toString()}|${tiling}`;
-    if (knitCache.has(key)) return knitCache.get(key);
-    const m = texMat(color, 'weave', tiling, { gloss: 0.12 }).clone();
-    m.useSheen = true;
-    m.sheen = new Color(0.25 + color.r * 0.35, 0.25 + color.g * 0.35, 0.25 + color.b * 0.35);
-    m.sheenGloss = 0.3;
-    m.update();
-    knitCache.set(key, m);
-    return m;
+/** Clothes: the person's colour in matte toy paint over the wood, as on the wooden people. */
+function knit(color) {
+    return paintMat(paint(color));
 }
+/** Skin, hands and the hair bun: painted like the wooden people's (LOOK.figure). */
+const skinPaint = c => paintMat(paint(c, LOOK.figure.skinPaint), { gloss: LOOK.figure.skinGloss, key: 'figure-skin' });
+const hairPaint = c => paintMat(paint(c, LOOK.figure.hairPaint), { gloss: LOOK.figure.hairGloss, key: 'figure-hair' });
 
 /** A cached mesh is shared by every figure: hold a reference so destroying one figure can't free it. */
 function keep(mesh) {
@@ -148,11 +143,11 @@ export function createFigure(app, opts = {}) {
     // Children have short legs and big heads; grown-ups have long legs and smaller heads.
     const legLen = (0.36 * s) / (hs > 1 ? Math.sqrt(hs) : hs);
     const armLen = 0.42 * s * (hs < 1 ? 1.05 : 1);
-    const topM = knit(o.top), bottomM = knit(o.bottom, [4, 4]);
-    const ribM = knit(shade(o.top, 0.82), [10, 2]);
-    const skinM = varnished(o.skin);
-    const shoeM = mat(SHOE, { gloss: 0.5 });
-    const soleM = mat(SOLE_SHOE, { gloss: 0.2 });
+    const topM = knit(o.top), bottomM = knit(o.bottom);
+    const ribM = knit(shade(o.top, 0.82));
+    const skinM = skinPaint(o.skin);
+    const shoeM = paintMat(paint(LOOK.figure.shoe), { gloss: LOOK.figure.shoeGloss, key: 'figure-shoe' });
+    const soleM = knit(SOLE_SHOE);
 
     const root = new Entity(o.name);
     app.root.addChild(root);
@@ -188,25 +183,25 @@ export function createFigure(app, opts = {}) {
     shape(chest, L('jumper'), topM, { name: 'torso', scale: [s, s, s] });
     // Ribbed hem and collar: the line that makes it a knitted jumper and not a tube.
     ring(chest, d, ribM, { name: 'hem', pos: [0, 0.07 * s, 0], radius: 0.148 * s, tube: 0.02 * s, sz: 0.74 });
-    if (o.stripe) shape(chest, band(d, 'jumper', 0.245, 0.3, 1.012), knit(o.stripe, [10, 1]), { name: 'stripe', scale: [s, s, s] });
+    if (o.stripe) shape(chest, band(d, 'jumper', 0.245, 0.3, 1.012), knit(o.stripe), { name: 'stripe', scale: [s, s, s] });
     buildGarment(chest, d, o, s, ribM, skinM);
 
     const neck = node(chest, 'neck', [0, 0.47 * s, 0]);
     shape(neck, L('neck'), skinM, { name: 'neck-skin', pos: [0, -0.04 * s, 0], scale: [s, s * hs, s] });
     const head = node(neck, 'head', [0, 0.13 * s * hs, 0]);
     head.setLocalScale(hs, hs, hs);
-    // A turned wooden bead, varnished, with the hair and rosy cheeks painted on.
+    // A turned wooden bead, painted: skin, the hair and soft cheeks.
     const face = prim(head, 'sphere', { name: 'face', scale: [0.26 * s, 0.26 * s, 0.26 * s], material: woodHeadMaterial(d, { skin: o.skin, hair: o.hair, style: o.hairStyle }) });
-    // Two painted dots: flush with the wood, glossy as wet paint. (Discs, so they can still blink.)
-    const eyeM = mat(EYE, { gloss: 0.9 });
+    // Two painted dots, as on the wooden people: a soft dark brown, a little gloss. (Discs, so they can still blink.)
+    const eyeM = paintMat(LOOK.figure.eyes, { gloss: LOOK.figure.eyeGloss, key: 'figure-eyes' });
     const eyes = [-1, 1].map(side => prim(head, 'sphere', { name: 'eye', pos: [side * LOOK.face.eyeApart * s, LOOK.face.eyeHeight * s, 0.1195 * s], rot: [5, side * 21, 0], scale: [0.026 * s, 0.034 * s, 0.01 * s], material: eyeM, shadows: false }));
-    // Only a bun stands proud of the bead: a second little bead, painted the hair colour.
+    // Only a bun or an updo stands proud of the bead: a second little bead, painted the hair colour.
     const hair = [];
-    if (o.hairStyle === 'bun') hair.push(prim(head, 'sphere', { name: 'bun', pos: [0, 0.1 * s, -0.085 * s], scale: [0.115 * s, 0.11 * s, 0.115 * s], material: varnished(o.hair) }));
+    if (o.hairStyle === 'bun' || o.hairStyle === 'updo') hair.push(prim(head, 'sphere', { name: 'bun', pos: [0, (o.hairStyle === 'bun' ? 0.02 : 0.1) * s, -0.1 * s], scale: [0.115 * s, 0.11 * s, 0.115 * s], material: hairPaint(o.hair) }));
 
         if (o.scarf) {
         // A chunky knitted snood resting on the shoulders: big enough to read from the camera.
-        const scarfM = knit(o.scarf, [10, 2]);
+        const scarfM = knit(o.scarf);
         const e = new Entity('scarf');
         e.addComponent('render', { meshInstances: [new MeshInstance(snoodMesh(d), scarfM)], castShadows: true, receiveShadows: true });
         e.setLocalPosition(0, -0.035 * s, 0.004 * s);
@@ -264,7 +259,7 @@ function buildGarment(chest, d, o, s, ribM, skinM) {
 
 const DOWN = new Vec3(0, -1, 0);
 const UP = new Vec3(0, 1, 0);
-const _inv = new Mat4(), _local = new Vec3(), _q = new Quat(), _cur = new Quat(), _axis = new Vec3();
+const _inv = new Mat4(), _local = new Vec3(), _q = new Quat(), _q2 = new Quat(), _cur = new Quat(), _axis = new Vec3();
 const _dir = new Vec3(), _pole = new Vec3(), _tmp = new Vec3(), _up = new Vec3(), _fwd = new Vec3(), _xAx = new Vec3(), _yAx = new Vec3(), _m = new Mat4();
 const clamp = v => Math.max(-1, Math.min(1, v));
 /** A relaxed arm is never ruler-straight. */
@@ -433,7 +428,7 @@ export class Figure {
             return;
         }
         p.face.render.meshInstances[0].material = woodHeadMaterial(p.device, { skin: p.opts.skin, hair: c, style: p.opts.hairStyle });
-        for (const h of p.hair) h.render.meshInstances[0].material = varnished(c);
+        for (const h of p.hair) h.render.meshInstances[0].material = hairPaint(c);
         if (this._batch) this._app.batcher.markGroupDirty(this._batch.id);
     }
 
@@ -464,16 +459,32 @@ export class Figure {
         const standHip = parts.legLen;
         const sitDrop = (p.seatHeight - standHip) * p.sit;
         const kneelDrop = -(parts.thigh ?? parts.legLen * 0.5) * p.kneel;
-        parts.body.setLocalPosition(0, p.bob + sitDrop + kneelDrop, 0);
+        // The walk (Actor.animate) sets the legs, knees and hip height each frame, undamped.
+        const gait = this.gait && p.sit < 0.5 && p.kneel < 0.5 ? this.gait : null;
+        parts.body.setLocalPosition(0, p.bob + (gait ? gait.bob : 0) + sitDrop + kneelDrop, 0);
         parts.body.setLocalEulerAngles(0, 0, p.sway);
         parts.hips.setLocalEulerAngles(p.pitch, 0, 0);
         // Legs: forward at the hip to sit; under the body to kneel; flat along a bed when reclined.
         const recline = Math.min(1, Math.max(0, -p.pitch / 40));
-        parts.legPivot.setLocalEulerAngles(p.sit * (-88 - Math.min(0, p.pitch)) - p.kneel * p.pitch, 0, 0);
+        // Feet to the floor: on a seat a little above the knee the thighs tip down (up to 40
+        // degrees) and the knees open as much, so the soles reach the floor instead of hanging.
+        const thighLen = parts.thigh ?? parts.legLen * 0.5;
+        const gap = p.seatHeight - (parts.legLen - thighLen);
+        const drop = gap > 0 ? (Math.asin(Math.min(0.643, gap / thighLen)) * 180) / Math.PI * p.sit * (1 - recline) * (1 - p.legsOut) : 0;
+        parts.legPivot.setLocalEulerAngles(p.sit * (-88 - Math.min(0, p.pitch)) + drop - p.kneel * p.pitch, 0, 0);
         // legsOut: a small child on a grown-up seat, legs straight out along the cushion.
-        const bend = 88 * p.sit * (1 - recline) * (1 - p.legsOut) + 90 * p.kneel;
+        const bend = 88 * p.sit * (1 - recline) * (1 - p.legsOut) - drop + 90 * p.kneel;
         const swing = p.stride * (1 - p.sit) * (1 - p.kneel);
         for (let i = 0; i < 2; i++) {
+            if (gait) {
+                // Swinging through, the knee bends and the thigh comes forward a little more, so
+                // the foot clears the floor; the ankle stays flat.
+                const l = gait.lift[i];
+                parts.legs[i].setLocalEulerAngles(gait.a[i] - l * 0.35, 0, 0);
+                parts.knees[i].setLocalEulerAngles(bend + l, 0, 0);
+                parts.ankles[i].setLocalEulerAngles(-l * 0.3, 0, 0);
+                continue;
+            }
             const a = i === 0 ? swing : -swing;
             parts.legs[i].setLocalEulerAngles(a, 0, 0);
             // The leg behind bends at the knee, so the foot lifts as it comes through.
@@ -589,12 +600,18 @@ export class Figure {
             _inv.copy(parts.legs[i].parent.getWorldTransform()).invert();
             _inv.transformPoint(this.feet[i](), _local);
             _local.sub(parts.legs[i].getLocalPosition());
-            const dist = Math.max(1e-4, Math.hypot(_local.y, _local.z));
+            // The leg rolls out or in a little so its plane passes through the foot's target (a
+            // pedal sits outside or inside the hip), then bends in that plane.
+            const roll = Math.max(-0.45, Math.min(0.45, Math.atan2(_local.x, -_local.y)));
+            const down = -Math.hypot(_local.x, _local.y);
+            const dist = Math.max(1e-4, Math.hypot(down, _local.z));
             const reach = Math.min(dist, a + b - 1e-4);
-            const phi = Math.atan2(_local.z, -_local.y); // forward of straight down
+            const phi = Math.atan2(_local.z, -down); // forward of straight down
             const alpha = Math.acos(clamp((a * a + reach * reach - b * b) / (2 * a * reach)));
             const beta = Math.PI - Math.acos(clamp((a * a + b * b - reach * reach) / (2 * a * b)));
-            parts.legs[i].setLocalEulerAngles((-(phi + alpha) * 180) / Math.PI, 0, 0);
+            _q.setFromAxisAngle(Vec3.BACK, (roll * 180) / Math.PI); // about +z: + moves the foot to +x
+            _q2.setFromAxisAngle(Vec3.RIGHT, (-(phi + alpha) * 180) / Math.PI);
+            parts.legs[i].setLocalRotation(_q.mul(_q2));
             parts.knees[i].setLocalEulerAngles((beta * 180) / Math.PI, 0, 0);
         }
     }
@@ -616,12 +633,15 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
     const body = node(root, 'body');
     const N = LOOK.newborn;
     const fold = new Color(Math.min(1, swaddle.r + 0.05), Math.min(1, swaddle.g + 0.05), Math.min(1, swaddle.b + 0.2));
-    const wrap = texMat(swaddle, 'weave', [4, 3], { gloss: 0.1 });
+    const wrap = knit(swaddle);
     // The blanket is a soft pale tint of the signature colour; the hood keeps the full colour, so
     // the face reads against it and the baby is not one bright lump in the warm light.
     const pale = new Color().lerp(swaddle, N.blanket, N.pale);
-    const blanket = texMat(pale, 'weave', [4, 3], { gloss: 0.1 });
-    const P = hasPerson(model) ? buildPerson(app, { model, height: N.length, name: 'newborn-body', skin, hair, hairStyle: 'baby', top: swaddle, bottom: swaddle }) : null;
+    const blanket = knit(pale);
+    // A newborn's hair is a soft wisp, most of the way to their skin: the whole little head reads
+    // as a face in the hood, with bigger painted eyes for its size.
+    const wisp = new Color().lerp(hair, skin, N.wisp);
+    const P = hasPerson(model) ? buildPerson(app, { model, height: N.length, name: 'newborn-body', skin, hair: wisp, hairStyle: 'baby', top: swaddle, bottom: swaddle, eyeScale: N.eyeScale }) : null;
     let wrapCarved = null;
     if (P) {
         // A soft bundle, fuller at the chest and narrowing to the feet, wrapped: one corner
@@ -639,7 +659,7 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
         wrapCarved = flapW;
     } else {
         prim(body, 'capsule', { name: 'swaddle', rot: [0, 0, 90], scale: [0.2, 0.19, 0.18], material: blanket });
-        prim(body, 'sphere', { name: 'swaddle-fold', pos: [0.06, 0.04, 0.02], scale: [0.16, 0.1, 0.15], material: texMat(fold, 'weave', [3, 2], { gloss: 0.1 }) });
+        prim(body, 'sphere', { name: 'swaddle-fold', pos: [0.06, 0.04, 0.02], scale: [0.16, 0.1, 0.15], material: knit(fold) });
     }
 
     // The detailed baby (tools/people), lying in the swaddle along -x, face up out of it: the
@@ -650,7 +670,9 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
         const neckY = g.J.neck.y, headY = g.J.head.y, crown = g.crown;
         body.addChild(P.root);
         P.root.setLocalPosition(neckY + N.neckAt, N.lie[0], N.lie[1]);
-        P.root.setLocalEulerAngles(0, 0, 90);
+        // Laid along the bundle, then rolled a little onto their side toward whoever looks on
+        // (the arms' front, the camera), so the face is seen and not only the crown.
+        P.root.setLocalRotation(new Quat().setFromAxisAngle(Vec3.RIGHT, N.faceRoll).mul(new Quat().setFromEulerAngles(0, 0, 90)));
         // Only the head and the reaching arm show: the legs and the other arm fold away to
         // nothing inside the blanket (a skinned limb scaled to its root shrinks into the body).
         const none = new Vec3(0.02, 0.02, 0.02);
@@ -676,16 +698,16 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
     prim(head, 'sphere', { name: 'face', scale: [0.15, 0.15, 0.15], material: woodHeadMaterial(app.graphicsDevice, { skin, hair, style: 'baby' }) });
     // The swaddle's hood, round the back of the head so the face peeks out.
     prim(head, 'sphere', { name: 'hood', pos: [-0.03, 0.012, -0.045], scale: [0.185, 0.18, 0.16], material: wrap });
-    const eyes = [-1, 1].map(() => prim(head, 'sphere', { name: 'eye', scale: [0.014, 0.018, 0.012], color: EYE, shadows: false }));
+    const eyes = [-1, 1].map(() => prim(head, 'sphere', { name: 'eye', scale: [0.014, 0.018, 0.012], material: paintMat(LOOK.figure.eyes, { gloss: LOOK.figure.eyeGloss, key: 'figure-eyes' }), shadows: false }));
     eyes[0].setLocalPosition(0.035, 0.01, 0.065);
     eyes[1].setLocalPosition(-0.01, 0.01, 0.07);
 
     // The hand that grabs a finger. Its pivot sits at the shoulder under the swaddle.
     const shoulder = node(body, 'shoulder', [-0.08, 0.05, 0.06]);
     const arm = node(shoulder, 'arm');
-    prim(arm, 'capsule', { pos: [0, 0.08, 0], scale: [0.05, 0.085, 0.05], color: swaddle });
+    prim(arm, 'capsule', { pos: [0, 0.08, 0], scale: [0.05, 0.085, 0.05], material: knit(swaddle) });
     const hand = node(arm, 'hand', [0, 0.17, 0]);
-    const handMesh = prim(hand, 'sphere', { scale: [0.06, 0.06, 0.06], color: skin });
+    const handMesh = prim(hand, 'sphere', { scale: [0.06, 0.06, 0.06], material: skinPaint(skin) });
 
     return new Newborn(root, { body, head, eyes, shoulder, arm, hand, handMesh });
 }

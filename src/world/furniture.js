@@ -27,6 +27,16 @@ function piece(parent, name, parts, material, opts = {}) {
 const at = (g, x, y, z, o = {}) => transform(g, { pos: [x, y, z], ...o });
 
 /**
+ * Size a piece to the 67% people: the carving is built at its old size and its node scaled by
+ * LOOK.interior.scale[key] ([across, up, deep] in its own frame). Returns the node.
+ */
+export function fit(e, key) {
+    const s = key && LOOK.interior.scale[key];
+    if (s) e.setLocalScale(s[0], s[1], s[2]);
+    return e;
+}
+
+/**
  * A plump pillow or cushion w x h x d, centred, base at y 0: it swells top and bottom in the middle
  * and pinches thin toward its seamed edges and corners, like a stuffed cloth case.
  */
@@ -85,7 +95,7 @@ export function rockingChair(root) {
     jitter(c, 0.004, 7);
     carved(root, at(c, 0, seatY + 0.025, 0.01), woodMat(F.cushion, { tex: 'quilt', key: 'cushion' }), { name: 'cushion', texSize: 0.35, smooth: true });
     node(root, 'seat');
-    return root;
+    return fit(root, 'rocking');
 }
 
 /**
@@ -132,11 +142,11 @@ export function cot(root) {
     drapeCloth(qn, drape({ hw: d / 2 - 0.05, z0: -0.2, z1: w / 2 - 0.07, top: 0.392, loft: 0.03, r: 0.035, drop: 0.07, footDrop: 0.09, headDrop: 0.01, seed: 45, step: 0.03 }), quiltMat, { name: 'quilt-cloth', texSize: 0.45 });
     const pl = pillowGeo(0.22, 0.07, d * 0.6, 44);
     carved(root, at(pl, -w / 2 + 0.17, 0.39, 0), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'pillow', texSize: 0.3, smooth: true });
-    return root;
+    return fit(root, 'cot');
 }
 
 /** A chest of drawers w x h x d (front faces +z, base on the floor): panelled drawer fronts, knobs. */
-export function drawers(root, { w = 0.9, h = 0.76, d = 0.48, rows = 3, seed = 1 } = {}) {
+export function drawers(root, { w = 0.9, h = 0.76, d = 0.48, rows = 3, seed = 1, size = 'drawers' } = {}) {
     const F = FUR().drawers, wood = woodMat(F.wood, { tex: 'grain' }), front = woodMat(F.front, { tex: 'worn' });
     const body = [
         at(block(w, h - 0.08, d - 0.02, { edge: 0.008, seed }), 0, 0.06, -0.01),
@@ -154,7 +164,7 @@ export function drawers(root, { w = 0.9, h = 0.76, d = 0.48, rows = 3, seed = 1 
     }
     piece(root, 'fronts', fronts, front, { grain: 'x', texSize: 0.5 });
     piece(root, 'knobs', knobs, woodMat(F.knob, { tex: 'satin' }), { shadows: false, texSize: 0.2 });
-    return root;
+    return fit(root, size);
 }
 
 /** A wall shelf: a worn board on two carved brackets, its back against the wall (local -z). */
@@ -167,7 +177,7 @@ export function shelf(root, { w = 0.9, d = 0.22 } = {}) {
         parts.push(at(g, sx * (w / 2 - 0.1), -0.1, -0.01));
     }
     piece(root, 'board', parts, wood, { grain: 'x', texSize: 0.6 });
-    return root;
+    return fit(root, 'shelf');
 }
 
 /** A bed (headboard at local -z): carved frame and legs, mattress, a quilt in `cover`, pillow. */
@@ -195,22 +205,22 @@ export function bed(parent, pos, rot = 0, { length = 1.6, width = 0.85, cover = 
     const hw = width / 2 + 0.025;
     drapeCloth(r, drape({ hw, z0: -length / 2 + 0.42, z1: length / 2 - 0.13, top: 0.352, loft: 0.06, r: 0.07, drop: 0.13, footDrop: 0.09, headDrop: 0.02, seed: 14, step: 0.035 }), quiltMat, { name: 'cover', texSize: 0.6 });
     carved(r, at(pillowGeo(width * 0.64, 0.12, 0.3, 15), 0, 0.33, -length / 2 + 0.22, { rotX: -8 }), woodMat(F.sheet, { tex: 'weave', key: 'sheet' }), { name: 'pillow', texSize: 0.3, smooth: true });
-    return r;
+    return fit(r, 'bed');
 }
 
 /** A table: worn top on four turned legs, with an apron. */
-export function table(parent, pos, { w = 1.1, d = 0.7, h = 0.62, color = null, seed = 1 } = {}) {
+export function table(parent, pos, { w = 1.1, d = 0.7, h = 0.62, color = null, seed = 1, size = 'table' } = {}) {
     const r = node(parent, 'table', pos);
     const wood = woodMat(color ?? FUR().table, { tex: 'grain' });
     const parts = [at(block(w, 0.045, d, { edge: 0.014, rough: 0.004, seed }), 0, h - 0.045, 0)];
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) parts.push(spindle(sx * (w / 2 - 0.07), sz * (d / 2 - 0.07), h - 0.045, 0.028, { seed: seed + sx + sz * 2 }));
     parts.push(at(block(w - 0.12, 0.08, 0.025, { seed: seed + 5 }), 0, h - 0.125, d / 2 - 0.07), at(block(w - 0.12, 0.08, 0.025, { seed: seed + 6 }), 0, h - 0.125, -d / 2 + 0.07));
     piece(r, 'top', parts, wood, { grain: 'x', texSize: 0.7 });
-    return r;
+    return fit(r, size);
 }
 
 /** A plain kitchen chair facing +z: seat at h, spindle back (unless back: false). */
-export function chair(parent, pos, rot = 0, { h = 0.42, color = null, back = true, seed = 1 } = {}) {
+export function chair(parent, pos, rot = 0, { h = 0.42, color = null, back = true, seed = 1, size = 'chair' } = {}) {
     const r = node(parent, 'chair', pos, [0, rot, 0]);
     const wood = woodMat(color ?? FUR().chair, { tex: 'grain' });
     const s = 0.42;
@@ -225,7 +235,7 @@ export function chair(parent, pos, rot = 0, { h = 0.42, color = null, back = tru
     }
     parts.push(at(block(s - 0.08, 0.02, 0.02, { seed: seed + 30 }), 0, 0.14, s / 2 - 0.03));
     piece(r, 'frame', parts, wood, { grain: 'y', texSize: 0.5 });
-    return r;
+    return fit(r, size);
 }
 
 /**
@@ -255,7 +265,7 @@ export function sofa(parent, pos, rot = 0, color = null) {
     const feet = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) feet.push(at(lathe([[0.03, 0], [0.025, 0.03], [0.035, 0.06]], { sides: 6, seed: sx + sz * 2 }), sx * 0.78, -0.01, -0.08 + sz * 0.22));
     piece(r, 'feet', feet, woodMat(F.feet, { tex: 'grain' }), { shadows: false });
-    return r;
+    return fit(r, 'sofa');
 }
 
 /** A child's wooden building block, painted and worn: cube, or an arch or roof piece. */
@@ -307,6 +317,7 @@ export function lampStand(root, { height = 0.3, floor = false, shadeOff }) {
         p[2] *= k;
     }
     const shade = carved(root, sh, shadeOff, { name: 'shade', pos: [0, floor ? h - 0.04 : h - 0.03, 0], shadows: false, texSize: 0.3, smooth: true });
+    fit(root, floor ? 'floorLamp' : 'lamp');
     return shade;
 }
 
@@ -413,8 +424,7 @@ export function fridge(parent, pos, rot = 0, { w = 0.64, h = 1.4, d = 0.56 } = {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) feet.push(at(lathe([[0.022, 0], [0.018, 0.06]], { sides: 6 }), sx * (w / 2 - 0.08), 0, sz * (d / 2 - 0.08)));
     piece(r, 'feet', feet, metal, { shadows: false });
     node(r, 'drawing-spot', [-0.05, 0.85, d / 2 + 0.012]);
-    r.size = { x: w, y: h, z: d };
-    return r;
+    return fit(r, 'fridge');
 }
 
 /** Kitchen cupboards with a worn wooden worktop, a sink and a kettle; length along x. */
@@ -445,7 +455,7 @@ export function counter(parent, pos, length = 1.6, rot = 0) {
     kettle.push(rod(curve([[length / 2 - 0.36, h + 0.13, 0], [length / 2 - 0.3, h + 0.24, 0], [length / 2 - 0.24, h + 0.13, 0]], 6), 0.01, { sides: 5 }));
     kettle.push(rod([[length / 2 - 0.22, h + 0.06, 0], [length / 2 - 0.16, h + 0.13, 0]], 0.012, { sides: 5 }));
     piece(r, 'kettle', kettle, woodMat(F.kettle, { tex: 'plaster', gloss: 0.5, key: 'kettle' }), { shadows: false });
-    return r;
+    return fit(r, 'counter');
 }
 
 /** A cardboard box, scuffed, with a strip of tape: size [w, h, d], base on the floor. */
@@ -475,7 +485,7 @@ export function guitar(parent, pos, rot = [0, 0, 0]) {
     const neck = [at(block(0.05, 0.42, 0.025, { edge: 0.006, seed: 3 }), 0, 0.46, -0.02), at(block(0.07, 0.12, 0.02, { edge: 0.006, seed: 4 }), 0, 0.87, -0.022)];
     piece(r, 'neck', neck, woodMat(FUR().guitar.neck, { tex: 'grain' }), { grain: 'y', texSize: 0.4 });
     carved(r, at(lathe([[0.04, 0], [0.04, 0.005]], { sides: 10 }), 0, 0.33, -0.024, { rotX: 90 }), woodMat(new Color(0.05, 0.04, 0.03), { tex: 'satin' }), { name: 'hole', shadows: false });
-    return r;
+    return fit(r, 'guitar');
 }
 
 /** A stack of comic books / magazines: thin covers in faded colours, squared off by nobody. */
@@ -488,7 +498,7 @@ export function stack(parent, pos, rot = 0, { n = 5, w = 0.22, d = 0.3, seed = 1
         for (let i = ci; i < n; i += cols.length) gs.push(at(block(w, 0.016, d, { edge: 0.002, seed: seed + i }), (rr() - 0.5) * 0.03, i * 0.017, (rr() - 0.5) * 0.03, { rotY: (rr() - 0.5) * 14 }));
         if (gs.length) piece(r, 'covers', gs, woodMat(c, { tex: 'worn', key: 'paper' }), { shadows: false, texSize: 0.3 });
     });
-    return r;
+    return fit(r, 'stack');
 }
 
 /** A glazed clay jar of crayons, base on the shelf. */
@@ -540,7 +550,7 @@ export function poster(parent, pos, rot = [0, 0, 0], { w = 0.4, h = 0.55, color,
     const tacks = [[-w / 2 + 0.02, h / 2 - 0.02], [w / 2 - 0.02, h / 2 - 0.02]].map(([x, y]) => at(lathe([[0.008, 0], [0, 0.006]], { sides: 6 }), x, y, 0.004, { rotX: 90 }));
     piece(r, 'tacks', tacks, woodMat(new Color(0.8, 0.2, 0.2), { tex: 'satin', gloss: 0.5 }), { shadows: false });
     r.face = node(r, 'face', [0, 0, 0.004]);
-    return r;
+    return fit(r, 'poster');
 }
 
 /**
@@ -596,7 +606,7 @@ export function hospitalBed(parent, pos, rot = 0) {
     // Hung outside the side rails (x 0.43) so the cloth falls over them, never through them.
     drapeCloth(r, drape({ hw: 0.48, z0: -0.4, z1: 0.86, top: 0.53, loft: D.loft, r: D.bend, drop: D.drop, footDrop: D.footDrop, headDrop: 0.02, lump: legs, seed: 8 }), duvetMat, { name: 'blanket', texSize: D.texSize });
     drapeCloth(r, drape({ hw: 0.49, z0: -0.44, z1: -0.28, top: 0.53 + D.loft + 0.012, loft: 0.006, r: 0.03, drop: D.drop * 0.3, footDrop: 0.015, headDrop: 0.015, lump: (x, z) => legs(x, z) * 0.9, seed: 9, step: 0.03 }), sheetMat, { name: 'hem', texSize: D.texSize, shadows: false });
-    return r;
+    return fit(r, 'hospitalBed');
 }
 
 /** A deep, worn wingback armchair: faded cloth, a sagging seat cushion, turned feet. Seat top 0.44. */
@@ -622,7 +632,7 @@ export function armchair(parent, pos, rot = 0) {
     const feet = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) feet.push(at(lathe([[0.025, 0], [0.03, 0.03], [0.022, 0.06], [0.035, 0.09]], { sides: 7, seed: sx + sz * 2 }), sx * 0.31, 0, sz * 0.26));
     piece(r, 'feet', feet, woodMat(F.feet, { tex: 'grain' }), { shadows: false });
-    return r;
+    return fit(r, 'armchair');
 }
 
 /**

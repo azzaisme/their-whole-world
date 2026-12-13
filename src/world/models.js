@@ -1,6 +1,6 @@
-// Textures for the world and the people, loaded once before anything is built: the painted
-// flat textures the figures use, the hand-painted surfaces of the world (tools/paint/paint.py)
-// and the one scan left, the figures' fine grain. Never throws: anything missing falls back to
+// Textures for the world and the people, loaded once before anything is built: the hand-painted
+// surfaces of the world and the people (tools/paint/paint.py) and the one scan left, the fine
+// grain of the menu candle's small parts. Never throws: anything missing falls back to
 // its plain colour.
 
 import { ADDRESS_REPEAT, Asset } from 'playcanvas';
@@ -9,27 +9,6 @@ import { soften, broadMap, soilMap } from './surfaces.js';
 import { LOOK } from '../look.js';
 
 let app = null;
-
-export const TEXTURES = ['wood', 'weave'];
-const textures = new Map();
-
-function loadTexture(name) {
-    return new Promise(resolve => {
-        app.assets.loadFromUrl(`./textures/${name}.png`, 'texture', (err, asset) => {
-            if (err || !asset) {
-                console.warn('[textures] could not load', name, err);
-                return resolve();
-            }
-            const t = asset.resource;
-            t.addressU = t.addressV = ADDRESS_REPEAT;
-            t.anisotropy = 4;
-            textures.set(name, t);
-            resolve();
-        });
-    });
-}
-
-export const texture = name => textures.get(name) ?? null;
 
 /** Hand-painted surfaces of the world (tools/paint/paint.py): colour in sRGB, the rest linear. */
 export const PAINTED = ['grain', 'worn', 'satin', 'toy', 'weave', 'plaster', 'rock', 'rug', 'rug2', 'quilt', 'asphalt', 'paving', 'gravel', 'lino', 'lawn', 'leaves', 'brick', 'roof', 'bark'];
@@ -69,7 +48,7 @@ async function loadWood(name, painted) {
 export async function loadModels(application) {
     app = application;
     carved.device = app.graphicsDevice;
-    await Promise.all([...TEXTURES.map(loadTexture), ...PAINTED.map(n => loadWood(n, true)), ...SCANS.map(n => loadWood(n, false))]);
+    await Promise.all([...PAINTED.map(n => loadWood(n, true)), ...SCANS.map(n => loadWood(n, false))]);
     // Soil: generated bands of warm earth, on a smooth painted surface's relief.
     const base = getWoodTextures(LOOK.surfaces.soil.relief);
     if (base) setWoodTextures('soil', { diff: soilMap(app.graphicsDevice), nor: base.nor, arm: base.arm, broad: null });

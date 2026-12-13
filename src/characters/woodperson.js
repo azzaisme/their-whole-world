@@ -88,8 +88,26 @@ export function dressWood(app, o, P, geo, meshes) {
     const hairM = paintMat(paint(hairColor, L.hairPaint), { gloss: L.hairGloss, key: `figure-hair-${o.name}-${seed}` }).clone();
     hairM.update();
     mats.hair = hairM;
+    const ts = { texSize: L.texSize, grain: 'x', uvSeed: seed };
+    // One hair part shows per person (tools/people/wood.py HAIR carves the styles from each
+    // figure's own hair): the carving's own, or a bob, a quiff or curls; a bun is a carved knot
+    // at the nape over the bob.
+    const style = LOOK.people.hair[o.hairStyle] ?? LOOK.people.hair.default;
     for (const [name, list] of Object.entries(meshes)) {
-        for (const mi of list) mi.material = mats[name] ?? mats.skin;
+        const isHair = name === 'hair' || name.startsWith('hair-');
+        const isFace = name === 'face' || name === 'face-old';
+        for (const mi of list) {
+            mi.material = isHair ? hairM : mats[name] ?? mats.skin;
+            if (isHair) mi.visible = name === (meshes[style.part] ? style.part : 'hair');
+            // The older face stands in for the face in old age.
+            if (isFace) mi.visible = name === (B.old && meshes['face-old'] ? 'face-old' : 'face');
+        }
+    }
+    if (style.bun && meshes[style.part]) {
+        const hs = geo.headSize, [bx, by, bz, br] = style.bun;
+        const knot = lathe([[0, -1], [0.62, -0.86], [0.95, -0.4], [1, 0.05], [0.86, 0.55], [0.5, 0.88], [0, 1]].map(([r, y]) => [r * br * hs, y * br * hs * 0.86]), { sides: 14, rough: 0.0008, seed });
+        transform(knot, { rotX: 70 });
+        carved(P.head, knot, hairM, { name: 'bun', pos: [bx * hs, by * hs, bz * hs], smooth: true, ...ts });
     }
 
     // The front of the body at a height above the chest pivot (chest space).
@@ -101,7 +119,6 @@ export function dressWood(app, o, P, geo, meshes) {
         }
         return fr[fr.length - 1][1];
     };
-    const ts = { texSize: L.texSize, grain: 'x', uvSeed: seed };
 
     // The bump: a dome on the lower belly, its base sunk into the top, grown from there.
     const Bp = L.woodBump;
@@ -123,10 +140,34 @@ export function dressWood(app, o, P, geo, meshes) {
     const eyeM = mats.eyes;
     const dots = geo.eyes.map((p, i) => {
         const side = i === 0 ? 1 : -1;
-        const sz = E.size.map(v => v * geo.headSize);
+        const sz = E.size.map(v => v * geo.headSize * (o.eyeScale ?? 1));
         return prim(P.head, 'sphere', { name: 'eye', pos: [p.x * E.apart, p.y + E.up * geo.headSize, p.z - E.sink * geo.headSize], rot: [E.tilt, side * E.turn, 0], scale: sz, material: eyeM, shadows: false });
     });
     const blink = { setWeight: (_i, w) => dots.forEach(d => { const sc = d.getLocalScale(); d.setLocalScale(sc.x, E.size[1] * geo.headSize * (1 - 0.88 * Math.min(1, w)), sc.z); }) };
+
+    // Growing older: carved brows from the middle years (in the hair's paint, so they grey with
+    // it), and round spectacles in old age.
+    if (geo.age === 'midlife' || geo.age === 'elder') {
+        const Bw = L.brows, hs = geo.headSize;
+        geo.eyes.forEach((p, i) => {
+            const side = i === 0 ? 1 : -1;
+            const g = block(Bw.size[0] * hs, Bw.size[1] * hs, Bw.size[2] * hs, { edge: Bw.size[1] * hs * 0.45, cell: 0.01, seed: seed + i, centred: true });
+            carved(P.head, g, hairM, { name: 'brow', pos: [p.x * E.apart, p.y + Bw.up * hs, p.z + Bw.fwd * hs], rot: [0, side * E.turn * 0.8, -side * (B.old ? Bw.old : Bw.droop)], shadows: false, smooth: true, ...ts });
+        });
+        if (B.old) {
+            const S = L.specs;
+            const m = paintMat(S.color, { gloss: 0.55, key: 'figure-specs', spec: 0.6 });
+            geo.eyes.forEach((p, i) => {
+                const side = i === 0 ? 1 : -1;
+                const ring = torus(S.ring * hs, S.wire * hs, { sides: 16, tube: 5, rough: 0, seed: seed + 3 + i });
+                transform(ring, { rotX: 90 });
+                carved(P.head, ring, m, { name: 'specs', pos: [p.x * E.apart, p.y, p.z + S.fwd * hs], rot: [0, side * E.turn * 0.55, 0], shadows: false });
+            });
+            const [a, b] = geo.eyes;
+            const mid = [(a.x * E.apart + b.x * E.apart) / 2, (a.y + b.y) / 2 + S.ring * hs * 0.35, Math.max(a.z, b.z) + S.fwd * hs * 1.15];
+            carved(P.head, transform(block(Math.abs(a.x - b.x) * E.apart - 2 * S.ring * hs, S.wire * hs * 1.6, S.wire * hs * 1.6, { edge: 0.0005, cell: 0.01, centred: true }), {}), m, { name: 'specs-bridge', pos: mid, shadows: false });
+        }
+    }
 
     if (o.scarf) {
         // Sized to the body it wraps: metres per unit of the adult figure, times the age's girth
