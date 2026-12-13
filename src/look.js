@@ -403,6 +403,15 @@ export const LOOK = {
         armTwist: 100 // the most a reaching upper arm rolls about its own length (degrees)
     },
 
+    // Soft contact shadows under the feet (src/characters/contact.js, Phase G2): radius as a share
+    // of the person's height, strength (0..1 darkening at the middle), how high over the floor it
+    // lies (m), the foot's lift over its standing height where it starts and finishes fading (m),
+    // how much wider it spreads as it fades, and the highest a person's support may be for it to
+    // show (a floor, not a bed or someone's arms).
+    // ahead: how far ahead of the ankle the foot's middle is; ankle: the ankle's standing height
+    // (both shares of height) where the figure does not say.
+    contact: { radius: 0.05, strength: 0.42, above: 0.004, lift: [0.01, 0.09], spread: 0.6, maxFloor: 0.06, ahead: 0.03, ankle: 0.045 },
+
     // Shared material definitions by kind (src/world/carve.js woodMat; Phase G2). Each surface
     // texture belongs to a kind; the kind gives the gloss (0 rough .. 1 mirror, of the painted
     // roughness map's mean) and specular strength (1 is a plain dielectric's 4%) unless a piece

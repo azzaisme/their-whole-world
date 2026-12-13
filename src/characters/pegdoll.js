@@ -13,6 +13,7 @@ import { PALETTE, LOOK } from '../look.js';
 import { damp, lerp } from '../util.js';
 import { buildPerson, hasPerson } from './people.js';
 import { torus, paint, paintMat } from './woodperson.js';
+import { addContact } from './contact.js';
 import { lathe as carveLathe, carved, woodMat, fine, toMesh } from '../world/carve.js';
 
 const GREY = new Color(0.8, 0.79, 0.77);
@@ -303,6 +304,7 @@ export class Figure {
     constructor(root, parts) {
         this.root = root;
         this.parts = parts;
+        addContact(root, parts.ankles, parts.opts?.height ?? 1, parts.ankleY); // soft contact shadows under the feet
         this.pose = {
             left: new Vec3(0, 0, 4),
             right: new Vec3(0, 0, -4),
