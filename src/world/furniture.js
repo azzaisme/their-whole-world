@@ -594,14 +594,16 @@ export function hospitalBed(parent, pos, rot = 0) {
     const soft2 = m => { m.cull = CULLFACE_NONE; m.twoSidedLighting = true; m.update(); return m; };
     const duvetMat = soft2(woodMat(F.duvet, { tex: 'weave', key: 'duvet-cloth', bump: D.bump, gloss: 0.04 }));
     const sheetMat = soft2(woodMat(F.sheet, { tex: 'weave', key: 'sheet-cloth', bump: D.bump, gloss: 0.04 }));
-    // The legs lie with their tops near y 0.68, from the hips (z -0.25) to the feet (z 0.6); the
-    // duvet rises over them as two long ridges, a mound at the feet and a swell at the hips.
+    // The legs under it (bed units, measured with tools/bedfit.js on the person lying there, both
+    // variants): two long ridges over the legs from the hips to the ankles, a mound over the feet
+    // and a swell at the hips (D.legs).
+    const Lg = D.legs;
     const legs = (x, z) => {
-        const ridge = (cx) => Math.exp(-(((x - cx) / 0.095) ** 2));
-        const along = Math.min(1, Math.max(0, (z + 0.42) / 0.12)) * Math.min(1, Math.max(0, (0.74 - z) / 0.12));
-        const feet = Math.exp(-(((z - 0.58) / 0.08) ** 2)) * 0.05;
-        const hips = Math.exp(-(((z + 0.25) / 0.18) ** 2)) * Math.exp(-((x / 0.24) ** 2)) * 0.03;
-        return (ridge(-0.11) + ridge(0.11)) * (0.072 * along + feet) + hips;
+        const ridge = cx => Math.exp(-(((x - cx) / 0.095) ** 2));
+        const along = Math.min(1, Math.max(0, (z - Lg.hips + 0.16) / 0.12)) * Math.min(1, Math.max(0, (Lg.feet + 0.08 - z) / 0.1));
+        const feet = Math.exp(-(((z - Lg.feet) / 0.07) ** 2)) * 0.05;
+        const hips = Math.exp(-(((z - Lg.hips) / 0.18) ** 2)) * Math.exp(-(((x - (Lg.x[0] + Lg.x[1]) / 2) / 0.24) ** 2)) * 0.03;
+        return (ridge(Lg.x[0]) + ridge(Lg.x[1])) * (0.072 * along + feet) + hips;
     };
     // Hung outside the side rails (x 0.43) so the cloth falls over them, never through them.
     drapeCloth(r, drape({ hw: 0.48, z0: -0.4, z1: 0.86, top: 0.53, loft: D.loft, r: D.bend, drop: D.drop, footDrop: D.footDrop, headDrop: 0.02, lump: legs, seed: 8 }), duvetMat, { name: 'blanket', texSize: D.texSize });

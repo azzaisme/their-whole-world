@@ -14,7 +14,7 @@ export const HOSPITAL_ORIGIN = new Vec3(-40, 0, 0);
 const L = (x, z) => new Vec3(HOSPITAL_ORIGIN.x + x, 0, HOSPITAL_ORIGIN.z + z);
 
 export const HOSP = {
-    enter: L(2.0, 1.7),
+    enter: L(1.9, 1.05),
     // The bed (sized to the 67% people, LOOK.interior.scale.hospitalBed) spans x -0.09..0.49 and
     // z -1.76..-0.56, its head toward the far wall.
     bed: L(0.2, -1.15), // bed centre; head toward -z
@@ -25,8 +25,8 @@ export const HOSP = {
     holdMother: L(-0.3, -1.38),
     holdFather: L(0.86, -1.88),
     walk: [
-        { x0: L(-1.9, 0).x, x1: L(2.2, 0).x, z0: -0.45, z1: 1.9 },
-        { x0: L(-1.9, 0).x, x1: L(-0.24, 0).x, z0: -1.85, z1: 0.2 },
+        { x0: L(-1.55, 0).x, x1: L(2.2, 0).x, z0: -0.45, z1: 1.15 },
+        { x0: L(-1.55, 0).x, x1: L(-0.24, 0).x, z0: -1.85, z1: 0.2 },
         { x0: L(0.62, 0).x, x1: L(2.2, 0).x, z0: -2.0, z1: 0.2 }
     ]
 };
@@ -37,19 +37,22 @@ export function buildHospital(app) {
     app.root.addChild(root);
     const H = LOOK.interior.wall, T = 0.14;
     const C = LOOK.furniture.hospital;
+    // The room's floor (room coordinates): the far walls stand on x0 and z0; the open edges were
+    // brought in round the smaller bed (Phase G2), the window and curtain wall kept.
+    const { x0, x1, z0, z1 } = LOOK.hospital.room;
     // A floating room like the house: worn linoleum on a concrete slab, earth and roots below.
-    Yard.ground(root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3, top: 0.01, thick: 0.03, tex: 'lino', color: C.floor, seed: 81, name: 'floor', texSize: 1.8, ragged: 0.01 });
-    concreteSlab(root, { w: 5.04, d: 4.64, top: -0.02, thick: 0.2, seed: 82 });
-    earth(root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3, seed: 83, top: -0.2, depth: 1.2 });
-    fireflies(app, root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3 });
-    plasterWall(root, [-2.5 + T / 2, 2.3], [-2.5 + T / 2, -2.3], { height: H, thick: T, color: C.wall, seed: 84, brokenEnd: [true, false], name: 'wall-x' });
-    plasterWall(root, [-2.5, -2.3 + T / 2], [2.5, -2.3 + T / 2], { height: H, thick: T, color: C.wall, seed: 85, brokenEnd: [false, true], name: 'wall-z' });
-    skirting(root, [-2.5 + T, -2.3 + T + 0.012], [2.5, -2.3 + T + 0.012], { color: C.skirting, seed: 86 });
-    skirting(root, [-2.5 + T + 0.012, -2.3 + T], [-2.5 + T + 0.012, 2.3], { color: C.skirting, seed: 87 });
+    Yard.ground(root, { x0, x1, z0, z1, top: 0.01, thick: 0.03, tex: 'lino', color: C.floor, seed: 81, name: 'floor', texSize: 1.8, ragged: 0.01 });
+    concreteSlab(root, { w: x1 - x0 + 0.04, d: z1 - z0 + 0.04, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, top: -0.02, thick: 0.2, seed: 82 });
+    earth(root, { x0, x1, z0, z1, seed: 83, top: -0.2, depth: 1.2 });
+    fireflies(app, root, { x0, x1, z0, z1 });
+    plasterWall(root, [x0 + T / 2, z1], [x0 + T / 2, z0], { height: H, thick: T, color: C.wall, seed: 84, brokenEnd: [true, false], name: 'wall-x' });
+    plasterWall(root, [x0, z0 + T / 2], [x1, z0 + T / 2], { height: H, thick: T, color: C.wall, seed: 85, brokenEnd: [false, true], name: 'wall-z' });
+    skirting(root, [x0 + T, z0 + T + 0.012], [x1, z0 + T + 0.012], { color: C.skirting, seed: 86 });
+    skirting(root, [x0 + T + 0.012, z0 + T], [x0 + T + 0.012, z1], { color: C.skirting, seed: 87 });
 
     // Window with soft daylight; a curtain pulled to one side.
     const [wy, ww, wh] = LOOK.interior.windows.hospital;
-    const win = node(root, 'window', [1.15, wy, -2.3 + T + 0.01]);
+    const win = node(root, 'window', [1.15, wy, z0 + T + 0.01]);
     const pane = FUR.windowFrame(win, { w: ww, h: wh, cols: 2, rows: 1, paneMaterial: mat(new Color(0.75, 0.85, 0.92)) });
     const setBeam = windowLight(app, win, { cols: 2, rows: 1, aspect: ww / wh });
     const setDust = sunbeamDust(app, win, { width: ww, floorY: wy });
@@ -99,13 +102,13 @@ export function buildHospital(app) {
     const lamp = P.lampLight(side, [0, 0.62, 0.2], new Color(1, 0.8, 0.6), 1.2, 2.8, { shadows: false });
 
     // A second, plain chair by the wall and a folded blanket: lived-in, not clinical.
-    P.chair(root, [-1.95, 0, 1.2], 90, { color: new Color(0.55, 0.6, 0.65) });
+    P.chair(root, [x0 + 0.42, 0, 0.75], 90, { color: new Color(0.55, 0.6, 0.65) });
     // Folded on the seat, its end slipped over the front edge.
     const fm = woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'folded', gloss: 0.04 });
     fm.cull = CULLFACE_NONE;
     fm.twoSidedLighting = true;
     fm.update();
-    const fold = node(root, 'folded-blanket', [-1.95, 0, 1.2], [0, 90, 0]);
+    const fold = node(root, 'folded-blanket', [x0 + 0.42, 0, 0.75], [0, 90, 0]);
     fold.setLocalScale(...LOOK.interior.scale.chair);
     cloth(fold, FUR.drape({ hw: 0.15, z0: -0.15, z1: 0.17, top: 0.42, loft: 0.045, r: 0.028, drop: 0.012, footDrop: 0.2, headDrop: 0.008, seed: 91, step: 0.025 }), fm, { name: 'folds', texSize: 0.4 });
 
@@ -116,7 +119,7 @@ export function buildHospital(app) {
  * The poured slab under the lino: cast concrete with its rim knocked and spalled in places,
  * the aggregate showing, the sides stained by the soil it was poured on.
  */
-function concreteSlab(parent, { w, d, top, thick, seed }) {
+function concreteSlab(parent, { w, d, cx = 0, cz = 0, top, thick, seed }) {
     const S = LOOK.furniture.hospital.slab;
     const g = block(w, thick, d, { edge: S.edge, rough: S.rough, cell: 0.12, seed, centred: true });
     const r = rng(seed);
@@ -136,6 +139,6 @@ function concreteSlab(parent, { w, d, top, thick, seed }) {
             p[2] -= Math.sign(p[2]) * f * c.size * 0.35 * (Math.abs(p[2]) > d / 2 - 0.05 ? 1 : 0);
         }
     }
-    transform(g, { pos: [0, top - thick / 2, 0] });
+    transform(g, { pos: [cx, top - thick / 2, cz] });
     return underside(carved(parent, g, woodMat(S.color, { tex: S.tex, key: 'slab' }), { name: 'slab', grain: 'x', texSize: S.texSize, shadows: false }));
 }

@@ -172,7 +172,10 @@ export const LOOK = {
         cabinet: [-0.36, 0, -1.99], // the bedside cabinet (room coordinates), its top LOOK.interior.top.cabinet
         mattress: 0.27, lieBack: 0.16, // where the one in labour lies (the floor under their seat; hips a seat above): on the mattress, this far toward its head
         shoulderLift: 0.05, // the father variant: your hand rests this far above his shoulder joint
-        gown: new Color(0.72, 0.66, 0.84) // the labouring partner's top: plainly a gown, never skin-toned
+        gown: new Color(0.72, 0.66, 0.84), // the labouring partner's top: plainly a gown, never skin-toned
+        // The room's floor (room coordinates; src/world/hospital.js): far walls on x0 and z0. The
+        // near and left edges came in round the 67% bed (Phase G2; was -2.5..2.5 by -2.3..2.3).
+        room: { x0: -1.9, x1: 2.5, z0: -2.3, z1: 1.4 }
     },
 
     // The relationship light: one warm colour shared by the menu candle and the birth reveal.
@@ -711,7 +714,9 @@ export const LOOK = {
         guitar: { body: new Color(0.95, 0.6, 0.32), neck: new Color(0.45, 0.3, 0.2) },
         armchair: { cloth: new Color(0.7, 0.52, 0.48), feet: new Color(0.42, 0.28, 0.2) },
         hospital: { frame: new Color(0.8, 0.82, 0.8), panel: new Color(0.72, 0.6, 0.46), sheet: new Color(0.96, 0.95, 0.9), duvet: new Color(0.86, 0.7, 0.5), // a honey-coloured blanket, soft and warm
-            drape: { loft: 0.09, bend: 0.11, drop: 0.24, footDrop: 0.16, bump: 0.35, texSize: 0.09 }, cabinet: new Color(0.84, 0.82, 0.76), curtain: new Color(0.68, 0.76, 0.7), pot: new Color(0.72, 0.42, 0.3), wall: new Color(0.95, 0.9, 0.8), floor: new Color(0.8, 0.76, 0.68), skirting: new Color(0.62, 0.68, 0.64),
+            drape: { loft: 0.09, bend: 0.11, drop: 0.24, footDrop: 0.16, bump: 0.35, texSize: 0.09,
+                // where the legs under the duvet lie, bed units (tools/bedfit.js; Phase G2: the ridges ran 0.45 past the feet)
+                legs: { x: [-0.15, 0.1], hips: -0.26, feet: 0.27 } }, cabinet: new Color(0.84, 0.82, 0.76), curtain: new Color(0.68, 0.76, 0.7), pot: new Color(0.72, 0.42, 0.3), wall: new Color(0.95, 0.9, 0.8), floor: new Color(0.8, 0.76, 0.68), skirting: new Color(0.62, 0.68, 0.64),
             slab: { color: new Color(0.98, 0.95, 0.9), tex: 'plaster', edge: 0.045, rough: 0.0015, chips: 0, chipSize: [0.12, 0.34], texSize: 0.9 } }, // a clean, softly bevelled pale slab: no rock scan, no spalled chips
         frame: new Color(0.46, 0.32, 0.22),
         paper: new Color(0.9, 0.86, 0.76),
