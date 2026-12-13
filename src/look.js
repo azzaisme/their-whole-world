@@ -451,8 +451,8 @@ export const LOOK = {
         ao: 0.55, // how much each surface's own painted occlusion darkens it
         // Mean of each roughness map (green of *_arm), so a material's gloss is what it shows on
         // average. tools/paint/paint.py prints these for the painted sets.
-        roughMean: { asphalt: 0.84, bark: 0.88, brick: 0.81, fine: 0.44, grain: 0.7, gravel: 0.88, lawn: 0.86, leaves: 0.86, lino: 0.45, paving: 0.86, plaster: 0.9, quilt: 0.92, rock: 0.82, roof: 0.86, rug2: 0.92, rug: 0.92, satin: 0.6, toy: 0.66, weave: 0.9, worn: 0.72 },
-        bump: { grain: 0.75, fine: 0.6, worn: 0.7, satin: 0.5, weave: 0.8, plaster: 0.5, rock: 0.7, rug: 0.8, quilt: 0.7, lawn: 0.5, asphalt: 0.45, paving: 0.4, gravel: 0.6, brick: 0.45, roof: 0.4, soil: 0.3 } },
+        roughMean: { asphalt: 0.84, bark: 0.88, brick: 0.81, fine: 0.44, grain: 0.7, gravel: 0.88, lawn: 0.86, leaves: 0.86, lino: 0.45, paving: 0.86, plaster: 0.9, quilt: 0.92, rock: 0.82, roof: 0.86, shingle: 0.9, rug2: 0.92, rug: 0.92, satin: 0.6, toy: 0.66, weave: 0.9, worn: 0.72 },
+        bump: { grain: 0.75, fine: 0.6, worn: 0.7, satin: 0.5, weave: 0.8, plaster: 0.5, rock: 0.7, rug: 0.8, quilt: 0.7, lawn: 0.5, asphalt: 0.45, paving: 0.4, gravel: 0.6, brick: 0.45, roof: 0.4, shingle: 0.45, soil: 0.3 } },
 
     // The shared surface library (src/world/surfaces.js, docs/visual-overhaul.md sections 6-7).
     // Every surface is hand-painted (tools/paint/paint.py) as a grey of mean `level`; colours stay
@@ -468,10 +468,11 @@ export const LOOK = {
             paving: { size: 6, cells: 3, dark: [0.93, 0.93, 0.93], light: [1, 0.99, 0.97], contrast: 1.4, seed: 6 },
             gravel: { size: 5, cells: 3, dark: [0.93, 0.92, 0.9], light: [1, 0.99, 0.97], contrast: 1.4, seed: 12 },
             brick: { size: 3, cells: 3, dark: [0.9, 0.86, 0.84], light: [1, 0.98, 0.94], contrast: 1.5, seed: 8 },
-            roof: { size: 4, cells: 3, dark: [0.88, 0.86, 0.86], light: [1, 0.98, 0.95], contrast: 1.5, seed: 9 }
+            roof: { size: 4, cells: 3, dark: [0.88, 0.86, 0.86], light: [1, 0.98, 0.95], contrast: 1.5, seed: 9 },
+            shingle: { size: 4, cells: 3, dark: [0.9, 0.9, 0.9], light: [1, 1, 1], contrast: 1.4, seed: 10 }
         },
         // How much each surface's own painted occlusion (its AO map) darkens it; others use carve.ao.
-        ao: { lawn: 0.35, asphalt: 0.1, paving: 0.2, gravel: 0.3, brick: 0.3, roof: 0.3, soil: 0.2 },
+        ao: { lawn: 0.35, asphalt: 0.1, paving: 0.2, gravel: 0.3, brick: 0.3, roof: 0.3, shingle: 0.3, soil: 0.2 },
         // The chunk's exposed sides: warm soil in bands from the top down ([sRGB colour, share of
         // the depth]), their edges wandering by `wave` of the depth and blending over `blend` of
         // each band, a little `speckle`, on the relief of the painted plaster.
@@ -522,7 +523,9 @@ export const LOOK = {
         dash: { length: 0.9, width: 0.06, every: 2 }, // clean centre dashes, one per `every` metres
         yardPaving: new Color(1.0, 0.98, 0.96),
         gravel: new Color(1.0, 0.9, 0.76),
-        roof: new Color(0.82, 0.6, 0.53), // one coherent muted clay, a step deeper than the brick
+        // Pitched roofs: black shingles (owner, 13 Dec), a soft charcoal so the rows still read in
+        // shade (never pure black, which is kept for the narrative blackouts). roofTex: the painted surface.
+        roof: new Color(0.17, 0.17, 0.18), roofTex: 'shingle',
         trim: new Color(1.1, 1.06, 0.96),
         plinth: new Color(0.86, 0.64, 0.56),
         chimney: new Color(1.02, 0.78, 0.66),

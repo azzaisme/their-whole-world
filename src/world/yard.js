@@ -142,7 +142,7 @@ function prism(points, depth) {
 }
 
 /**
- * A house front: walls (brick or painted render), a clay tile roof with a chimney, a panelled
+ * A house front: walls (brick or painted render), a shingled roof with a chimney, a panelled
  * door, framed windows and a step. pos is the centre of its footprint; the front faces +z.
  */
 export function house(parent, pos, { w, h, d, wall = 'brick', color, roofColor = Y().roof, door = null, windows = [], chimney = true, seed = 1, name = 'house', flatRoof = false } = {}) {
@@ -152,7 +152,7 @@ export function house(parent, pos, { w, h, d, wall = 'brick', color, roofColor =
     carved(root, wallG, woodMat(color, { tex: wall, key: name }), { name: 'walls', texSize: wall === 'brick' ? 1.1 : 1.5, grain: wall === 'brick' ? 'y' : 'x' }); // brick courses lie level: the texture's v runs up the wall
     // A plinth of darker brick where the wall meets the ground, splashed with soil.
     carved(root, at(block(w + 0.04, 0.14, d + 0.04, { edge: B.plinthEdge, rough: 0.003, cell: 0.4, seed: seed + 9 }), 0, 0, 0), woodMat(shade(Y().plinth, 1), { tex: 'brick', key: 'plinth' }), { name: 'plinth', texSize: 1.1, grain: 'y' });
-    const roofMat = woodMat(roofColor, { tex: 'roof', key: 'roof' });
+    const roofMat = woodMat(roofColor, { tex: flatRoof ? 'roof' : Y().roofTex ?? 'roof', key: 'roof' });
     const wood = woodMat(Y().trim, { tex: 'worn', key: 'trim' });
     if (flatRoof) {
         carved(root, at(block(w + 0.2, 0.16, d + 0.2, { edge: B.roofEdge * 1.6, rough: 0.005, cell: 0.4, seed: seed + 3 }), 0, h, 0), roofMat, { name: 'roof', texSize: 1.2, grain: 'z' });

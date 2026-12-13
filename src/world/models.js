@@ -11,7 +11,7 @@ import { LOOK } from '../look.js';
 let app = null;
 
 /** Hand-painted surfaces of the world (tools/paint/paint.py): colour in sRGB, the rest linear. */
-export const PAINTED = ['grain', 'worn', 'satin', 'toy', 'weave', 'plaster', 'rock', 'rug', 'rug2', 'quilt', 'asphalt', 'paving', 'gravel', 'lino', 'lawn', 'leaves', 'brick', 'roof', 'bark'];
+export const PAINTED = ['grain', 'worn', 'satin', 'toy', 'weave', 'plaster', 'rock', 'rug', 'rug2', 'quilt', 'asphalt', 'paving', 'gravel', 'lino', 'lawn', 'leaves', 'brick', 'roof', 'shingle', 'bark'];
 /** Scans still in use: only the figures' fine grain (tools/env/surfaces.py), for the people (Phase D) and the candle's small parts. */
 export const SCANS = ['fine'];
 
