@@ -149,9 +149,9 @@ export function house(parent, pos, { w, h, d, wall = 'brick', color, roofColor =
     const root = node(parent, name, pos);
     const B = Y().building;
     const wallG = block(w, h, d, { edge: B.wallEdge, rough: 0.004, cell: 0.4, seed });
-    carved(root, wallG, woodMat(color, { tex: wall, key: name }), { name: 'walls', texSize: wall === 'brick' ? 1.1 : 1.5, grain: 'x' });
+    carved(root, wallG, woodMat(color, { tex: wall, key: name }), { name: 'walls', texSize: wall === 'brick' ? 1.1 : 1.5, grain: wall === 'brick' ? 'y' : 'x' }); // brick courses lie level: the texture's v runs up the wall
     // A plinth of darker brick where the wall meets the ground, splashed with soil.
-    carved(root, at(block(w + 0.04, 0.14, d + 0.04, { edge: B.plinthEdge, rough: 0.003, cell: 0.4, seed: seed + 9 }), 0, 0, 0), woodMat(shade(Y().plinth, 1), { tex: 'brick', key: 'plinth' }), { name: 'plinth', texSize: 1.1 });
+    carved(root, at(block(w + 0.04, 0.14, d + 0.04, { edge: B.plinthEdge, rough: 0.003, cell: 0.4, seed: seed + 9 }), 0, 0, 0), woodMat(shade(Y().plinth, 1), { tex: 'brick', key: 'plinth' }), { name: 'plinth', texSize: 1.1, grain: 'y' });
     const roofMat = woodMat(roofColor, { tex: 'roof', key: 'roof' });
     const wood = woodMat(Y().trim, { tex: 'worn', key: 'trim' });
     if (flatRoof) {
@@ -162,14 +162,14 @@ export function house(parent, pos, { w, h, d, wall = 'brick', color, roofColor =
         piece(root, 'roof', parts, roofMat, { texSize: 1.2, grain: 'z' });
         // Gable ends in the wall's own material, and a ridge capping.
         const gable = [-1, 1].map(s => at(prism([[-d / 2, 0], [d / 2, 0], [0, rise]], 0.06), s * (w / 2 - 0.03), h, 0, { rotY: 90 }));
-        carved(root, merge(...gable), woodMat(color, { tex: wall, key: name }), { name: 'gables', texSize: wall === 'brick' ? 1.1 : 1.5 });
+        carved(root, merge(...gable), woodMat(color, { tex: wall, key: name }), { name: 'gables', texSize: wall === 'brick' ? 1.1 : 1.5, grain: wall === 'brick' ? 'y' : 'x' });
         carved(root, at(rod([[-w / 2 - 0.18, 0, 0], [w / 2 + 0.18, 0, 0]], 0.05, { sides: 6, seed }), 0, h + rise + 0.06, 0), roofMat, { name: 'ridge', texSize: 0.5 });
         // Fascia boards under the eaves, painted and peeling.
         const fascia = [-1, 1].map(s => at(block(w + 0.36, 0.09, 0.035, { edge: 0.012, seed: seed + 5 + s }), 0, h - 0.05, s * (d / 2 + 0.17)));
         piece(root, 'fascia', fascia, wood, { texSize: 0.6 });
         if (chimney) {
             const cx = w * 0.28;
-            carved(root, at(block(0.32, rise + 0.55, 0.32, { edge: 0.015, rough: 0.006, cell: 0.2, seed: seed + 6 }), cx, h + rise * 0.3, -d * 0.18), woodMat(Y().chimney, { tex: 'brick', key: 'chimney' }), { name: 'chimney', texSize: 1.1 });
+            carved(root, at(block(0.32, rise + 0.55, 0.32, { edge: 0.015, rough: 0.006, cell: 0.2, seed: seed + 6 }), cx, h + rise * 0.3, -d * 0.18), woodMat(Y().chimney, { tex: 'brick', key: 'chimney' }), { name: 'chimney', texSize: 1.1, grain: 'y' });
             carved(root, at(lathe([[0.06, 0], [0.065, 0.12], [0.05, 0.14]], { sides: 8, seed }), cx, h + rise * 0.85 + 0.55, -d * 0.18), woodMat(Y().pot, { tex: 'plaster', key: 'pot' }), { name: 'pot', texSize: 0.3 });
         }
     }

@@ -65,6 +65,7 @@ Painted like the wooden people: matte toy paint over the wood (the painted `toy`
 
 ### Also
 
+- **Brick courses lay on their ends** on every brick wall (house fronts and sides, gables, plinths, chimneys, the school, the cut core of the room walls): the painted brick's courses stack along the texture's v, and those pieces projected v along the ground. They now project v up the wall — **observed pass** (`brick-courses.png`, before top / after bottom; the school and room walls checked in chapter 3 and 4 frames).
 - The opening's black: with the far wall forward, the nursery window is inside the opening frame, and its faintly emissive night glass showed through the black (max 19). The narrative presets now light that glass only by the warm light (`windowGlow: 0`, `stage.js`).
 - Tools: `tools/moments.sh`, `body.js`, `feet.js`, `crank.js`, `playall.sh`; `autoplay({ pauseOn })`; `closeup.people()`; `lineup.js` with mid-life and elder columns and `pegs()`.
 
