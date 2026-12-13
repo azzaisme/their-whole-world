@@ -14,6 +14,8 @@ let walkers = [];
 export async function start({ ages = ['adult', 'school'], view = 0.75, speed = null } = {}) {
     const game = window.game;
     const app = game.app;
+    const sub = document.getElementById('subtitle');
+    if (sub) sub.style.visibility = 'hidden';
     for (const n of ['lineup', 'canon', 'people', 'facets', 'walk']) app.root.findByName(n)?.destroy();
     for (const e of Object.values(game.stage.sets)) e.enabled = false;
     game.parent.root.enabled = false;
@@ -25,10 +27,10 @@ export async function start({ ages = ['adult', 'school'], view = 0.75, speed = n
     app.root.addChild(root);
     prim(root, 'box', { pos: [100, -0.05, 100], scale: [30, 0.1, 30], color: new Color(0.62, 0.6, 0.56) });
     // Across the screen: along the camera's right vector (yaw 45).
-    const right = new Vec3(0.707, 0, -0.707), back = new Vec3(0.707, 0, 0.707);
+    const right = new Vec3(0.707, 0, -0.707);
     walkers = ages.map((a, i) => {
         const act = new Actor(app, { ...person(i), ...(AGES[a] ?? AGES.adult), model: ids[i], height: LOOK.people.height[a], name: `walk-${a}` });
-        const p0 = new Vec3(100, 0, 100).add(right.clone().mulScalar(-3)).add(back.clone().mulScalar((i - 0.5) * 0.6));
+        const p0 = new Vec3(100, 0, 100).add(right.clone().mulScalar(-3)).add(right.clone().mulScalar(i * 0.9));
         act.place(p0, 90);
         act.walkTo(p0.clone().add(right.clone().mulScalar(8)), speed ?? act.speed);
         return act;
