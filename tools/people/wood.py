@@ -104,7 +104,7 @@ FIGURES = {
     'wood-male': dict(src='wood/wooden-male.glb', copy=1,
                       y=dict(hips=0.33, chest=0.52, neck=0.705, head=0.75, shoulder=0.625, elbow=0.455, wrist=0.355, palm=0.315,
                              leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
-                      sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745),
+                      sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745, armJoin=0.08),
     'wood-female': dict(src='wood/wooden-female.glb', copy=0,
                         y=dict(hips=0.33, chest=0.52, neck=0.70, head=0.745, shoulder=0.62, elbow=0.455, wrist=0.35, palm=0.31,
                                leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
@@ -274,6 +274,8 @@ FACET = {'face': 0.02, 'hand': 0.013, 'hair': 0.024, 'body': 0.032, 'shoe': 0.02
 TILT = 3
 # The share of the trunk under each arm that lifts with it (the armpit).
 ARMPIT = 0.7
+# Extra weight smoothing in the folds at the collar and the nape (iterations).
+FOLD_SMOOTH = 120
 
 
 def facet_patches(V, F, size, seed=1):
@@ -712,7 +714,7 @@ def build(name, spec, levels):
         arm_e = ((ga == 'body') & np.char.startswith(gb, 'arm')) | ((gb == 'body') & np.char.startswith(ga, 'arm'))
         leg_e = ((ga == 'body') & np.char.startswith(gb, 'leg')) | ((gb == 'body') & np.char.startswith(ga, 'leg'))
         legs_e = np.char.startswith(ga, 'leg') & np.char.startswith(gb, 'leg') & (ga != gb)
-        return ((ga == gb) | (arm_e & (ylo > Y['shoulder'] - 0.16) & (label[i] != 'head') & (label[j] != 'head'))
+        return ((ga == gb) | (arm_e & (ylo > Y['shoulder'] - spec.get('armJoin', 0.16)) & (label[i] != 'head') & (label[j] != 'head'))
                 | (leg_e & (yhi < Y['hips'] + 0.04)) | (legs_e & (ylo > Y['leg'] - 0.05)))
 
     ok = joined(E[:, 0], E[:, 1])
@@ -734,6 +736,20 @@ def build(name, spec, levels):
         np.add.at(cnt, E[:, 1], 1)
         Ws = 0.5 * W + 0.5 * adjw / np.maximum(cnt, 1)[:, None]
         W[free] = Ws[free]
+    # Where the carving folds over itself (the collar over the neck, the hair over the nape) the
+    # skin on either side of the fold is a hair's breadth apart: smooth longer there, so both sides
+    # turn together and the fold never tears open when the head moves.
+    radial = np.hypot(x, z - J['neck'][2])
+    fold = free & (radial < 0.13) & ((np.abs(yy - spec['collar']) < 0.05) | ((yy > Y['head'] - 0.05) & (yy < Y['head'] + 0.06) & (z < J['neck'][2] + 0.02)))
+    for _ in range(FOLD_SMOOTH):
+        adjw[:] = 0
+        cnt[:] = 0
+        np.add.at(adjw, E[:, 0], W[E[:, 1]])
+        np.add.at(adjw, E[:, 1], W[E[:, 0]])
+        np.add.at(cnt, E[:, 0], 1)
+        np.add.at(cnt, E[:, 1], 1)
+        Ws = 0.5 * W + 0.5 * adjw / np.maximum(cnt, 1)[:, None]
+        W[fold] = Ws[fold]
     # Smoothing also carries a little of each limb's upper bone down past the next joint (the
     # forearm and shin are short), which bows the forearm when only the elbow bends: fade it out.
     for side in ('left', 'right'):
