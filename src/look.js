@@ -13,6 +13,9 @@ export const LOOK = {
         distance: 30,
         orthoHeightTight: 1.45, // chapter 1: parent and newborn fill the frame
         orthoHeightHold: 1.3, // eases in slightly while holding
+        // The opening and the ending (chapter 1's birth pool): the same picture both times, sized
+        // to the 67% grown-ups so parent and newborn still fill the pool of light.
+        orthoHeightOpening: 1.25, orthoHeightOpeningHold: 1.1,
         orthoHeightRoom: 2.6,
         fitMax: 2.9, // the furthest the camera eases out to keep parent and child both in frame
         fitMargin: { across: 0.55, up: 0.95 }, // room round the far one: half a body across, a whole one up
@@ -49,7 +52,7 @@ export const LOOK = {
 
     // Where a parent's hands sit under the newborn, in the cradle's space (the baby lies along x,
     // head toward -x): the right hand under the back and head, the left under the bottom.
-    cradle: { person: [0, 0.2, 0.22], support: { right: [-0.08, -0.09, 0.05], left: [0.13, -0.08, 0.06] } },
+    cradle: { person: [0, 0.13, 0.16], support: { right: [-0.054, -0.06, 0.034], left: [0.087, -0.054, 0.04] } },
     // Painted faces: the eyes sit just above the bead's equator, apart enough to read as a pair from
     // the camera's height (lower, one eye in three-quarter view read as an open mouth).
     face: { eyeApart: 0.049, eyeHeight: 0.008 },
@@ -58,7 +61,7 @@ export const LOOK = {
         // Laying them down in the cot: the ring in front of it; where you stand (behind it, facing
         // the room, so the baby lies between you and the camera); where they lie; how far you bend;
         // and how long settling takes.
-        cotRing: [-1.4, -0.95], cotStand: [-1.68, -2.17], cotBed: [-1.7, 0.49, -1.7], cotLean: 21, cotLook: 9, chestAlong: 0.07, carryTilt: -16, cotFace: [22, -28], cotWalk: 0.8, stir: 0.85, settle: 3.2,
+        cotRing: [-1.4, -0.95], cotStand: [-1.68, -2.17], cotBed: [-1.7, 0.49, -1.7], cotLean: 21, cotLook: 9, chestAlong: 0.047, carryTilt: -16, cotFace: [22, -28], cotWalk: 0.8, stir: 0.85, settle: 3.2,
         soothe: 0.055, // settling per second while simply held: about 18 s
         sootheRocking: 0.1, // extra per second while rocking: about 6.5 s at a full sway
         asleepLinger: 9, // seconds with the sleeping baby before time moves on
@@ -71,8 +74,9 @@ export const LOOK = {
         // The finger offered for the newborn to hold: the fist out toward the camera and this much
         // up (0 level, 1 at 45 degrees); your palm this far above it and back from it (about a
         // finger's length, so the fingertips are at the fist), and the wrist's turn.
-        fistUp: 0.35, finger: [0.015, 0.085], fingerElbow: [1, -0.6, 0], fingerTurn: [0, 90, 0],
-        length: 0.52, neckAt: -0.13, lie: [0.0, 0.01], tuck: [4, -8, -8], reachBend: -20,
+        fistUp: 0.35, finger: [0.01, 0.057], fingerElbow: [1, -0.6, 0], fingerTurn: [0, 90, 0],
+        // scale: the whole bundle and baby, sized to the 67% grown-ups (owner, 13 Dec).
+        scale: 0.67, length: 0.52, neckAt: -0.13, lie: [0.0, 0.01], tuck: [4, -8, -8], reachBend: -20,
         // The blanket: the bundle's profile (radius, along the body from the feet at -0.29 to the
         // neck), its depth; the corner wrapped across the chest (profile, tilt), the bottom
         // turned up over the feet, and how much of the colour those folds take. The hood's
@@ -88,23 +92,25 @@ export const LOOK = {
 
     // Chapter 6, the sofa: how far the teen leans onto your shoulder (negative sway is toward you,
     // on their right), and how far further when they doze off there.
-    sofa: { meet: [0.57, 0.17], close: 0.27, sway: -14, headRoll: -16, headTilt: 6, faceTurn: 24, dozeSway: -19, dozeRoll: -24, dozeTilt: 4, parentSway: 7, parentRoll: 8 },
+    sofa: { meet: [0.5, 0.15], close: 0.22, sway: -14, headRoll: -16, headTilt: 6, faceTurn: 24, dozeSway: -19, dozeRoll: -24, dozeTilt: 4, parentSway: 7, parentRoll: 8 },
     // Chapter 2, up high: the toddler asks to be lifted. height is how high they go (their feet off
     // the floor), reach how far in front of you, spin your turn in degrees a second once they are
     // up, top the seconds up there before it counts, wait how long they keep asking.
-    lift: { chair: [-1.2, 0.55], chairClear: 0.62, askPitch: -10, askSplay: 145, askYaw: 45, wingPitch: -50, height: 0.92, reach: 0.3, spin: 70, top: 3.2, linger: 6, wait: 12 },
+    lift: { chair: [-1.2, 0.55], chairClear: 0.62, askPitch: -10, askSplay: 145, askYaw: 45, wingPitch: -50, height: 0.58, reach: 0.22, spin: 70, top: 3.2, linger: 6, wait: 12 },
     // Chapter 4, home time: where you wait outside the gate, how low you kneel, and how long they
     // run toward you before they arrive whether or not you open your arms.
-    pickup: { kerb: 0.98, lane: 0.47, beside: 0.5, atGate: [0.44, 0, 0.1], friends: [[13.25, -1.05, 200], [14.2, 0.75, 90], null], wait: [0.45, 0.3], kneel: 0.85, hug: 2.4, linger: 6 },
+    pickup: { kerb: 0.98, lane: 0.47, beside: 0.5, atGate: [0.44, 0, 0.1], friends: [[13.25, -1.05, 200], [13.9, -0.4, 200], null], wait: [-0.45, 0.3], kneel: 0.85, hug: 2.4, linger: 6 },
     // Chapter 3, the nap: the small child on the sofa beside you, nodding off against your side.
     // close is how far from your seat they end up; the sway and roll lean them onto you.
-    nap: { clear: 0.1, seatHeight: 0.5, close: 0.21, wait: 10, sway: -19, headRoll: -26, sleepTilt: -12, headTilt: 18, droop: 0.55, quiet: 4.2, faceTurn: 30, breath: 0.012, breathRate: 1.6, parentRoll: 10, parentTilt: 14, hand: [0.1, -0.06, -0.07] },
+    nap: { clear: 0.1, seatHeight: 0.5, close: 0.18, wait: 10, sway: -19, headRoll: -26, sleepTilt: -12, headTilt: 18, droop: 0.55, quiet: 4.2, faceTurn: 30, breath: 0.012, breathRate: 1.6, parentRoll: 10, parentTilt: 14, hand: [0.1, -0.06, -0.07] },
     // Chapter 5, the bench: you sit and watch them ride laps on their own. seatHeight is the bench's;
     // lapSpeed their speed round the loop; watch how long you sit (held) before they ride over to you;
     // view the camera height that shows the whole loop; side where they sit next to you; comfort how
     // long you hold them after the tumble before the crying stops; comfortWait how long they wait
     // for you before they get up and come to you.
-    bench: { sitIn: 0.56, hugLow: -0.3, leanIn: 12, cheekRoll: 16, cryYaw: 40, lieLift: 0.06, skid: 0.55, seatHeight: 0.44, lapSpeed: 1.75, watch: 15, linger: 8, view: 3.4, side: 0.42, comfort: 5, comfortWait: 12 },
+    // Chapter 5's bicycle: its size, and the child's hips on the saddle.
+    bike: { scale: 0.7, sit: 0.3, behind: 0.56 },
+    bench: { sitIn: 0.56, hugLow: -0.3, leanIn: 12, cheekRoll: 16, cryYaw: 40, lieLift: 0.042, skid: 0.55, seatHeight: 0.44, lapSpeed: 1.75, watch: 15, linger: 8, view: 3.4, side: 0.42, comfort: 5, comfortWait: 12 },
     // The house: how low the camera-facing garden wall is cut, so the kitchen shows behind it.
     house: {
         cutWall: 0.5,
@@ -273,50 +279,54 @@ export const LOOK = {
 
     // Characters: merge each figure's parts that share a material into one dynamic batch.
     characters: { batch: true },
-    // Detailed people (tools/people/bake.py): game height by age, crown to sole, and the knitted
-    // snood on the neck (neck-pivot space, scaled with the figure: s = height / 1.15).
-    // Carved wooden people (src/characters/carvedperson.js). Radii in metres at adult height 1.56.
+    // The people (src/characters/people.js, woodperson.js): the author's two carved wooden
+    // figures, painted like wooden toys. Colours are painted over the wood: `paint` is how far a
+    // part's colour covers the honey wood under it (1 is opaque paint).
     figure: {
-        bump: { y: 0.13, radius: 0.085, depth: 0.08, sink: 0.025, full: 1.7 },
-        // The grown-ups carved from the player's wooden figures (woodperson.js), sizes as shares of height.
+        // The grown-ups' bump, sizes as shares of height.
         woodBump: { y: 0.12, radius: 0.1, depth: 0.085, sink: 0.03, full: 1.7 },
         woodNeck: 0.05,
-        woodEyes: new Color(0.16, 0.1, 0.07), // full: the chapters' morph weight at which it is fully grown
-        wood: new Color(0.82, 0.62, 0.43), // the honey wood every figure is whittled from
-        skinTint: 0.25, // how far bare wood leans toward each person's skin tone
-        stain: 0.55, // how far a stained garment leans from the wood toward its colour
-        hairStain: 0.7,
-        rib: 0.86, // collars, cuffs and hems a shade darker
-        skinGloss: 0.22, clothGloss: 0.16, spec: 0.3, // specular strength (1 is plain varnish)
-        shoe: new Color(0.36, 0.25, 0.18),
+        wood: new Color(0.82, 0.62, 0.43), // the honey wood every figure is carved from
+        tex: 'toy', // the painted-toy surface (tools/paint/paint.py): a whisper of grain under matte paint
+        paint: 0.92, // clothes
+        skinPaint: 0.9, // skin: natural tones, a little of the warm wood through them
+        hairPaint: 0.94,
+        // Matte, never waxy: glossiness (0 rough .. 1 mirror) and specular strength (1 plain varnish).
+        skinGloss: 0.3, clothGloss: 0.12, hairGloss: 0.2, shoeGloss: 0.32, eyeGloss: 0.45, spec: 0.28,
+        eyes: new Color(0.13, 0.09, 0.07), // painted dots, a soft dark brown, never a black socket
+        // The dots, in the adult carving's units times the age's head scale: size (across, up,
+        // deep), how far apart (share of the carving's eye spacing), up, sunk into the face, turn.
+        eyeDot: { size: [0.021, 0.027, 0.01], apart: 0.92, up: 0.0, sink: -0.004, tilt: 4, turn: 26 },
+        shoe: new Color(0.33, 0.24, 0.19),
         blanketWhite: new Color(0.93, 0.88, 0.8), blanketPale: 0.45, // the newborn's swaddle, carved pale
-        button: new Color(0.42, 0.28, 0.18),
-        texSize: 0.6, rough: 0.0022, hairRough: 2.2,
-        girth: 0.75, // radii follow height to this power: children are chubbier
-        thigh: 0.072, arm: 0.04, neck: 0.042, hand: 0.13, shoeWidth: 0.085, shoeHeight: 0.05,
-        depth: 0.66, // torso depth to width
-        headLength: 0.9, headWidth: 0.4, headDepth: 1.08, headForward: 0.06,
-        hair: {
-            bun: { front: 0.8, back: 0.32, side: 0.8, puff: 1.07 },
-            tuft: { front: 0.82, back: 0.4, puff: 1.06 },
-            bob: { front: 0.8, back: 0.14, side: 0.45, puff: 1.1, flare: 0.12 },
-            crop: { front: 0.84, back: 0.42, puff: 1.05 },
-            baby: { front: 0.9, back: 0.66, puff: 1.025 }
-        }
+        texSize: 0.6
     },
 
     people: {
-        // Carved wooden figures on the people's skeletons (carvedperson.js) instead of the skinned bodies.
-        carved: true,
         waitAtChapter: 6, // seconds a chapter's start may wait for its people to finish loading
-        height: { toddler: 0.86, small: 1.02, school: 1.16, bike: 1.26, teen: 1.5, adult: 1.56, partner: 1.52, friend: 1.16 },
+        // Who is carved from which figure (people.js whoIs): person n of the family, the park
+        // friends, the partner at the hospital.
+        cast: { bodies: ['wood-female', 'wood-male', 'wood-female', 'wood-male'], friends: ['wood-female', 'wood-male', 'wood-male'], partner: 'wood-female' },
+        // Game height by age, crown to sole. The grown-ups are 67% of the first carving's 1.56 m
+        // (owner, 13 Dec), and every age is sized from that.
+        height: { toddler: 0.58, small: 0.68, school: 0.78, bike: 0.84, teen: 1.0, adult: 1.05, partner: 1.02, friend: 0.78 },
+        // Proportions by age, as scales of the adult carving's parts in each bone's own frame:
+        // head (whole head), body (pelvis and torso length), neck (length), legs and arms
+        // (length), girth (body width and depth), limb (limb thickness), hands, feet. Children:
+        // bigger heads, shorter limbs and body, a little chubbier. The figure is then scaled to
+        // its height, so only the ratios matter.
+        ages: {
+            baby: { head: 0.92, body: 0.52, neck: 0.3, legs: 0.42, arms: 0.5, girth: 0.88, neckGirth: 0.9, limb: 0.92, hands: 0.82, feet: 0.8 },
+            toddler: { head: 0.9, body: 0.6, neck: 0.4, legs: 0.5, arms: 0.56, girth: 0.86, neckGirth: 0.86, limb: 0.86, hands: 0.8, feet: 0.82 },
+            small: { head: 0.9, body: 0.67, neck: 0.5, legs: 0.58, arms: 0.63, girth: 0.84, neckGirth: 0.82, limb: 0.83, hands: 0.82, feet: 0.84 },
+            school: { head: 0.9, body: 0.74, neck: 0.6, legs: 0.68, arms: 0.71, girth: 0.82, neckGirth: 0.8, limb: 0.8, hands: 0.84, feet: 0.86 },
+            bike: { head: 0.9, body: 0.79, neck: 0.66, legs: 0.75, arms: 0.77, girth: 0.82, neckGirth: 0.8, limb: 0.8, hands: 0.86, feet: 0.88 },
+            teen: { head: 0.92, body: 0.97, neck: 0.95, legs: 1.02, arms: 0.98, girth: 0.88, neckGirth: 0.9, limb: 0.86, hands: 0.94, feet: 0.95 },
+            adult: { head: 1, body: 1, neck: 1, legs: 1, arms: 1, girth: 1, neckGirth: 1, limb: 1, hands: 1, feet: 1 }
+        },
         armOut: 0.08, // how much of the modelled arms' outward angle the resting arms keep
         legOut: 0.3, // how much of the modelled legs' stance the resting legs keep
-        oldSkinAt: 0.4, // from this age weight the parent wears the older skin (wrinkles, age spots)
-        headLift: 6, // degrees the head rests tilted up
-        scarf: { y: 0.012, z: 0.01, tilt: 14, radius: 0.046, height: 0.042, depth: 0.047,
-            // ends hanging down the chest: x, y, z, tilt forward, tilt sideways, width, half length, depth
-            tails: [[0.03, -0.07, 0.062, -8, 6, 0.032, 0.055, 0.012], [0.005, -0.055, 0.066, -6, -4, 0.03, 0.042, 0.012]] }
+        headLift: 6 // degrees the head rests tilted up
     },
 
     // Most pixels the 3D scene renders per frame before it is scaled to the screen (1080p is 2.07 M).
@@ -375,7 +385,7 @@ export const LOOK = {
         ao: 0.55, // how much each surface's own painted occlusion darkens it
         // Mean of each roughness map (green of *_arm), so a material's gloss is what it shows on
         // average. tools/paint/paint.py prints these for the painted sets.
-        roughMean: { asphalt: 0.84, bark: 0.88, brick: 0.81, fine: 0.44, grain: 0.7, gravel: 0.88, lawn: 0.86, leaves: 0.86, lino: 0.45, paving: 0.86, plaster: 0.9, quilt: 0.92, rock: 0.82, roof: 0.86, rug2: 0.92, rug: 0.92, satin: 0.6, weave: 0.9, worn: 0.72 },
+        roughMean: { asphalt: 0.84, bark: 0.88, brick: 0.81, fine: 0.44, grain: 0.7, gravel: 0.88, lawn: 0.86, leaves: 0.86, lino: 0.45, paving: 0.86, plaster: 0.9, quilt: 0.92, rock: 0.82, roof: 0.86, rug2: 0.92, rug: 0.92, satin: 0.6, toy: 0.66, weave: 0.9, worn: 0.72 },
         bump: { grain: 0.75, fine: 0.6, worn: 0.7, satin: 0.5, weave: 0.8, plaster: 0.5, rock: 0.7, rug: 0.8, quilt: 0.7, lawn: 0.5, asphalt: 0.45, paving: 0.4, gravel: 0.6, brick: 0.45, roof: 0.4, soil: 0.3 } },
 
     // The shared surface library (src/world/surfaces.js, docs/visual-overhaul.md sections 6-7).
@@ -553,7 +563,10 @@ export const PALETTE = {
     rugInner: new Color(0.6, 0.6, 0.56),
     fabric: new Color(0.55, 0.62, 0.7),
     blanket: new Color(0.95, 0.88, 0.74),
-    skin: [new Color(0.96, 0.8, 0.66), new Color(0.82, 0.6, 0.45), new Color(0.55, 0.38, 0.27)],
+    // Natural skin tones, painted (src/characters/woodperson.js): the family line runs fair to
+    // golden across the generations; the partner and the school friends bring their own.
+    skin: [new Color(0.93, 0.77, 0.64), new Color(0.9, 0.72, 0.58), new Color(0.84, 0.66, 0.5), new Color(0.74, 0.55, 0.4), new Color(0.45, 0.3, 0.21),
+        new Color(0.96, 0.81, 0.69), new Color(0.4, 0.26, 0.18), new Color(0.8, 0.62, 0.45)],
     parentTop: new Color(0.42, 0.5, 0.42), // sage jumper
     parentHair: new Color(0.24, 0.16, 0.11),
     childSignature: new Color(0.84, 0.64, 0.13), // the child's yellow scarf, from swaddle to adult (a real dye, not albedo 1: it burnt out under the warm light)

@@ -15,15 +15,71 @@ where the carving touches itself (an inner arm on the ribs) the surface is parte
 Check the result with tools/people/jointaudit.py. UVs are a planar projection per facet direction (as the game's
 carved pieces are), so the game's wood textures sit on them.
 
-Writes public/models/people/<file>.glb and the index entries in people.json for the ids
-that use each figure (run it after bake.py, which would otherwise write those ids back). Glb in figure units: feet on y = 0, facing +z, the figure's left at +x,
-one unit tall.
+Writes public/models/people/<figure>.glb and that figure's entry in people.json (its joints in
+figure units: feet on y = 0, facing +z, the figure's left at +x, one unit tall). Every person in
+the game, newborn to grandparent, is one of these two figures: src/characters/people.js gives
+each age its proportions and src/look.js (LOOK.people.cast) says who is carved from which.
 """
 import json, os, struct, sys
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bake import GLB, JOINTS, JI, PARENT, OUT  # noqa: E402
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+OUT = os.path.join(ROOT, 'public', 'models', 'people')
+
+# The game's sixteen joints (src/characters/people.js), each with its parent.
+JOINTS = ['hips', 'chest', 'neck', 'head',
+          'shoulder-left', 'elbow-left', 'hand-left', 'shoulder-right', 'elbow-right', 'hand-right',
+          'leg-left', 'knee-left', 'ankle-left', 'leg-right', 'knee-right', 'ankle-right']
+JI = {n: i for i, n in enumerate(JOINTS)}
+PARENT = {'hips': None, 'chest': 'hips', 'neck': 'chest', 'head': 'neck',
+          'shoulder-left': 'chest', 'elbow-left': 'shoulder-left', 'hand-left': 'elbow-left',
+          'shoulder-right': 'chest', 'elbow-right': 'shoulder-right', 'hand-right': 'elbow-right',
+          'leg-left': 'hips', 'knee-left': 'leg-left', 'ankle-left': 'knee-left',
+          'leg-right': 'hips', 'knee-right': 'leg-right', 'ankle-right': 'knee-right'}
+
+
+class GLB:
+    def __init__(self):
+        self.bin = bytearray()
+        self.j = {'asset': {'version': '2.0', 'generator': 'their-whole-world wood.py'},
+                  'buffers': [], 'bufferViews': [], 'accessors': [], 'meshes': [], 'nodes': [],
+                  'skins': [], 'materials': [], 'textures': [], 'images': [], 'samplers': [{'magFilter': 9729, 'minFilter': 9987}],
+                  'scenes': [{'nodes': []}], 'scene': 0}
+
+    def view(self, data, target=None):
+        while len(self.bin) % 4:
+            self.bin.append(0)
+        v = {'buffer': 0, 'byteOffset': len(self.bin), 'byteLength': len(data)}
+        if target:
+            v['target'] = target
+        self.bin += data
+        self.j['bufferViews'].append(v)
+        return len(self.j['bufferViews']) - 1
+
+    def accessor(self, arr, kind, ctype, target=34962, minmax=False, normalized=False):
+        a = {'bufferView': self.view(arr.tobytes(), target), 'componentType': ctype, 'count': len(arr), 'type': kind}
+        if minmax:
+            a['min'] = arr.min(0).tolist()
+            a['max'] = arr.max(0).tolist()
+        if normalized:
+            a['normalized'] = True
+        self.j['accessors'].append(a)
+        return len(self.j['accessors']) - 1
+
+    def write(self, path):
+        self.j['buffers'] = [{'byteLength': len(self.bin)}]
+        js = json.dumps(self.j, separators=(',', ':')).encode()
+        js += b' ' * ((4 - len(js) % 4) % 4)
+        while len(self.bin) % 4:
+            self.bin.append(0)
+        total = 12 + 8 + len(js) + 8 + len(self.bin)
+        with open(path, 'wb') as f:
+            f.write(struct.pack('<III', 0x46546C67, 2, total))
+            f.write(struct.pack('<II', len(js), 0x4E4F534A) + js)
+            f.write(struct.pack('<II', len(self.bin), 0x004E4942) + bytes(self.bin))
+
+
+
 
 # Half-joints: one hidden bone per bend that the game turns halfway between the two bones it joins
 # (src/characters/people.js). The skin both bones share rides it, so a bent elbow, knee, hip or
@@ -45,11 +101,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Per figure: the source, which copy faces front, the joint heights (read off a front and side
 # view of that copy normalised to one unit tall), and where the cuts between parts fall.
 FIGURES = {
-    'wood-male': dict(src='wood/wooden-male.glb', copy=1, ids=['p1-adult', 'p3-adult'],
+    'wood-male': dict(src='wood/wooden-male.glb', copy=1,
                       y=dict(hips=0.33, chest=0.52, neck=0.705, head=0.75, shoulder=0.625, elbow=0.455, wrist=0.355, palm=0.315,
                              leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
                       sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745),
-    'wood-female': dict(src='wood/wooden-female.glb', copy=0, ids=['p0-adult', 'p2-adult', 'partner'],
+    'wood-female': dict(src='wood/wooden-female.glb', copy=0,
                         y=dict(hips=0.33, chest=0.52, neck=0.70, head=0.745, shoulder=0.62, elbow=0.455, wrist=0.35, palm=0.31,
                                leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
                         sleeve=0.50, hem=0.335, collar=0.69, faceCrease=40, shoe=0.06, hairline=0.87, hairBack=0.73),
@@ -736,17 +792,15 @@ def write(name, r):
 
 def main():
     args = sys.argv[1:]
-    levels = int(args[args.index('--levels') + 1]) if '--levels' in args else 2
+    levels = int(args[args.index('--levels') + 1]) if '--levels' in args else 1
     index_path = os.path.join(OUT, 'people.json')
-    index = json.load(open(index_path))
+    index = json.load(open(index_path)) if os.path.exists(index_path) else {}
     results = {}
     for name, spec in FIGURES.items():
         r = build(name, spec, levels)
         results[name] = r
-        info = write(name, r)
-        for pid in spec['ids']:
-            index[pid] = info
-        print(name, info['triangles'], 'triangles ->', ', '.join(spec['ids']))
+        index[name] = write(name, r)
+        print(name, index[name]['triangles'], 'triangles')
     with open(index_path, 'w') as f:
         json.dump(index, f, indent=1, sort_keys=True)
     if '--dump' in args:

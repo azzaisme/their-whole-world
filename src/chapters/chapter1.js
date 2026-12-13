@@ -13,7 +13,7 @@ import { atHome } from '../story.js';
 import { ageParent } from '../cast.js';
 import { TO_CAMERA_FLAT } from '../parent.js';
 
-export const CHEST_HEIGHT = 0.62;
+export const CHEST_HEIGHT = 0.52; // the 67% grown-up's chest, where the opening frames them
 
 /**
  * Put the parent and newborn on their marks and frame the opening. Shared with the ending,
@@ -30,7 +30,7 @@ export function stageOpening(game, { parent = game.parent, baby = game.baby } = 
     baby.update(0);
     const focus = new Vec3(m.pos[0], CHEST_HEIGHT, m.pos[2]);
     game.camera.follow = null;
-    game.camera.snap(focus, LOOK.camera.orthoHeightTight);
+    game.camera.snap(focus, LOOK.camera.orthoHeightOpening);
     return focus;
 }
 
@@ -76,7 +76,7 @@ export async function chapter1(game, { continued = false } = {}) {
         if (game.grandparent) f.lerp(f, game.grandparent.position, LOOK.camera.grandparentWeight);
         return f.add(new Vec3(0, CHEST_HEIGHT, 0));
     };
-    camera.heightTarget = LOOK.camera.orthoHeightTight;
+    camera.heightTarget = LOOK.camera.orthoHeightOpening;
     light.unsteadyTarget = 1;
     input.enabled = true;
 
@@ -132,7 +132,7 @@ export async function chapter1(game, { continued = false } = {}) {
                 if (moment.state === 'holding') baby.gripTarget = 1;
             });
             light.gatherTarget = 1;
-            camera.heightTarget = LOOK.camera.orthoHeightHold;
+            camera.heightTarget = LOOK.camera.orthoHeightOpeningHold;
             audio.startHeartbeat(level => {
                 light.pulse(level);
                 input.rumble(0.18 * level, 90);
@@ -169,7 +169,7 @@ export async function chapter1(game, { continued = false } = {}) {
             const token = ++letGo;
             const later = (s, fn) => clock.wait(s).then(() => token === letGo && fn());
             light.gatherTarget = 0;
-            camera.heightTarget = LOOK.camera.orthoHeightTight;
+            camera.heightTarget = LOOK.camera.orthoHeightOpening;
             audio.stopHeartbeat();
             const hand = () => parent.figure.parts.arms.right.hand.getPosition().clone();
             if (outlasted) {
@@ -280,7 +280,7 @@ async function layDown(game, baby) {
         baby.root.getRotation().transformVector(ax, ax);
         return p.add(ax.mulScalar(along)).add(new Vec3(0, lift, 0));
     };
-    const chest = under(N.chestAlong, 0.09); // on the swaddle's chest, clear of the chin
+    const chest = under(N.chestAlong, 0.06); // on the swaddle's chest, clear of the chin
     const lower = () => {
         // Out of the cradle: the baby is placed by hand from here (see tick).
         parent.carrying = null;
@@ -288,8 +288,8 @@ async function layDown(game, baby) {
         baby.root.reparent(game.app.root);
         inCot = true;
         downTarget = 1;
-        parent.figure.reachFor('right', under(-0.14, -0.02));
-        parent.figure.reachFor('left', under(0.1, -0.03));
+        parent.figure.reachFor('right', under(-0.094, -0.013));
+        parent.figure.reachFor('left', under(0.067, -0.02));
         audio.sfx?.cloth(0.6);
     };
     const moment = new Moment({
@@ -388,7 +388,7 @@ async function layDown(game, baby) {
     parent.figure.target.lean = 8;
     parent.figure.target.headTilt = 18;
     parent.figure.lookTarget = () => baby.parts.head.getPosition();
-    camera.heightTarget = LOOK.camera.orthoHeightTight;
+    camera.heightTarget = LOOK.camera.orthoHeightOpening;
     await Promise.race([narrator.queue, clock.wait(8)]);
     await clock.wait(2.5);
     game.tickers.delete(tick); // the frame stays on the cot until the dark; the next chapter sets its own

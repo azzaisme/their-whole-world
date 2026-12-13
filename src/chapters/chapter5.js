@@ -57,7 +57,7 @@ export async function chapter5(game) {
         outside(game, 5, 'DaylightHopeful');
         parent.walkable = OUT.parkWalk;
         child = setChild(game, 'bike');
-        child.figure.sitPose(0.42);
+        child.figure.sitPose(LOOK.bike.sit);
         child.figure.feet = bike.pedals.map(p => () => p.getPosition().clone().add(new Vec3(0, 0.03, 0)));
         child.armsBusy = true;
         child.figure.reachFor('left', () => bike.findByName('grip-left').getPosition());
@@ -126,7 +126,7 @@ export async function chapter5(game) {
         // seat in plain view instead of your legs running through the wheel.
         const away = new Vec3(tan.z, 0, -tan.x);
         if (away.x + away.z > 0) away.mulScalar(-1);
-        const behind = pos.clone().sub(tan.clone().mulScalar(0.74 + 0.12 * boost)).add(away.mulScalar(0.16)); // arm stretched out
+        const behind = pos.clone().sub(tan.clone().mulScalar(LOOK.bike.behind + 0.12 * boost)).add(away.mulScalar(0.16)); // arm stretched out
         parent.velocity.set((behind.x - parent.position.x) / Math.max(dt, 1e-3), 0, (behind.z - parent.position.z) / Math.max(dt, 1e-3));
         parent.position.set(behind.x, 0, behind.z);
         parent.faceYaw((Math.atan2(tan.x, tan.z) * 180) / Math.PI);
@@ -530,7 +530,7 @@ export async function chapter5(game) {
             child.figure.reachFor('right', null);
             child.figure.target.lean = 8;
             await clock.wait(0.6);
-            await Promise.race([child.walkTo(parent.position.clone().add(dir(parent.position, child.position).mulScalar(0.36)), 0.5), clock.wait(6)]);
+            await Promise.race([child.walkTo(parent.position.clone().add(dir(parent.position, child.position).mulScalar(0.29)), 0.5), clock.wait(6)]);
             parent.stop();
             parent.faceTo(child.position);
             hugAround(child, parent, { height: 0.1 });

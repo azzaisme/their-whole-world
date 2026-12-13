@@ -16,7 +16,7 @@ const BOX_TOP = 0.29;
 const SIT_UP = { photo: 0.12, drawing: 0.004 }; // the frame stands on its edge; the toy sits on its base
 // The goodbye hug: where the child waits (from the garden doorway), and the line between you,
 // turned across the camera so neither of you hides the other.
-const HUG = { child: new Vec3(-0.35, 0, -0.35), dir: new Vec3(0.95, 0, -0.31).normalize(), apart: 0.36 };
+const HUG = { child: new Vec3(-0.35, 0, -0.35), dir: new Vec3(0.95, 0, -0.31).normalize(), apart: 0.27 }; // apart: chest to chest for the 67% grown-ups
 
 export async function chapter7(game) {
     const { parent, light, camera, clock, narrator, audio, interactions, stage, memory, app } = game;

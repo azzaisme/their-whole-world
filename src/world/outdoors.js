@@ -11,6 +11,7 @@ import { PALETTE, LOOK } from '../look.js';
 import * as P from './props.js';
 import { createFigure } from '../characters/pegdoll.js';
 import { hasPerson } from '../characters/people.js';
+import { friend } from '../cast.js';
 
 export const OUTDOOR_ORIGIN = new Vec3(40, 0, 0);
 
@@ -91,9 +92,8 @@ export function buildOutdoors(app) {
     Y.gateLeaf(school, { hinge: [12.21, 0.1], w: 0.78, h: 0.62, open: Yd.gate.open, color: Yd.schoolFence, seed: 64 });
 
     const friends = [];
-    const fColors = [P.COLORS.red, P.COLORS.green, new Color(0.6, 0.45, 0.75)];
     for (let i = 0; i < 3; i++) {
-        const f = createFigure(app, { name: 'friend', model: `friend-${i}`, height: hasPerson(`friend-${i}`) ? LOOK.people.height.friend : 0.72, headScale: 1.35, top: fColors[i], hair: [PALETTE.parentHair, new Color(0.15, 0.1, 0.08), new Color(0.75, 0.55, 0.3)][i], hairStyle: ['bob', 'crop', 'tuft'][i], skin: PALETTE.skin[i] });
+        const f = createFigure(app, { name: 'friend', ...friend(i), height: hasPerson(`friend-${i}`) ? LOOK.people.height.friend : 0.72 });
         f.root.reparent(root);
         // Off to the side of the gate and the door, so none of them stands in front of your child.
         f.root.setLocalPosition(14.95 + i * 0.55, 0, -1.2 - (i % 2) * 0.45);
@@ -115,6 +115,8 @@ export function buildOutdoors(app) {
     const pond = Y.pond(park, [25.1, 0, -0.45], 0.75, 0.35);
 
     const bike = P.bicycle(root, [0, 0, 0], P.COLORS.red);
+    // A child's bike for the 67% people (the carving's legs are short): wheels and saddle in reach.
+    bike.setLocalScale(LOOK.bike.scale, LOOK.bike.scale, LOOK.bike.scale);
 
     return { root, friends, bike, homeTree, pond, dynamic: [...friends, bike, homeTree] };
 }

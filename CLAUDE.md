@@ -18,9 +18,9 @@ PlayCanvas engine 2.24 used from code (no cloud editor), Vite, plain JavaScript 
 - `npm run dev`, `npm run build`.
 - Look checks: `node tools/screenshot.mjs "<url>?skipMenu=1&manualTime=1" <dir> "<steps>"` (see README). Headless Chromium renders at about 1 fps, so always use `manualTime` and `t<seconds>` steps; `?chapter=N` jumps to a chapter.
 - Play-through checks: `|t3|eval:import('/tools/autoplay.js').then(m=>m.autoplay())` plays the current chapter to its end and returns a log with any crashes (chapter 4 needs `{steer:['KeyD','KeyS']}`; `{through:true}` continues past the title).
-- Character checks: add `|eval:import('/tools/lineup.js').then(m=>m.lineup())|t2|s:lineup` to a screenshot run to stand every generation at every age in a row.
-- Characters are lathed shapes (`src/characters/shapes.js`) on the pivots in `pegdoll.js`; keep the part names (hips, chest, neck, head, arms.*.hand), chapters attach props to them.
-- Heads and hands are varnished wooden beads; hair, cheeks and grain are painted into each head's texture (`src/characters/woodhead.js`, hairlines per style).
+- Character checks: add `|t9|eval:import('/tools/lineup.js').then(m=>m.lineup())|t2|s:lineup` to a screenshot run to stand every generation at every age in a row (it returns heights and heads-tall); `m.canon(n)` stands one person at every age.
+- Every person, newborn to grandparent, is one of the owner's two wooden figures (`public/models/people/wood-{male,female}.glb`), skinned to the pivots in `pegdoll.js`; each age scales the carving bone by bone (`LOOK.people.ages`, never a uniformly shrunk adult) and `woodperson.js` paints them. Grown-ups are 1.05 m (67% of the first carving). Keep the part names (hips, chest, neck, head, arms.*.hand), chapters attach props to them.
+- The lathed peg doll (`shapes.js`, `woodhead.js`) is only the fallback if a figure fails to load.
 - PlayCanvas primitives: capsule is 2 units tall (scale y = height / 2); cylinder and cone are 1 tall; sphere and box are 1 across.
 - All look values belong in `src/look.js`.
 - Each set's still scenery is merged into static batches (`batchStatics` in `src/world/build.js`). Anything a chapter moves, grows, reparents or swaps the material of must be listed in that set's `dynamic` array, or it will not move on screen.

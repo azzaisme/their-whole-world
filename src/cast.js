@@ -11,9 +11,9 @@ import { hasPerson } from './characters/people.js';
 // Generation 0 is the player's first parent; each child becomes the next generation's parent.
 const PEOPLE = [
     { top: PALETTE.parentTop, bottom: new Color(0.3, 0.28, 0.32), hair: PALETTE.parentHair, hairStyle: 'bun', skin: PALETTE.skin[0], scarf: null, garment: 'cardigan' },
-    { top: new Color(0.3, 0.55, 0.62), bottom: new Color(0.28, 0.3, 0.4), hair: PALETTE.childHair, hairStyle: 'tuft', skin: PALETTE.skin[0], scarf: PALETTE.childSignature, garment: 'jumper', stripe: new Color(0.92, 0.9, 0.84) },
-    { top: new Color(0.86, 0.5, 0.42), bottom: new Color(0.35, 0.3, 0.3), hair: new Color(0.16, 0.11, 0.09), hairStyle: 'bob', skin: PALETTE.skin[1], scarf: new Color(0.5, 0.84, 0.7), garment: 'hoodie' },
-    { top: new Color(0.55, 0.45, 0.72), bottom: new Color(0.3, 0.3, 0.34), hair: new Color(0.3, 0.18, 0.1), hairStyle: 'crop', skin: PALETTE.skin[1], scarf: new Color(0.95, 0.6, 0.7), garment: 'cardigan' }
+    { top: new Color(0.3, 0.55, 0.62), bottom: new Color(0.28, 0.3, 0.4), hair: PALETTE.childHair, hairStyle: 'tuft', skin: PALETTE.skin[1], scarf: PALETTE.childSignature, garment: 'jumper', stripe: new Color(0.92, 0.9, 0.84) },
+    { top: new Color(0.86, 0.5, 0.42), bottom: new Color(0.35, 0.3, 0.3), hair: new Color(0.1, 0.08, 0.08), hairStyle: 'bob', skin: PALETTE.skin[2], scarf: new Color(0.5, 0.84, 0.7), garment: 'hoodie' },
+    { top: new Color(0.55, 0.45, 0.72), bottom: new Color(0.3, 0.3, 0.34), hair: new Color(0.3, 0.18, 0.1), hairStyle: 'crop', skin: PALETTE.skin[3], scarf: new Color(0.95, 0.6, 0.7), garment: 'cardigan' }
 ];
 
 export const person = gen => PEOPLE[gen % PEOPLE.length];
@@ -49,9 +49,16 @@ export function makeNewborn(app, gen) {
     return createNewborn(app, { skin: p.skin, hair: p.hair, swaddle: p.scarf, model: `p${(gen + 1) % 4}-baby` });
 }
 
+/** A school friend at the gate (chapter 4): their own colours and skin. */
+export function friend(i) {
+    const tops = [new Color(0.82, 0.36, 0.32), new Color(0.36, 0.6, 0.38), new Color(0.6, 0.45, 0.75)];
+    const hair = [PALETTE.parentHair, new Color(0.12, 0.09, 0.08), new Color(0.75, 0.55, 0.3)];
+    return { model: `friend-${i}`, headScale: 1.35, top: tops[i], bottom: new Color(0.3, 0.32, 0.4), hair: hair[i], hairStyle: ['bob', 'crop', 'tuft'][i], skin: PALETTE.skin[5 + i] };
+}
+
 /** The partner in the father variant of the hospital scene. */
 export function makePartner(app) {
-    return new Actor(app, { model: 'partner', height: hasPerson('partner') ? LOOK.people.height.partner : 1.15, top: LOOK.hospital.gown, bottom: new Color(0.62, 0.74, 0.8), hair: new Color(0.2, 0.13, 0.1), hairStyle: 'bob', skin: PALETTE.skin[2], garment: 'shirt', name: 'partner' });
+    return new Actor(app, { model: 'partner', height: hasPerson('partner') ? LOOK.people.height.partner : 1.15, top: LOOK.hospital.gown, bottom: new Color(0.62, 0.74, 0.8), hair: new Color(0.2, 0.13, 0.1), hairStyle: 'bob', skin: PALETTE.skin[4], garment: 'shirt', name: 'partner' });
 }
 
 /** The parent ages: greying hair, a slight stoop, a slower walk. */

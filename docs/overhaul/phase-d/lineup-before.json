@@ -1,0 +1,226 @@
+[
+ {
+  "label": "p0-toddler",
+  "height": 0.86,
+  "head": 0.194,
+  "headsTall": 4.43,
+  "hips": 0.359
+ },
+ {
+  "label": "p0-small",
+  "height": 1.02,
+  "head": 0.21,
+  "headsTall": 4.86,
+  "hips": 0.458
+ },
+ {
+  "label": "p0-school",
+  "height": 1.16,
+  "head": 0.221,
+  "headsTall": 5.24,
+  "hips": 0.55
+ },
+ {
+  "label": "p0-bike",
+  "height": 1.26,
+  "head": 0.228,
+  "headsTall": 5.53,
+  "hips": 0.618
+ },
+ {
+  "label": "p0-teen",
+  "height": 1.5,
+  "head": 0.246,
+  "headsTall": 6.11,
+  "hips": 0.77
+ },
+ {
+  "label": "p0-adult",
+  "height": 1.56,
+  "head": 0.468,
+  "headsTall": 3.33,
+  "hips": 0.515
+ },
+ {
+  "label": "p0-elder",
+  "height": 1.56,
+  "head": 0.484,
+  "headsTall": 3.23,
+  "hips": 0.515
+ },
+ {
+  "label": "p1-toddler",
+  "height": 0.86,
+  "head": 0.187,
+  "headsTall": 4.61,
+  "hips": 0.362
+ },
+ {
+  "label": "p1-small",
+  "height": 1.02,
+  "head": 0.201,
+  "headsTall": 5.07,
+  "hips": 0.461
+ },
+ {
+  "label": "p1-school",
+  "height": 1.16,
+  "head": 0.211,
+  "headsTall": 5.49,
+  "hips": 0.554
+ },
+ {
+  "label": "p1-bike",
+  "height": 1.26,
+  "head": 0.217,
+  "headsTall": 5.81,
+  "hips": 0.623
+ },
+ {
+  "label": "p1-teen",
+  "height": 1.5,
+  "head": 0.23,
+  "headsTall": 6.52,
+  "hips": 0.785
+ },
+ {
+  "label": "p1-adult",
+  "height": 1.56,
+  "head": 0.46,
+  "headsTall": 3.39,
+  "hips": 0.515
+ },
+ {
+  "label": "p1-elder",
+  "height": 1.56,
+  "head": 0.475,
+  "headsTall": 3.28,
+  "hips": 0.515
+ },
+ {
+  "label": "p2-toddler",
+  "height": 0.86,
+  "head": 0.194,
+  "headsTall": 4.44,
+  "hips": 0.358
+ },
+ {
+  "label": "p2-small",
+  "height": 1.02,
+  "head": 0.21,
+  "headsTall": 4.87,
+  "hips": 0.456
+ },
+ {
+  "label": "p2-school",
+  "height": 1.16,
+  "head": 0.221,
+  "headsTall": 5.26,
+  "hips": 0.548
+ },
+ {
+  "label": "p2-bike",
+  "height": 1.26,
+  "head": 0.227,
+  "headsTall": 5.54,
+  "hips": 0.616
+ },
+ {
+  "label": "p2-teen",
+  "height": 1.5,
+  "head": 0.245,
+  "headsTall": 6.12,
+  "hips": 0.769
+ },
+ {
+  "label": "p2-adult",
+  "height": 1.56,
+  "head": 0.468,
+  "headsTall": 3.33,
+  "hips": 0.515
+ },
+ {
+  "label": "p2-elder",
+  "height": 1.56,
+  "head": 0.484,
+  "headsTall": 3.23,
+  "hips": 0.515
+ },
+ {
+  "label": "p3-toddler",
+  "height": 0.86,
+  "head": 0.187,
+  "headsTall": 4.6,
+  "hips": 0.361
+ },
+ {
+  "label": "p3-small",
+  "height": 1.02,
+  "head": 0.202,
+  "headsTall": 5.06,
+  "hips": 0.461
+ },
+ {
+  "label": "p3-school",
+  "height": 1.16,
+  "head": 0.212,
+  "headsTall": 5.47,
+  "hips": 0.553
+ },
+ {
+  "label": "p3-bike",
+  "height": 1.26,
+  "head": 0.218,
+  "headsTall": 5.79,
+  "hips": 0.622
+ },
+ {
+  "label": "p3-teen",
+  "height": 1.5,
+  "head": 0.233,
+  "headsTall": 6.44,
+  "hips": 0.782
+ },
+ {
+  "label": "p3-adult",
+  "height": 1.56,
+  "head": 0.46,
+  "headsTall": 3.39,
+  "hips": 0.515
+ },
+ {
+  "label": "p3-elder",
+  "height": 1.56,
+  "head": 0.475,
+  "headsTall": 3.28,
+  "hips": 0.515
+ },
+ {
+  "label": "partner",
+  "height": 1.52,
+  "head": 0.456,
+  "headsTall": 3.33,
+  "hips": 0.502
+ },
+ {
+  "label": "friend-0",
+  "height": 1.16,
+  "head": 0.221,
+  "headsTall": 5.24,
+  "hips": 0.55
+ },
+ {
+  "label": "friend-1",
+  "height": 1.16,
+  "head": 0.211,
+  "headsTall": 5.49,
+  "hips": 0.554
+ },
+ {
+  "label": "friend-2",
+  "height": 1.16,
+  "head": 0.212,
+  "headsTall": 5.47,
+  "hips": 0.553
+ }
+]

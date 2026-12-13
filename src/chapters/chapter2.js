@@ -376,7 +376,7 @@ async function upHigh(game, child) {
     };
     game.tickers.add(tick);
     // Your hands under their arms, either side of their chest.
-    const hold = side => () => child.figure.parts.chest.getPosition().clone().add(right(parent.yaw).mulScalar(side * 0.1)).add(new Vec3(0, -0.02, 0));
+    const hold = side => () => child.figure.parts.chest.getPosition().clone().add(right(parent.yaw).mulScalar(side * 0.12)).add(new Vec3(0, 0.03, 0));
     const liftNow = () => {
         parent.stop();
         parent.faceLocked = true;

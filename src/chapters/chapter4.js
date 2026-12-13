@@ -265,7 +265,7 @@ export async function chapter4(game) {
                 friends[i].root.setLocalPosition(f[0], 0, f[1]);
                 friends[i].root.setLocalEulerAngles(0, f[2], 0);
             });
-            parent.place([wait.x, 0, wait.z], 60);
+            parent.place([wait.x, 0, wait.z], 114); // beside the gate, side-on to the camera: they run into view, not behind you
             child.place([OUT.yard.x, 0, OUT.yard.z - 0.05], 200);
             child.figure.snap();
             camera.follow = frameBoth(game, 0.45);
@@ -307,7 +307,7 @@ export async function chapter4(game) {
         const run = (async () => {
             await child.walkTo(OUT.gateInside, 1.5);
             await child.walkTo(OUT.gate.clone().add(new Vec3(0, 0, 0.1)), 1.4);
-            const to = parent.position.clone().add(dir(parent.position, child.position).mulScalar(0.36));
+            const to = parent.position.clone().add(dir(parent.position, child.position).mulScalar(0.27));
             await child.walkTo(to, 1.2);
             arrived = true;
         })();

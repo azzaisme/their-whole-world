@@ -1,0 +1,80 @@
+Autoplay of every chapter from its start, after Phase D (?chapter=N, manualTime; chapter 4 with steer KeyD,KeyS). Times are seconds of play.
+
+== chapter 1
+10.9 hold finger-hold
+37.1 release finger-hold after 26.2s
+50.8 hold cot
+65.8 release cot after 15.0s
+75.5 chapter 2
+crashes: none
+
+== chapter 2
+7.1 hold first-steps
+27.2 release first-steps after 20.0s
+45.4 walk to ring
+54.8 hold up
+65.2 release up after 10.4s
+70.5 chapter 3
+crashes: none
+
+== chapter 3
+3.8 hold tower
+13.6 release tower after 9.8s
+39.1 hold crayon-0
+42.0 release crayon-0 after 2.9s
+42.1 hold crayon-1
+45.0 release crayon-1 after 2.9s
+69.5 hold nap
+83.7 release nap after 14.2s
+90.6 chapter 4
+crashes: none
+
+== chapter 4
+3.8 hold school-hand
+28.3 release school-hand after 24.5s
+53.4 hold pickup
+64.8 release pickup after 11.4s
+88.2 chapter 5
+crashes: none
+
+== chapter 5
+3.8 hold bicycle
+18.7 release bicycle after 14.9s
+36.1 hold bench
+59.1 release bench after 23.0s
+69.5 hold scrape
+83.1 release scrape after 13.7s
+100.6 chapter 6
+crashes: none
+
+== chapter 6
+6.8 walk to ring
+34.0 hold wait-up
+43.0 release wait-up after 9.1s
+55.4 hold sofa
+69.3 release sofa after 13.8s
+89.4 chapter 7
+crashes: none
+
+== chapter 7
+3.8 hold pick-memory
+4.8 release pick-memory after 1.0s
+4.9 hold give-memory
+7.3 release give-memory after 2.4s
+20.3 hold goodbye-hug
+32.5 release goodbye-hug after 12.2s
+43.4 hold echo
+51.8 release echo after 8.4s
+51.8 hold echo
+60.3 release echo after 8.4s
+60.3 hold echo
+68.7 release echo after 8.4s
+73.8 walk to ring
+75.2 chapter 8
+crashes: none
+
+== chapter 8
+9.0 hold hospital-hand
+32.0 release hospital-hand after 23.0s
+55.7 title shown
+crashes: none

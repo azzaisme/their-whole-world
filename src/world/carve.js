@@ -357,7 +357,7 @@ const mats = new Map();
 
 /**
  * Wood: a colour multiplied over a grey grain scan, with its normal map and its roughness and
- * occlusion. tex is 'grain' (weathered), 'fine' (figures), 'worn' (old boards) or 'weave'.
+ * occlusion. tex is 'grain' (weathered), 'toy' (the painted people), 'fine' (the menu candle's brass, wick and match), 'worn' (old boards) or 'weave'.
  * Without the textures it falls back to the plain colour.
  */
 export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key = '', glow = null, spec = null } = {}) {

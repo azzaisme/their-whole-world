@@ -351,6 +351,18 @@ def satin():
     save('satin', level(blur(img, 0.5)), 0.3 * noise(S, 6, 132), 0.6, 0.6)
 
 
+def toy():
+    """The people: carved wood under a coat of matte toy paint. The grain only whispers through
+    (a few long soft streaks), broad soft brush tone, no knots, no scuffs, no sheen map spikes."""
+    S = 256
+    y, x = np.mgrid[0:S, 0:S].astype(float)
+    phase = (x + 6 * noise(S, 18, 141, 90)) / (S / 6)
+    lines = smoothstep(0.7, 0.97, 0.5 + 0.5 * np.cos(2 * math.pi * phase))
+    img = 0.72 - 0.014 * lines + 0.016 * noise(S, 14, 142, 90) + 0.012 * (plateaus(unit(noise(S, 24, 143, 60)), 3) - 0.5)
+    h = -lines * 0.25 + 0.2 * noise(S, 6, 144, 30)
+    save('toy', level(blur(img, 0.6)), blur(h, 1.0), 0.5, 0.66)
+
+
 def bark():
     """Painted bark: long soft vertical strokes in a few tones, gentle grooves, a light ridge here
     and there. v runs up the trunk."""
@@ -533,7 +545,7 @@ def quilt():
 SETS = {
     'lawn': lawn, 'asphalt': asphalt, 'paving': paving, 'gravel': gravel, 'rock': rock,
     'brick': brick, 'roof': roof, 'plaster': plaster, 'lino': lino,
-    'grain': grain, 'worn': worn, 'satin': satin, 'bark': bark, 'leaves': leaves, 'weave': weave,
+    'grain': grain, 'worn': worn, 'satin': satin, 'toy': toy, 'bark': bark, 'leaves': leaves, 'weave': weave,
     'rug': lambda: rug('rug', 170, hexrgb('#A46A5A'), hexrgb('#DCCBAA'), [hexrgb('#C99A55'), hexrgb('#7E9677'), hexrgb('#6F889A')], hexrgb('#6E4038')),
     'rug2': lambda: rug('rug2', 180, hexrgb('#71869A'), hexrgb('#DCCBAA'), [hexrgb('#C07766'), hexrgb('#C99A55'), hexrgb('#869C78')], hexrgb('#465A6C')),
     'quilt': quilt,
