@@ -418,7 +418,7 @@ export function fridge(parent, pos, rot = 0, { w = 0.64, h = 1.4, d = 0.56 } = {
     const enamel = woodMat(F.enamel, { tex: 'plaster', gloss: 0.45, key: 'enamel' });
     carved(r, at(block(w, h - 0.06, d, { edge: 0.07, rough: 0.003, cell: 0.12, seed: 3 }), 0, 0.06, 0), enamel, { name: 'body', texSize: 1.2 });
     carved(r, at(block(w - 0.03, 0.012, 0.01, { seed: 4 }), 0, h * 0.68, d / 2 + 0.001), woodMat(new Color(0.25, 0.22, 0.2), { tex: 'satin' }), { name: 'seam', shadows: false });
-    const metal = woodMat(F.chrome, { tex: 'satin', gloss: 0.7, key: 'chrome' });
+    const metal = woodMat(F.chrome, { tex: 'satin', gloss: 0.7, key: 'chrome', kind: 'metal' });
     carved(r, rod([[w / 2 - 0.08, h * 0.74, d / 2], [w / 2 - 0.07, h * 0.76, d / 2 + 0.035], [w / 2 - 0.07, h * 0.86, d / 2 + 0.035], [w / 2 - 0.08, h * 0.88, d / 2]], 0.012, { sides: 6 }), metal, { name: 'handle', shadows: false });
     const feet = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) feet.push(at(lathe([[0.022, 0], [0.018, 0.06]], { sides: 6 }), sx * (w / 2 - 0.08), 0, sz * (d / 2 - 0.08)));
@@ -444,12 +444,12 @@ export function counter(parent, pos, length = 1.6, rot = 0) {
         knobs.push(at(lathe([[0.01, 0], [0.016, 0.01], [0, 0.02]], { sides: 6 }), x + (i % 2 ? -1 : 1) * (length / n / 2 - 0.05), h - 0.2, d / 2 - 0.02, { rotX: 90 }));
     }
     piece(r, 'doors', doors, woodMat(F.door, { tex: 'worn' }), { grain: 'y', texSize: 0.6 });
-    piece(r, 'knobs', knobs, woodMat(F.chrome, { tex: 'satin', gloss: 0.6, key: 'chrome' }), { shadows: false });
+    piece(r, 'knobs', knobs, woodMat(F.chrome, { tex: 'satin', gloss: 0.6, key: 'chrome', kind: 'metal' }), { shadows: false });
     carved(r, at(block(length + 0.04, 0.045, d + 0.02, { edge: 0.01, rough: 0.003, seed: 30 }), 0, h - 0.045, 0), woodMat(F.top, { tex: 'grain' }), { name: 'top', grain: 'x', texSize: 0.7 });
     // The sink: an enamel basin let into the top on the left.
     carved(r, at(block(0.44, 0.02, 0.36, { edge: 0.03, seed: 31 }), -length / 2 + 0.36, h - 0.005, 0.02), woodMat(F.enamel, { tex: 'plaster', gloss: 0.5, key: 'enamel' }), { name: 'sink', shadows: false });
     carved(r, at(block(0.36, 0.01, 0.28, { edge: 0.02, seed: 32 }), -length / 2 + 0.36, h + 0.012, 0.02), woodMat(new Color(0.3, 0.3, 0.3), { tex: 'plaster', gloss: 0.4 }), { name: 'basin', shadows: false });
-    carved(r, rod(curve([[-length / 2 + 0.36, h, -0.2], [-length / 2 + 0.36, h + 0.25, -0.2], [-length / 2 + 0.36, h + 0.22, -0.05]], 6), 0.012, { sides: 6 }), woodMat(F.chrome, { tex: 'satin', gloss: 0.7, key: 'chrome' }), { name: 'tap', shadows: false });
+    carved(r, rod(curve([[-length / 2 + 0.36, h, -0.2], [-length / 2 + 0.36, h + 0.25, -0.2], [-length / 2 + 0.36, h + 0.22, -0.05]], 6), 0.012, { sides: 6 }), woodMat(F.chrome, { tex: 'satin', gloss: 0.7, key: 'chrome', kind: 'metal' }), { name: 'tap', shadows: false });
     // A dented enamel kettle on the right.
     const kettle = [at(lathe([[0.08, 0], [0.09, 0.03], [0.085, 0.1], [0.05, 0.15], [0.02, 0.17], [0, 0.18]], { sides: 10, seed: 33 }), length / 2 - 0.3, h, 0)];
     kettle.push(rod(curve([[length / 2 - 0.36, h + 0.13, 0], [length / 2 - 0.3, h + 0.24, 0], [length / 2 - 0.24, h + 0.13, 0]], 6), 0.01, { sides: 5 }));

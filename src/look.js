@@ -403,6 +403,27 @@ export const LOOK = {
         armTwist: 100 // the most a reaching upper arm rolls about its own length (degrees)
     },
 
+    // Shared material definitions by kind (src/world/carve.js woodMat; Phase G2). Each surface
+    // texture belongs to a kind; the kind gives the gloss (0 rough .. 1 mirror, of the painted
+    // roughness map's mean) and specular strength (1 is a plain dielectric's 4%) unless a piece
+    // asks for its own. Nothing but bare metal has metalness. Wood is varnished: a soft satin
+    // glint; fabric is matte with almost no glint; plaster, stone, brick, earth and grass are
+    // matte; the hospital lino is a little polished. Bare metal (chrome, bike steel) has
+    // metalness 1 and reflects a soft room (metalEnv, sRGB: up, level, down) scaled by the light
+    // preset (stage.js), so it is never lit in the black.
+    materials: {
+        kinds: {
+            wood: { gloss: 0.3, spec: 0.6 },
+            fabric: { gloss: 0.06, spec: 0.3 },
+            matte: { gloss: 0.12, spec: 0.45 },
+            lino: { gloss: 0.32, spec: 0.7 },
+            metal: { metalness: 1, reflect: 0.85 }
+        },
+        byTex: { grain: 'wood', worn: 'wood', satin: 'wood', weave: 'fabric', quilt: 'fabric', rug: 'fabric', rug2: 'fabric', cotton: 'fabric', plaster: 'matte', paving: 'matte', asphalt: 'matte', gravel: 'matte', brick: 'matte', roof: 'matte', shingle: 'matte', rock: 'matte', soil: 'matte', lawn: 'matte', leaves: 'matte', bark: 'matte', lino: 'lino' },
+        metalEnv: { sky: [0.86, 0.9, 0.96], horizon: [0.96, 0.92, 0.84], floor: [0.74, 0.66, 0.56] },
+        metalFill: 2 // reflection strength per unit of the preset's sky + ambient luminance (daylight is about 0.5)
+    },
+
     // Shared geometry density (src/world/carve.js, build.js; Phase G2). Round things are as round
     // as the screen can show at the closest gameplay zoom: a circle of radius r gets enough sides
     // that each flat side bulges less than `chord` metres from the true curve (half a pixel

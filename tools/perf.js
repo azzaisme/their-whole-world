@@ -47,3 +47,19 @@ export function heavy(n = 25) {
     }
     return JSON.stringify([...by].sort((a, b) => b[1][0] - a[1][0]).slice(0, n));
 }
+
+/** Every material in the enabled scene: name, diffuse map, gloss as shown, metalness, specular factor, emissive. */
+export function materials() {
+    const app = window.game.app, out = new Map();
+    for (const r of app.root.findComponents('render')) {
+        let e = r.entity, on = true;
+        while (e) { if (!e.enabled) { on = false; break; } e = e.parent; }
+        if (!on) continue;
+        for (const mi of r.meshInstances ?? []) {
+            const m = mi.material;
+            if (!m || out.has(m)) continue;
+            out.set(m, [r.entity.name, m.diffuseMap?.name?.replace(/.*\//, '') ?? '-', +m.gloss.toFixed(2), m.glossInvert ? 'inv' : '', m.metalness, +(m.specularityFactor ?? 1).toFixed(2), m.useMetalnessSpecularColor ? 'sc' : '', m.emissive ? [m.emissive.r, m.emissive.g, m.emissive.b].map(x => +x.toFixed(2)).join(',') : '', +(m.emissiveIntensity ?? 0).toFixed(2), m.useSheen ? 'sheen' : '']);
+        }
+    }
+    return [...out.values()].map(v => v.join(' ')).join('\n');
+}

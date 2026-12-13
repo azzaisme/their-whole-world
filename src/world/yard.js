@@ -794,7 +794,7 @@ export function pathRing(parent, { c, rx, rz, width = 0.62, top = 0.012, seed = 
 export function bicycle(parent, pos = [0, 0, 0], color) {
     const r = node(parent, 'bicycle', pos);
     const paint = woodMat(FUR.chalky(color), { tex: 'plaster', key: 'bike', gloss: 0.4, bump: 0.3 });
-    const metal = woodMat(Y().steel, { tex: 'satin', key: 'steel', gloss: 0.6, bump: 0.2 });
+    const metal = woodMat(Y().steel, { tex: 'satin', key: 'steel', gloss: 0.6, bump: 0.2, kind: 'metal' });
     const rubber = woodMat(Y().tyre, { tex: 'rock', key: 'tyre', gloss: 0.15, bump: 0.5 });
     const wheels = [];
     for (const z of [-0.33, 0.33]) {

@@ -8,6 +8,7 @@ import { buildOutdoors } from './world/outdoors.js';
 import { buildHospital } from './world/hospital.js';
 import { buildCandle } from './world/candle.js';
 import { batchStatics } from './world/build.js';
+import { setMetalLight } from './world/carve.js';
 import { UNDERSIDE_MASK } from './world/diorama.js';
 import { LOOK } from './look.js';
 import { lerp } from './util.js';
@@ -169,6 +170,9 @@ export class Stage {
         setEnergy(this.bounce.light, c.ground);
         // The ambient is a plain colour the engine linearises: write in place, never alias the scratch.
         this.app.scene.ambientLight.copy(_col.set(...c.ambient).gamma());
+        // Bare metal reflects the room's fill: as bright as the sky and ambient, none in the black.
+        const lum = v => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+        setMetalLight(Math.min(1, (lum(c.sky) + lum(c.ambient)) * LOOK.materials.metalFill));
         this.backdrop?.set(c.bgTop, c.bgBottom);
         this.camera.camera.clearColor = _col.set(...c.bgBottom);
         this.house.setWindows(_col.set(...c.window), c.windowLight, this.preset?.windowGlow ?? 1);

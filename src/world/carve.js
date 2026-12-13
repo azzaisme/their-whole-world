@@ -7,7 +7,7 @@
 // Geometry is plain arrays ({ v: [[x,y,z]...], t: [[a,b,c]...] }) until toMesh() turns it into a
 // PlayCanvas mesh. Everything is deterministic: the same seed always carves the same piece.
 
-import { Entity, Mesh, MeshInstance, StandardMaterial, Color, Vec2, calculateTangents } from 'playcanvas';
+import { Entity, Mesh, MeshInstance, StandardMaterial, Color, Vec2, Texture, PIXELFORMAT_SRGBA8, calculateTangents } from 'playcanvas';
 import { LOOK } from '../look.js';
 
 // ---- Random -------------------------------------------------------------------------------
@@ -588,15 +588,50 @@ export const hasWood = () => woodTextures.size > 0;
 export const getWoodTextures = name => woodTextures.get(name) ?? null;
 
 const mats = new Map();
+const metalMats = new Set();
+let metalLight = 0, envTex = null;
+
+/** How much of the soft room bare metal reflects: the stage sets it from the preset's fill (0 in the black). */
+export function setMetalLight(k) {
+    if (Math.abs(k - metalLight) < 1e-3) return;
+    metalLight = k;
+    for (const [m, r] of metalMats) { m.reflectivity = k * r; m.update(); }
+}
+
+/** The soft room bare metal reflects: a sphere map of sky above, a warm wall band, the floor below (LOOK.materials.metalEnv). */
+function metalEnv(device) {
+    if (envTex) return envTex;
+    const E = LOOK.materials.metalEnv, N = 64;
+    const px = new Uint8Array(N * N * 4);
+    const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        // Sphere-map texel -> reflected direction's height (ny).
+        const u = (x + 0.5) / N * 2 - 1, v = 1 - (y + 0.5) / N * 2, r2 = u * u + v * v;
+        const ny = r2 >= 1 ? 0 : v * Math.sqrt(1 - r2) * 2 - 0; // up component, -1..1 (approx.)
+        const c = ny > 0 ? mix(E.horizon, E.sky, Math.min(1, ny * 1.4)) : mix(E.horizon, E.floor, Math.min(1, -ny * 2));
+        const k = (y * N + x) * 4;
+        for (let j = 0; j < 3; j++) px[k + j] = Math.round(Math.min(1, c[j]) * 255);
+        px[k + 3] = 255;
+    }
+    envTex = new Texture(device, { name: 'metal-env', width: N, height: N, format: PIXELFORMAT_SRGBA8, mipmaps: true });
+    envTex.lock().set(px);
+    envTex.unlock();
+    return envTex;
+}
 
 /**
  * Wood: a colour multiplied over a grey grain scan, with its normal map and its roughness and
  * occlusion. tex is 'grain' (weathered), 'toy' (the painted people), 'fine' (the menu candle's brass, wick and match), 'worn' (old boards) or 'weave'.
  * Without the textures it falls back to the plain colour.
  */
-export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key = '', glow = null, spec = null } = {}) {
+export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key = '', glow = null, spec = null, kind = null } = {}) {
     const W = LOOK.carve;
-    const k = `${tex}|${color.toString()}|${gloss}|${bump}|${key}|${glow?.toString()}|${spec}`;
+    // The shared definition of the material's kind (LOOK.materials): what it is made of decides
+    // its sheen and specular unless the caller asks otherwise.
+    const M = LOOK.materials, K = M.kinds[kind ?? M.byTex[tex]] ?? null;
+    gloss ??= K?.gloss ?? null;
+    spec ??= K?.spec ?? null;
+    const k = `${tex}|${color.toString()}|${gloss}|${bump}|${key}|${glow?.toString()}|${spec}|${kind}`;
     if (mats.has(k)) return mats.get(k);
     const m = new StandardMaterial();
     m.diffuse = color.clone();
@@ -634,6 +669,14 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
         m.gloss = Math.min(1.1, (1 - (gloss ?? W.gloss)) / (W.roughMean[tex] ?? 0.7));
     } else {
         m.gloss = 0.25;
+    }
+    if (K?.metalness) {
+        // Bare metal (chrome, bike steel): metalness 1, its colour is its reflectance, and it
+        // reflects a soft room (metalEnv) whose strength follows the light preset (setMetalLight).
+        m.metalness = K.metalness;
+        m.sphereMap = metalEnv(carved.device);
+        m.reflectivity = metalLight * K.reflect;
+        metalMats.add([m, K.reflect]);
     }
     if (spec !== null) {
         // Less shine than bare varnish: a flat facet must never flash white in a low sun.
