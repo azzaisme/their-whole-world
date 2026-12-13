@@ -104,7 +104,7 @@ FIGURES = {
     'wood-male': dict(src='wood/wooden-male.glb', copy=1,
                       y=dict(hips=0.33, chest=0.52, neck=0.705, head=0.75, shoulder=0.625, elbow=0.455, wrist=0.355, palm=0.315,
                              leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
-                      sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745, armJoin=0.06, legsJoin=0.03),
+                      sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745, armJoin=0.06, legsJoin=0.03, foldSmooth=120),
     'wood-female': dict(src='wood/wooden-female.glb', copy=0,
                         y=dict(hips=0.33, chest=0.52, neck=0.70, head=0.745, shoulder=0.62, elbow=0.455, wrist=0.35, palm=0.31,
                                leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
@@ -274,8 +274,6 @@ FACET = {'face': 0.02, 'hand': 0.013, 'hair': 0.024, 'body': 0.032, 'shoe': 0.02
 TILT = 3
 # The share of the trunk under each arm that lifts with it (the armpit).
 ARMPIT = 0.8
-# Extra weight smoothing in the folds at the collar and the nape (iterations).
-FOLD_SMOOTH = 120
 
 
 def facet_patches(V, F, size, seed=1):
@@ -660,7 +658,7 @@ def build(name, spec, levels):
     yy = y
     trunk = (label == 'trunk') | (label == 'neck')
     w_chest = smoothstep(Y['hips'] + 0.02, Y['chest'] - 0.02, yy)
-    w_neck = smoothstep(spec['collar'] - 0.03, spec['collar'] + 0.02, yy)
+    w_neck = smoothstep(spec['collar'] - 0.04, spec['collar'] + 0.025, yy)
     w_head = smoothstep(Y['head'] - 0.03, Y['head'] + 0.03, yy)
     W[trunk, JI['hips']] = (1 - w_chest)[trunk]
     W[trunk, JI['chest']] = (w_chest * (1 - w_neck))[trunk]
@@ -738,10 +736,11 @@ def build(name, spec, levels):
         W[free] = Ws[free]
     # Where the carving folds over itself (the collar over the neck, the hair over the nape) the
     # skin on either side of the fold is a hair's breadth apart: smooth longer there, so both sides
-    # turn together and the fold never tears open when the head moves.
+    # turn together and the fold never tears open when the head moves. Per figure (foldSmooth,
+    # iterations): the male carving's collar and hair fold over; the female's do not need it.
     radial = np.hypot(x, z - J['neck'][2])
     fold = free & (radial < 0.13) & ((np.abs(yy - spec['collar']) < 0.05) | ((yy > Y['head'] - 0.05) & (yy < Y['head'] + 0.06) & (z < J['neck'][2] + 0.02)))
-    for _ in range(FOLD_SMOOTH):
+    for _ in range(spec.get('foldSmooth', 0)):
         adjw[:] = 0
         cnt[:] = 0
         np.add.at(adjw, E[:, 0], W[E[:, 1]])
