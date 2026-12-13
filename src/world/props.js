@@ -189,9 +189,8 @@ export function armchair(parent, pos, rot = 0) {
 /** A kit tree for the street and the park (the garden tree stays procedural: it grows with the eras). */
 export function kitTree(parent, pos, kind = 'tree1', height = 3, rot = 0) {
     // A grown tree as tall as the kit tree it replaces (the crown top sits near 0.93 + 2.41 x growth).
-    const t = Yd.tree(parent, pos, { seed: Math.round(rot) + kind.length });
+    const t = Yd.tree(parent, pos, { seed: Math.round(rot) + kind.length, rot: rot % 360 });
     t.setGrowth(Math.max(0.2, Math.min(1, (height - 0.93) / 2.41)));
-    t.setLocalEulerAngles(0, rot % 360, 0);
     return t;
 }
 

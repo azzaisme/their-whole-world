@@ -553,11 +553,29 @@ export const LOOK = {
         // middle and above (warm sage); how deep the creases and the shade round the branches go;
         // a matte finish; the bark's surface.
         canopy: {
-            fork: 0.62, branches: [4, 5], lift: 0.3, reachOut: [0.26, 0.4], reachUp: [0.1, 0.22], branchRadius: 0.058, centre: 0.42, radii: [0.46, 0.46, 0.44], rows: 48, cols: 64,
-            lobes: 9, reach: 4, lobeSize: [0.24, 0.5], lobeSharp: [5, 11], flat: 0.42,
-            mounds: 18, moundSize: [0.04, 0.09], moundSharp: [16, 30], // small sculpted swellings over the lobes
-            light: [0.35, 1, 0.25], below: [0.4, 0.47, 0.5], middle: [0.6, 0.64, 0.6], above: [0.8, 0.76, 0.58], // at the painted surfaces' value (their maps average 0.72)
-            crease: 0.3, branchShade: 0.4, gloss: 0.18, spec: 0.25, barkTex: 'toy', barkBump: 0.6, bark: new Color(0.6, 0.45, 0.33) // smooth warm painted wood
+            // Trunk: fork height up it (0..1), radius in trunk widths, the flare at its foot, the
+            // twist of its S-bend; bark (smooth warm painted wood).
+            fork: 0.56, trunkRadius: 0.74, flare: 0.36, bark: new Color(0.74, 0.47, 0.29), twist: 1.1, barkTex: 'toy', barkBump: 0.6,
+            // Crown: clumps [x, y, z, radius] in crown units (the first is the big top mass),
+            // turned per tree; branches reach the clumps lower than branchTo, ending in their
+            // undersides; the crown's lift above the fork; branch radius at the trunk.
+            clumps: [[0.02, 0.6, -0.04, 0.4], [-0.32, 0.4, 0.16, 0.34], [0.36, 0.34, 0.08, 0.35], [0.02, 0.36, -0.34, 0.3], [-0.5, 0.08, -0.02, 0.25], [0.42, 0.04, 0.3, 0.24]],
+            branchTo: 0.2, lift: 0.4, branchRadius: 0.06,
+            // Each clump: grid, a few broad lobes, scallops round its lower edge, a little taller
+            // than round above, flatter beneath; the felt's scale (crown units).
+            rows: 26, cols: 36, lobes: 4, lobeSize: [0.06, 0.16], scallops: [10, 13], scallopSize: 0.16, scallopSharp: 22, stretchY: 0.08, flat: 0.35, texSize: 0.5, tex: 'cotton',
+            // Painted light (vertex multipliers over the leaf colour and the felt, whose map averages
+            // 0.72): direction; deeper green below, middle, warm yellow-green above; shade where
+            // clumps press together and round the branches; matte with a soft felt sheen.
+            light: [0.35, 1, 0.25], below: [0.72, 0.86, 0.6], middle: [1.18, 1.24, 0.78], above: [1.66, 1.58, 0.72],
+            crease: 0.34, branchShade: 0.45, gain: 1.9, gloss: 0.12, spec: 0.2, sheen: 0.5, sheenGloss: 0.25,
+            // Leaf pairs on the top clumps (how many clumps, sprigs each, leaf length), their colour.
+            // Leaf sprigs on the clumps' upper rim as the camera sees it (`view` points to the camera).
+            sprigs: { clumps: 6, count: 4, apart: 0.2, size: 0.15, width: 0.26, lift: 0.12, cup: 0.25, stem: 0.6, root: -0.3, up: 0.6, fan: 0.85,
+                view: [0.58, 0.57, 0.58], rimAt: 0.62, rim: 0.28, minUp: 0.2 },
+            sprigColour: [0.66, 0.86, 0.36], sprigTint: [1, 1, 1],
+            // At the foot: tufts, flowers, pebbles within a ring [inner, outer] (metres).
+            dressing: { tufts: 3, tuftSize: 0.16, flowers: 4, flower: new Color(0.98, 0.92, 0.78), pebbles: 3, pebble: 0.05, pebbleColor: new Color(0.86, 0.82, 0.74), ring: [0.1, 0.24] }
         },
         // A crown in three tones (sunlit top, middle, shaded underside: the shade a little bluer),
         // and how many leafy knobs break each clump's outline.
