@@ -13,7 +13,7 @@ export function lineup({ ages = ['toddler', 'school', 'teen', 'adult'], gens = [
     for (const e of Object.values(game.stage.sets)) e.enabled = false;
     game.parent.root.enabled = false;
     game.child?.root && (game.child.root.enabled = false);
-    game.stage.light('day', 0);
+    game.stage.light('HomeSoftDay', 0);
     const root = new Entity('lineup');
     app.root.addChild(root);
     const origin = new Vec3(100, 0, 100);
@@ -47,7 +47,7 @@ export async function people(ids, { height = 1.56, per = 6, view = 2.2, gap = 0.
     for (const e of Object.values(game.stage.sets)) e.enabled = false;
     game.parent.root.enabled = false;
     game.child?.root && (game.child.root.enabled = false);
-    game.stage.light('day', 0);
+    game.stage.light('HomeSoftDay', 0);
     await (await import('/src/characters/people.js')).loadPeople(app, ids);
     const root = new Entity('people');
     app.root.addChild(root);

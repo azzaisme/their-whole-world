@@ -43,7 +43,7 @@ try {
     document.getElementById('nogl').hidden = false;
     throw err;
 }
-const { camera, frame } = createCamera(app);
+const { camera, frame, backdrop } = createCamera(app);
 
 const clock = new Clock();
 const memory = new Memory();
@@ -57,7 +57,7 @@ const game = {
     events: new EventHandler(),
     input: new Input(app, canvas),
     light: new LightDirector(app, clock),
-    camera: new CameraDirector(camera, frame),
+    camera: new CameraDirector(camera, frame, backdrop),
     audio: new AudioDirector(),
     memory,
     stage: null,
@@ -81,7 +81,7 @@ await loadModels(app); // textures first: the world is built over them
 const generationIds = g => [`p${g % 4}-adult`, ...personIds((g + 1) % 4), 'partner', 'friend-0', 'friend-1', 'friend-2'];
 await loadPeople(app, memory.chapter > 1 ? generationIds(game.gen) : [`p${game.gen % 4}-adult`, `p${(game.gen + 1) % 4}-baby`]);
 loadPeople(app, generationIds(game.gen)).then(() => loadPeople(app, personIds((game.gen + 2) % 4)));
-game.stage = new Stage(app, clock, camera);
+game.stage = new Stage(app, clock, camera, backdrop);
 game.interactions = new InteractionSystem(game);
 game.narrator = new Narrator(game, settings);
 // The hospital variant is chosen once per journey, at random, and kept in the save.
@@ -122,7 +122,7 @@ function tick(dt) {
     game.child?.update(dt);
     for (const a of game.extras) a.update?.(dt);
     for (const f of game.tickers) f(dt);
-    game.stage.update(dt);
+    game.stage.update(dt, game.light.level);
     game.baby?.update(dt);
     game.light.update(dt);
     game.hint.update(dt);
@@ -268,7 +268,7 @@ bindSettings();
 function showMenu() {
     const { stage } = game;
     stage.show('candle');
-    stage.light('menu', 0);
+    stage.light('CandleMenu', 0);
     stage.candle.relight();
     game.camera.menuMode(stage.candle.cameraPos, stage.candle.lookAt);
     game.light.snapRelationship(0, REVEAL.radiusFlicker);
@@ -319,7 +319,7 @@ async function start() {
     fadeEl.style.opacity = '1';
     game.camera.isoMode();
     game.stage.show('house');
-    game.stage.light('night', 0);
+    game.stage.light('BirthReveal', 0);
     game.step(0);
     fadeEl.style.opacity = from === 1 ? '0' : '1';
     if (from === 1) {

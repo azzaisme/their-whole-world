@@ -51,7 +51,7 @@ export async function chapter1(game, { continued = false } = {}) {
 
     if (!continued) {
         input.enabled = false;
-        atHome(game, 1, 'night', 1);
+        atHome(game, 1, 'BirthReveal', 1);
         audio.sfx?.setAmbience('night');
         stageOpening(game);
         const anchor = new Vec3(...MARKS.lightAnchor);

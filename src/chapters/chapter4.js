@@ -37,7 +37,7 @@ export async function chapter4(game) {
     const friends = stage.outdoors.friends;
 
     const setup = () => {
-        outside(game, 4, 'morning');
+        outside(game, 4, 'DaylightHopeful');
         parent.walkable = OUT.streetWalk;
         parent.place([OUT.homeGate.x, 0, OUT.homeGate.z], 90);
         child = setChild(game, 'school');
@@ -255,7 +255,7 @@ export async function chapter4(game) {
         const wait = OUT.gate.clone().add(new Vec3(K.wait[0], 0, K.wait[1]));
         await transition(game, async () => {
             setup();
-            stage.light('afternoon', 0);
+            stage.light('DaylightAfternoon', 0);
             // Home time: one friend already gone, one on the way out, one at the fence to see them off.
             LOOK.pickup.friends.forEach((f, i) => {
                 if (!f) {

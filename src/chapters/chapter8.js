@@ -72,7 +72,7 @@ export async function chapter8(game) {
 
     await transition(game, async () => {
         stage.show('hospital');
-        stage.light('hospital', 0);
+        stage.light('HospitalSoft', 0);
         parent.releaseBaby();
         parent.figure.standPose();
         parent.canWalk = true;

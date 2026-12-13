@@ -15,7 +15,7 @@ export async function chapter6(game) {
     let teen;
 
     await transition(game, async () => {
-        atHome(game, 6, 'sunset', 6);
+        atHome(game, 6, 'HomeSunset', 6);
         parent.place([0.5, 0, 0.9], 200);
         setChild(game, null);
         light.snapRelationship(0.7, 1.6);
@@ -93,7 +93,7 @@ export async function chapter6(game) {
     await until(game, () => parent.position.x > 2.7, LOOK.teenDesk.alone);
     await clock.wait(0.6);
     await transition(game, async () => {
-        game.stage.light('evening', 0);
+        game.stage.light('HomeEvening', 0);
         leaf.parent.enabled = true; // the doorway, and the door in it
         leaf.setLocalEulerAngles(0, 0, 0);
         const by = SPOTS.gardenDoor.clone().add(new Vec3(LOOK.teenDesk.waitBy[0], 0, LOOK.teenDesk.waitBy[1]));

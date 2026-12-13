@@ -34,9 +34,10 @@ A pad press that chooses a menu option never counts as a hold in the game until 
 | System | File | What it does |
 |---|---|---|
 | Boot and loop | `src/main.js` | Builds everything, the candle menu, the chapter runner and checkpoints |
-| The look | `src/look.js` | Every value that decides how the game looks: camera angle, warm light colour, bloom, tilt-shift, vignette, palette |
+| The look | `src/look.js` | Every value that decides how the game looks: camera angle, warm light colour, the shared lighting presets (`LOOK.lighting`), bloom, tilt-shift, vignette, palette |
 | Engine | `src/engine.js` | PlayCanvas app, clustered lighting and shadows, the CameraFrame post-processing chain |
-| Stage | `src/stage.js` | The sets (house, outdoors, hospital, candle) and world-light presets (night, evening, day, sunset, ...) |
+| Stage | `src/stage.js` | The sets (house, outdoors, hospital, candle) and the world light: it eases between the presets in `LOOK.lighting.presets` (DaylightHopeful, HomeSoftDay, HomeEvening, QuietHome, HospitalSoft, BirthReveal, ...) |
+| Backdrop | `src/backdrop.js` | The soft gradient behind the floating chunk; black only in the narrative presets |
 | Light director | `src/light.js` | The relationship light and `birthLightReveal()`, the shared opening and ending sequence |
 | Camera director | `src/camera.js` | Fixed-angle orthographic framing, follow and ease-in. Never orbits. A perspective close-up only for the menu candle |
 | Characters | `src/characters/` | Detailed people (`people.js`: skinned figures from `public/models/people/`, posed on the figure's pivots), the peg-doll fallback, the newborn, and `Actor` (walking, facing, following) |
@@ -69,6 +70,8 @@ A pad press that chooses a menu option never counts as a hold in the game until 
 npm run dev &
 node tools/screenshot.mjs "http://localhost:5173/?skipMenu=1&manualTime=1" shots "w2|t9.6|s:revealed|hold|t2|s:hold"
 ```
+
+Whole-game look checks: `tools/lookshots.sh <dir>` saves the same frames of the menu, the birth reveal, every chapter and the hospital fade on each run; `python3 -I tools/contact.py <dir> <sheet.jpg>` tiles them. `tools/swatch.js` lays a grey and palette swatch card under the current light and can bypass one part of the picture at a time (grade, vignette, SSAO, ...).
 
 Steps are separated by `|`: `w2` waits 2 s real time, `t3` steps game time 3 s, `s:name` saves a PNG, `hold`/`release` press Space, `rock`/`stop` hold D, `eval:<js>` runs JavaScript in the page.
 

@@ -52,6 +52,7 @@ export function fireflies(app, parent, { x0, x1, z0, z1 }) {
     const c = A.color;
     const m = A.margin;
     const root = new Entity('fireflies');
+    root.tags.add('fireflies'); // the stage sets their brightness from the light preset
     parent.addChild(root);
     // One thin emitter along each side, just outside the chunk's edge (a hollow box emitter puts a
     // third of them on its top face, over the rooms).

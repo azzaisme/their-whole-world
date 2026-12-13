@@ -25,7 +25,7 @@ export async function chapter7(game) {
     let objects = [];
 
     await transition(game, async () => {
-        atHome(game, 7, 'day', 7);
+        atHome(game, 7, 'QuietHome', 7);
         parent.place([3.2, 0, 0.6], 250);
         child = setChild(game, 'adult');
         child.place([0.9, 0, -0.6], 200);
@@ -340,7 +340,7 @@ export async function chapter7(game) {
     // The quiet house. Familiar layers drop away; the ambience comes forward.
     audio.arrange('quiet', 6);
     house.setEra(8, memory);
-    stage.light('afternoon', 6);
+    stage.light('QuietHomeLate', 6);
     light.follow = lightBetween(game);
     camera.follow = frameBoth(game, 0);
     narrator.say('c7_quiet', { delay: 7 });

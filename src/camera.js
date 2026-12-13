@@ -7,9 +7,10 @@ import { settings } from './settings.js';
 import { damp } from './util.js';
 
 export class CameraDirector {
-    constructor(camera, frame) {
+    constructor(camera, frame, backdrop = null) {
         this.camera = camera;
         this.frame = frame;
+        this.backdrop = backdrop;
         this.focus = new Vec3();
         this.focusTarget = new Vec3();
         this.height = LOOK.camera.orthoHeightTight;
@@ -59,6 +60,9 @@ export class CameraDirector {
         if (this._ssao === undefined) this._ssao = this.frame.ssao.type;
         this.frame.ssao.type = SSAOTYPE_NONE;
         this.frame.dof.enabled = false;
+        this.frame.bloom.intensity = LOOK.post.bloom.menu; // the candle's glow
+        if (this.backdrop) this.backdrop.entity.enabled = false; // the candle's room has its own dark
+        Object.assign(this.frame.vignette, LOOK.post.closeness.menu);
         this.frame.update();
     }
 
@@ -74,6 +78,11 @@ export class CameraDirector {
             this.frame.dof.enabled = true;
             this.frame.update();
         }
+        if (this.frame.bloom.intensity !== LOOK.post.bloom.intensity) {
+            this.frame.bloom.intensity = LOOK.post.bloom.intensity;
+            this.frame.update();
+        }
+        if (this.backdrop) this.backdrop.entity.enabled = true;
         cam.setEulerAngles(LOOK.camera.pitch, LOOK.camera.yaw, 0);
         this._apply();
     }
@@ -113,6 +122,10 @@ export class CameraDirector {
         const p = (this._p ??= this.focus.clone()).copy(this._forward).mulScalar(-d).add(this.focus);
         this.camera.setPosition(p);
         this.camera.camera.orthoHeight = this.height;
+        if (this.backdrop) {
+            const g = this.camera.camera.system.app.graphicsDevice;
+            this.backdrop.fit(this.height, g.width / Math.max(1, g.height), this.camera.camera.farClip - 2);
+        }
         // Tilt-shift: keep a band around the focus sharp. Wider band when zoomed out.
         // Only rebuild the post chain when the band actually changes.
         const dof = this.frame.dof;

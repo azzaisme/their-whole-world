@@ -22,6 +22,7 @@ import {
     SHADERLANGUAGE_GLSL
 } from 'playcanvas';
 import { LOOK } from './look.js';
+import { Backdrop } from './backdrop.js';
 
 const TONEMAPS = { aces2: TONEMAP_ACES2, neutral: TONEMAP_NEUTRAL, agx: TONEMAP_AGX };
 
@@ -150,5 +151,6 @@ export function createCamera(app) {
     };
     budget();
     app.graphicsDevice.on('resizecanvas', budget);
-    return { camera, frame };
+    const backdrop = new Backdrop(app, camera);
+    return { camera, frame, backdrop };
 }

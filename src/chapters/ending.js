@@ -23,7 +23,7 @@ export async function ending(game) {
 
     // The whole room fades to black, not just the edges. The music thins to stillness.
     audio.arrange('silent', 2.5);
-    await Promise.all([fade(game, 1, 2.8), light.setRelationship(0, light.radius, 2.6), stage.light('night', 2.6)]);
+    await Promise.all([fade(game, 1, 2.8), light.setRelationship(0, light.radius, 2.6), stage.light('GenerationalTransfer', 2.6)]);
     audio.sfx.setAmbience(null);
     audio.music?.stop();
     // The next parent and their newborn are fetched in the background from the start; if they
@@ -41,7 +41,7 @@ export async function ending(game) {
     newParent.onStep = () => audio.sfx?.step(0.5);
     game.parent = newParent;
     game.baby = makeNewborn(game.app, game.gen + 1);
-    atHome(game, 1, 'night', 1);
+    atHome(game, 1, 'GenerationalTransfer', 1);
     audio.sfx.setAmbience('night');
 
     // The grandparent waits in a chair just past where the light stopped in chapter 1.

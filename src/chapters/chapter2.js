@@ -15,7 +15,7 @@ export async function chapter2(game) {
     let child;
 
     await transition(game, async () => {
-        atHome(game, 2, 'evening', 2);
+        atHome(game, 2, 'HomeEvening', 2);
         parent.place([-0.55, 0, -0.35], 40); // facing the camera, so the toddler stays in view
         child = setChild(game, 'toddler');
         // Off to your right on screen, so the crawl to you is seen from the side, never from behind.

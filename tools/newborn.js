@@ -8,7 +8,7 @@ export async function newborn({ gen = 0, yaw = 0, pitch = -50, reach = 0, grip =
     const game = window.game;
     for (const e of Object.values(game.stage.sets)) e.enabled = false;
     game.parent.root.enabled = false;
-    game.stage.light('day', 0);
+    game.stage.light('HomeSoftDay', 0);
     await loadPeople(game.app, [`p${(gen + 1) % 4}-baby`]);
     game.baby?.destroy();
     const b = makeNewborn(game.app, gen);

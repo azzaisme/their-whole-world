@@ -173,9 +173,103 @@ export const LOOK = {
         smoke: { colour: new Color(0.5, 0.46, 0.43), opacity: 0.32, rise: 0.16, life: 3.2 }
     },
 
-    // Soft darkness everything floats in.
+    // True black: the menu blow-out, the birth reveal, the hospital fade and the ending. Ordinary
+    // chapters sit against their preset's backdrop gradient instead (LOOK.lighting).
     background: new Color(0, 0, 0),
-    ambient: new Color(0.004, 0.003, 0.003),
+    ambient: new Color(0, 0, 0),
+
+    // THE SHARED LIGHT RIG (src/stage.js). Every chapter picks one preset by name and the stage
+    // eases between them. A preset may name a `base` and override only what it needs.
+    //   Colours are sRGB, as they look on screen; `intensity` is linear energy, so a colour and its
+    //   strength can be tuned apart (the engine linearises light colours: [1, 0.88, 0.72] is
+    //   already a deep 3300 K orange, which is what browned every daylight scene before).
+    //   key: the sun (warm-neutral, casts the shadows), angle [pitch, yaw].
+    //   sky: cool-neutral fill from above. bounce: from below, the colour of the ground.
+    //   ambient: a flat floor under it all, so no shaded side goes black or brown.
+    //   backdrop: the gradient behind the floating chunk [top, bottom]; black only in the
+    //   narrative presets. window / windowLight: the glass and the daylight through it
+    //   (colour x strength). lamps: the room's practicals. fireflies: 0..1 of LOOK.air.fireflies.
+    //   underside: the night light on the earth under the chunk. followWarm: fireflies and the
+    //   underside rise only with the relationship light, so the reveal's black stays black.
+    lighting: {
+        // Kelvin-ish references (sRGB): 5500 K [1, 0.94, 0.87], 4500 K [1, 0.88, 0.76], 2700 K [1, 0.76, 0.52].
+        presets: {
+            // School, outdoor play, independence: a clear warm-neutral sun and a soft blue sky.
+            DaylightHopeful: {
+                key: { color: [1, 0.95, 0.88], intensity: 2.0, angle: [48, 34] },
+                sky: { color: [0.78, 0.86, 1], intensity: 0.5 },
+                bounce: { color: [0.86, 0.9, 0.78], intensity: 0.16 },
+                ambient: { color: [0.86, 0.9, 1], intensity: 0.2 },
+                backdrop: [[0.93, 0.89, 0.82], [0.7, 0.78, 0.84]],
+                window: [0.74, 0.84, 0.92], windowLight: [1.4, 1.38, 1.3],
+                lamps: false, fireflies: 0, underside: 0.5
+            },
+            // Home time: the same day, the sun a little lower and warmer.
+            DaylightAfternoon: { base: 'DaylightHopeful', key: { color: [1, 0.91, 0.8], intensity: 1.85, angle: [34, 52] }, backdrop: [[0.95, 0.88, 0.78], [0.72, 0.77, 0.84]] },
+            // Everyday safety at home: broad window light, cream bounce, soft local contrast.
+            HomeSoftDay: {
+                key: { color: [1, 0.95, 0.88], intensity: 2.0, angle: [52, 30] },
+                sky: { color: [0.8, 0.87, 1], intensity: 0.42 },
+                bounce: { color: [1, 0.93, 0.82], intensity: 0.18 },
+                ambient: { color: [0.92, 0.92, 0.96], intensity: 0.2 },
+                backdrop: [[0.94, 0.9, 0.83], [0.72, 0.78, 0.83]],
+                window: [0.8, 0.9, 1.0], windowLight: [1.6, 1.56, 1.45],
+                lamps: false, fireflies: 0, underside: 0.5
+            },
+            // Rest and connection: amber practicals against a cool blue dusk; still readable.
+            HomeEvening: {
+                key: { color: [0.78, 0.82, 0.95], intensity: 0.22, angle: [40, 60] },
+                sky: { color: [0.74, 0.78, 0.92], intensity: 0.2 },
+                bounce: { color: [1, 0.84, 0.68], intensity: 0.08 },
+                ambient: { color: [0.8, 0.8, 0.88], intensity: 0.1 },
+                backdrop: [[0.34, 0.34, 0.4], [0.18, 0.19, 0.25]],
+                window: [0.24, 0.3, 0.46], windowLight: [0.1, 0.13, 0.24],
+                lamps: true, fireflies: 1, underside: 0.9
+            },
+            // The teen's evening: a low golden sun through the window before night comes.
+            HomeSunset: {
+                base: 'HomeEvening',
+                key: { color: [1, 0.88, 0.74], intensity: 1.2, angle: [20, 65] },
+                sky: { color: [0.66, 0.72, 0.95], intensity: 0.3 },
+                ambient: { color: [0.8, 0.8, 0.9], intensity: 0.13 },
+                backdrop: [[0.9, 0.78, 0.68], [0.5, 0.52, 0.66]],
+                window: [1.0, 0.82, 0.64], windowLight: [1.3, 1.0, 0.72], fireflies: 0.4
+            },
+            // Nostalgia and absence without desolation: restrained daylight, the room still lovely.
+            QuietHome: {
+                base: 'HomeSoftDay',
+                key: { color: [1, 0.95, 0.9], intensity: 1.75, angle: [46, 38] },
+                sky: { color: [0.8, 0.86, 1], intensity: 0.44 },
+                backdrop: [[0.9, 0.88, 0.84], [0.7, 0.75, 0.8]]
+            },
+            // The house after they have gone: the afternoon leans in, gold and long.
+            QuietHomeLate: { base: 'QuietHome', key: { color: [1, 0.88, 0.74], intensity: 1.55, angle: [30, 56] }, backdrop: [[0.93, 0.85, 0.76], [0.68, 0.72, 0.8]], window: [1.0, 0.88, 0.7], windowLight: [1.7, 1.45, 1.05] },
+            // Vulnerability, dignity, reassurance: clean neutral indirect light, a little warmth.
+            HospitalSoft: {
+                key: { color: [1, 0.96, 0.9], intensity: 0.8, angle: [40, 20] },
+                sky: { color: [0.86, 0.9, 1], intensity: 0.36 },
+                bounce: { color: [0.96, 0.92, 0.86], intensity: 0.16 },
+                ambient: { color: [0.94, 0.94, 0.96], intensity: 0.2 },
+                backdrop: [[0.84, 0.83, 0.81], [0.64, 0.68, 0.73]],
+                window: [0.85, 0.9, 0.95], windowLight: [0.35, 0.35, 0.34],
+                lamps: true, fireflies: 0, underside: 0.5
+            },
+            // Absolute black: only the relationship light (src/light.js) shows anything.
+            BirthReveal: {
+                key: { color: [1, 1, 1], intensity: 0, angle: [45, 40] },
+                sky: { color: [1, 1, 1], intensity: 0 },
+                bounce: { color: [1, 1, 1], intensity: 0 },
+                ambient: { color: [1, 1, 1], intensity: 0 },
+                backdrop: [[0, 0, 0], [0, 0, 0]],
+                window: [0.05, 0.07, 0.13], windowLight: [0, 0, 0],
+                lamps: false, fireflies: 1, underside: 0.9, followWarm: true
+            },
+            // The ending: the same reveal, shot for shot.
+            GenerationalTransfer: { base: 'BirthReveal' },
+            // The menu: the candle (src/world/candle.js) is the only light in the room.
+            CandleMenu: { base: 'BirthReveal', fireflies: 0, underside: 0, followWarm: false }
+        }
+    },
 
     // Characters: merge each figure's parts that share a material into one dynamic batch.
     characters: { batch: true },
@@ -235,25 +329,23 @@ export const LOOK = {
     post: {
         toneMapping: 'neutral',
         exposure: 1.0,
-        bloom: { intensity: 0.022, blurLevel: 16 },
-        vignette: { intensity: 0.55, inner: 0.35, outer: 1.25, curvature: 0.6 },
-        // How close the dark sits round the little world, by chapter: a small warm diorama while
-        // they are small, giving way as they grow. Chapters not listed use the vignette above.
+        // Bloom has no threshold in the engine, so it stays tiny in play (only HDR sources such as
+        // the relationship light and lamps show it); the menu candle gets its own, a little more.
+        bloom: { intensity: 0.008, menu: 0.022, blurLevel: 16 },
+        // No vignette in ordinary play. Chapter 1 (and the ending, which reuses it) keeps the dark
+        // drawn close round the first pool of light: that is the birth motif, not a grade.
+        vignette: { intensity: 0, inner: 0.35, outer: 1.25, curvature: 0.6 },
         closeness: {
             1: { intensity: 0.85, inner: 0.2, outer: 1.0 },
-            2: { intensity: 0.82, inner: 0.22, outer: 1.02 },
-            3: { intensity: 0.76, inner: 0.26, outer: 1.08 },
-            4: { intensity: 0.68, inner: 0.3, outer: 1.15 },
-            5: { intensity: 0.6, inner: 0.33, outer: 1.2 }
+            menu: { intensity: 0.55, inner: 0.35, outer: 1.25 } // the candle's room stays close and dim at the edges
         },
-        // Tilt-shift: the depth of field keeps a band around the focus point sharp, so the
-        // top and bottom of the isometric view go soft and the room reads as a miniature.
-        dof: { focusRange: 2.6, blurRadius: 5, nearBlur: true },
-        grading: { saturation: 1.08, contrast: 1.0, brightness: 1.0, tint: new Color(1.03, 1.0, 0.93) }, // tint: a warm grade over everything
-        // Screen-space ambient occlusion: contact shadows where things meet the floor and walls,
-        // so props sit in the room instead of floating on it. 'combine' darkens the whole image.
-        // radius is in world units (metres) thanks to the orthographic patch in engine.js.
-        ssao: { type: 'combine', intensity: 0.65, radius: 0.45, samples: 10, power: 3, minAngle: 10, scale: 1, blur: true }
+        // Tilt-shift, restrained: a wide sharp band round the focus, only the far corners soften.
+        dof: { focusRange: 3.6, blurRadius: 3, nearBlur: true },
+        // Neutral: no tint, no saturation push. Warmth comes from the light, never a filter.
+        grading: { saturation: 1.0, contrast: 1.0, brightness: 1.0, tint: new Color(1, 1, 1) },
+        // Screen-space ambient occlusion as a small contact cue where things meet the floor and
+        // walls, not a second shadow layer. radius is in metres (orthographic patch in engine.js).
+        ssao: { type: 'combine', intensity: 0.32, radius: 0.2, samples: 10, power: 2, minAngle: 14, scale: 1, blur: true }
     },
 
     // The world's light (the relationship light lives in src/light.js).
@@ -296,7 +388,7 @@ export const LOOK = {
         joist: { size: 0.12, out: 0.16, color: new Color(0.5, 0.35, 0.24) },
         // depth below the floor, how far it pinches in toward the bottom (0..1) and how sharply,
         // facet size, how knocked about, roots.
-        earth: { depth: 1.5, pinch: 0.6, curve: 2.6, cell: 0.42, rough: 0.09, texSize: 1.6, color: new Color(0.56, 0.42, 0.32), roots: 22, rootLength: [0.35, 0.9], rootRadius: 0.018, rootColor: new Color(0.36, 0.26, 0.2), glow: new Color(0.05, 0.04, 0.035),
+        earth: { depth: 1.5, pinch: 0.6, curve: 2.6, cell: 0.42, rough: 0.09, texSize: 1.6, color: new Color(0.56, 0.42, 0.32), roots: 22, rootLength: [0.35, 0.9], rootRadius: 0.018, rootColor: new Color(0.36, 0.26, 0.2), glow: new Color(0, 0, 0), // no glow of its own: the reveal's black must be black
             // its own night light (from the camera's side, a little below): colour, strength, [pitch, yaw]
             light: { color: new Color(0.7, 0.72, 0.85), intensity: 0.9, angle: [100, 20] } },
         wall: { cell: 0.32, broken: 0.12, rough: 0.012, texSize: 1.3, lift: 1.3, crumble: 0.028, coreThick: 0.6, coreRise: 0.012, coreTex: 0.9, core: new Color(0.72, 0.5, 0.4), nursery: new Color(0.84, 0.72, 0.58), living: new Color(0.8, 0.74, 0.62) }, // lift: plaster is written in the room's palette colours, lifted to undo the scan's grey

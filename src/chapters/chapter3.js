@@ -30,7 +30,7 @@ export async function chapter3(game) {
     let paper, crayons = [];
 
     await transition(game, async () => {
-        atHome(game, 3, 'day', 3);
+        atHome(game, 3, 'HomeSoftDay', 3);
         parent.place([2.0, 0, 1.4], 250);
         child = setChild(game, 'small');
         child.place([CHILD_SEAT.x, 0, CHILD_SEAT.z], (Math.atan2(TOWER.x - CHILD_SEAT.x, TOWER.z - CHILD_SEAT.z) * 180) / Math.PI);

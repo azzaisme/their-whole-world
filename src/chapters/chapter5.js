@@ -54,7 +54,7 @@ export async function chapter5(game) {
     };
 
     await transition(game, async () => {
-        outside(game, 5, 'day');
+        outside(game, 5, 'DaylightHopeful');
         parent.walkable = OUT.parkWalk;
         child = setChild(game, 'bike');
         child.figure.sitPose(0.42);

@@ -12,32 +12,50 @@ import { UNDERSIDE_MASK } from './world/diorama.js';
 import { LOOK } from './look.js';
 import { lerp } from './util.js';
 
-// World light presets.
-//   sun / sunColor / sunAngle: the directional key. sky / ground: hemisphere fill from above and
-//   bounce from below (colour already scaled by intensity). ambient: the flat floor under it all.
-//   window: the glass colour; windowLight: the daylight that falls through it (colour x intensity).
-// Daylight presets pair a warm sun with a cool sky, so lit and shaded sides differ in hue,
-// not only in brightness. Night and menu stay fully black outside the warm light.
-export const PRESETS = {
-    night: { sun: 0, ambient: [0.004, 0.003, 0.003], sky: [0, 0, 0], ground: [0, 0, 0], bg: [0, 0, 0], lamps: false, window: [0.05, 0.07, 0.13], windowLight: [0, 0, 0] },
-    evening: { sun: 0, ambient: [0.036, 0.034, 0.05], sky: [0.05, 0.065, 0.13], ground: [0.06, 0.036, 0.024], bg: [0.012, 0.01, 0.012], lamps: true, window: [0.07, 0.1, 0.24], windowLight: [0.05, 0.08, 0.2], sunColor: [1, 0.7, 0.45], sunAngle: [40, 60] },
-    morning: { sun: 1.7, ambient: [0.055, 0.06, 0.075], sky: [0.25, 0.28, 0.38], ground: [0.12, 0.09, 0.06], bg: [0.022, 0.02, 0.022], lamps: false, window: [0.75, 0.86, 0.95], windowLight: [1.5, 1.4, 1.2], sunColor: [1, 0.88, 0.72], sunAngle: [42, 40] },
-    day: { sun: 1.75, ambient: [0.05, 0.055, 0.07], sky: [0.24, 0.27, 0.35], ground: [0.14, 0.1, 0.06], bg: [0.024, 0.022, 0.022], lamps: false, window: [0.8, 0.9, 1.0], windowLight: [1.8, 1.75, 1.6], sunColor: [1, 0.93, 0.8], sunAngle: [52, 30] },
-    sunset: { sun: 1.1, ambient: [0.06, 0.05, 0.07], sky: [0.14, 0.14, 0.3], ground: [0.14, 0.07, 0.045], bg: [0.02, 0.014, 0.014], lamps: true, window: [1.0, 0.7, 0.5], windowLight: [1.4, 0.92, 0.56], sunColor: [1, 0.72, 0.5], sunAngle: [20, 65] },
-    afternoon: { sun: 1.5, ambient: [0.045, 0.045, 0.055], sky: [0.21, 0.22, 0.3], ground: [0.15, 0.1, 0.05], bg: [0.024, 0.02, 0.019], lamps: false, window: [1.0, 0.85, 0.6], windowLight: [2.0, 1.6, 1.0], sunColor: [1, 0.8, 0.56], sunAngle: [32, 55] },
-    // Soft and a little warm: a room someone has sat in for days, not a clinic. The window patch
-    // stays gentle so the floor in front of the bed never burns out.
-    hospital: { sun: 0.72, ambient: [0.085, 0.08, 0.075], sky: [0.22, 0.22, 0.24], ground: [0.09, 0.075, 0.06], bg: [0.02, 0.02, 0.022], lamps: true, window: [0.85, 0.88, 0.9], windowLight: [0.3, 0.3, 0.3], sunColor: [1.0, 0.95, 0.88], sunAngle: [40, 20] },
-    menu: { sun: 0, ambient: [0.003, 0.002, 0.002], sky: [0, 0, 0], ground: [0, 0, 0], bg: [0, 0, 0], lamps: false, window: [0.05, 0.07, 0.13], windowLight: [0, 0, 0] }
-};
+// World light presets live in LOOK.lighting.presets (src/look.js). resolve() flattens one, with
+// its base, into linear light energies the stage can ease between.
+const P = LOOK.lighting.presets;
+const lin = c => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+const energy = l => l.color.map(c => lin(c) * l.intensity); // linear rgb
+
+function merged(name) {
+    const p = P[name];
+    if (!p) throw new Error(`no light preset ${name}`);
+    return p.base ? { ...merged(p.base), ...p } : p;
+}
+
+export function resolve(name) {
+    const p = merged(name);
+    return {
+        sun: energy(p.key), sunAngle: p.key.angle, sky: energy(p.sky), ground: energy(p.bounce), ambient: energy(p.ambient),
+        bgTop: p.backdrop[0], bgBottom: p.backdrop[1], window: p.window, windowLight: p.windowLight,
+        fireflies: p.fireflies ?? 0, underside: p.underside ?? 0, lamps: !!p.lamps, followWarm: !!p.followWarm
+    };
+}
+export const PRESETS = Object.fromEntries(Object.keys(P).map(k => [k, resolve(k)]));
 
 const _col = new Color(); // scratch: the setters copy it
+const MIXED = ['sun', 'sunAngle', 'sky', 'ground', 'ambient', 'bgTop', 'bgBottom', 'window', 'windowLight', 'fireflies', 'underside'];
 
-const MIXED = ['sun', 'ambient', 'sky', 'ground', 'bg', 'window', 'windowLight', 'sunColor', 'sunAngle'];
+/**
+ * Give a light a linear energy. The engine linearises a light's colour and raises an intensity
+ * below 1 to the power 2.2, so split the energy into a normalised colour and a strength that
+ * comes back out as exactly this.
+ */
+function setEnergy(light, rgb) {
+    const m = Math.max(rgb[0], rgb[1], rgb[2]);
+    if (m <= 1e-6) {
+        light.intensity = 0;
+        return;
+    }
+    light.color = _col.set(rgb[0] / m, rgb[1] / m, rgb[2] / m).gamma();
+    light.intensity = m >= 1 ? m : Math.pow(m, 1 / 2.2);
+}
 
 export class Stage {
-    constructor(app, clock, camera) {
+    constructor(app, clock, camera, backdrop = null) {
         this.app = app;
+        this.backdrop = backdrop;
         this.clock = clock;
         this.camera = camera;
         this.house = buildHouse(app);
@@ -73,7 +91,7 @@ export class Stage {
         // reaches only the earth, roots and joists, so the floating island reads in the dark.
         const U = LOOK.diorama.earth.light;
         this.underside = new Entity('underside-light');
-        this.underside.addComponent('light', { type: 'directional', color: U.color, intensity: U.intensity, castShadows: false, affectSpecularity: false, mask: UNDERSIDE_MASK });
+        this.underside.addComponent('light', { type: 'directional', color: U.color, intensity: 0, castShadows: false, affectSpecularity: false, mask: UNDERSIDE_MASK });
         this.underside.setEulerAngles(U.angle[0], U.angle[1], 0);
         app.root.addChild(this.underside);
 
@@ -87,10 +105,12 @@ export class Stage {
         };
         this.sky = fill('sky-fill', L.skyAngle);
         this.bounce = fill('ground-bounce', L.bounceAngle);
+        this.fireflies = app.root.findByTag('fireflies');
+        this.warm = 0; // the relationship light's level, for presets that follow it
         this.current = null;
-        this.preset = PRESETS.night;
+        this.preset = PRESETS.BirthReveal;
         this._cur = null;
-        this.apply(PRESETS.night);
+        this.apply(PRESETS.BirthReveal);
     }
 
     show(name) {
@@ -109,10 +129,12 @@ export class Stage {
         }
     }
 
-    /** Apply a world-light preset, easing over `seconds` (0 = instantly). */
+    /** Apply a world-light preset (LOOK.lighting.presets), easing over `seconds` (0 = instantly). */
     async light(name, seconds = 0) {
         const to = PRESETS[name];
+        if (!to) throw new Error(`no light preset ${name}`);
         const from = this._cur;
+        this.presetName = name;
         this.preset = to;
         this.house.setLamps(to.lamps);
         this.refreshShadows();
@@ -137,27 +159,37 @@ export class Stage {
         // Lights stay enabled and fade to zero instead of switching off: enabling a light changes
         // every lit shader, which would compile mid-play. A dark sun just stops rendering its shadow.
         const sun = this.sun.light;
-        sun.intensity = c.sun;
-        const sunOn = c.sun > 0.001;
-        if (sun.enabled !== true) sun.enabled = true;
+        setEnergy(sun, c.sun);
+        const sunOn = Math.max(...c.sun) > 0.001;
         const mode = sunOn ? SHADOWUPDATE_REALTIME : SHADOWUPDATE_NONE;
         if (sun.shadowUpdateMode !== mode) sun.shadowUpdateMode = mode;
-        if (c.sunColor) sun.color = _col.set(...c.sunColor);
         const angle = c.sunAngle ?? [45, 40];
         this.sun.setEulerAngles(angle[0], angle[1], 0);
-        const setFill = (e, col) => {
-            if (!e.light.enabled) e.light.enabled = true;
-            e.light.color = _col.set(col[0], col[1], col[2]);
-        };
-        setFill(this.sky, c.sky);
-        setFill(this.bounce, c.ground);
-        this.app.scene.ambientLight.set(...c.ambient); // a plain field: write in place, never alias the scratch
-        this.camera.camera.clearColor = _col.set(...c.bg);
+        setEnergy(this.sky.light, c.sky);
+        setEnergy(this.bounce.light, c.ground);
+        // The ambient is a plain colour the engine linearises: write in place, never alias the scratch.
+        this.app.scene.ambientLight.copy(_col.set(...c.ambient).gamma());
+        this.backdrop?.set(c.bgTop, c.bgBottom);
+        this.camera.camera.clearColor = _col.set(...c.bgBottom);
         this.house.setWindows(_col.set(...c.window), c.windowLight);
         this.hospital.setWindowLight?.(c.windowLight);
+        this._night();
     }
 
-    update(dt) {
+    /** The fireflies and the earth's night light; in the reveal they rise only with the warm light. */
+    _night() {
+        const c = this._cur;
+        const k = this.preset.followWarm ? Math.min(1, this.warm) : 1;
+        const U = LOOK.diorama.earth.light;
+        const under = c.underside * U.intensity * k;
+        if (this.underside.light.intensity !== under) this.underside.light.intensity = under;
+        const ff = LOOK.air.fireflies.intensity * c.fireflies * k;
+        for (const e of this.fireflies) for (const ps of e.findComponents('particlesystem')) if (ps.intensity !== ff) ps.intensity = ff;
+    }
+
+    update(dt, warm = 0) {
+        this.warm = warm;
+        if (this._cur) this._night();
         if (this.current === 'candle') this.candle.update(dt);
     }
 
