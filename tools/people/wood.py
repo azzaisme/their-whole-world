@@ -660,7 +660,7 @@ def build(name, spec, levels):
     yy = y
     trunk = (label == 'trunk') | (label == 'neck')
     w_chest = smoothstep(Y['hips'] + 0.02, Y['chest'] - 0.02, yy)
-    w_neck = smoothstep(spec['collar'] - 0.04, spec['collar'] + 0.025, yy)
+    w_neck = smoothstep(spec['collar'] - 0.03, spec['collar'] + 0.02, yy)
     w_head = smoothstep(Y['head'] - 0.03, Y['head'] + 0.03, yy)
     W[trunk, JI['hips']] = (1 - w_chest)[trunk]
     W[trunk, JI['chest']] = (w_chest * (1 - w_neck))[trunk]
