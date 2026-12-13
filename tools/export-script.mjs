@@ -1,7 +1,7 @@
 // Export the narrator's script for recording or text-to-speech.
 // Writes one line per voice file: the file name the game expects, then the line.
 //   node tools/export-script.mjs > narration.tsv
-// Save each recording as public/audio/narration/<id>.mp3. A missing file falls back to a subtitle.
+// Each recording is src/voice/<id>.mp3 (tools/voice/render.py makes them). A missing file falls back to a subtitle.
 
 import { readFileSync } from 'node:fs';
 

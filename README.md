@@ -60,7 +60,7 @@ A pad press that chooses a menu option never counts as a hold in the game until 
 
 ## Narration
 
-`node tools/export-script.mjs > narration.tsv` lists every line and the file name the game looks for in `src/voice/`. Only recorded lines are loaded. Subtitles are on by default until the voice is recorded.
+`node tools/export-script.mjs > narration.tsv` lists every line and the file name the game looks for in `src/voice/`. Only recorded lines are loaded. `python3 -I tools/voice/render.py` renders them with a local open-licensed voice (Kokoro-82M); see `src/voice/README.txt`. Subtitles are on by default until the voice is recorded.
 
 ## Screenshots and playtest hooks
 

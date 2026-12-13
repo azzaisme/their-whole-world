@@ -12,13 +12,7 @@ The world is carved in code (`src/world/carve.js`, `diorama.js`, `furniture.js`,
 | `public/textures/painted/<name>_{diff,nor,arm}.png` | Every surface of the world: lawn, asphalt, paving, gravel, rock, brick, roof, shingle, plaster, lino, grain, worn, satin, bark, leaves, cotton, weave, rug, rug2, quilt, toy (the people's painted-wood surface, and the peg-doll fallback's) | Painted by `tools/paint/paint.py` (fixed seeds) | Ours | None needed |
 | `public/textures/surface/fine_{diff,nor,arm}.jpg` | The menu candle's brass, wick and match | Poly Haven oak_wood_planks, greyed by `tools/env/surfaces.py` | CC0 | Textures: Poly Haven (polyhaven.com), CC0 (optional) |
 | Sound effects | Footsteps, cloth, creaks, blocks, crayon, door, bike wheels, birds, giggles, room tone | Synthesised in code (`src/sfx.js`) | Ours | None needed |
-| `public/audio/narration/<id>.mp3` | Narrator lines | Not recorded yet. `node tools/export-script.mjs` lists the files and lines | Check the TTS tool's licence | Depends on the tool |
-
-## Planned
-
-| Need | Source | Notes |
-|---|---|---|
-| Narrator voice | One warm, dry AI text-to-speech voice, pre-rendered | Check the tool's licence allows use in a published game |
+| `src/voice/<id>.mp3` | Narrator lines (the candle) | Rendered by `tools/voice/render.py` with the Kokoro-82M text-to-speech model (hexgrad/Kokoro-82M, run with kokoro-onnx), on the CPU; nothing generated at runtime | Apache-2.0 (model weights and voices; kokoro-onnx is MIT). Allows use in a published game | Narrator voice: Kokoro-82M by hexgrad (Apache-2.0) |
 
 ## Custom models with Sculta
 

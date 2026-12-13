@@ -1,8 +1,8 @@
 // The narrator: the family's old candle. Dry and warm. Jokes about the chaos of parenting,
 // never instructs, never explains, and goes quiet for the moments that matter.
-// The game plays lines by ID. Voice files are pre-rendered (public/audio/narration/<id>.mp3);
-// nothing is generated while the game runs. tools/export-script.mjs writes this script out
-// for the text-to-speech tool.
+// The game plays lines by ID. Voice files are pre-rendered (src/voice/<id>.mp3, by
+// tools/voice/render.py); nothing is generated while the game runs. tools/export-script.mjs
+// writes this script out for the text-to-speech tool.
 
 export const SCRIPT = {
     menu_idle: "Oh good, someone's here. Press Start. I'll handle the dramatic lighting.",
@@ -37,7 +37,7 @@ export const SCRIPT = {
     end_final: "Every time, they think they're the first."
 };
 
-// The recorded voice lines, found at build time (none yet). Each is fingerprinted by the build.
+// The recorded voice lines (src/voice/<id>.mp3), found at build time. Each is fingerprinted by the build.
 const VOICES = import.meta.glob('./voice/*.mp3', { eager: true, query: '?url', import: 'default' });
 
 export class Narrator {
