@@ -15,6 +15,7 @@
 - **Background:** keep the floating chunk, with tidy rounded edges, a grass lip and soil bands. Daytime and ordinary chapters sit against a soft, lit warm-to-cool gradient. True black only for the menu blow-out, the birth reveal, the hospital fade and the ending.
 - **Branching:** all work lands on the epic branch `claude/visual-overhaul`. Each phase is done on its own branch and merged into the epic. The epic merges into `claude/festive-fermat-jnpfkk` (which deploys to itch.io) only when every phase is 100% complete, nothing skipped.
 - **Owner note, 13 Dec:** "I think you need to scale the big headed dolls down to about 67%". The grown-up wooden figures are too big against the world and the other people. Phase D scales them to about 67% overall, and every age is sized consistently from that new adult height. Holds, reaches, carries, props attached to hands, MARKS spacing and framing must all still work.
+- **Owner note, 13 Dec, hand-painted texture pass:** "add a hand-painted texture pass after geometry. And make sure to keep that warm feel. Right now, the textures are too grungy (maybe go for a cute candy kind of look I think that helps explain where to go)". After Phase C comes **Phase P: painted textures**. Every photo/scan texture is replaced with clean, hand-painted, cute and sweet ones: soft rounded shapes, smooth gradients, gentle painted highlights, clear friendly colour, and no grit, cracks, noise or dirt. Keep the warmth. This overrides section 4's "avoid candy-coloured oversaturation" where the two disagree. The owner wants the candy direction, but it must stay warm and cosy, never neon.
 - `docs/reference/ch4-before.png` is the Chapter 4 screenshot this brief audits.
 
 ## 1. Assignment and non-negotiables
@@ -336,6 +337,8 @@ This is illustrative pseudoconfiguration, not an engine API. Translate to the ac
 **Phase B — Shared surface library:** grass, soil, asphalt, paving, brick, roof, wood, glass, painted metal, fabric. Fix normal strength, texture scale, roughness, variation and bevels. Replace all repeated uses through shared assets.
 
 **Phase C — Environment geometry:** fix fence/gate, terrain boundary, kerbs, openings, props and vegetation. Add restrained environmental life and welcoming details. Preserve navmesh/collision/interaction locations; rebuild only where geometry actually changes gameplay geometry.
+
+**Phase P — Painted textures (owner addition):** see section 0. Runs after Phase C and before Phase D.
 
 **Phase D — Characters:** establish lineup and scale, harmonise materials, fix grounding, interaction alignment and emotional poses. Verify all age variants, not just Chapter 4.
 
