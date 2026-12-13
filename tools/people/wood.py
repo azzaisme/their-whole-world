@@ -104,7 +104,7 @@ FIGURES = {
     'wood-male': dict(src='wood/wooden-male.glb', copy=1,
                       y=dict(hips=0.33, chest=0.52, neck=0.705, head=0.75, shoulder=0.625, elbow=0.455, wrist=0.355, palm=0.315,
                              leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
-                      sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745, armJoin=0.06, legsJoin=0.03, foldSmooth=90),
+                      sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745, armJoin=0.06, legsJoin=0.03, foldSmooth=(60, 140)),
     'wood-female': dict(src='wood/wooden-female.glb', copy=0,
                         y=dict(hips=0.33, chest=0.52, neck=0.70, head=0.745, shoulder=0.62, elbow=0.455, wrist=0.35, palm=0.31,
                                leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
@@ -737,10 +737,13 @@ def build(name, spec, levels):
     # Where the carving folds over itself (the collar over the neck, the hair over the nape) the
     # skin on either side of the fold is a hair's breadth apart: smooth longer there, so both sides
     # turn together and the fold never tears open when the head moves. Per figure (foldSmooth,
-    # iterations): the male carving's collar and hair fold over; the female's do not need it.
+    # iterations at the collar, at the nape): the male carving's collar and hair fold over; the female's do not need it.
     radial = np.hypot(x, z - J['neck'][2])
-    fold = free & (radial < 0.13) & ((np.abs(yy - spec['collar']) < 0.05) | ((yy > Y['head'] - 0.05) & (yy < Y['head'] + 0.06) & (z < J['neck'][2] + 0.02)))
-    for _ in range(spec.get('foldSmooth', 0)):
+    collar_fold = free & (radial < 0.13) & (np.abs(yy - spec['collar']) < 0.05)
+    nape_fold = free & (radial < 0.13) & (yy > Y['head'] - 0.05) & (yy < Y['head'] + 0.06) & (z < J['neck'][2] + 0.02)
+    n_collar, n_nape = spec.get('foldSmooth', (0, 0))
+    for it in range(max(n_collar, n_nape)):
+        fold = (collar_fold if it < n_collar else False) | (nape_fold if it < n_nape else False)
         adjw[:] = 0
         cnt[:] = 0
         np.add.at(adjw, E[:, 0], W[E[:, 1]])
