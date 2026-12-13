@@ -96,8 +96,8 @@ def edges(F):
 def pose(V, W, mats):
     M = np.array(mats).reshape(-1, 4, 4).transpose(0, 2, 1)  # column-major -> row-major
     Vh = np.c_[V, np.ones(len(V))]
-    P = np.einsum('bij,vj->vbi', M[:, :3, :], Vh)  # every vertex by every bone
-    return (P * W[:, :, None]).sum(1), M
+    A = (W @ M[:, :3, :].reshape(len(M), 12)).reshape(-1, 3, 4)  # each vertex's blended bone
+    return np.einsum('vij,vj->vi', A, Vh), M
 
 
 def render(body, s, out):
@@ -154,10 +154,17 @@ def main():
         i = args.index('--sheet')
         sheet = args[i + 1]
         del args[i:i + 2]
-    people = json.load(open(os.path.join(ROOT, 'public/models/people/people.json')))
+    # --dir <folder>: audit the bodies written there (python3 -I tools/people/wood.py --out <folder>)
+    # against poses sampled from the game, to try a change of weights without playing again.
+    folder = os.path.join(ROOT, 'public/models/people')
+    if '--dir' in args:
+        i = args.index('--dir')
+        folder = os.path.abspath(args[i + 1])
+        del args[i:i + 2]
+    people = json.load(open(os.path.join(folder, 'people.json')))
     bodies = {}
     for f in ('wood-male', 'wood-female'):
-        V, W, Wb, F, counts = read_glb(os.path.join(ROOT, f'public/models/people/{f}.glb'))
+        V, W, Wb, F, counts = read_glb(os.path.join(folder, f'{f}.glb'))
         jid = next(k for k, v in people.items() if v.get('file') == f + '.glb' or v.get('file') == f)
         J = {n: np.array(people[jid]['joints'][n]) for n in JOINTS}
         E = edges(F)
@@ -169,7 +176,19 @@ def main():
             ring = (wa > 0.1) & (wb > 0.1) & (wa + wb > 0.7)
             ek = ring[E[:, 0]] | ring[E[:, 1]]
             regions[name] = (ring, ek)
-        bodies[tuple(counts)] = dict(name=f, V=V, W=W, F=F, E=E, L0=L0, J=J, regions=regions)
+        # Only the skin round the joints is measured: pose just those points (and the ends of
+        # their edges), not the whole dense figure.
+        need = np.zeros(len(V), bool)
+        for ring, ek in regions.values():
+            need |= ring
+            need[E[ek].ravel()] = True
+        sub = np.nonzero(need)[0]
+        remap = -np.ones(len(V), np.int64)
+        remap[sub] = np.arange(len(sub))
+        sregions = {}
+        for name, (ring, ek) in regions.items():
+            sregions[name] = (ring[sub], remap[E[ek]])
+        bodies[tuple(counts)] = dict(name=f, V=V, W=W, F=F, E=E, L0=L0, J=J, regions=regions, sub=sub, sregions=sregions)
         print(f, len(V), 'vertices;', ', '.join(f'{k} {int(r[0].sum())}' for k, r in regions.items()))
 
     def body_of(s):
@@ -213,22 +232,22 @@ def main():
         body = body_of(s)
         if body is None:
             continue
-        V, W, E, L0 = body['V'], body['W'], body['E'], body['L0']
+        sub = body['sub']
+        V, W = body['V'][sub], body['W'][sub]
         P, M = pose(V, W, s['mats'])
         if s.get('restMats'):
             # Against this figure at rest: the same proportions, unbent.
-            V, Mr = pose(body['V'], W, s['restMats'])
-            L0 = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1)
+            V, Mr = pose(V, W, s['restMats'])
             k = 1.0
         else:
             Mr = None
             k = abs(np.linalg.det(M[0][:3, :3])) ** (1 / 3)
-        L = np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1) / k
-        r = L / np.maximum(L0, 1e-9)
         for name, (a, b) in AUDIT.items():
-            ring, ek = body['regions'][name]
+            ring, Ek = body['sregions'][name]
             if not ring.any():
                 continue
+            # This joint's edges, posed against rest.
+            r = (np.linalg.norm(P[Ek[:, 0]] - P[Ek[:, 1]], axis=1) / k) / np.maximum(np.linalg.norm(V[Ek[:, 0]] - V[Ek[:, 1]], axis=1), 1e-9)
             def turn(Mx):
                 # A bone's turn, without its scale (an age scales each bone in its own frame).
                 u, _, vt = np.linalg.svd(Mx[:3, :3])
@@ -248,9 +267,9 @@ def main():
             far = d0 > 0.4 * np.median(d0)
             keep = float(np.percentile(d1[far] / d0[far], 5))
             bulge = float(np.percentile(d1[far] / d0[far], 95))
-            torn = float(((r[ek] > STRETCH) | (r[ek] < SQUEEZE)).mean())
+            torn = float(((r > STRETCH) | (r < SQUEEZE)).mean())
             mean = float(np.mean(d1) / np.mean(d0))
-            rip = float(((r[ek] > 3) | (r[ek] < 0.25)).mean())
+            rip = float(((r > 3) | (r < 0.25)).mean())
             age = s.get('age') or s['who']
             key = (f"{body['name']}/{age}" if Mr is not None else body['name'], name)
             w = worst.setdefault(key, dict(bend=0, keep=9, bulge=0, torn=0, mean=9, rip=0, at={}))

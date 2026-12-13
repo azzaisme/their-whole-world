@@ -825,17 +825,20 @@ export function bicycle(parent, pos = [0, 0, 0], color) {
         rod([[0, 0.48, 0.28], [-0.03, 0.2, 0.33]], 0.013, { sides: 6 })
     ];
     piece(r, 'frame', frame, paint, { texSize: 0.2 });
-    const steel = [rod([[0, 0.45, -0.14], [0, 0.4, -0.16]], 0.01, { sides: 5 }), rod([[0, 0.46, 0.27], [0, 0.52, 0.3]], 0.011, { sides: 5 }), rod(curve([[0.18, 0.53, 0.27], [0.1, 0.52, 0.32], [0, 0.52, 0.3], [-0.1, 0.52, 0.32], [-0.18, 0.53, 0.27]], 6), 0.009, { sides: 5 })];
+    // A child's bike: a tall stem and bars swept back toward the rider, so a small child's hands
+    // reach the grips with the elbows a little bent (tools/grip.js measures it).
+    const steel = [rod([[0, 0.45, -0.14], [0, 0.4, -0.16]], 0.01, { sides: 5 }), rod([[0, 0.46, 0.27], [0, 0.55, 0.3]], 0.011, { sides: 5 }),
+        rod(curve([[0.15, 0.578, 0.15], [0.15, 0.565, 0.29], [0, 0.55, 0.31], [-0.15, 0.565, 0.29], [-0.15, 0.578, 0.15]], 10), 0.009, { sides: 5 })];
     piece(r, 'bars', steel, metal, { shadows: false, texSize: 0.2 });
     // Grips and the saddle.
-    const grips = [-1, 1].map(s => rod([[s * 0.13, 0.53, 0.29], [s * 0.19, 0.53, 0.27]], 0.014, { sides: 6 }));
+    const grips = [-1, 1].map(s => rod([[s * 0.15, 0.578, 0.18], [s * 0.155, 0.58, 0.1]], 0.014, { sides: 6 }));
     piece(r, 'grips', grips, rubber, { shadows: false, texSize: 0.1 });
     const saddle = block(0.09, 0.035, 0.17, { edge: 0.015, rough: 0.002, seed: 3 });
     for (const p of saddle.v) if (p[2] > 0.03) p[0] *= 1 - (p[2] - 0.03) * 4;
     carved(r, at(saddle, 0, 0.395, -0.16), woodMat(Y().saddle, { tex: 'satin', key: 'saddle', gloss: 0.35 }), { name: 'seat', texSize: 0.2 });
     node(r, 'seat-spot', [0, 0.42, -0.16]);
-    node(r, 'grip-left', [0.17, 0.52, 0.3]);
-    node(r, 'grip-right', [-0.17, 0.52, 0.3]);
+    node(r, 'grip-left', [0.152, 0.58, 0.14]);
+    node(r, 'grip-right', [-0.152, 0.58, 0.14]);
     // The crank turns as the bike rolls (the chapter turns it).
     const crank = node(r, 'crank', [0, 0.23, -0.02]);
     const ringPts = [];

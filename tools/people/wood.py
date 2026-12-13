@@ -1057,6 +1057,10 @@ def write(name, r):
 def main():
     args = sys.argv[1:]
     levels = int(args[args.index('--levels') + 1]) if '--levels' in args else 2
+    global OUT
+    if '--out' in args:  # write somewhere else (to audit a change first: jointaudit.py --dir)
+        OUT = os.path.abspath(args[args.index('--out') + 1])
+        os.makedirs(OUT, exist_ok=True)
     index_path = os.path.join(OUT, 'people.json')
     index = json.load(open(index_path)) if os.path.exists(index_path) else {}
     results = {}

@@ -2,7 +2,7 @@
 # The interior moments for scale checks (Phase D2): the same story beats every run (autoplay's
 # pauseOn: N seconds after a moment is first held or let go), each as a full frame and, for every
 # seat, bed and cot moment, a close crop of the people. Needs the dev server. Usage:
-#   tools/moments.sh <outDir> [port] [only...]      (only: some of ch1 ch2 ch3 ch5 ch6 ch7 ch8)
+#   tools/moments.sh <outDir> [port] [only...]      (only: some of ch1 ch2 ch3 ch4 ch5 ch6 ch7 ch8)
 # Two chapters at a time. Then python3 -I tools/contact.py can tile them.
 set -u
 OUT=${1:?outDir}
@@ -31,7 +31,8 @@ jobs_=(
     "ch6|$U&chapter=6|t3|$(first ch6-desk pauseAt:7)|$(crop ch6-desk "{near:0.5,who:'child',height:0.7}")|$(at ch6-waitup "pauseOn:['wait-up',6]")|$(at ch6-sofa "pauseOn:['sofa',12]")|$(crop ch6-sofa)"
     "ch7|$U&chapter=7|t3|$(first ch7-memory "pauseOn:['give-memory',1.5]")|$(at ch7-hug "pauseOn:['goodbye-hug',6]")|$(at ch7-echo "pauseOn:['echo',5]")"
     "ch8|$U&chapter=8|t3|$(first ch8-hand "pauseOn:['hospital-hand',10]")|$(crop ch8-hand "{near:3}")|$(at ch8-hold "pauseOn:['hospital-hand',18]")|$(at ch8-reveal "pauseOn:['hospital-hand',12,'release']")|$(crop ch8-reveal "{near:4}")|$(at ch8-title "pauseOn:['hospital-hand',25,'release']")|$(crop ch8-title "{near:0.4,who:'grandparent',height:0.7}")"
-    "ch5|$U&chapter=5|t3|$(first ch5-bench "pauseOn:['bench',10]")|$(crop ch5-bench "{near:0.8}")"
+    "ch5|$U&chapter=5|t3|$(first ch5-bike "pauseOn:['bicycle',6]")|$(crop ch5-bike "{near:0.8,who:'child',height:0.7}")|$(at ch5-bench "pauseOn:['bench',10]")|$(crop ch5-bench "{near:0.8}")|$(at ch5-hug "pauseOn:['scrape',8]")|$(crop ch5-hug "{near:0.8}")"
+    "ch4|$U&chapter=4|t3|$(first ch4-hand "steer:['KeyD','KeyS'],pauseOn:['school-hand',8]")|$(crop ch4-hand "{near:0.8}")|$(at ch4-pickup "steer:['KeyD','KeyS'],pauseOn:['pickup',6]")|$(crop ch4-pickup "{near:0.8}")"
 )
 i=0
 for j in "${jobs_[@]}"; do
