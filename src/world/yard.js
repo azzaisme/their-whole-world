@@ -14,26 +14,40 @@ const Y = () => LOOK.yard;
 const at = (g, x, y, z, o = {}) => transform(g, { pos: [x, y, z], ...o });
 const piece = (parent, name, parts, material, opts = {}) => carved(parent, merge(...parts), material, { name, ...opts });
 
-/** A flat slab of ground, top at `top`, with knocked edges: lawn, the yard, a path. */
-export function ground(parent, { x0, x1, z0, z1, top = 0, thick = 0.08, tex = 'lawn', color, seed = 1, name = 'ground', texSize = 1.4, ragged = 0.05, shadows = false } = {}) {
+/**
+ * A flat slab of ground, top at `top`: lawn, the yard, a path. Its top edge is rounded (`edge`), so
+ * where it meets the chunk's side it reads as a soft lip of turf over the soil, not a cut.
+ */
+export function ground(parent, { x0, x1, z0, z1, top = 0, thick = 0.08, tex = 'lawn', color, seed = 1, name = 'ground', texSize = 1.4, ragged = 0, edge = Y().lip, shadows = false } = {}) {
     const w = x1 - x0, d = z1 - z0;
-    const g = boxGeo(w, thick, d, { cell: 0.35 });
+    const g = boxGeo(w, thick, d, { cell: 0.35, rows: [Math.max(1, Math.round(w / 0.35)), 3, Math.max(1, Math.round(d / 0.35))] });
+    // Round only the top edge: the underside stays square where it rests on the chunk.
+    const e = Math.min(edge, thick * 0.9);
+    for (const p of g.v) {
+        const ys = (p[1] + thick / 2) / thick; // 0 bottom, 1 top
+        p[1] = -thick / 2 + thick * (ys < 0.5 ? ys * 2 * (1 - e / thick) : (1 - e / thick) + (ys - 0.5) * 2 * (e / thick));
+        const q = [Math.max(-(w / 2 - e), Math.min(w / 2 - e, p[0])), Math.min(thick / 2 - e, p[1]), Math.max(-(d / 2 - e), Math.min(d / 2 - e, p[2]))];
+        const dl = [p[0] - q[0], p[1] - q[1], p[2] - q[2]], l = Math.hypot(...dl);
+        if (l > 1e-6 && p[1] > q[1] - 1e-9 && dl[1] > 0) for (let k = 0; k < 3; k++) p[k] = q[k] + (dl[k] / l) * Math.min(e, l);
+    }
     const r = rng(seed);
     for (const p of g.v) {
         const edgeX = Math.abs(Math.abs(p[0]) - w / 2) < 1e-6, edgeZ = Math.abs(Math.abs(p[2]) - d / 2) < 1e-6;
-        // Sides wander in and out; the top stays level enough to stand on.
         if (edgeX) p[0] += (r() - 0.5) * ragged * 2;
         if (edgeZ) p[2] += (r() - 0.5) * ragged * 2;
-        if (p[1] > 0 && !(edgeX || edgeZ)) p[1] += (r() - 0.5) * 0.004;
-        if (p[1] > 0 && (edgeX || edgeZ)) p[1] -= r() * 0.012; // the rim is worn down a touch
+        if (p[1] > thick / 2 - 1e-4) p[1] += (r() - 0.5) * 0.003;
     }
     transform(g, { pos: [(x0 + x1) / 2, top - thick / 2, (z0 + z1) / 2] });
     return carved(parent, g, woodMat(color, { tex, key: name }), { name, texSize, grain: 'x', shadows });
 }
 
-/** Paving slabs along x between x0 and x1, z0..z1 deep: settled, chipped, three tones. */
-export function slabs(parent, { x0, x1, z0, z1, size = 0.5, top = 0.012, seed = 2, color = Y().paving, name = 'pavement' } = {}) {
+/**
+ * Paving slabs along x between x0 and x1, z0..z1 deep, in three close tones, laid on a bed of pale
+ * jointing so the seams between them read as fine grey lines (never the lawn showing through).
+ */
+export function slabs(parent, { x0, x1, z0, z1, size = 0.5, top = 0.012, seed = 2, color = Y().paving, name = 'pavement', bed = true } = {}) {
     const r = rng(seed);
+    const P = Y().paver;
     const tones = [[], [], []];
     const n = Math.max(1, Math.round((x1 - x0) / size));
     const rows = Math.max(1, Math.round((z1 - z0) / size));
@@ -41,29 +55,38 @@ export function slabs(parent, { x0, x1, z0, z1, size = 0.5, top = 0.012, seed = 
     for (let i = 0; i < n; i++) {
         for (let j = 0; j < rows; j++) {
             const h = 0.05;
-            const g = block(sx - 0.012, h, sz - 0.012, { edge: 0.008, rough: 0.003, cell: 0.25, seed: seed * 100 + i * 7 + j });
-            transform(g, { pos: [x0 + sx * (i + 0.5), top - h + (r() - 0.6) * 0.006, z0 + sz * (j + 0.5)], rotX: (r() - 0.5) * 0.8, rotZ: (r() - 0.5) * 0.8 });
+            const g = block(sx - P.gap, h, sz - P.gap, { edge: P.edge, rough: 0.0015, cell: 0.25, seed: seed * 100 + i * 7 + j });
+            transform(g, { pos: [x0 + sx * (i + 0.5), top - h + (r() - 0.5) * 0.002, z0 + sz * (j + 0.5)], rotX: (r() - 0.5) * 0.15, rotZ: (r() - 0.5) * 0.15 });
             tones[Math.floor(r() * 3)].push(g);
         }
     }
     const root = node(parent, name);
-    tones.forEach((gs, k) => gs.length && piece(root, 'slabs', gs, woodMat(shade(color, [1, 0.93, 1.06][k]), { tex: 'paving', key: 'slab' }), { texSize: 1.1, shadows: false }));
+    tones.forEach((gs, k) => gs.length && piece(root, 'slabs', gs, woodMat(shade(color, [1, 0.95, 1.04][k]), { tex: 'paving', key: 'slab' }), { texSize: 1.1, shadows: false }));
+    if (bed) carved(root, at(boxGeo(x1 - x0, 0.03, z1 - z0, { cell: 2 }), (x0 + x1) / 2, top - P.joint - 0.015, (z0 + z1) / 2) /* its top just under the slabs' rounded edges and above the lawn they are laid in */, woodMat(shade(color, P.jointTone), { tex: 'paving', key: 'joint' }), { name: 'joints', texSize: 1.1, shadows: false });
     return root;
 }
 
-/** A row of kerb stones along x at z, top at `top`. */
-export function kerb(parent, { x0, x1, z, top = 0.06, seed = 3 } = {}) {
-    const n = Math.round((x1 - x0) / 0.62), s = (x1 - x0) / n;
+/**
+ * A row of kerb stones along x at z, top at `top`: a raised edge with a rounded top, laid true.
+ * `returnAt` turns the kerb back along z at either end ([x, z0, z1]), so a pavement ends cleanly.
+ */
+export function kerb(parent, { x0, x1, z, top = Y().kerbTop, seed = 3, returns = [] } = {}) {
+    const K = Y().kerbShape;
+    const n = Math.round((x1 - x0) / K.length), s = (x1 - x0) / n;
     const r = rng(seed);
     const gs = [];
-    for (let i = 0; i < n; i++) gs.push(at(block(s - 0.01, 0.16, 0.1, { edge: 0.014, rough: 0.004, cell: 0.2, seed: seed + i }), x0 + s * (i + 0.5), top - 0.16 + (r() - 0.5) * 0.008, z, { rotY: (r() - 0.5) * 1.2 }));
+    for (let i = 0; i < n; i++) gs.push(at(block(s - 0.008, K.height, K.width, { edge: K.edge, rough: 0.0015, cell: 0.2, seed: seed + i }), x0 + s * (i + 0.5), top - K.height + (r() - 0.5) * 0.003, z, { rotY: (r() - 0.5) * 0.3 }));
+    for (const [x, za, zb] of returns) {
+        const m = Math.max(1, Math.round((zb - za) / K.length)), t = (zb - za) / m;
+        for (let i = 0; i < m; i++) gs.push(at(block(K.width, K.height, t - 0.008, { edge: K.edge, rough: 0.0015, cell: 0.2, seed: seed + 50 + i }), x, top - K.height, za + t * (i + 0.5)));
+    }
     return piece(parent, 'kerb', gs, woodMat(Y().kerb, { tex: 'paving', key: 'kerb' }), { texSize: 0.8 });
 }
 
 /** The road: patched asphalt, its far edge broken off, its centre line worn into flakes. */
 export function road(parent, { x0, x1, z0, z1, top = -0.02, seed = 4 } = {}) {
     const root = node(parent, 'road');
-    ground(root, { x0, x1, z0, z1, top, thick: 0.1, tex: 'asphalt', color: Y().asphalt, seed, name: 'asphalt', texSize: 2.2, ragged: 0.06 });
+    ground(root, { x0, x1, z0, z1, top, thick: 0.1, tex: 'asphalt', color: Y().asphalt, seed, name: 'asphalt', texSize: 2.2 });
     // Patches: slightly different tar, laid on later.
     const r = rng(seed + 1);
     const patches = [];
@@ -87,14 +110,14 @@ export function road(parent, { x0, x1, z0, z1, top = -0.02, seed = 4 } = {}) {
 }
 
 /** A gable roof along x over a w x d box whose walls stop at height h. Returns the parts in one piece. */
-function gableRoof(w, d, h, { pitch = 0.42, over = 0.18, thick = 0.07, seed = 1 } = {}) {
+function gableRoof(w, d, h, { pitch = 0.42, over = 0.18, thick = 0.07, edge = 0.02, seed = 1 } = {}) {
     const rise = (d / 2) * pitch;
     const a = Math.atan2(rise, d / 2);
     const len = (d / 2 + over) / Math.cos(a);
     const ang = (a * 180) / Math.PI;
     const parts = [];
     for (const s of [-1, 1]) {
-        const g = block(w + over * 2, thick, len, { edge: 0.02, rough: 0.008, cell: 0.4, seed: seed + s });
+        const g = block(w + over * 2, thick, len, { edge, rough: 0.005, cell: 0.4, seed: seed + s });
         // Sag between the rafters, as old roofs do.
         for (const p of g.v) p[1] -= 0.025 * (1 - ((2 * p[0]) / (w + over * 2)) ** 2) * (1 - Math.abs(2 * p[2] / len));
         transform(g, { pos: [0, 0, -s * len / 2] }); // hinge the slab at the ridge
@@ -124,24 +147,25 @@ function prism(points, depth) {
  */
 export function house(parent, pos, { w, h, d, wall = 'brick', color, roofColor = Y().roof, door = null, windows = [], chimney = true, seed = 1, name = 'house', flatRoof = false } = {}) {
     const root = node(parent, name, pos);
-    const wallG = block(w, h, d, { edge: 0.02, rough: 0.006, cell: 0.4, seed });
+    const B = Y().building;
+    const wallG = block(w, h, d, { edge: B.wallEdge, rough: 0.004, cell: 0.4, seed });
     carved(root, wallG, woodMat(color, { tex: wall, key: name }), { name: 'walls', texSize: wall === 'brick' ? 1.1 : 1.5, grain: 'x' });
     // A plinth of darker brick where the wall meets the ground, splashed with soil.
-    carved(root, at(block(w + 0.03, 0.14, d + 0.03, { edge: 0.01, rough: 0.004, cell: 0.4, seed: seed + 9 }), 0, 0, 0), woodMat(shade(Y().plinth, 1), { tex: 'brick', key: 'plinth' }), { name: 'plinth', texSize: 1.1 });
+    carved(root, at(block(w + 0.04, 0.14, d + 0.04, { edge: B.plinthEdge, rough: 0.003, cell: 0.4, seed: seed + 9 }), 0, 0, 0), woodMat(shade(Y().plinth, 1), { tex: 'brick', key: 'plinth' }), { name: 'plinth', texSize: 1.1 });
     const roofMat = woodMat(roofColor, { tex: 'roof', key: 'roof' });
     const wood = woodMat(Y().trim, { tex: 'worn', key: 'trim' });
     if (flatRoof) {
-        carved(root, at(block(w + 0.2, 0.16, d + 0.2, { edge: 0.03, rough: 0.008, cell: 0.4, seed: seed + 3 }), 0, h, 0), roofMat, { name: 'roof', texSize: 1.2, grain: 'z' });
-        carved(root, at(block(w + 0.24, 0.06, d + 0.24, { edge: 0.01, seed: seed + 4 }), 0, h - 0.04, 0), wood, { name: 'eave', texSize: 0.6 });
+        carved(root, at(block(w + 0.2, 0.16, d + 0.2, { edge: B.roofEdge * 1.6, rough: 0.005, cell: 0.4, seed: seed + 3 }), 0, h, 0), roofMat, { name: 'roof', texSize: 1.2, grain: 'z' });
+        carved(root, at(block(w + 0.24, 0.06, d + 0.24, { edge: 0.02, seed: seed + 4 }), 0, h - 0.04, 0), wood, { name: 'eave', texSize: 0.6 });
     } else {
-        const { parts, rise } = gableRoof(w, d, h, { seed: seed + 3 });
+        const { parts, rise } = gableRoof(w, d, h, { seed: seed + 3, thick: B.roofThick, edge: B.roofEdge });
         piece(root, 'roof', parts, roofMat, { texSize: 1.2, grain: 'z' });
         // Gable ends in the wall's own material, and a ridge capping.
         const gable = [-1, 1].map(s => at(prism([[-d / 2, 0], [d / 2, 0], [0, rise]], 0.06), s * (w / 2 - 0.03), h, 0, { rotY: 90 }));
         carved(root, merge(...gable), woodMat(color, { tex: wall, key: name }), { name: 'gables', texSize: wall === 'brick' ? 1.1 : 1.5 });
         carved(root, at(rod([[-w / 2 - 0.18, 0, 0], [w / 2 + 0.18, 0, 0]], 0.05, { sides: 6, seed }), 0, h + rise + 0.06, 0), roofMat, { name: 'ridge', texSize: 0.5 });
         // Fascia boards under the eaves, painted and peeling.
-        const fascia = [-1, 1].map(s => at(block(w + 0.36, 0.08, 0.03, { edge: 0.008, seed: seed + 5 + s }), 0, h - 0.05, s * (d / 2 + 0.17)));
+        const fascia = [-1, 1].map(s => at(block(w + 0.36, 0.09, 0.035, { edge: 0.012, seed: seed + 5 + s }), 0, h - 0.05, s * (d / 2 + 0.17)));
         piece(root, 'fascia', fascia, wood, { texSize: 0.6 });
         if (chimney) {
             const cx = w * 0.28;
@@ -151,46 +175,120 @@ export function house(parent, pos, { w, h, d, wall = 'brick', color, roofColor =
     }
     const front = d / 2;
     if (door) {
-        const dr = node(root, 'door', [door.x, 0.12, front + 0.01], [0, -90, 0]);
-        FUR.door(dr, { w: door.w ?? 0.62, h: door.h ?? 1.36, leaf: door.color, tex: Y().doors.tex });
-        carved(root, at(block((door.w ?? 0.62) + 0.3, 0.12, 0.3, { edge: 0.015, rough: 0.004, cell: 0.3, seed: seed + 7 }), door.x, 0, front + 0.15), woodMat(Y().step, { tex: 'paving', key: 'step' }), { name: 'door-step', texSize: 0.8 });
+        const dw = door.w ?? 0.62;
+        const dr = node(root, 'door', [door.x, B.plinth, front + 0.01], [0, -90, 0]);
+        FUR.door(dr, { w: dw, h: door.h ?? 1.36, leaf: door.color, tex: Y().doors.tex, frame: Y().trim });
+        // The step: one clear rise from the path to the threshold, its nose rounded, sitting on a
+        // slightly wider, lower plinth stone so it grounds rather than floats.
+        const sw = dw + B.stepOver * 2;
+        carved(root, merge(at(block(sw, B.plinth, B.stepDepth, { edge: B.stepEdge, rough: 0.002, cell: 0.3, seed: seed + 7 }), door.x, 0, front + B.stepDepth / 2), at(block(sw + 0.08, 0.03, B.stepDepth + 0.06, { edge: 0.012, rough: 0.002, cell: 0.3, seed: seed + 8 }), door.x, -0.012, front + B.stepDepth / 2 + 0.01)), woodMat(Y().step, { tex: 'paving', key: 'step' }), { name: 'door-step', texSize: 0.8 });
     }
     const glass = woodMat(Y().glass, { tex: 'plaster', gloss: Y().glassGloss, bump: 0.1, key: 'glass' });
-    for (const [x, y, ww, wh, cols = 2, rows = 2] of windows) {
+    windows.forEach(([x, y, ww, wh, cols = 2, rows = 2], i) => {
         const wn = node(root, 'window', [x, y, front + 0.005]);
-        FUR.windowFrame(wn, { w: ww, h: wh, cols, rows, paneMaterial: glass });
-    }
+        FUR.windowFrame(wn, { w: ww, h: wh, cols, rows, paneMaterial: glass, frame: Y().trim, reveal: B.reveal, curtain: Y().curtains[(seed + i) % Y().curtains.length] });
+    });
     return root;
 }
 
-/** A hand-made picket fence from `from` to `to` ([x, z]): posts, two rails, pointed pickets, old paint. */
+/** One picket board w wide, t thick, h tall, its top a soft round (local: width along z, base at 0). */
+function picketGeo(w, t, h, seed) {
+    const F = Y().fenceShape, pts = [];
+    const rr = w / 2, k = F.arc;
+    pts.push([-w / 2, 0], [w / 2, 0]);
+    for (let i = 0; i <= k; i++) {
+        const a = (i / k) * Math.PI;
+        pts.push([Math.cos(a) * rr, h - rr + Math.sin(a) * rr * F.round]);
+    }
+    const g = prism(pts, t);
+    return jitter(transform(g, { rotY: 90 }), 0.0008, seed);
+}
+
+/** A fence post with a rounded cap, `h` tall to the cap's top, standing on 0. */
+function postGeo(size, h, seed) {
+    const F = Y().fenceShape;
+    return merge(block(size, h - F.cap[1], size, { edge: size * 0.18, rough: 0.0015, seed, centred: false }), at(block(size + F.cap[0], F.cap[1], size + F.cap[0], { edge: F.cap[1] * 0.45, rough: 0.001, seed: seed + 1 }), 0, h - F.cap[1], 0));
+}
+
+const fencePaint = (color, k) => {
+    const c = new Color(color.r * k[0], color.g * k[1], color.b * k[2]);
+    return woodMat(FUR.chalky(c), { tex: 'worn', key: `fence-${c.toString()}` });
+};
+
+/**
+ * A picket fence from `from` to `to` ([x, z]): capped posts at even spacing, two rails, and
+ * evenly spaced round-topped pickets on one top line, in close tones of one paint.
+ */
 export function picket(parent, from, to, { h = 0.5, color = Y().fence, seed = 5 } = {}) {
+    const F = Y().fenceShape;
     const r = rng(seed + Math.round(from[0] * 13 + from[1] * 7));
     const dx = to[0] - from[0], dz = to[1] - from[1];
     const len = Math.hypot(dx, dz);
     const rot = (Math.atan2(dx, dz) * 180) / Math.PI;
     const root = node(parent, 'fence', [from[0], 0, from[1]], [0, rot, 0]);
-    const parts = [];
+    const posts = [], rails = [];
     // Along local +z.
-    const posts = Math.max(2, Math.round(len / 1.2) + 1);
-    for (let i = 0; i < posts; i++) parts.push(at(block(0.07, h + 0.06, 0.07, { edge: 0.012, rough: 0.003, seed: seed + i }), (r() - 0.5) * 0.01, -0.02, (len * i) / (posts - 1), { rotX: (r() - 0.5) * 3, rotZ: (r() - 0.5) * 3 }));
-    for (const y of [h * 0.28, h * 0.72]) parts.push(at(block(0.025, 0.06, len, { edge: 0.006, rough: 0.002, seed: seed + y * 10 }), -0.045, y, len / 2));
-    const n = Math.max(2, Math.round(len / 0.13));
-    // Repainted one summer at a time: pickets in three tones of the same warm paint.
+    const nPosts = Math.max(2, Math.round(len / F.postEvery) + 1);
+    for (let i = 0; i < nPosts; i++) posts.push(at(postGeo(F.post, h + F.postOver, seed + i * 3), 0, 0, (len * i) / (nPosts - 1)));
+    for (const y of [h * 0.26, h * 0.7]) rails.push(at(block(F.rail[0], F.rail[1], len, { edge: 0.008, rough: 0.001, seed: seed + y * 10 }), -F.post / 2 - F.rail[0] / 2 + 0.004, y, len / 2));
+    const n = Math.max(2, Math.round(len / F.every));
     const tones = Y().fenceTones, groups = tones.map(() => []);
     for (let i = 0; i < n; i++) {
-        if (r() < 0.04) continue; // one gone missing
-        const ph = h * (0.9 + r() * 0.12);
-        const g = block(0.022, ph, 0.075, { edge: 0.005, rough: 0.002, seed: seed * 7 + i });
-        for (const p of g.v) if (p[1] > ph - 0.05) p[2] *= Math.max(0.05, (ph - p[1]) / 0.05); // the point
-        groups[Math.floor(r() * tones.length)].push(at(g, -0.065, 0.02, (len * (i + 0.5)) / n, { rotX: (r() - 0.5) * 4 }));
+        const z = (len * (i + 0.5)) / n;
+        // Skip the ones that would sit inside a post.
+        if (Array.from({ length: nPosts }, (_, k) => (len * k) / (nPosts - 1)).some(pz => Math.abs(pz - z) < F.post / 2 + F.width / 2)) continue;
+        const g = picketGeo(F.width, F.thick, h, seed * 7 + i);
+        groups[Math.floor(r() * tones.length)].push(at(g, -F.post / 2 - F.rail[0] - F.thick / 2 + 0.004, F.lift, z, { rotX: (r() - 0.5) * 1.2 }));
     }
-    const paint = k => {
-        const c = new Color(color.r * k[0], color.g * k[1], color.b * k[2]);
-        return woodMat(FUR.chalky(c), { tex: 'worn', key: `fence-${c.toString()}` });
-    };
-    piece(root, 'rails', parts, paint(tones[1]), { grain: 'y', texSize: 0.5 });
-    groups.forEach((g, k) => g.length && piece(root, 'pickets', g, paint(tones[k]), { grain: 'y', texSize: 0.5 }));
+    piece(root, 'rails', [...posts, ...rails], fencePaint(color, tones[1]), { grain: 'y', texSize: 0.5 });
+    groups.forEach((g, k) => g.length && piece(root, 'pickets', g, fencePaint(color, tones[k]), { grain: 'y', texSize: 0.5 }));
+    return root;
+}
+
+/**
+ * A gateway from x0 to x1 along z: two stout capped posts and a gently curved arch between them,
+ * thick enough to read at the game's zoom. Painted in `color` (cream trim).
+ */
+export function gateway(parent, { x0, x1, z, h = 1.0, color = Y().trim, seed = 62 } = {}) {
+    const G = Y().gate;
+    const parts = [x0, x1].map((x, k) => at(postGeo(G.post, h, seed + k * 5), x, 0, z));
+    // The arch: a board of rectangular section swept along a shallow curve, springing from the caps.
+    const steps = 14, rise = G.rise, pts = [];
+    for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        pts.push([x0 + (x1 - x0) * u, h - 0.02 + Math.sin(u * Math.PI) * rise, z]);
+    }
+    for (let i = 0; i < steps; i++) {
+        const [a, b] = [pts[i], pts[i + 1]];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) + 0.012;
+        const ang = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+        parts.push(transform(block(len, G.arch[1], G.arch[0], { edge: 0.014, rough: 0, cell: 0.2, seed: seed + 20 + i, centred: true }), { rotZ: ang, pos: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z] }));
+    }
+    return piece(parent, 'gate-posts', parts, woodMat(FUR.chalky(color), { tex: 'worn', key: 'gateway' }), { grain: 'y', texSize: 0.5 });
+}
+
+/**
+ * A gate leaf hung on its hinge post at `hinge` [x, z], `w` wide, closed along +x and swung `open`
+ * degrees in toward -z: a frame of two rails and a brace, round-topped pickets, two hinge straps
+ * and a latch on its free end.
+ */
+export function gateLeaf(parent, { hinge, w = 0.8, h = 0.62, open = 75, color = Y().fence, seed = 64 } = {}) {
+    const F = Y().fenceShape;
+    const root = node(parent, 'gate', [hinge[0], 0, hinge[1]], [0, open, 0]);
+    // Local: the leaf runs along +x from the hinge, its face toward +z.
+    const frame = [];
+    for (const y of [0.1, h * 0.72]) frame.push(at(block(w, F.rail[1], F.rail[0], { edge: 0.008, rough: 0.001, seed: seed + y * 10 }), w / 2, y, -0.012));
+    for (const x of [0.03, w - 0.03]) frame.push(at(block(0.05, h - 0.02, F.rail[0], { edge: 0.01, rough: 0.001, seed: seed + x * 10 }), x, 0.04, -0.012));
+    // The brace, from low at the hinge to high at the latch side.
+    const ang = (Math.atan2(h * 0.72 - 0.1, w - 0.1) * 180) / Math.PI;
+    frame.push(transform(block(Math.hypot(w - 0.1, h * 0.72 - 0.1), 0.05, F.rail[0], { edge: 0.008, rough: 0, seed: seed + 3, centred: true }), { rotZ: ang, pos: [w / 2, (0.1 + h * 0.72) / 2 + 0.03, -0.012] }));
+    const n = Math.max(3, Math.round(w / F.every));
+    for (let i = 0; i < n; i++) frame.push(at(transform(picketGeo(F.width, F.thick, h, seed + i), { rotY: 90 }), (w * (i + 0.5)) / n, 0.04, 0.012));
+    piece(root, 'leaf', frame, fencePaint(color, [1, 1, 1]), { grain: 'y', texSize: 0.5 });
+    // Iron: two hinge straps and a ring latch, dark satin.
+    const iron = [0.16, h * 0.62].map(y => at(block(0.16, 0.025, 0.012, { edge: 0.004, rough: 0, seed: seed + 9 }), 0.08, y, 0.03));
+    iron.push(at(lathe([[0.016, 0], [0.02, 0.012], [0.016, 0.024], [0, 0.026]], { sides: 8, rough: 0 }), w - 0.05, h * 0.5, 0.03, { rotX: 90 }));
+    piece(root, 'ironwork', iron, woodMat(Y().iron, { tex: 'worn', key: 'iron', gloss: Y().ironGloss, bump: 0.3, spec: 0.6 }), { shadows: false });
     return root;
 }
 
@@ -209,6 +307,42 @@ function clump(radius, seed, { sx = 1, sy = 0.85, sz = 1, sides = 9 } = {}) {
 }
 
 /**
+ * A soft foliage volume: a smooth, slightly squashed ball with only a slow wobble in its outline,
+ * shaded smooth (see `leafy`), so a bush or a crown reads as a cluster of rounded leaf masses.
+ */
+function foliage(radius, seed, { sy = 0.82, sides = 12, rings = 7 } = {}) {
+    const prof = [];
+    for (let k = 0; k <= rings; k++) {
+        const t = (Math.PI * k) / rings;
+        prof.push([Math.max(0.001, Math.sin(t) * radius), -Math.cos(t) * radius * sy]);
+    }
+    prof[0][0] = 0;
+    prof[rings][0] = 0;
+    const g = lathe(prof, { sides, seed, rough: 0 });
+    const ph = rng(seed)() * 6.3;
+    for (const p of g.v) {
+        const a = Math.atan2(p[2], p[0]);
+        const k = 1 + Y().plant.wobble * (Math.sin(a * 3 + ph) * 0.6 + Math.sin(a * 5 - ph + p[1] * 9) * 0.4);
+        p[0] *= k;
+        p[2] *= k;
+        if (p[1] < -radius * sy * 0.5) p[1] = -radius * sy * 0.5 + (p[1] + radius * sy * 0.5) * 0.4; // a flatter underside
+    }
+    return g;
+}
+
+/** A plant's own tint: plants differ from each other a little in hue and value, never within one. */
+function plantTint(c, seed, spread) {
+    // One of a few set variants (not a fresh colour per plant): each variant is one material, so
+    // the static batches still merge plants of a kind into a few draws.
+    const n = Y().plant.variants, k = ((Math.round(seed) % n) + n) % n;
+    const v = 1 + (k / Math.max(1, n - 1) - 0.5) * spread[0], h = (((k * 2) % n) / Math.max(1, n - 1) - 0.5) * spread[1];
+    return new Color(c.r * v * (1 + h), c.g * v, c.b * v * (1 - h));
+}
+
+/** A leafy material: the normalised leaf scan, a satin-matte finish. */
+const leafMat = (c, key) => woodMat(c, { tex: 'leaves', key, bump: Y().plant.bump });
+
+/**
  * A tree: a crooked, tapering bark trunk forking into the crown, and the crown a pile of leaf
  * clumps. setGrowth(grow, leaf) scales sapling to old tree and sets the season's leaf colour
  * (same sizes as the primitive tree it replaces, so every chapter's framing holds).
@@ -223,35 +357,26 @@ export function tree(parent, pos, { seed = 1 } = {}) {
         const a = rr() * Math.PI * 2;
         trunkG.push(rod(curve([[lean[0], 0.85, lean[1]], [lean[0] + Math.cos(a) * 0.5, 1.15, lean[1] + Math.sin(a) * 0.5], [lean[0] + Math.cos(a) * 1.2, 1.35, lean[1] + Math.sin(a) * 1.2]], 6), s => 0.32 * (1 - s * 0.7), { sides: 6, seed: seed + i, rough: 0.01 }));
     }
-    const trunk = carved(r, merge(...trunkG), woodMat(Y().bark, { tex: 'bark', key: 'bark' }), { name: 'trunk', grain: 'y', texSize: 0.35 });
+    const T = Y().plant;
+    const trunk = carved(r, merge(...trunkG), woodMat(plantTint(Y().bark, seed, T.barkSpread), { tex: 'bark', key: 'bark' }), { name: 'trunk', grain: 'y', texSize: 0.35 });
     const crown = node(r, 'crown', [0, 1.1, 0]);
-    // Crown laid out in the primitive tree's blobs (centre, two sides, top), each now a few clumps.
+    // Crown laid out in the primitive tree's blobs (centre, two sides, top), each a few rounded
+    // leaf masses; masses fall into three tones by height (sunlit top, middle, shaded underside).
     const blobs = [[0, 0.2, 0, 0.55], [0.35, 0.0, 0.2, 0.36], [-0.3, 0.05, -0.2, 0.38], [0.05, 0.45, -0.1, 0.35], [-0.15, 0.1, 0.32, 0.3], [0.2, 0.3, -0.3, 0.3]];
-    // Each clump is knobbed with smaller leaf clusters so the outline is leafy, not a boulder;
-    // clumps fall into three tones by height (sunlit top, middle, shaded underside).
     const tones = [[], [], []];
     const addClump = (g, y) => tones[y > 0.3 ? 0 : y > 0.05 ? 1 : 2].push(g);
     blobs.forEach(([x, y, z, rad], i) => {
-        const parts = [[x, y, z, rad, 1]];
-        for (let k = 0; k < 2; k++) {
-            const a = rr() * Math.PI * 2;
-            parts.push([x + Math.cos(a) * rad * 0.8, y + (rr() - 0.3) * rad * 0.6, z + Math.sin(a) * rad * 0.8, rad * 0.5, 0.5]);
+        addClump(at(foliage(rad, seed * 10 + i), x, y, z), y);
+        for (let k = 0; k < T.crownMasses; k++) {
+            const a = rr() * Math.PI * 2, el = (rr() * 1.1 - 0.25) * Math.PI / 2;
+            const kr = rad * (0.45 + rr() * 0.15), d = rad * 0.72;
+            const ky = y + Math.sin(el) * d * 0.85;
+            addClump(at(foliage(kr, seed * 100 + i * 20 + k, { sides: 10, rings: 6 }), x + Math.cos(a) * Math.cos(el) * d, ky, z + Math.sin(a) * Math.cos(el) * d), ky);
         }
-        parts.forEach(([px, py, pz, pr, big], j) => {
-            addClump(at(clump(pr, seed * 10 + i * 3 + j + (big < 1 ? 50 : 0), { sx: 1 + (rr() - 0.5) * 0.2, sz: 1 + (rr() - 0.5) * 0.2 }), px, py, pz), py + (rr() - 0.5) * 0.15);
-            // Knobs on its upper and outer surface.
-            const n = Math.round(Y().leafKnobs * big);
-            for (let k = 0; k < n; k++) {
-                const a = rr() * Math.PI * 2, el = (rr() * 1.2 - 0.35) * Math.PI / 2;
-                const kr = pr * (0.28 + rr() * 0.14);
-                const d = pr * 0.88;
-                const ky = py + Math.sin(el) * d * 0.85;
-                addClump(at(clump(kr, seed * 100 + i * 20 + j * 7 + k, { sides: 7 }), px + Math.cos(a) * Math.cos(el) * d, ky, pz + Math.sin(a) * Math.cos(el) * d), ky);
-            }
-        });
     });
-    const toneMat = (leaf, k) => woodMat(new Color(leaf.r * Y().leafTones[k][0], leaf.g * Y().leafTones[k][1], leaf.b * Y().leafTones[k][2]), { tex: 'leaves', key: 'leaf' });
-    const crownMeshes = tones.map((gs, k) => gs.length ? [k, carved(crown, merge(...gs), toneMat(Y().leaf, k), { name: 'leaves', texSize: 0.45 })] : null).filter(Boolean);
+    const vary = plantTint(new Color(1, 1, 1), seed + 1, T.leafSpread);
+    const toneMat = (leaf, k) => leafMat(new Color(leaf.r * vary.r * Y().leafTones[k][0], leaf.g * vary.g * Y().leafTones[k][1], leaf.b * vary.b * Y().leafTones[k][2]), 'leaf');
+    const crownMeshes = tones.map((gs, k) => gs.length ? [k, carved(crown, merge(...gs), toneMat(Y().leaf, k), { name: 'leaves', texSize: 0.45, smooth: true })] : null).filter(Boolean);
     r.setGrowth = (grow, leaf = Y().leaf) => {
         const h = 0.6 + 1.6 * grow;
         const t = 0.06 + 0.14 * grow; // the old trunk's width
@@ -265,23 +390,28 @@ export function tree(parent, pos, { seed = 1 } = {}) {
     return r;
 }
 
-/** A bush: a few leaf clumps sitting on the ground, about `size` tall. */
+/**
+ * A shrub, about `size` tall: a cluster of overlapping rounded leaf masses, wider low down, in two
+ * tones (sunlit top, shaded base), each bush its own shade of green from LOOK.yard.bushes.
+ */
 export function bush(parent, pos, size = 0.4, seed = 1, rot = 0) {
-    const rr = rng(seed);
-    const gs = [];
-    const n = 3 + Math.floor(rr() * 3);
+    const T = Y().plant, rr = rng(seed);
+    const top = [], low = [];
+    const n = T.bushMasses[0] + Math.floor(rr() * (T.bushMasses[1] - T.bushMasses[0] + 1));
     for (let i = 0; i < n; i++) {
-        const rad = size * (0.35 + rr() * 0.25);
-        const a = (i / n) * Math.PI * 2 + rr();
-        const [x, y, z] = [Math.cos(a) * size * 0.3, rad * 0.8, Math.sin(a) * size * 0.3];
-        gs.push(at(clump(rad, seed + i), x, y, z));
-        // Leafy knobs over its top and sides, so it reads as a shrub and not a stone.
-        for (let k = 0; k < Y().leafKnobs; k++) {
-            const b = rr() * Math.PI * 2, el = (rr() * 1.1 - 0.2) * Math.PI / 2, d = rad * 0.88;
-            gs.push(at(clump(rad * (0.28 + rr() * 0.14), seed * 31 + i * 17 + k, { sides: 7 }), x + Math.cos(b) * Math.cos(el) * d, y + Math.sin(el) * d * 0.85, z + Math.sin(b) * Math.cos(el) * d));
-        }
+        const ring = i < n - 2;
+        const a = (i / Math.max(1, n - 2)) * Math.PI * 2 + rr() * 0.8;
+        const rad = size * (ring ? 0.36 + rr() * 0.12 : 0.42 + rr() * 0.1);
+        const out = ring ? size * (0.32 + rr() * 0.1) : size * 0.1 * rr();
+        const y = ring ? rad * 0.7 : size * 0.45 + rr() * size * 0.12;
+        (y > size * 0.4 ? top : low).push(at(foliage(rad, seed * 7 + i), Math.cos(a) * out, y, Math.sin(a) * out));
     }
-    return carved(parent, merge(...gs), woodMat(shade(Y().bush, 0.9 + rr() * 0.2), { tex: 'leaves', key: 'bush' }), { name: 'bush', pos, rot: [0, rot, 0], texSize: 0.35, shadows: size >= 0.25 });
+    const base = Y().bushes[((seed % Y().bushes.length) + Y().bushes.length) % Y().bushes.length]; // a few set greens, one material each
+    const root = node(parent, 'bush', pos, [0, rot, 0]);
+    const shadows = size >= 0.25;
+    if (top.length) carved(root, merge(...top), leafMat(shade(base, T.bushTones[0]), 'bush'), { name: 'bush', texSize: 0.35, shadows, smooth: true });
+    if (low.length) carved(root, merge(...low), leafMat(shade(base, T.bushTones[1]), 'bush'), { name: 'bush', texSize: 0.35, shadows, smooth: true });
+    return root;
 }
 
 /** A field stone, half sunk. */
@@ -356,12 +486,12 @@ export function bench(parent, pos, { w = 1.32 } = {}) {
     return root;
 }
 
-/** A fire hydrant, chipped red paint. */
+/** A fire hydrant: a satin coral body with a domed bonnet, a collar and two side nozzles; smooth turned shapes. */
 export function hydrant(parent, pos, rot = 0) {
     const root = node(parent, 'hydrant', pos, [0, rot, 0]);
-    const body = [lathe([[0.09, 0], [0.09, 0.04], [0.07, 0.05], [0.07, 0.3], [0.08, 0.32], [0.075, 0.36], [0.04, 0.42], [0, 0.44]], { sides: 10, seed: 4, rough: 0.002 })];
-    for (const s of [-1, 1]) body.push(at(lathe([[0.03, 0], [0.032, 0.06], [0.04, 0.065], [0, 0.07]], { sides: 7 }), s * 0.06, 0.24, 0, { rotZ: -s * 90 }));
-    piece(root, 'body', body, woodMat(FUR.chalky(Y().hydrant), { tex: 'plaster', key: 'hydrant', gloss: Y().hydrantGloss, bump: 0.25, spec: 0.6 }), { texSize: 0.25 });
+    const body = [lathe([[0.095, 0], [0.095, 0.035], [0.072, 0.05], [0.07, 0.29], [0.085, 0.3], [0.085, 0.325], [0.074, 0.335], [0.07, 0.36], [0.055, 0.4], [0.03, 0.425], [0.014, 0.44], [0.016, 0.46], [0, 0.465]], { sides: 16, seed: 4, rough: 0 })];
+    for (const s of [-1, 1]) body.push(at(lathe([[0.03, 0], [0.03, 0.05], [0.038, 0.052], [0.038, 0.07], [0, 0.072]], { sides: 12, rough: 0 }), s * 0.06, 0.22, 0, { rotZ: -s * 90 }));
+    piece(root, 'body', body, woodMat(FUR.chalky(Y().hydrant), { tex: 'plaster', key: 'hydrant', gloss: Y().hydrantGloss, bump: 0.15, spec: 0.6 }), { texSize: 0.25, smooth: true });
     return root;
 }
 

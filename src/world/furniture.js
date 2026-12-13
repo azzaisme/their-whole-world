@@ -4,11 +4,20 @@
 // scans; fabric is the weave, quilt or rug scans; nothing is perfectly square.
 
 import { CULLFACE_NONE, Color } from 'playcanvas';
-import { block, lathe, rod, curve, merge, transform, carved, woodMat, rng, boxGeo, jitter, cloth as drapeCloth } from './carve.js';
+import { block as carveBlock, lathe, rod, curve, merge, transform, carved, woodMat, rng, boxGeo, jitter, cloth as drapeCloth } from './carve.js';
 import { node } from './build.js';
 import { LOOK, PALETTE } from '../look.js';
 
 const FUR = () => LOOK.furniture;
+
+/**
+ * Every furniture block gets at least a small, scale-aware bevel (a share of its thinnest side, up
+ * to a cap), so edges catch a soft highlight instead of reading as ruled boxes.
+ */
+function block(w, h, d, o = {}) {
+    const B = FUR().bevel;
+    return carveBlock(w, h, d, { ...o, edge: Math.max(o.edge ?? 0.012, Math.min(B.max, Math.min(w, h, d) * B.share)) });
+}
 
 /** Put several carved pieces in one draw: parts are [geometry] already placed in the prop's space. */
 function piece(parent, name, parts, material, opts = {}) {
@@ -305,29 +314,67 @@ export function lampStand(root, { height = 0.3, floor = false, shadeOff }) {
  * A window in a wall (its face toward local +z): a wooden frame with a sill and glazing bars, and
  * a dark pane (named pane) the night and day colours are written into.
  */
-export function windowFrame(root, { w = 1.0, h = 0.8, cols = 2, rows = 2, paneMaterial }) {
-    const wood = woodMat(FUR().window, { tex: 'worn' });
+export function windowFrame(root, { w = 1.0, h = 0.8, cols = 2, rows = 2, paneMaterial, frame: frameColor = null, reveal = 0, curtain = null, seed = 1 } = {}) {
+    const wood = woodMat(frameColor ?? FUR().window, { tex: 'worn', key: frameColor ? 'window-trim' : '' });
     const parts = [];
-    for (const sx of [-1, 1]) parts.push(at(block(0.06, h + 0.12, 0.06, { edge: 0.01, seed: 2 + sx }), sx * (w / 2 + 0.03), -h / 2 - 0.06, 0.02));
-    parts.push(at(block(w + 0.18, 0.07, 0.07, { edge: 0.012, seed: 4 }), 0, h / 2, 0.02));
-    parts.push(at(block(w + 0.26, 0.05, 0.14, { edge: 0.012, seed: 5 }), 0, -h / 2 - 0.08, 0.05)); // the sill
-    for (let i = 1; i < cols; i++) parts.push(at(block(0.035, h, 0.035, { seed: 6 + i }), -w / 2 + (w / cols) * i, -h / 2, 0.02));
-    for (let j = 1; j < rows; j++) parts.push(at(block(w, 0.035, 0.035, { seed: 9 + j }), 0, -h / 2 + (h / rows) * j - 0.017, 0.02));
+    // reveal: how far the frame stands proud of the glass, so the pane reads set back in the wall,
+    // with a lining round it and a deeper sill.
+    const z = 0.02 + reveal;
+    for (const sx of [-1, 1]) parts.push(at(block(0.06, h + 0.12, 0.06, { edge: 0.014, rough: 0.0015, seed: 2 + sx }), sx * (w / 2 + 0.03), -h / 2 - 0.06, z));
+    parts.push(at(block(w + 0.18, 0.07, 0.07, { edge: 0.016, rough: 0.0015, seed: 4 }), 0, h / 2, z));
+    parts.push(at(block(w + 0.26, 0.05, 0.14 + reveal, { edge: 0.016, rough: 0.0015, seed: 5 }), 0, -h / 2 - 0.08, 0.05 + reveal / 2)); // the sill
+    if (reveal > 0) {
+        for (const sx of [-1, 1]) parts.push(at(block(0.02, h, reveal + 0.02, { edge: 0.004, rough: 0, seed: 20 + sx }), sx * (w / 2 - 0.008), -h / 2, reveal / 2));
+        parts.push(at(block(w, 0.02, reveal + 0.02, { edge: 0.004, rough: 0, seed: 23 }), 0, h / 2 - 0.02, reveal / 2));
+    }
+    for (let i = 1; i < cols; i++) parts.push(at(block(0.035, h, 0.035, { edge: 0.008, rough: 0, seed: 6 + i }), -w / 2 + (w / cols) * i, -h / 2, 0.02));
+    for (let j = 1; j < rows; j++) parts.push(at(block(w, 0.035, 0.035, { edge: 0.008, rough: 0, seed: 9 + j }), 0, -h / 2 + (h / rows) * j - 0.017, 0.02));
     piece(root, 'frame', parts, wood, { grain: 'x', texSize: 0.6 });
+    if (curtain) {
+        // Curtains drawn back to either side behind the glass: soft gathered folds, a little sag.
+        const C = FUR().curtain, folds = [];
+        for (const sx of [-1, 1]) {
+            const cw = w * C.width;
+            const g = boxGeo(cw, h * 0.96, 0.02, { cell: 0.03 });
+            for (const p of g.v) {
+                const u = (p[0] / cw + 0.5); // 0..1 across
+                p[2] += Math.sin(u * Math.PI * 2 * C.folds) * C.depth;
+                p[0] += sx * Math.max(0, -p[1]) * C.tie * (sx > 0 ? 1 - u : u); // the inner edge drawn back toward the tie, low down
+            }
+            folds.push(at(g, sx * (w / 2 - cw / 2), 0, 0.016));
+        }
+        carved(root, merge(...folds), woodMat(curtain, { tex: 'weave', key: 'curtain', bump: 0.5 }), { name: 'curtains', shadows: false, smooth: true, texSize: 0.15 });
+    }
     return carved(root, at(boxGeo(w, h, 0.02, { cell: 1 }), 0, 0, 0), paneMaterial, { name: 'pane', shadows: false });
 }
 
 /** A panelled wooden door in its frame, facing local +x (it sits on the -x wall). */
-export function door(root, { w = 0.82, h = 1.86, leaf: leafColor = null, tex = 'grain' } = {}) {
-    const F = FUR().door;
+export function door(root, { w = 0.82, h = 1.86, leaf: leafColor = null, tex = 'grain', frame: frameColor = null, sill = true } = {}) {
+    const F = FUR().door, D = F.shape;
     const frame = [], leaf = [];
-    for (const sz of [-1, 1]) frame.push(at(block(0.05, h + 0.06, 0.08, { edge: 0.01, seed: 2 + sz }), 0.005, 0, sz * (w / 2 + 0.04)));
-    frame.push(at(block(0.05, 0.08, w + 0.16, { edge: 0.01, seed: 5 }), 0.005, h + 0.02, 0));
-    piece(root, 'frame', frame, woodMat(F.frame, { tex: 'worn' }), { grain: 'y', texSize: 0.6 });
-    leaf.push(at(block(0.035, h, w, { edge: 0.008, seed: 7 }), 0, 0, 0));
-    for (const [y, ph] of [[0.12, 0.7], [0.98, 0.72]]) for (const sz of [-1, 1]) leaf.push(at(block(0.012, ph, w / 2 - 0.12, { edge: 0.004, seed: 9 + y * 10 + sz }), 0.022, y, sz * (w / 4 - 0.005)));
-    piece(root, 'leaf', leaf, woodMat(leafColor ?? F.leaf, { tex }), { grain: 'y', texSize: 0.7 });
-    carved(root, at(lathe([[0.018, 0], [0.026, 0.02], [0.02, 0.04], [0, 0.045]], { sides: 8 }), 0.02, 0.95, w / 2 - 0.08, { rotZ: -90 }), woodMat(F.knob, { tex: 'fine', gloss: 0.5 }), { name: 'knob', shadows: false });
+    // The architrave: two jambs and a head that runs a little past them, all with softened edges.
+    const fw = D.frameWidth, fd = D.frameDepth;
+    for (const sz of [-1, 1]) frame.push(at(block(fd, h + fw * 0.5, fw, { edge: D.frameEdge, rough: 0.0015, seed: 2 + sz }), 0.005, 0, sz * (w / 2 + fw / 2)));
+    frame.push(at(block(fd + 0.012, fw * 1.1, w + fw * 2 + 0.05, { edge: D.frameEdge, rough: 0.0015, seed: 5 }), 0.008, h, 0));
+    // A hardwood threshold under the leaf: the line you step over.
+    if (sill) frame.push(at(block(0.09, 0.025, w + fw * 1.6, { edge: 0.009, rough: 0.001, seed: 6 }), 0.035, 0, 0));
+    piece(root, 'frame', frame, woodMat(frameColor ?? F.frame, { tex: 'worn', key: 'door-frame' }), { grain: 'y', texSize: 0.6 });
+    // The leaf: a slab with four raised, bevelled panels laid out on its own height, so a short
+    // front door and a tall inside door are both panelled properly (never poking out of the top).
+    const slab = [at(block(0.035, h, w, { edge: 0.01, rough: 0.0015, seed: 7 }), 0, 0, 0)];
+    const m = Math.max(0.07, w * D.margin), mid = h * D.rail, top = h - m, bot = m;
+    const pw = (w - m * 3) / 2;
+    for (const [y0, y1] of [[bot, mid - m / 2], [mid + m / 2, top]]) {
+        for (const sz of [-1, 1]) leaf.push(at(block(0.012, y1 - y0, pw, { edge: 0.006, rough: 0.001, cell: 0.2, seed: 9 + Math.round(y0 * 10) + sz }), 0.022, y0, sz * (m / 2 + pw / 2)));
+    }
+    const lc = leafColor ?? F.leaf, k = D.panelTone;
+    piece(root, 'leaf', slab, woodMat(lc, { tex }), { grain: 'y', texSize: 0.7 });
+    // The panels a shade deeper than the stiles and rails, so they read at the game's zoom.
+    piece(root, 'panels', leaf, woodMat(new Color(lc.r * k, lc.g * k, lc.b * k), { tex }), { grain: 'y', texSize: 0.7 });
+    // A simple handle: a small backplate and a round knob, at hand height for the door's size.
+    const hy = Math.min(0.95, h * 0.52), hz = w / 2 - Math.max(0.06, m * 0.8);
+    const handle = [at(block(0.008, 0.13, 0.038, { edge: 0.004, rough: 0, seed: 12, centred: true }), 0.022, hy, hz), at(lathe([[0.014, 0], [0.022, 0.018], [0.018, 0.04], [0, 0.044]], { sides: 10, rough: 0 }), 0.024, hy, hz, { rotZ: -90 })];
+    piece(root, 'knob', handle, woodMat(F.knob, { tex: 'fine', gloss: 0.5 }), { shadows: false });
     return root;
 }
 
