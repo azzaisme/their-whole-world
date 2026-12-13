@@ -340,7 +340,7 @@ export async function chapter3(game) {
     show.reparent(child.figure.parts.arms.right.hand);
     show.setLocalPosition(0, -0.04, 0.03);
     child.figure.reachFor('right', null);
-    child.figure.setArm('right', -165, 10);
+    child.figure.setArm('right', LOOK.people.waveRaise, 10);
     bounce(game, child, 2);
     await clock.wait(3);
     // The block goes on top: the tower is finished.

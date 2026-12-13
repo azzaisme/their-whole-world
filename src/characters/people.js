@@ -301,7 +301,9 @@ export function buildPerson(app, o) {
     // turns about its joint (for a hand, the wrist).
     const skinBones = pivots.slice();
     for (const h of skinHands) skinBones[h.i] = h.e;
-    const mids = MIDS.map(([a, b]) => ({ a: skinBones[a], b: skinBones[b], ia: a, ib: b, at: skinHands.find(h => h.i === b)?.inHand ?? new Vec3(), e: node(root, 'mid') }));
+    // The shoulders' half-joints lean toward the arm (LOOK.people.shoulderMid): a raised arm then
+    // carries the armpit with it instead of stretching it from the ribs.
+    const mids = MIDS.map(([a, b]) => ({ a: skinBones[a], b: skinBones[b], ia: a, ib: b, share: a === 1 && (b === 4 || b === 7) ? LOOK.people.shoulderMid : 0.5, at: skinHands.find(h => h.i === b)?.inHand ?? new Vec3(), e: node(root, 'mid') }));
     const _p = new Vec3();
     const turnMids = () => {
         for (const h of skinHands) {
@@ -313,7 +315,7 @@ export function buildPerson(app, o) {
         }
         for (const m of mids) {
             m.e.setPosition(m.b.getWorldTransform().transformPoint(m.at, _p));
-            m.e.setRotation(_q.slerp(m.a.getRotation(), m.b.getRotation(), 0.5));
+            m.e.setRotation(_q.slerp(m.a.getRotation(), m.b.getRotation(), m.share));
         }
     };
     turnMids();

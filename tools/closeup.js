@@ -47,6 +47,7 @@ export function people({ height = 0.8, up = 0.32, near = 1.6, who = 'parent' } =
     const c = new Vec3();
     for (const r of roots) c.add(r.getPosition());
     c.mulScalar(1 / Math.max(1, roots.length));
+    if (!roots.length || who !== 'parent') c.copy(p0); // on that person
     c.y += up;
     return closeup({ height, at: [c.x, c.y, c.z] }) + ` (${roots.length})`;
 }

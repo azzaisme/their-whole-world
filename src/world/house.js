@@ -272,16 +272,17 @@ export function buildHouse(app) {
             shade.render.meshInstances[0].material = on ? shadeOn : shadeOff;
             shade2.render.meshInstances[0].material = on ? shadeOn : shadeOff;
         },
-        setWindows(color, light = [0, 0, 0]) {
+        setWindows(color, light = [0, 0, 0], glow = 1) {
             // One glass material, written in place: called every frame while the light changes.
             if (!house._glass) {
                 house._glass = mat(color, { emissive: color, emissiveIntensity: 0.6 }).clone();
                 for (const p of [pane, pane2, doorPane]) p.render.meshInstances[0].material = house._glass;
             }
             const g = house._glass;
-            if (!g.diffuse.equals(color)) {
+            if (!g.diffuse.equals(color) || house._glow !== glow) {
+                house._glow = glow;
                 g.diffuse.copy(color);
-                g.emissive.copy(color);
+                g.emissive.set(color.r * glow, color.g * glow, color.b * glow);
                 g.update();
             }
             for (const set of windowLights) set(light);

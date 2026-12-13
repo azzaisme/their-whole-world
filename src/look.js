@@ -304,7 +304,9 @@ export const LOOK = {
                 bounce: { color: [1, 1, 1], intensity: 0 },
                 ambient: { color: [1, 1, 1], intensity: 0 },
                 backdrop: [[0, 0, 0], [0, 0, 0]],
-                window: [0.05, 0.07, 0.13], windowLight: [0, 0, 0],
+                // windowGlow 0: the night glass is only lit by the warm light, never glows in the black
+                // (the far wall came forward in Phase D2 and the nursery window is now in the opening frame).
+                window: [0.05, 0.07, 0.13], windowLight: [0, 0, 0], windowGlow: 0,
                 lamps: false, fireflies: 1, underside: 0.9, followWarm: true
             },
             // The ending: the same reveal, shot for shot.
@@ -387,7 +389,12 @@ export const LOOK = {
         walk: { stride: 24, lift: 46, armSwing: 22, minWeight: 0.35, maxRate: 22 },
         armOut: 0.08, // how much of the modelled arms' outward angle the resting arms keep
         legOut: 0.3, // how much of the modelled legs' stance the resting legs keep
-        headLift: 6 // degrees the head rests tilted up
+        headLift: 6, // degrees the head rests tilted up
+        // Joint care (tools/people/jointaudit.py): the share of a head turn taken at the base of
+        // the neck, and how high a waving arm goes (degrees; straight up is -180).
+        neckTurn: 0.4, waveRaise: -148,
+        shoulderMid: 0.5, // how far the shoulder's half-joint turns with the arm (0.5 halfway)
+        armTwist: 100 // the most a reaching upper arm rolls about its own length (degrees)
     },
 
     // Most pixels the 3D scene renders per frame before it is scaled to the screen (1080p is 2.07 M).

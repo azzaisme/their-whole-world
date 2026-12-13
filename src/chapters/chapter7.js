@@ -332,7 +332,7 @@ export async function chapter7(game) {
     await child.walkTo(new Vec3(9.2, 0, 0.5), 0.85);
     await child.walkTo(new Vec3(12.6, 0, 0.45), 0.85);
     child.faceTo(parent.position);
-    child.figure.setArm('right', -165, 20);
+    child.figure.setArm('right', LOOK.people.waveRaise, 20);
     await clock.wait(1.6);
     child.figure.setArm('right', -70, 30);
     await child.walkTo(new Vec3(14.5, 0, 0.45), 0.85);

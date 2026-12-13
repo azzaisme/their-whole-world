@@ -510,7 +510,11 @@ export class Figure {
             this._look = damp(this._look ?? 0, 0, 4, dt);
             turn += this._look;
         }
-        parts.head.setLocalEulerAngles(p.headTilt, turn, p.headRoll);
+        // A carved person turns their head partly from the base of the neck, so the skin at the
+        // nape is not wrung by the whole turn (tools/people/jointaudit.py).
+        const neckShare = parts.person ? LOOK.people.neckTurn : 0;
+        if (neckShare) parts.neck.setLocalEulerAngles(0, turn * neckShare, 0);
+        parts.head.setLocalEulerAngles(p.headTilt, turn * (1 - neckShare), p.headRoll);
 
         // Arms.
         for (const side of ['left', 'right']) {
@@ -547,6 +551,16 @@ export class Figure {
                 m[8] = _fwd.x; m[9] = _fwd.y; m[10] = _fwd.z; m[11] = 0;
                 m[12] = 0; m[13] = 0; m[14] = 0; m[15] = 1;
                 _q.setFromMat4(_m);
+                // No more than a natural roll of the upper arm about its own length: past that the
+                // elbow plane would flip and wring the shoulder (tools/people/jointaudit.py).
+                // Swing-twist about the bone's own axis (y): keep the swing, clamp the twist.
+                const tw = Math.atan2(_q.y, _q.w) * 2, lim = (LOOK.people.armTwist * Math.PI) / 180;
+                const wrap = Math.atan2(Math.sin(tw), Math.cos(tw));
+                if (Math.abs(wrap) > lim) {
+                    _q2.set(0, Math.sin(wrap / 2), 0, Math.cos(wrap / 2)).invert(); // the twist, undone
+                    _cur.set(0, Math.sin((Math.sign(wrap) * lim) / 2), 0, Math.cos((Math.sign(wrap) * lim) / 2)); // as far as it goes
+                    _q.mul(_q2).mul(_cur);
+                }
                 _cur.copy(shoulder.getLocalRotation());
                 const ar = this.aimRate[side] ?? r;
                 _cur.slerp(_cur, _q, 1 - Math.exp(-ar * dt));
@@ -557,7 +571,7 @@ export class Figure {
                 t.bend[side] = REST_BEND;
             } else {
                 if (this.waving === side) {
-                    t[side].set(-165, 0, (side === 'left' ? -1 : 1) * (12 + Math.sin(this._t * 9) * 22));
+                    t[side].set(LOOK.people.waveRaise, 0, (side === 'left' ? -1 : 1) * (12 + Math.sin(this._t * 9) * 22));
                     t.bend[side] = 28 + Math.sin(this._t * 9 + 0.8) * 16;
                 }
                 p[side].x = damp(p[side].x, t[side].x, r, dt);
