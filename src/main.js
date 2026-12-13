@@ -81,7 +81,9 @@ await loadModels(app); // textures first: the world is built over them
 const generationIds = g => [`p${g % 4}-adult`, ...personIds((g + 1) % 4), 'partner', 'friend-0', 'friend-1', 'friend-2'];
 await loadPeople(app, memory.chapter > 1 ? generationIds(game.gen) : [`p${game.gen % 4}-adult`, `p${(game.gen + 1) % 4}-baby`]);
 loadPeople(app, generationIds(game.gen)).then(() => loadPeople(app, personIds((game.gen + 2) % 4)));
+const buildStart = performance.now();
 game.stage = new Stage(app, clock, camera, backdrop);
+game.buildMs = Math.round(performance.now() - buildStart); // how long the sets take to build (tools/perf.js)
 game.interactions = new InteractionSystem(game);
 game.narrator = new Narrator(game, settings);
 // The hospital variant is chosen once per journey, at random, and kept in the save.

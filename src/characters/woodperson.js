@@ -59,7 +59,7 @@ export function torus(R, r, { sides = 14, tube = 6, sz = 1, rough = 0.001, seed 
         const n = cross(sub(q, p), sub(s, p));
         if (dot(n, sub(m, c)) < 0) [tr[1], tr[2]] = [tr[2], tr[1]];
     }
-    return jitter({ v, t }, rough, seed);
+    return jitter({ v, t }, rough, seed, [1, 1, 1], 0);
 }
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -127,7 +127,7 @@ export function dressWood(app, o, P, geo, meshes) {
     const onHair = e => (hairAccents.push(e.render.meshInstances[0].mesh), e);
     if (style.bun && meshes[style.part]) {
         const hs = geo.headSize, [bx, by, bz, br] = style.bun;
-        const knot = lathe(fine([[0, -1], [0.62, -0.86], [0.95, -0.4], [1, 0.05], [0.86, 0.55], [0.5, 0.88], [0, 1]], 4).map(([r, y]) => [r * br * hs, y * br * hs * 0.86]), { sides: 40, rough: 0.0003, seed });
+        const knot = lathe(fine([[0, -1], [0.62, -0.86], [0.95, -0.4], [1, 0.05], [0.86, 0.55], [0.5, 0.88], [0, 1]], 4).map(([r, y]) => [r * br * hs, y * br * hs * 0.86]), { sides: 40, rough: 0.0003, seed, adapt: false });
         transform(knot, { rotX: 70 });
         onHair(carved(P.head, knot, accent, { name: 'bun', pos: [bx * hs, by * hs, bz * hs], shadows: false, facet: fs * 0.8, color: hairPaintC(), ...ts }));
     }
@@ -145,7 +145,7 @@ export function dressWood(app, o, P, geo, meshes) {
     // The bump: a dome on the lower belly, its base sunk into the top, grown from there.
     const Bp = L.woodBump;
     const by = J.hips.y - J.chest.y + Bp.y * H;
-    const dome = lathe(fine([[1, 0], [0.96, 0.3], [0.82, 0.6], [0.52, 0.86], [0, 1]], 5).map(([r, y]) => [r * Bp.radius * H, y * Bp.depth * H]), { sides: 48, sz: 1.1, rough: 0.0003, seed });
+    const dome = lathe(fine([[1, 0], [0.96, 0.3], [0.82, 0.6], [0.52, 0.86], [0, 1]], 5).map(([r, y]) => [r * Bp.radius * H, y * Bp.depth * H]), { sides: 48, sz: 1.1, rough: 0.0003, seed, adapt: false });
     transform(dome, { rotX: 90 });
     const bump = carved(P.chest, dome, topM, { name: 'bump', pos: [0, by, front(by) - Bp.sink * H], facet: fs * 1.3, ...ts });
     bump.setLocalScale(0.001, 0.001, 0.001);
@@ -163,7 +163,7 @@ export function dressWood(app, o, P, geo, meshes) {
     const dots = geo.eyes.map((p, i) => {
         const side = i === 0 ? 1 : -1;
         const sz = E.size.map(v => v * geo.headSize * (o.eyeScale ?? 1));
-        return carved(P.head, lathe(dot, { sides: 20, rough: 0, seed }), accent, { name: 'eye', pos: [p.x * E.apart, p.y + E.up * geo.headSize, p.z - E.sink * geo.headSize], rot: [E.tilt, side * E.turn, 0], scale: sz, shadows: false, smooth: true, color: rgb(L.eyes), ...ts });
+        return carved(P.head, lathe(dot, { sides: 20, rough: 0, seed, adapt: false }), accent, { name: 'eye', pos: [p.x * E.apart, p.y + E.up * geo.headSize, p.z - E.sink * geo.headSize], rot: [E.tilt, side * E.turn, 0], scale: sz, shadows: false, smooth: true, color: rgb(L.eyes), ...ts });
     });
     const blink = { setWeight: (_i, w) => dots.forEach(d => { const sc = d.getLocalScale(); d.setLocalScale(sc.x, E.size[1] * geo.headSize * (1 - 0.88 * Math.min(1, w)), sc.z); }) };
 

@@ -2,7 +2,7 @@
 // Placeholder geometry until the chosen low-poly kit (see ASSETS.md) is dropped in;
 // the kit models replace these calls one prop at a time.
 
-import { Entity, StandardMaterial, BLEND_NONE, Color, Texture, PIXELFORMAT_RGBA8, ADDRESS_CLAMP_TO_EDGE, SHADOW_PCF3_32F, SHADOWUPDATE_THISFRAME, LIGHTFALLOFF_INVERSESQUARED } from 'playcanvas';
+import { Entity, StandardMaterial, BLEND_NONE, Color, Texture, Mesh, SphereGeometry, CylinderGeometry, ConeGeometry, CapsuleGeometry, PIXELFORMAT_RGBA8, ADDRESS_CLAMP_TO_EDGE, SHADOW_PCF3_32F, SHADOWUPDATE_THISFRAME, LIGHTFALLOFF_INVERSESQUARED } from 'playcanvas';
 import { LOOK } from '../look.js';
 
 const materialCache = new Map();
@@ -33,6 +33,22 @@ export function mat(color, { gloss = 0.25, emissive = null, emissiveIntensity = 
     return m;
 }
 
+const denseMeshes = new Map();
+export function denseMesh(device, type) {
+    const G = LOOK.geometry.prim;
+    if (denseMeshes.has(type)) return denseMeshes.get(type);
+    const geo = {
+        sphere: () => new SphereGeometry({ radius: 0.5, latitudeBands: G.sphere[0], longitudeBands: G.sphere[1] }),
+        cylinder: () => new CylinderGeometry({ radius: 0.5, height: 1, capSegments: G.cylinder }),
+        cone: () => new ConeGeometry({ baseRadius: 0.5, peakRadius: 0, height: 1, capSegments: G.cone }),
+        capsule: () => new CapsuleGeometry({ radius: 0.5, height: 2, sides: G.capsule })
+    }[type];
+    const m = geo ? Mesh.fromGeometry(device, geo()) : null;
+    m?.incRefCount(); // shared: never freed with one prop
+    denseMeshes.set(type, m);
+    return m;
+}
+
 /** Add a primitive child: type is box | sphere | cylinder | capsule | cone | plane. */
 export function prim(parent, type, { pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], color = new Color(1, 1, 1), material = null, shadows = 'auto', name = type } = {}) {
     const e = new Entity(name);
@@ -46,6 +62,10 @@ export function prim(parent, type, { pos = [0, 0, 0], rot = [0, 0, 0], scale = [
         castShadows: casts,
         receiveShadows: true
     });
+    // The engine's own primitives are coarse (a 16-band sphere, a 20-sided cylinder): swap in the
+    // shared dense ones, same size and UV layout (LOOK.geometry.prim).
+    const dense = denseMesh(e.render.system.app.graphicsDevice, type);
+    if (dense) e.render.meshInstances[0].mesh = dense;
     e.setLocalPosition(...pos);
     e.setLocalEulerAngles(...rot);
     e.setLocalScale(...scale);

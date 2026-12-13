@@ -382,7 +382,7 @@ export function tree(parent, pos, { seed = 1, dressing = true, rot = 0 } = {}) {
     const tw = rr() * Math.PI * 2, bend = [Math.cos(tw) * C.twist * 0.5, Math.sin(tw) * C.twist * 0.5]; // an S-twist: one way low, back the other way higher
     const top = [lean[0] * 2, C.fork, lean[1] * 2];
     const trunkG = [rod(curve([[0, 0, 0], [0, 0.1, 0], [0, 0.18, 0], [bend[0] * 0.5, 0.34, bend[1] * 0.5], [-bend[0] * 0.4 + lean[0], 0.5, -bend[1] * 0.4 + lean[1]], top], 22),
-        s => C.trunkRadius * (1 - s * 0.45) + C.flare * Math.max(0, 1 - s / 0.2) ** 2.4, { sides: 18, seed, rough: 0.004 })]; // flaring softly into the ground
+        s => C.trunkRadius * (1 - s * 0.45) + C.flare * Math.max(0, 1 - s / 0.2) ** 2.4, { sides: 18, seed, rough: 0.004, size: 0.2 })]; // built in trunk widths (at most 0.2 m) and flaring softly into the ground
     const trunk = carved(r, merge(...trunkG), barkMat, { name: 'trunk', grain: 'y', texSize: 0.35, smooth: true });
     // The crown's clumps (crown space): a big mass on top, others round and below it.
     const crown = node(r, 'crown', [0, 1.1, 0]);

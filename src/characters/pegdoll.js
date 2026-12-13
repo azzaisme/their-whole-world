@@ -687,9 +687,9 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
         const flapW = paintMat(tone(new Color().lerp(pale, swaddle, N.flapTint)));
         // Dense and round, lit in small carved facets like the people's (LOOK.figure.facet).
         const ts = { texSize: 0.3, grain: 'x', facet: F.facet * N.facet };
-        carved(body, carveLathe(fine(N.bundle, 4), { sides: 48, sz: N.bundleDepth, rough: 0.0005, seed: 3 }), blanketW, { ...ts, rot: [0, 0, 90], name: 'swaddle' });
-        carved(body, carveLathe(fine(N.wrap, 4), { sides: 48, sz: N.bundleDepth, rough: 0.0005, seed: 4, cap: false }), flapW, { ...ts, rot: [0, 0, 90 + N.wrapTilt], name: 'swaddle-wrap' });
-        carved(body, carveLathe(fine(N.foot, 4), { sides: 48, sz: N.bundleDepth, rough: 0.0005, seed: 5, cap: false }), flapW, { ...ts, rot: [0, 0, 90], name: 'swaddle-foot' });
+        carved(body, carveLathe(fine(N.bundle, 4), { sides: 48, sz: N.bundleDepth, rough: 0.0005, seed: 3, adapt: false }), blanketW, { ...ts, rot: [0, 0, 90], name: 'swaddle' });
+        carved(body, carveLathe(fine(N.wrap, 4), { sides: 48, sz: N.bundleDepth, rough: 0.0005, seed: 4, adapt: false, cap: false }), flapW, { ...ts, rot: [0, 0, 90 + N.wrapTilt], name: 'swaddle-wrap' });
+        carved(body, carveLathe(fine(N.foot, 4), { sides: 48, sz: N.bundleDepth, rough: 0.0005, seed: 5, adapt: false, cap: false }), flapW, { ...ts, rot: [0, 0, 90], name: 'swaddle-foot' });
         wrapCarved = flapW;
     } else {
         shape(body, lathe(app.graphicsDevice, 'capsule', CAPSULE, { facet: 0.12 }), blanket, { name: 'swaddle', rot: [0, 0, 90], scale: [0.2, 0.19, 0.18] });
@@ -716,7 +716,7 @@ export function createNewborn(app, { skin = PALETTE.skin[0], hair = PALETTE.chil
         const L = crown - headY;
         // (Built at unit size and scaled: facets in the unit piece's own measure.)
         const fu = (LOOK.figure.facet * N.facet) / L;
-        const ball = carveLathe(Array.from({ length: 13 }, (_, k) => { const a = (k / 12 - 0.5) * Math.PI; return [0.5 * Math.cos(a), 0.5 * Math.sin(a)]; }), { sides: 40, rough: 0.0015, seed: 6 });
+        const ball = carveLathe(Array.from({ length: 13 }, (_, k) => { const a = (k / 12 - 0.5) * Math.PI; return [0.5 * Math.cos(a), 0.5 * Math.sin(a)]; }), { sides: 40, rough: 0.0015, seed: 6, adapt: false });
         carved(P.head, ball, wrapCarved, { texSize: 0.3, name: 'hood', facet: fu * 0.6, pos: [0, L * N.hood[0], -L * N.hood[1]], scale: [L * N.hood[2], L * N.hood[3], L * N.hood[4]] });
         // Its rim round the face: a unit ring (radius 1, tube 0.5), sized like the knitted one.
         const rim = carved(P.head, torus(1, 0.5, { sides: 44, tube: 14, rough: 0.008, seed: 7 }), wrapCarved, { texSize: 4, name: 'hood-rim', facet: fu * 1.4 });

@@ -51,9 +51,30 @@ function weld(geo) {
  * A box surface centred on the origin, w x h x d, cut into cells no bigger than `cell`.
  * `rows` overrides the cell count per axis ([nx, ny, nz]).
  */
-export function boxGeo(w, h, d, { cell = 0.12, rows = null } = {}) {
-    const n = rows ?? [w, h, d].map(s => Math.max(1, Math.round(s / cell)));
+export function boxGeo(w, h, d, { cell = 0.12, rows = null, round = 0 } = {}) {
     const half = [w / 2, h / 2, d / 2];
+    // Where each axis is cut: evenly by `cell`, and, for a box whose edges will be rounded to
+    // `round` (chamfer), in LOOK.geometry.bevelSegs even angular steps across each rounded band,
+    // so the bevel is a smooth quarter round rather than one knife cut.
+    const coords = [w, h, d].map((s, k) => {
+        if (rows) return Array.from({ length: rows[k] + 1 }, (_, i) => -half[k] + (s * i) / rows[k]);
+        const r = Math.min(round, s / 2.2);
+        if (r <= 1e-5) {
+            const m = Math.max(1, Math.round(s / cell));
+            return Array.from({ length: m + 1 }, (_, i) => -half[k] + (s * i) / m);
+        }
+        // A bevel too small to show more than one step gets one (bevelStep metres per step).
+        const G = LOOK.geometry, B = Math.max(1, Math.min(G.bevelSegs, Math.round(r / G.bevelStep))), inner = s / 2 - r, out = [];
+        const band = Array.from({ length: B }, (_, i) => r * Math.tan(((B - i) / B) * (Math.PI / 4)));
+        for (const b of band) out.push(-inner - b);
+        // The flat middle needs no more rows than the hand-made wobble can show (flatCell).
+        const m = Math.max(1, Math.round((2 * inner) / Math.max(cell, G.flatCell)));
+        for (let i = 0; i <= m; i++) out.push(-inner + (2 * inner * i) / m);
+        for (const b of band.slice().reverse()) out.push(inner + b);
+        // The outer sample sits at the face (tan 45 = 1 puts it r beyond the band's start).
+        return out.map(x => Math.max(-half[k], Math.min(half[k], x)));
+    });
+    const n = coords.map(c => c.length - 1);
     const v = [], t = [];
     // Each face: axis it faces, sign, and the two axes across it (ordered for outward winding).
     const faces = [[0, 1, 2, 1], [0, -1, 1, 2], [1, 1, 0, 2], [1, -1, 2, 0], [2, 1, 1, 0], [2, -1, 0, 1]];
@@ -65,8 +86,8 @@ export function boxGeo(w, h, d, { cell = 0.12, rows = null } = {}) {
             for (let i = 0; i <= nu; i++) {
                 const p = [0, 0, 0];
                 p[ax] = s * half[ax];
-                p[u] = -half[u] + (2 * half[u] * i) / nu;
-                p[vv] = -half[vv] + (2 * half[vv] * j) / nv;
+                p[u] = coords[u][i];
+                p[vv] = coords[vv][j];
                 v.push(p);
             }
         }
@@ -115,15 +136,79 @@ export function chamfer(g, r, [w, h, d]) {
 }
 
 /**
- * Nudge every vertex by up to `amp` metres (seeded by its position), so the facets catch the light
- * at slightly different angles. `axes` scales the nudge per axis.
+ * Nudge every vertex by up to `amp` metres, so a piece is a little out of true like a hand-made
+ * thing. The nudge is a smooth noise over cells `cell` metres across (LOOK.geometry.roughCell):
+ * neighbouring vertices move together, so a dense, smooth-shaded surface wobbles gently instead
+ * of speckling. cell 0 is the old per-vertex hash (the people's carved pieces keep it).
+ * `axes` scales the nudge per axis.
  */
-export function jitter(g, amp, seed = 1, axes = [1, 1, 1]) {
+export function jitter(g, amp, seed = 1, axes = [1, 1, 1], cell = LOOK.geometry.roughCell) {
+    if (!amp) return g;
     for (const p of g.v) {
         const [x, y, z] = p;
-        for (let k = 0; k < 3; k++) p[k] += (hash3(x, y, z, seed * 3 + k) - 0.5) * 2 * amp * axes[k];
+        for (let k = 0; k < 3; k++) {
+            const n = cell > 0 ? smoothNoise(x / cell, y / cell, z / cell, seed * 3 + k) : hash3(x, y, z, seed * 3 + k);
+            p[k] += (n - 0.5) * 2 * amp * axes[k];
+        }
     }
     return g;
+}
+
+/** Trilinear value noise 0..1 on a unit lattice (smoothstepped), seeded. */
+function smoothNoise(x, y, z, seed) {
+    const x0 = Math.floor(x), y0 = Math.floor(y), z0 = Math.floor(z);
+    const s = t => t * t * (3 - 2 * t);
+    const fx = s(x - x0), fy = s(y - y0), fz = s(z - z0);
+    const h = (i, j, k) => hash3((x0 + i) / 1000, (y0 + j) / 1000, (z0 + k) / 1000, seed);
+    const l = (a, b, t) => a + (b - a) * t;
+    return l(l(l(h(0, 0, 0), h(1, 0, 0), fx), l(h(0, 1, 0), h(1, 1, 0), fx), fy), l(l(h(0, 0, 1), h(1, 0, 1), fx), l(h(0, 1, 1), h(1, 1, 1), fx), fy), fz);
+}
+
+/** Sides a circle of radius r needs to look round at the closest zoom (LOOK.geometry). */
+export function sidesFor(r, least = 0) {
+    const G = LOOK.geometry;
+    const n = Math.ceil(Math.PI * Math.sqrt(Math.max(0, r) / (2 * G.chord)));
+    return Math.max(least, Math.min(G.maxSides, Math.max(G.minSides, n)));
+}
+
+/**
+ * A lathe profile ([radius, y] pairs) refined along its smooth stretches: where the outline turns
+ * by less than LOOK.geometry.crease at both ends of a span, Catmull-Rom points are added until
+ * each step turns by about 8 degrees or the chord error is under LOOK.geometry.chord. Corners
+ * (a step, a lip, a rim) are kept exactly.
+ */
+export function refineProfile(profile, size = 1) {
+    const G = LOOK.geometry, n = profile.length;
+    if (n < 3) return profile;
+    const turn = i => {
+        if (i <= 0 || i >= n - 1) return Math.PI; // the ends are corners
+        const a = profile[i - 1], b = profile[i], c = profile[i + 1];
+        const u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]];
+        const lu = Math.hypot(...u), lv = Math.hypot(...v);
+        if (lu < 1e-9 || lv < 1e-9) return 0;
+        return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / (lu * lv))));
+    };
+    const T = profile.map((_, i) => turn(i));
+    const lim = (G.crease * Math.PI) / 180;
+    const out = [];
+    for (let i = 0; i < n - 1; i++) {
+        out.push(profile[i]);
+        const smooth0 = T[i] < lim, smooth1 = T[i + 1] < lim;
+        if (!smooth0 && !smooth1) continue;
+        const p1 = profile[i], p2 = profile[i + 1];
+        const p0 = smooth0 ? profile[i - 1] : p1, p3 = smooth1 ? profile[i + 2] : p2;
+        const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+        const bend = Math.max(smooth0 ? T[i] : 0, smooth1 ? T[i + 1] : 0);
+        // Sagitta of an arc of this span: len * bend / 8; split until it is under the chord.
+        const steps = Math.min(8, Math.ceil(Math.sqrt((len * size * bend) / 8 / G.chord)));
+        for (let k = 1; k < steps; k++) {
+            const t = k / steps, t2 = t * t, t3 = t2 * t;
+            const f = j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3);
+            out.push([Math.max(0, f(0)), f(1)]);
+        }
+    }
+    out.push(profile[n - 1]);
+    return out;
 }
 
 /** Move, scale and turn (degrees about y) a geometry in place. */
@@ -157,7 +242,8 @@ export function merge(...gs) {
  * its faces nudged by `rough`. The workhorse for planks, seats, slats and legs.
  */
 export function block(w, h, d, { edge = 0.012, rough = 0.004, cell = 0.1, seed = 1, centred = false } = {}) {
-    const g = chamfer(boxGeo(w, h, d, { cell }), Math.min(edge, w / 2.2, h / 2.2, d / 2.2), [w, h, d]);
+    const r = Math.min(edge, w / 2.2, h / 2.2, d / 2.2);
+    const g = chamfer(boxGeo(w, h, d, { cell, round: r }), r, [w, h, d]);
     jitter(g, rough, seed);
     if (!centred) transform(g, { pos: [0, h / 2, 0] });
     return g;
@@ -167,20 +253,28 @@ export function block(w, h, d, { edge = 0.012, rough = 0.004, cell = 0.1, seed =
  * A turned or whittled solid of revolution: profile is [radius, y] pairs from bottom to top,
  * spun round y in `sides` facets (few sides read as whittled, many as turned).
  */
-export function lathe(profile, { sides = 10, rough = 0.003, seed = 1, sx = 1, sz = 1, cap = true } = {}) {
+export function lathe(profile, { sides = 10, rough = 0.003, seed = 1, sx = 1, sz = 1, cap = true, adapt = true, size = 1 } = {}) {
+    // Shared density (LOOK.geometry): as many sides as its widest ring needs to look round, and
+    // the profile refined along its smooth stretches. `adapt: false` keeps exactly what is asked
+    // (the people's carved pieces, which are faceted on purpose).
+    if (adapt) {
+        // size: how much the piece is scaled up in the world when it is built at another scale.
+        profile = refineProfile(profile, size);
+        sides = sidesFor(Math.max(...profile.map(p => p[0])) * Math.max(sx, sz) * size, sides);
+    }
     const v = [], t = [];
     const rows = profile.length;
     for (let i = 0; i < rows; i++) {
         const [r, y] = profile[i];
         for (let j = 0; j < sides; j++) {
-            const a = ((j + (i % 2) * 0.5) / sides) * Math.PI * 2; // staggered rows: facets, not stripes
+            const a = ((j + (adapt ? 0 : (i % 2) * 0.5)) / sides) * Math.PI * 2; // the people's pieces keep staggered rows
             v.push([Math.sin(a) * r * sx, y, Math.cos(a) * r * sz]);
         }
     }
     for (let i = 0; i < rows - 1; i++) {
         for (let j = 0; j < sides; j++) {
             const a = i * sides + j, b = i * sides + ((j + 1) % sides), c = (i + 1) * sides + j, d = (i + 1) * sides + ((j + 1) % sides);
-            if (i % 2 === 0) t.push([a, b, c], [b, d, c]);
+            if (i % 2 === 0 || adapt) t.push([a, b, c], [b, d, c]);
             else t.push([a, b, d], [a, d, c]);
         }
     }
@@ -204,7 +298,7 @@ export function lathe(profile, { sides = 10, rough = 0.003, seed = 1, sx = 1, sz
         const out = Math.hypot(m[0], m[2]) < 1e-4 || flat ? [0, m[1] - (ys[0] + ys[1]) / 2, 0] : [m[0], 0, m[2]];
         if (dot(n, out) < 0) [tr[1], tr[2]] = [tr[2], tr[1]];
     }
-    jitter(g, rough, seed);
+    jitter(g, rough, seed, [1, 1, 1], adapt ? undefined : 0);
     return g;
 }
 
@@ -212,10 +306,15 @@ export function lathe(profile, { sides = 10, rough = 0.003, seed = 1, sx = 1, sz
  * A whittled rod along a path of points (rockers, bent spindles, branches, handles): `radius`
  * may be a number or a function of 0..1 along the path; `sides` facets round.
  */
-export function rod(points, radius, { sides = 6, rough = 0.002, seed = 1, cap = true } = {}) {
+export function rod(points, radius, { sides = 6, rough = 0.002, seed = 1, cap = true, adapt = true, size = 1 } = {}) {
     const v = [], t = [];
     const n = points.length;
     const rad = typeof radius === 'function' ? radius : () => radius;
+    if (adapt) {
+        let rmax = 0;
+        for (let i = 0; i < n; i++) rmax = Math.max(rmax, rad(i / Math.max(1, n - 1)));
+        sides = sidesFor(rmax * size, sides);
+    }
     let prevSide = null;
     for (let i = 0; i < n; i++) {
         const p = points[i];
@@ -226,7 +325,7 @@ export function rod(points, radius, { sides = 6, rough = 0.002, seed = 1, cap = 
         const up = cross(side, tan);
         const r = rad(i / (n - 1));
         for (let j = 0; j < sides; j++) {
-            const a = ((j + (i % 2) * 0.5) / sides) * Math.PI * 2;
+            const a = ((j + (adapt ? 0 : (i % 2) * 0.5)) / sides) * Math.PI * 2;
             v.push([0, 1, 2].map(k => p[k] + (side[k] * Math.cos(a) + up[k] * Math.sin(a)) * r));
         }
     }
@@ -249,19 +348,22 @@ export function rod(points, radius, { sides = 6, rough = 0.002, seed = 1, cap = 
         const [a, b, c] = tr.map(k => g.v[k]);
         const nn = cross(sub(b, a), sub(c, a));
         const m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
-        let best = points[0], bd = Infinity;
-        for (const p of points) {
-            const dd = Math.hypot(...sub(m, p));
-            if (dd < bd) { bd = dd; best = p; }
-        }
+        // Caps are wound as built; a side faces away from the path point of its ring.
+        if (Math.max(...tr) >= n * sides) continue;
+        const best = points[Math.floor(Math.min(...tr) / sides)];
         if (dot(nn, sub(m, best)) < 0) [tr[1], tr[2]] = [tr[2], tr[1]];
     }
-    jitter(g, rough, seed);
+    jitter(g, rough, seed, [1, 1, 1], adapt ? undefined : 0);
     return g;
 }
 
 /** Points along a quadratic or cubic curve (for rockers and bent parts). */
 export function curve(pts, steps = 8) {
+    // At least a point every LOOK.geometry.curveStep metres along the control polygon (an upper
+    // bound of the curve's length), so a long bent rod stays a smooth bend at any zoom.
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
+    steps = Math.max(steps, Math.min(64, Math.ceil(len / LOOK.geometry.curveStep)));
     const out = [];
     for (let i = 0; i <= steps; i++) {
         const s = i / steps;
@@ -278,7 +380,7 @@ export function curve(pts, steps = 8) {
  * Turn a geometry into a flat-shaded PlayCanvas mesh. UVs are projected per facet in metres
  * (1 / texSize repeats per metre), with the grain (the texture's v) along `grain` ('x'|'y'|'z').
  */
-export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, planar = null, smooth = false, facet = 0, color = null } = {}) {
+export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, planar = null, smooth = false, flat = false, facet = 0, color = null } = {}) {
     const P = [], N = [], U = [], U1 = [], I = [], T = [];
     const ga = { x: 0, y: 1, z: 2 }[grain];
     const r = rng(uvSeed + 7);
@@ -320,40 +422,109 @@ export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, plan
         const k = P.length / 3;
         I.push(k - 3, k - 2, k - 1);
     }
-    if (smooth) {
-        // Soft things (pillows, cushions, mattresses): one normal per corner, shared by the facets
-        // that meet there, so the light rolls over them instead of breaking at each facet.
-        const key = i => `${P[i].toFixed(4)},${P[i + 1].toFixed(4)},${P[i + 2].toFixed(4)}`;
-        const sum = new Map();
-        for (let i = 0; i < P.length; i += 3) {
-            const k = key(i), s0 = sum.get(k) ?? [0, 0, 0];
-            s0[0] += N[i]; s0[1] += N[i + 1]; s0[2] += N[i + 2];
-            sum.set(k, s0);
-        }
-        for (let i = 0; i < P.length; i += 3) {
-            const n = norm(sum.get(key(i)));
-            N[i] = n[0]; N[i + 1] = n[1]; N[i + 2] = n[2];
-            const t = norm(sub([T[i / 3 * 4], T[i / 3 * 4 + 1], T[i / 3 * 4 + 2]], scale3(n, dot(n, [T[i / 3 * 4], T[i / 3 * 4 + 1], T[i / 3 * 4 + 2]]))));
-            T[i / 3 * 4] = t[0]; T[i / 3 * 4 + 1] = t[1]; T[i / 3 * 4 + 2] = t[2];
-        }
-    }
+    // Shading (Phase G2): the world is smooth-shaded with real creases. Faces meeting at less than
+    // LOOK.geometry.crease share one normal per corner (weighted by the corner's angle), so
+    // rounded wood, turned legs and cushions roll the light; a true edge (a box's square corner, a
+    // step) stays crisp. smooth: true smooths across every edge (soft cloth); flat: true keeps
+    // one normal per triangle; `facet` is the people's carved facets.
+    const groups = positionGroups(P);
+    if (!facet && !flat) creaseNormals(P, N, T, smooth ? 180 : LOOK.geometry.crease, groups);
     if (facet > 0) facetNormals(P, N, T, facet);
+    // Corners that agree in every stream are one vertex: a dense mesh shades each once.
+    const W = weldStreams(P, N, U, U1, T, groups);
     const mesh = new Mesh(device);
-    mesh.setPositions(P);
-    mesh.setNormals(N);
-    mesh.setUvs(0, U);
-    mesh.setUvs(1, U1);
-    mesh.setIndices(I);
-    mesh.setVertexStream('TANGENT', T, 4);
+    mesh.setPositions(W.P);
+    mesh.setNormals(W.N);
+    mesh.setUvs(0, W.U);
+    mesh.setUvs(1, W.U1);
+    mesh.setIndices(W.I);
+    mesh.setVertexStream('TANGENT', W.T, 4);
     if (color) {
         // A painted colour per vertex (the people's accents share one material: woodperson.js).
         const c = color.map ? color : [color.r, color.g, color.b];
-        const C = new Uint8Array((P.length / 3) * 4);
+        const C = new Uint8Array((W.P.length / 3) * 4);
         for (let i = 0; i < C.length; i += 4) C.set([c[0] * 255, c[1] * 255, c[2] * 255, 255], i);
         mesh.setColors32(C);
     }
     mesh.update();
     return mesh;
+}
+
+/**
+ * Smooth normals with creases: P, N, T are toMesh's flat per-corner streams (N holds each
+ * triangle's own normal on entry). Each corner's normal becomes the angle-weighted sum of the
+ * normals of the triangles round the same point that face within `crease` degrees of its own.
+ * Tangents are re-squared to the new normal.
+ */
+export function creaseNormals(P, N, T, crease, groups = positionGroups(P)) {
+    const nv = P.length / 3, cosL = Math.cos((Math.min(179.9, crease) * Math.PI) / 180);
+    const F = Float32Array.from(N), A = new Float32Array(nv);
+    for (let t0 = 0; t0 < nv; t0 += 3) {
+        // Each corner's angle: how much of the point this triangle covers.
+        for (let c = 0; c < 3; c++) {
+            const i = t0 + c, j = t0 + ((c + 1) % 3), k = t0 + ((c + 2) % 3);
+            const ax = P[j * 3] - P[i * 3], ay = P[j * 3 + 1] - P[i * 3 + 1], az = P[j * 3 + 2] - P[i * 3 + 2];
+            const bx = P[k * 3] - P[i * 3], by = P[k * 3 + 1] - P[i * 3 + 1], bz = P[k * 3 + 2] - P[i * 3 + 2];
+            const l = Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz);
+            A[i] = l > 0 ? Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by + az * bz) / l))) : 0;
+        }
+    }
+    for (const g of groups) {
+        for (const i of g) {
+            let x = 0, y = 0, z = 0;
+            for (const j of g) {
+                const d = F[i * 3] * F[j * 3] + F[i * 3 + 1] * F[j * 3 + 1] + F[i * 3 + 2] * F[j * 3 + 2];
+                if (d < cosL) continue;
+                x += F[j * 3] * A[j]; y += F[j * 3 + 1] * A[j]; z += F[j * 3 + 2] * A[j];
+            }
+            const l = Math.hypot(x, y, z);
+            if (l < 1e-9) continue;
+            const nx = x / l, ny = y / l, nz = z / l;
+            N[i * 3] = nx; N[i * 3 + 1] = ny; N[i * 3 + 2] = nz;
+            let tx = T[i * 4], ty = T[i * 4 + 1], tz = T[i * 4 + 2];
+            const dd = nx * tx + ny * ty + nz * tz;
+            tx -= nx * dd; ty -= ny * dd; tz -= nz * dd;
+            let tl = Math.hypot(tx, ty, tz);
+            if (tl < 1e-6) { const q = norm(cross([nx, ny, nz], Math.abs(ny) < 0.9 ? [0, 1, 0] : [1, 0, 0])); [tx, ty, tz] = q; tl = 1; }
+            T[i * 4] = tx / tl; T[i * 4 + 1] = ty / tl; T[i * 4 + 2] = tz / tl;
+        }
+    }
+}
+
+/** Corners (of toMesh's flat streams) grouped by the point they sit on. */
+function positionGroups(P) {
+    const map = new Map(), q = 1e4;
+    for (let i = 0; i < P.length / 3; i++) {
+        const k = `${Math.round(P[i * 3] * q)},${Math.round(P[i * 3 + 1] * q)},${Math.round(P[i * 3 + 2] * q)}`;
+        const g = map.get(k);
+        if (g) g.push(i);
+        else map.set(k, [i]);
+    }
+    return [...map.values()];
+}
+
+/** Merge corners equal in every stream into one indexed vertex (compared within each point's group). */
+function weldStreams(P, N, U, U1, T, groups) {
+    const nv = P.length / 3, remap = new Int32Array(nv).fill(-1), out = { P: [], N: [], U: [], U1: [], T: [], I: new Array(nv) };
+    const same = (i, j) => Math.abs(N[i * 3] - N[j * 3]) < 1e-3 && Math.abs(N[i * 3 + 1] - N[j * 3 + 1]) < 1e-3 && Math.abs(N[i * 3 + 2] - N[j * 3 + 2]) < 1e-3
+        && Math.abs(U[i * 2] - U[j * 2]) < 1e-4 && Math.abs(U[i * 2 + 1] - U[j * 2 + 1]) < 1e-4
+        && Math.abs(T[i * 4] - T[j * 4]) < 1e-3 && Math.abs(T[i * 4 + 1] - T[j * 4 + 1]) < 1e-3 && Math.abs(T[i * 4 + 2] - T[j * 4 + 2]) < 1e-3 && T[i * 4 + 3] === T[j * 4 + 3];
+    for (const g of groups) {
+        const kept = [];
+        for (const i of g) {
+            const k = kept.find(j => same(i, j));
+            if (k !== undefined) { remap[i] = remap[k]; continue; }
+            remap[i] = out.P.length / 3;
+            kept.push(i);
+            out.P.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+            out.N.push(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]);
+            out.U.push(U[i * 2], U[i * 2 + 1]);
+            out.U1.push(U1[i * 2], U1[i * 2 + 1]);
+            out.T.push(T[i * 4], T[i * 4 + 1], T[i * 4 + 2], T[i * 4 + 3]);
+        }
+    }
+    for (let i = 0; i < nv; i++) out.I[i] = remap[i];
+    return out;
 }
 
 /**
@@ -477,8 +648,8 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
 }
 
 /** A child entity that renders a carved geometry with a material. */
-export function carved(parent, g, material, { name = 'carved', pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], shadows = true, texSize, grain, uvSeed, planar, smooth, facet, color } = {}) {
-    const mesh = toMesh(carved.device, g, { texSize, grain, uvSeed, planar, smooth, facet, color });
+export function carved(parent, g, material, { name = 'carved', pos = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], shadows = true, texSize, grain, uvSeed, planar, smooth, flat, facet, color } = {}) {
+    const mesh = toMesh(carved.device, g, { texSize, grain, uvSeed, planar, smooth, flat, facet, color });
     const e = new Entity(name);
     e.addComponent('render', { meshInstances: [new MeshInstance(mesh, material)], castShadows: shadows, receiveShadows: true });
     e.setLocalPosition(...pos);

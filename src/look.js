@@ -403,6 +403,22 @@ export const LOOK = {
         armTwist: 100 // the most a reaching upper arm rolls about its own length (degrees)
     },
 
+    // Shared geometry density (src/world/carve.js, build.js; Phase G2). Round things are as round
+    // as the screen can show at the closest gameplay zoom: a circle of radius r gets enough sides
+    // that each flat side bulges less than `chord` metres from the true curve (half a pixel
+    // at the closest zoom, orthoHeight 1.1, on a 1080p screen), between minSides and maxSides. Profiles of turned
+    // pieces are refined the same way along their smooth stretches; creases (a turn of more than
+    // `crease` degrees) stay sharp. Rods along curves get a point every `curveStep` metres. Box
+    // bevels are swept in up to `bevelSegs` steps per face (one per `bevelStep` metres of radius),
+    // so an edge catches a soft highlight; the flat middle of a face is cut no finer than
+    // `flatCell`. `crease` is also where shading breaks: faces meeting at less than this many
+    // degrees share smooth normals, more is a real edge. `roughCell`: the hand-made wobble is a
+    // smooth noise over cells this big (metres), never a per-vertex jitter that would speckle
+    // smooth shading. The people keep their own carved facets (LOOK.figure.facet).
+    geometry: { chord: 0.001, minSides: 5, maxSides: 72, crease: 40, curveStep: 0.025, bevelSegs: 3, bevelStep: 0.004, flatCell: 0.25, roughCell: 0.07,
+        // Engine primitives drawn through prim() (src/world/build.js): segment counts.
+        prim: { sphere: [40, 56], cylinder: 64, cone: 64, capsule: 48 } },
+
     // Most pixels the 3D scene renders per frame before it is scaled to the screen (1080p is 2.07 M).
     pixelBudget: 2.2e6,
     // Parts smaller than this (metres, largest side) don't cast shadows unless asked to.

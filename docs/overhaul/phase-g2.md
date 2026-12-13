@@ -68,4 +68,6 @@ Symptoms not yet traced to a cause are tested one at a time in section 3; each c
 
 ## 3. Changes, one at a time
 
-(filled in as each change is made and captured)
+Each change has a before/after pair at the same frame (`c<N>-*.jpg`: before left, after right; the start frame of chapters 3, 4, 6 and 8 at game time 9 s, unless named otherwise). The "before" of change N is the build after change N−1.
+
+**C1. Shared geometry factories** (`src/world/carve.js`, `build.js`, `hint.js`; `LOOK.geometry`). Cause: low caller-chosen side counts, point-for-point profiles, an even box grid, per-vertex jitter and flat shading for every triangle. Effect: turned and swept pieces get the sides their radius needs at the closest zoom (`sidesFor`, chord 1 mm = half a pixel at orthoHeight 1.1 on 1080p, 5–72 sides), smooth profile stretches are refined and creases kept (`refineProfile`), curves get a point every 2.5 cm, box bevels are swept in up to three 15° steps per face, the wobble is a smooth 7 cm noise, normals are smooth up to a 40° crease (`creaseNormals`, angle-weighted), corners are welded into indexed vertices, and `prim` draws dense primitives (40 × 56 sphere, 64-sided cylinder and cone). The people's own pieces keep their facets (`adapt: false`, `facet`). Evidence `c1-geometry-ch{3,4,6,8}.jpg`, `c1-geometry-ch4-crop.jpg` (kerbs, steps, fence posts, bike tyres): **observed pass** — kerb tops and door steps are rounded, the plaster walls and the hospital wall lose their triangle facets, the road dashes are clean bars, the tyres and the floor's front edge are round.

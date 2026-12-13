@@ -4,6 +4,7 @@
 import { Entity, Color, StandardMaterial, BLEND_ADDITIVE } from 'playcanvas';
 import { damp } from './util.js';
 import { settings } from './settings.js';
+import { denseMesh } from './world/build.js';
 
 export class Hint {
     constructor(app) {
@@ -19,6 +20,7 @@ export class Hint {
         for (const [r, k] of [[0.9, 0.5], [0.62, 1]]) {
             const e = new Entity('ring');
             e.addComponent('render', { type: 'cylinder', material: m, castShadows: false, receiveShadows: false });
+            e.render.meshInstances[0].mesh = denseMesh(app.graphicsDevice, 'cylinder'); // a round ring, not a 20-gon
             e.setLocalScale(r, 0.002, r);
             e.setLocalPosition(0, 0.03 + k * 0.002, 0);
             this.root.addChild(e);
