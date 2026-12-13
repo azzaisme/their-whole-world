@@ -18,6 +18,22 @@
 - **Owner note, 13 Dec, hand-painted texture pass:** "add a hand-painted texture pass after geometry. And make sure to keep that warm feel. Right now, the textures are too grungy (maybe go for a cute candy kind of look I think that helps explain where to go)", then: "But like, not too candy. More toy than Candy". After Phase C comes **Phase P: painted textures**. Every photo/scan texture is replaced with clean, hand-painted ones that read like a lovingly made **toy set**: painted wooden toys and toy-town scenery, smooth surfaces, soft rounded shapes, gentle painted highlights, simple friendly colour and a little honest wear such as soft scuffs on edges. No grit, cracks, noise or dirt. Not sugary, not candy, not neon: colours stay warm, cosy and slightly muted, as in section 4's palette, just cleaner and cuter.
 - **Owner note, 13 Dec, faceted people:** "Can you not shade smooth for the characters so that we get that faceted carved look." Every person is flat-shaded, so each carved facet reads as its own plane, like tool-marked carved wood. Facets should read from the gameplay camera without looking low-poly or broken. (Done in Phase D2.)
 - **Owner note, 13 Dec, geometry density:** "You need to increase the polygon count for everything. Stop holding back". Every mesh gets the density its form deserves: round things are round at every zoom (lathe and cylinder segment counts, sphere detail), bevels have enough segments to catch light, and plants, fabrics, hair, hands and props are modelled rather than suggested. People keep the faceted *shading* (many small carved facets on dense meshes), never low-poly silhouettes. Performance is protected by measurement (batching, instancing, LOD), not by cutting detail. This is **Phase G: geometry density**, after Phase D2 and before Phase E.
+- **Owner note, 13 Dec, rendering and geometry audit (part of Phase G), verbatim:**
+  > Perform a global rendering and geometry quality audit across the entire game. Do not simply increase bloom or add more lighting.
+  > - Increase tessellation on all prominent curved procedural meshes.
+  > - Verify smooth vertex normals and remove unintended hard shading seams.
+  > - Implement effective antialiasing across the complete rendering pipeline, including post-processing.
+  > - Verify native render resolution and device pixel ratio handling.
+  > - Audit all PBR materials for excessive specular highlights, incorrect roughness and metalness.
+  > - Preserve colour and surface detail in emissive materials.
+  > - Reduce excessive bloom and correct exposure and tone mapping.
+  > - Implement subtle ambient occlusion and contact shadows.
+  > - Replace overly simplistic stretched primitives with organically shaped geometry.
+  > - Ensure distant geometry uses appropriate LOD without visibly degrading nearby objects.
+  > - Apply these fixes through shared geometry factories, material definitions and rendering systems rather than individual object overrides.
+  > The target is polished, smooth, tactile, stylised 3D artwork with believable lighting, clean silhouettes, rich colours and clearly distinguishable materials. It must not look like a collection of shiny procedural primitives. Investigate the actual rendering pipeline before implementing fixes. Validate each change independently to identify the underlying cause.
+
+  How this fits with the earlier note on faceted people: the people's faceted shading is deliberate. "Smooth vertex normals" applies to everything else, and to any *unintended* seam on the people.
 - `docs/reference/ch4-before.png` is the Chapter 4 screenshot this brief audits.
 
 ## 1. Assignment and non-negotiables
@@ -342,7 +358,7 @@ This is illustrative pseudoconfiguration, not an engine API. Translate to the ac
 
 **Phase P — Painted textures (owner addition):** see section 0. Runs after Phase C and before Phase D.
 
-**Phase G — Geometry density (owner addition):** see section 0. Runs after Phase D2 and before Phase E.
+**Phase G — Geometry density and rendering audit (owner addition):** see section 0, both notes. Runs after Phase D2 and before Phase E.
 
 **Phase D — Characters:** establish lineup and scale, harmonise materials, fix grounding, interaction alignment and emotional poses. Verify all age variants, not just Chapter 4.
 
