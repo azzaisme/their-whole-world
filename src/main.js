@@ -170,7 +170,8 @@ if (import.meta.env.DEV) {
         build: import.meta.env.MODE,
         renderer: app.graphicsDevice.isWebGL2 ? 'webgl2' : app.graphicsDevice.deviceType,
         pixels: [app.graphicsDevice.width, app.graphicsDevice.height],
-        draws: app.stats.drawCalls.total // draw calls in the last rendered frame (all passes)
+        draws: app.stats.drawCalls.total, // draw calls in the last rendered frame (all passes)
+        texMB: +((app.graphicsDevice._vram?.tex ?? 0) / 1048576).toFixed(1) // texture memory on the GPU, MiB
     });
 }
 window.addEventListener('unhandledrejection', e => console.error('[story]', e.reason?.stack ?? e.reason));
