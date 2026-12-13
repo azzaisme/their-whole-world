@@ -104,7 +104,7 @@ FIGURES = {
     'wood-male': dict(src='wood/wooden-male.glb', copy=1,
                       y=dict(hips=0.33, chest=0.52, neck=0.705, head=0.75, shoulder=0.625, elbow=0.455, wrist=0.355, palm=0.315,
                              leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
-                      sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745, armJoin=0.08),
+                      sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745, armJoin=0.06, legsJoin=0.03),
     'wood-female': dict(src='wood/wooden-female.glb', copy=0,
                         y=dict(hips=0.33, chest=0.52, neck=0.70, head=0.745, shoulder=0.62, elbow=0.455, wrist=0.35, palm=0.31,
                                leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
@@ -273,7 +273,7 @@ def vertex_normals(V, F):
 FACET = {'face': 0.02, 'hand': 0.013, 'hair': 0.024, 'body': 0.032, 'shoe': 0.024}
 TILT = 3
 # The share of the trunk under each arm that lifts with it (the armpit).
-ARMPIT = 0.7
+ARMPIT = 0.8
 # Extra weight smoothing in the folds at the collar and the nape (iterations).
 FOLD_SMOOTH = 120
 
@@ -696,7 +696,7 @@ def build(name, spec, levels):
         W[lgm, JI[f'ankle-{side}']] = ((1 - w_hip) * w_knee * w_ank)[lgm]
         # The seat below the hip joint goes with the thigh on its side.
         seat = trunk & (s * x > 0)
-        share = (1 - smoothstep(Y['leg'] - 0.05, Y['hips'] + 0.04, yy)) * smoothstep(0.0, 0.05, s * x)
+        share = (1 - smoothstep(Y['leg'] - 0.05, Y['hips'] + 0.04, yy)) * smoothstep(-0.035, 0.06, s * x)
         W[seat] *= (1 - share[seat])[:, None]
         W[seat, JI[f'leg-{side}']] += share[seat]
     W[eye_mask] = 0
@@ -715,7 +715,7 @@ def build(name, spec, levels):
         leg_e = ((ga == 'body') & np.char.startswith(gb, 'leg')) | ((gb == 'body') & np.char.startswith(ga, 'leg'))
         legs_e = np.char.startswith(ga, 'leg') & np.char.startswith(gb, 'leg') & (ga != gb)
         return ((ga == gb) | (arm_e & (ylo > Y['shoulder'] - spec.get('armJoin', 0.16)) & (label[i] != 'head') & (label[j] != 'head'))
-                | (leg_e & (yhi < Y['hips'] + 0.04)) | (legs_e & (ylo > Y['leg'] - 0.05)))
+                | (leg_e & (yhi < Y['hips'] + 0.04)) | (legs_e & (ylo > Y['leg'] - spec.get('legsJoin', 0.05))))
 
     ok = joined(E[:, 0], E[:, 1])
     cut = {}

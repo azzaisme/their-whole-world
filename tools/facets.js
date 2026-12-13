@@ -25,7 +25,7 @@ function older(f, a) {
     if (a === 'elder') { f.setGrey(0.95); f.target.lean = 12; }
 }
 
-export async function row(g, { ages = ['baby', 'toddler', 'small', 'school', 'bike'], turn = 0, view = 0.62, gap = 0.5, focus = null } = {}) {
+export async function row(g, { ages = ['baby', 'toddler', 'small', 'school', 'bike'], turn = 0, view = 0.62, gap = 0.5, focus = null, raise = 0 } = {}) {
     const game = window.game;
     const app = game.app;
     clearStage(game);
@@ -58,6 +58,8 @@ export async function row(g, { ages = ['baby', 'toddler', 'small', 'school', 'bi
         f.root.setPosition(...pos);
         f.root.setEulerAngles(0, 45 + turn, 0);
         if (!extras) older(f, a);
+        // raise: both arms lifted this many degrees (the joint audit's worst case is 150-180).
+        if (raise) for (const sd of ['left', 'right']) { f.target[sd].set(-raise, 0, sd === 'left' ? -8 : 8); f.target.bend[sd] = 10; }
         f.snap();
         top = Math.max(top, o.height);
         figs.push(f);
