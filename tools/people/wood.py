@@ -272,6 +272,8 @@ def vertex_normals(V, F):
 # degrees off the surface it sits on (seeded), so even a flat back or belly shows its cuts.
 FACET = {'face': 0.02, 'hand': 0.013, 'hair': 0.024, 'body': 0.032, 'shoe': 0.024}
 TILT = 3
+# The share of the trunk under each arm that lifts with it (the armpit).
+ARMPIT = 0.7
 
 
 def facet_patches(V, F, size, seed=1):
@@ -656,8 +658,8 @@ def build(name, spec, levels):
     yy = y
     trunk = (label == 'trunk') | (label == 'neck')
     w_chest = smoothstep(Y['hips'] + 0.02, Y['chest'] - 0.02, yy)
-    w_neck = smoothstep(spec['collar'] - 0.02, spec['collar'] + 0.01, yy)
-    w_head = smoothstep(Y['head'] - 0.015, Y['head'] + 0.02, yy)
+    w_neck = smoothstep(spec['collar'] - 0.04, spec['collar'] + 0.025, yy)
+    w_head = smoothstep(Y['head'] - 0.03, Y['head'] + 0.03, yy)
     W[trunk, JI['hips']] = (1 - w_chest)[trunk]
     W[trunk, JI['chest']] = (w_chest * (1 - w_neck))[trunk]
     W[trunk, JI['neck']] = (w_neck * (1 - w_head))[trunk]
@@ -671,28 +673,28 @@ def build(name, spec, levels):
         d_lo = (V - wr) @ ((el - wr) / np.linalg.norm(el - wr))  # >0 above the wrist
         w_el = 1 - smoothstep(-0.025, 0.025, d_up)
         w_hand = 1 - smoothstep(-0.012, 0.015, d_lo)
-        w_tr = 0.5 * (1 - smoothstep(-0.02, 0.05, d_sh))
+        w_tr = 0.5 * (1 - smoothstep(-0.02, 0.08, d_sh))
         W[a, JI['chest']] = w_tr[a]
         W[a, JI[f'shoulder-{side}']] = ((1 - w_tr) * (1 - w_el))[a]
         W[a, JI[f'elbow-{side}']] = ((1 - w_tr) * w_el * (1 - w_hand))[a]
         W[a, JI[f'hand-{side}']] = ((1 - w_tr) * w_el * w_hand)[a]
         # The trunk's shoulder cap turns partly with the arm.
         cap = trunk & (s * x > 0) & ~(w_neck > 0.5)
-        share = (0.5 * smoothstep(0.08, 0.15, s * x) * (1 - smoothstep(-0.02, 0.06, d_sh)) * smoothstep(Y['elbow'], Y['shoulder'] - 0.04, yy))
+        share = (ARMPIT * smoothstep(0.06, 0.15, s * x) * (1 - smoothstep(-0.02, 0.09, d_sh)) * smoothstep(Y['elbow'] - 0.03, Y['shoulder'] - 0.04, yy))
         W[cap] *= (1 - share[cap])[:, None]
         W[cap, JI[f'shoulder-{side}']] += share[cap]
         lgm = legs[side]
         kn, an = J[f'knee-{side}'], J[f'ankle-{side}']
         w_knee = 1 - smoothstep(kn[1] - 0.025, kn[1] + 0.025, yy)
         w_ank = 1 - smoothstep(an[1] - 0.012, an[1] + 0.02, yy)
-        w_hip = smoothstep(Y['leg'] - 0.03, Y['hips'] + 0.03, yy) * (1 - smoothstep(0.0, 0.05, s * x) * 0.5)
+        w_hip = smoothstep(Y['leg'] - 0.05, Y['hips'] + 0.04, yy) * (1 - smoothstep(0.0, 0.05, s * x) * 0.5)
         W[lgm, JI['hips']] = w_hip[lgm]
         W[lgm, JI[f'leg-{side}']] = ((1 - w_hip) * (1 - w_knee))[lgm]
         W[lgm, JI[f'knee-{side}']] = ((1 - w_hip) * w_knee * (1 - w_ank))[lgm]
         W[lgm, JI[f'ankle-{side}']] = ((1 - w_hip) * w_knee * w_ank)[lgm]
         # The seat below the hip joint goes with the thigh on its side.
         seat = trunk & (s * x > 0)
-        share = (1 - smoothstep(Y['leg'] - 0.03, Y['hips'] + 0.03, yy)) * smoothstep(0.0, 0.05, s * x)
+        share = (1 - smoothstep(Y['leg'] - 0.05, Y['hips'] + 0.04, yy)) * smoothstep(0.0, 0.05, s * x)
         W[seat] *= (1 - share[seat])[:, None]
         W[seat, JI[f'leg-{side}']] += share[seat]
     W[eye_mask] = 0

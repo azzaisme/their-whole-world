@@ -209,6 +209,8 @@ def main():
                     older[j['accessors'][p['attributes']['POSITION']]['count']] = next(b for b in bodies.values() if b['name'] == f)
         except Exception:
             pass
+    if '--only' in args:
+        del args[args.index('--only'):args.index('--only') + 2]
     samples = []
     for path in args:
         got, rest = [], []
@@ -227,10 +229,13 @@ def main():
         s = next(s for s in samples if body_of(s) is b and s['ch'] == int(show[1]) and abs(s['t'] - float(show[2])) < 0.01 and s['who'] == show[3])
         render(b, s, show[4])
         return
+    only = None
+    if '--only' in sys.argv:  # --only wood-male: audit one figure (quicker while tuning)
+        only = sys.argv[sys.argv.index('--only') + 1]
     worst = {}
     for s in samples:
         body = body_of(s)
-        if body is None:
+        if body is None or (only and body['name'] != only):
             continue
         sub = body['sub']
         V, W = body['V'][sub], body['W'][sub]
