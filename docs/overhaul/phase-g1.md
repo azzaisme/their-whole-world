@@ -94,7 +94,7 @@ Joints (`jointaudit-after.txt`; band: mean ≥ 0.85, bulge ≤ 1.25, rip ≤ 3%)
 The bike
 
 - Both hands on their grips: hand-to-grip gap 10.8 cm → 0.2 cm at the bicycle beat (`tools/grip.js`); the far hand sits on its grip from the side — **observed pass** (`bike-grip.jpg`, `moments-ch5.jpg`). The swept-back bars change the bike's look a little (taller, curved bars) — **observed**.
-- Feet on the pedals through a crank turn — **unverified** after this change (the crank, seat and pedals did not move; `tools/crank.js` not re-run).
+- Feet on the pedals through a crank turn after the bars changed: ankle-to-pedal gap at most 7.9 mm over 16 crank angles (Phase D2: 1.3–8.6 mm), hands 1.8–1.9 mm from the grips — **observed pass** (`tools/crank.js` `sweep`, `tools/grip.js`).
 
 Draw calls (`game.state().draws`; per person: `tools/drawprobe.js`)
 
@@ -115,7 +115,6 @@ Narrative frames, play-through, build
 - **Facets are faint on faces from the gameplay camera**; tuned at close range. Facet size and tilt live in `wood.py` (`FACET`, `TILT`) if the owner wants them bolder.
 - **Hand facets look busy at hand-level zoom.**
 - **The jagged painted sleeve cuffs** (the paint edge follows the carving's cuff in steps) — pre-existing, visible before and after; not addressed.
-- **Feet on the pedals** not re-measured after the bike bars changed (`tools/crank.js`).
 - **Chapter 7 per-person draws** not proven equal to Phase D (within the lamp-shadow noise of the probe; structure is the same).
 - **The peg-doll fallback's hoodie pocket** stays a smooth primitive.
 - Everything judged on SwiftShader at 1280×720; not checked on real GPUs, other resolutions or for frame time with the 4× denser skinned figures. No playtester or owner feedback gathered.
