@@ -546,6 +546,19 @@ def dress(V, F, eyeV, J, extra, spec):
         rim = line(on(np.abs(em[:, 1] - spec['sleeve']) < 0.045, [arm]), d_e, 85, guess)
         rims[side] = rim
         part[(lab == arm) & (d_f > rim)] = 'skin'
+        # A clean cuff (Phase G2): faces are cut by their centres, so the paint's edge stepped
+        # round the arm face by face. Slide the vertices on that edge along the arm onto the cut,
+        # so the cuff is one even ring before the figure is subdivided.
+        # Faces the limb split gave the body but that lie in the arm's tube beyond the cuff (a
+        # tooth of sleeve paint hanging at the back of the cuff) are the arm's skin too.
+        radial = np.linalg.norm((C - sh) - np.outer(d_f, axis), axis=1)
+        tube = (lab == 'trunk') & (d_f > rim) & (radial < spec.get('cuffTube', 0.045)) & (cy < spec['sleeve'] + 0.02)
+        print(f'    {side} cuff: {int(tube.sum())} body faces in the arm beyond the cuff')
+        part[tube] = 'skin'
+        sleeve_f = np.nonzero(((lab == arm) | (lab == 'trunk')) & (part == 'top'))[0]
+        skin_f = np.nonzero(((lab == arm) | tube) & (part == 'skin'))[0]
+        ring = np.intersect1d(np.unique(F[sleeve_f]), np.unique(F[skin_f]))
+        V[ring] += np.outer(rim - (V[ring] - sh) @ axis, axis)
     # The neck above the collar's top edge.
     collar = line(on((np.abs(em[:, 1] - spec['collar']) < 0.03) & (np.abs(em[:, 0]) < 0.1), ['trunk', 'neck']), em[:, 1], 85, spec['collar'])
     part[np.isin(lab, ['trunk', 'neck']) & (cy > collar)] = 'skin'
