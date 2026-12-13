@@ -153,7 +153,7 @@ export function drawers(root, { w = 0.9, h = 0.76, d = 0.48, rows = 3, seed = 1 
         for (const sx of rows > 2 ? [-1, 1] : [0]) knobs.push(at(lathe([[0.012, 0], [0.02, 0.012], [0.016, 0.025], [0, 0.028]], { sides: 7, seed: seed + i }), sx * w * 0.25, y + dh / 2, d / 2 + 0.01, { rotX: 90 }));
     }
     piece(root, 'fronts', fronts, front, { grain: 'x', texSize: 0.5 });
-    piece(root, 'knobs', knobs, woodMat(F.knob, { tex: 'fine' }), { shadows: false, texSize: 0.2 });
+    piece(root, 'knobs', knobs, woodMat(F.knob, { tex: 'satin' }), { shadows: false, texSize: 0.2 });
     return root;
 }
 
@@ -374,7 +374,7 @@ export function door(root, { w = 0.82, h = 1.86, leaf: leafColor = null, tex = '
     // A simple handle: a small backplate and a round knob, at hand height for the door's size.
     const hy = Math.min(0.95, h * 0.52), hz = w / 2 - Math.max(0.06, m * 0.8);
     const handle = [at(block(0.008, 0.13, 0.038, { edge: 0.004, rough: 0, seed: 12, centred: true }), 0.022, hy, hz), at(lathe([[0.014, 0], [0.022, 0.018], [0.018, 0.04], [0, 0.044]], { sides: 10, rough: 0 }), 0.024, hy, hz, { rotZ: -90 })];
-    piece(root, 'knob', handle, woodMat(F.knob, { tex: 'fine', gloss: 0.5 }), { shadows: false });
+    piece(root, 'knob', handle, woodMat(F.knob, { tex: 'satin', gloss: 0.5 }), { shadows: false });
     return root;
 }
 
@@ -396,7 +396,7 @@ export function teddy(parent, pos, rot = [0, 0, 0], { height = 0.3 } = {}) {
     for (const g of parts) transform(g, { scale: [k, k, k] });
     piece(r, 'bear', parts, fur, { texSize: 0.12 });
     const eyes = [-1, 1].map(sx => at(lathe([[0, 0], [0.008, 0.003], [0, 0.007]], { sides: 6 }), sx * 0.024 * k, 0.2 * k, 0.05 * k, { rotX: 80 }));
-    piece(r, 'eyes', eyes, woodMat(new Color(0.06, 0.04, 0.03), { tex: 'fine', gloss: 0.6 }), { shadows: false });
+    piece(r, 'eyes', eyes, woodMat(new Color(0.06, 0.04, 0.03), { tex: 'satin', gloss: 0.6 }), { shadows: false });
     return r;
 }
 
@@ -406,8 +406,8 @@ export function fridge(parent, pos, rot = 0, { w = 0.64, h = 1.4, d = 0.56 } = {
     const r = node(parent, 'fridge', pos, [0, rot, 0]);
     const enamel = woodMat(F.enamel, { tex: 'plaster', gloss: 0.45, key: 'enamel' });
     carved(r, at(block(w, h - 0.06, d, { edge: 0.07, rough: 0.003, cell: 0.12, seed: 3 }), 0, 0.06, 0), enamel, { name: 'body', texSize: 1.2 });
-    carved(r, at(block(w - 0.03, 0.012, 0.01, { seed: 4 }), 0, h * 0.68, d / 2 + 0.001), woodMat(new Color(0.25, 0.22, 0.2), { tex: 'fine' }), { name: 'seam', shadows: false });
-    const metal = woodMat(F.chrome, { tex: 'fine', gloss: 0.7, key: 'chrome' });
+    carved(r, at(block(w - 0.03, 0.012, 0.01, { seed: 4 }), 0, h * 0.68, d / 2 + 0.001), woodMat(new Color(0.25, 0.22, 0.2), { tex: 'satin' }), { name: 'seam', shadows: false });
+    const metal = woodMat(F.chrome, { tex: 'satin', gloss: 0.7, key: 'chrome' });
     carved(r, rod([[w / 2 - 0.08, h * 0.74, d / 2], [w / 2 - 0.07, h * 0.76, d / 2 + 0.035], [w / 2 - 0.07, h * 0.86, d / 2 + 0.035], [w / 2 - 0.08, h * 0.88, d / 2]], 0.012, { sides: 6 }), metal, { name: 'handle', shadows: false });
     const feet = [];
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) feet.push(at(lathe([[0.022, 0], [0.018, 0.06]], { sides: 6 }), sx * (w / 2 - 0.08), 0, sz * (d / 2 - 0.08)));
@@ -434,12 +434,12 @@ export function counter(parent, pos, length = 1.6, rot = 0) {
         knobs.push(at(lathe([[0.01, 0], [0.016, 0.01], [0, 0.02]], { sides: 6 }), x + (i % 2 ? -1 : 1) * (length / n / 2 - 0.05), h - 0.2, d / 2 - 0.02, { rotX: 90 }));
     }
     piece(r, 'doors', doors, woodMat(F.door, { tex: 'worn' }), { grain: 'y', texSize: 0.6 });
-    piece(r, 'knobs', knobs, woodMat(F.chrome, { tex: 'fine', gloss: 0.6, key: 'chrome' }), { shadows: false });
+    piece(r, 'knobs', knobs, woodMat(F.chrome, { tex: 'satin', gloss: 0.6, key: 'chrome' }), { shadows: false });
     carved(r, at(block(length + 0.04, 0.045, d + 0.02, { edge: 0.01, rough: 0.003, seed: 30 }), 0, h - 0.045, 0), woodMat(F.top, { tex: 'grain' }), { name: 'top', grain: 'x', texSize: 0.7 });
     // The sink: an enamel basin let into the top on the left.
     carved(r, at(block(0.44, 0.02, 0.36, { edge: 0.03, seed: 31 }), -length / 2 + 0.36, h - 0.005, 0.02), woodMat(F.enamel, { tex: 'plaster', gloss: 0.5, key: 'enamel' }), { name: 'sink', shadows: false });
     carved(r, at(block(0.36, 0.01, 0.28, { edge: 0.02, seed: 32 }), -length / 2 + 0.36, h + 0.012, 0.02), woodMat(new Color(0.3, 0.3, 0.3), { tex: 'plaster', gloss: 0.4 }), { name: 'basin', shadows: false });
-    carved(r, rod(curve([[-length / 2 + 0.36, h, -0.2], [-length / 2 + 0.36, h + 0.25, -0.2], [-length / 2 + 0.36, h + 0.22, -0.05]], 6), 0.012, { sides: 6 }), woodMat(F.chrome, { tex: 'fine', gloss: 0.7, key: 'chrome' }), { name: 'tap', shadows: false });
+    carved(r, rod(curve([[-length / 2 + 0.36, h, -0.2], [-length / 2 + 0.36, h + 0.25, -0.2], [-length / 2 + 0.36, h + 0.22, -0.05]], 6), 0.012, { sides: 6 }), woodMat(F.chrome, { tex: 'satin', gloss: 0.7, key: 'chrome' }), { name: 'tap', shadows: false });
     // A dented enamel kettle on the right.
     const kettle = [at(lathe([[0.08, 0], [0.09, 0.03], [0.085, 0.1], [0.05, 0.15], [0.02, 0.17], [0, 0.18]], { sides: 10, seed: 33 }), length / 2 - 0.3, h, 0)];
     kettle.push(rod(curve([[length / 2 - 0.36, h + 0.13, 0], [length / 2 - 0.3, h + 0.24, 0], [length / 2 - 0.24, h + 0.13, 0]], 6), 0.01, { sides: 5 }));
@@ -471,10 +471,10 @@ export function guitar(parent, pos, rot = [0, 0, 0]) {
         at(lathe([[0, -0.001], [0.16, 0.0], [0.17, 0.02], [0.16, 0.05], [0, 0.051]], { sides: 12, seed: 1, rough: 0.001 }), 0, 0.17, 0, { rotX: 90, scale: [1, 1, 1] }),
         at(lathe([[0, -0.001], [0.12, 0.0], [0.125, 0.02], [0.12, 0.05], [0, 0.051]], { sides: 12, seed: 2, rough: 0.001 }), 0, 0.38, 0, { rotX: 90 })
     ];
-    piece(r, 'body', body, woodMat(FUR().guitar.body, { tex: 'fine', gloss: 0.45 }), { texSize: 0.4 });
+    piece(r, 'body', body, woodMat(FUR().guitar.body, { tex: 'satin', gloss: 0.45 }), { texSize: 0.4 });
     const neck = [at(block(0.05, 0.42, 0.025, { edge: 0.006, seed: 3 }), 0, 0.46, -0.02), at(block(0.07, 0.12, 0.02, { edge: 0.006, seed: 4 }), 0, 0.87, -0.022)];
     piece(r, 'neck', neck, woodMat(FUR().guitar.neck, { tex: 'grain' }), { grain: 'y', texSize: 0.4 });
-    carved(r, at(lathe([[0.04, 0], [0.04, 0.005]], { sides: 10 }), 0, 0.33, -0.024, { rotX: 90 }), woodMat(new Color(0.05, 0.04, 0.03), { tex: 'fine' }), { name: 'hole', shadows: false });
+    carved(r, at(lathe([[0.04, 0], [0.04, 0.005]], { sides: 10 }), 0, 0.33, -0.024, { rotX: 90 }), woodMat(new Color(0.05, 0.04, 0.03), { tex: 'satin' }), { name: 'hole', shadows: false });
     return r;
 }
 
@@ -526,7 +526,7 @@ export function frame(parent, pos, rot = [0, 0, 0], { w = 0.2, h = 0.26, depth =
         at(block(b, h - 2 * b, depth, { edge: 0.004, seed: seed + 2 }), -w / 2 + b / 2, -h / 2 + b, 0),
         at(block(b, h - 2 * b, depth, { edge: 0.004, seed: seed + 3 }), w / 2 - b / 2, -h / 2 + b, 0)
     ];
-    piece(r, 'frame', rails, woodMat(FUR().frame, { tex: 'fine' }), { grain: 'x', texSize: 0.3 });
+    piece(r, 'frame', rails, woodMat(FUR().frame, { tex: 'satin' }), { grain: 'x', texSize: 0.3 });
     carved(r, at(block(w - 2 * b + 0.004, h - 2 * b + 0.004, 0.004, { seed: seed + 4 }), 0, -h / 2 + b - 0.002, depth / 2 - 0.008), woodMat(paper ?? FUR().paper, { tex: 'plaster', key: 'paper', bump: 0.3 }), { name: 'print', shadows: false, texSize: 0.3 });
     return { root: r, face: node(r, 'face', [0, 0, depth / 2 - 0.003]) };
 }
@@ -538,7 +538,7 @@ export function poster(parent, pos, rot = [0, 0, 0], { w = 0.4, h = 0.55, color,
     for (const p of g.v) { const u = p[0] / w, v = p[1] / h; p[2] += 0.012 * (u * u * 4) * (0.5 + v) + 0.006 * Math.max(0, v - 0.8) * 5; }
     carved(r, g, woodMat(chalky(color), { tex: 'plaster', key: 'paper', bump: 0.3, gloss: 0.1 }), { name: 'sheet', shadows: false, texSize: 0.4 });
     const tacks = [[-w / 2 + 0.02, h / 2 - 0.02], [w / 2 - 0.02, h / 2 - 0.02]].map(([x, y]) => at(lathe([[0.008, 0], [0, 0.006]], { sides: 6 }), x, y, 0.004, { rotX: 90 }));
-    piece(r, 'tacks', tacks, woodMat(new Color(0.8, 0.2, 0.2), { tex: 'fine', gloss: 0.5 }), { shadows: false });
+    piece(r, 'tacks', tacks, woodMat(new Color(0.8, 0.2, 0.2), { tex: 'satin', gloss: 0.5 }), { shadows: false });
     r.face = node(r, 'face', [0, 0, 0.004]);
     return r;
 }
@@ -565,7 +565,7 @@ export function hospitalBed(parent, pos, rot = 0) {
     }
     piece(r, 'frame', tubes, paint, { texSize: 0.3 });
     const panels = [at(block(0.86, 0.5, 0.025, { edge: 0.01, seed: 3 }), 0, 0.5, -0.98), at(block(0.86, 0.28, 0.025, { edge: 0.01, seed: 4 }), 0, 0.38, 0.95)];
-    piece(r, 'boards', panels, woodMat(F.panel, { tex: 'fine', key: 'bedpanel', gloss: 0.3 }), { texSize: 0.5 });
+    piece(r, 'boards', panels, woodMat(F.panel, { tex: 'satin', key: 'bedpanel', gloss: 0.3 }), { texSize: 0.5 });
     const castors = [];
     for (const sx of [-1, 1]) for (const z of [-0.85, 0.85]) castors.push(at(lathe([[0, -0.03], [0.035, -0.025], [0.04, 0], [0.035, 0.025], [0, 0.03]], { sides: 8 }), sx * 0.4, 0.04, z, { rotZ: 90 }));
     piece(r, 'castors', castors, woodMat(new Color(0.15, 0.15, 0.16), { tex: 'rock', key: 'castor' }), { shadows: false, texSize: 0.1 });

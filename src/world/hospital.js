@@ -81,7 +81,7 @@ export function buildHospital(app) {
         }
         cloth(root, { pts, uv, rows, cols }, cm, { name: 'curtain', texSize: 0.3, facing: [0, 0, 1] });
     }
-    carved(root, rod([[0.4, 2.27, -2.1], [2.35, 2.27, -2.1]], 0.012, { sides: 6 }), woodMat(C.frame, { tex: 'fine', key: 'rail', gloss: 0.5 }), { name: 'rail', shadows: false });
+    carved(root, rod([[0.4, 2.27, -2.1], [2.35, 2.27, -2.1]], 0.012, { sides: 6 }), woodMat(C.frame, { tex: 'satin', key: 'rail', gloss: 0.5 }), { name: 'rail', shadows: false });
 
     const bed = P.hospitalBed(root, [0.2, 0, -0.7], 0);
     // A backless visitor's stool, so it never stands between the camera and the hands.

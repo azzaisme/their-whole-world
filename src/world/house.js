@@ -127,7 +127,7 @@ export function buildHouse(app) {
     leafParts.push(transform(FUR_block(0.03, leafH * 0.42 - rail, leafW - rail, 39), { pos: [0, rail, leafW / 2] }));
     carved(doorLeaf, merge(...leafParts), trimMat, { name: 'leaf', grain: 'y', texSize: 0.6, shadows: false });
     const doorPane = carved(doorLeaf, transform(boxGeo(0.02, leafH * 0.58 - rail, leafW - rail, { cell: 1 }), { pos: [0, leafH * 0.71, leafW / 2] }), mat(new Color(0.05, 0.07, 0.13)), { name: 'pane', shadows: false });
-    carved(doorLeaf, transform(lathe([[0.018, 0], [0.026, 0.02], [0.02, 0.04], [0, 0.045]], { sides: 8 }), { pos: [0.02, leafH * 0.48, leafW - 0.1], rotZ: -90 }), woodMat(PALETTE.woodDark, { tex: 'fine', gloss: 0.5 }), { name: 'knob', shadows: false });
+    carved(doorLeaf, transform(lathe([[0.018, 0], [0.026, 0.02], [0.02, 0.04], [0, 0.045]], { sides: 8 }), { pos: [0.02, leafH * 0.48, leafW - 0.1], rotZ: -90 }), woodMat(PALETTE.woodDark, { tex: 'satin', gloss: 0.5 }), { name: 'knob', shadows: false });
     // The threshold, and a coir mat inside it to wipe your feet on (always there).
     carved(root, FUR_block(0.12, 0.014, leafW, 40), trimMat, { name: 'threshold', pos: [8.5, 0, GD.hinge + leafW / 2], grain: 'z', shadows: false });
     carved(root, FUR_block(0.4, 0.012, 0.7, 41, 0.01), woodMat(GD.mat, { tex: 'weave', key: 'doormat', bump: 1.4 }), { name: 'doormat', pos: [8.12, 0, GD.hinge + leafW / 2], texSize: 0.15, shadows: false });

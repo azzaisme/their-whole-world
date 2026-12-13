@@ -1,21 +1,14 @@
-// The shared surface library (docs/visual-overhaul.md sections 6 and 7). Every scan the world is
-// built from is normalised here once, at load, from its recipe in LOOK.surfaces.scan, so the same
-// grass, asphalt, paving, brick or roof looks the same wherever it is used:
-//
-//  - balance: the scan's own colour cast is divided out, so its colour comes from the material
-//    (LOOK) and not from the photograph (the roof scan was orange, the brick scan red);
-//  - chroma: how much of the scan's own hue variation is kept (mortar paler than brick);
-//  - two bands: `low` scales the scan's broad blotches and per-brick or per-tile tone swings,
-//    `high` its fine detail; `radius` (px) is where one ends and the other begins;
-//  - dark: dark detail (cracks, seams, grime) is softly limited to this many levels below its
-//    surroundings, so a crack fades to a faint line and a seam stops being a black grid;
-//  - level: the scan's mean brightness, the same for every scan, so a colour in LOOK reads the
-//    same over any of them.
+// The shared surface library (docs/visual-overhaul.md sections 6 and 7, docs/overhaul/phase-p.md).
+// The world's surfaces are hand-painted textures (tools/paint/paint.py: a toy set, painted, not
+// photographed), each a grey of mean 0.72 that a colour in LOOK is multiplied over, so the same
+// grass, asphalt, paving, brick or roof looks the same wherever it is used. This file adds what
+// is generated at load:
 //
 // Broad variation: a smooth, tileable noise laid in metres over a surface (a detail map on the
-// mesh's second UV set, which toMesh writes in metres), so a lawn varies over several metres
-// instead of repeating its scan every metre and a half. Soil: banded warm earth for the chunk's
-// exposed sides, generated from LOOK.surfaces.soil.
+// mesh's second UV set, which toMesh writes in metres), so a lawn varies softly over several
+// metres instead of repeating every metre and a half. Soil: banded warm earth for the chunk's
+// exposed sides, generated from LOOK.surfaces.soil. And soften, for the one scan left (the
+// figures' fine grain).
 //
 // Everything here is deterministic: the same LOOK always makes the same textures.
 
@@ -63,31 +56,6 @@ export function noise(n, { cells = 4, octaves = 3, seed = 1, gain = 0.5 } = {}) 
     return out;
 }
 
-/** Box-blur a w x h field in place, wrapping at the edges (the scans tile), `passes` times. */
-function blurWrap(f, w, h, r, passes = 3) {
-    if (r < 1) return f;
-    const tmp = new Float32Array(f.length), k = 2 * r + 1;
-    for (let p = 0; p < passes; p++) {
-        for (let y = 0; y < h; y++) {
-            let s = 0;
-            for (let i = -r; i <= r; i++) s += f[y * w + ((i % w) + w) % w];
-            for (let x = 0; x < w; x++) {
-                tmp[y * w + x] = s / k;
-                s += f[y * w + (x + r + 1) % w] - f[y * w + ((x - r) % w + w) % w];
-            }
-        }
-        for (let x = 0; x < w; x++) {
-            let s = 0;
-            for (let i = -r; i <= r; i++) s += tmp[(((i % h) + h) % h) * w + x];
-            for (let y = 0; y < h; y++) {
-                f[y * w + x] = s / k;
-                s += tmp[((y + r + 1) % h) * w + x] - tmp[(((y - r) % h + h) % h) * w + x];
-            }
-        }
-    }
-    return f;
-}
-
 function canvasOf(w, h) {
     const c = document.createElement('canvas');
     c.width = w;
@@ -95,81 +63,9 @@ function canvasOf(w, h) {
     return c;
 }
 
-// ---- Scans ------------------------------------------------------------------------------------
+// ---- The one scan left ------------------------------------------------------------------------
 
-/**
- * Normalise a colour scan in place from its recipe (see the top of this file). Works on a quarter-
- * size copy for the low band, so even a 1024 scan takes a few tens of milliseconds.
- */
-export function normaliseScan(tex, R) {
-    const img = tex.getSource();
-    if (!img || !img.width) return;
-    const w = img.width, h = img.height;
-    const c = canvasOf(w, h);
-    const g = c.getContext('2d', { willReadFrequently: true });
-    g.drawImage(img, 0, 0);
-    const d = g.getImageData(0, 0, w, h), px = d.data, n = w * h;
-    const mean = [0, 0, 0];
-    for (let i = 0; i < px.length; i += 4) { mean[0] += px[i]; mean[1] += px[i + 1]; mean[2] += px[i + 2]; }
-    for (let j = 0; j < 3; j++) mean[j] /= n;
-    const lumOf = (r, gg, b) => 0.2126 * r + 0.7152 * gg + 0.0722 * b;
-    const M = lumOf(...mean);
-    // Balance the cast away and set the chroma, keeping each pixel's colour as a ratio to its brightness.
-    const L = new Float32Array(n), ratio = new Float32Array(n * 3);
-    const bal = R.balance === false ? [1, 1, 1] : mean.map(m => M / Math.max(1, m));
-    const chroma = R.chroma ?? 1;
-    for (let i = 0, k = 0; k < n; i += 4, k++) {
-        const r = px[i] * bal[0], gg = px[i + 1] * bal[1], b = px[i + 2] * bal[2];
-        const l = lumOf(r, gg, b);
-        L[k] = l;
-        const li = Math.max(1, l);
-        ratio[k * 3] = 1 + (r / li - 1) * chroma;
-        ratio[k * 3 + 1] = 1 + (gg / li - 1) * chroma;
-        ratio[k * 3 + 2] = 1 + (b / li - 1) * chroma;
-    }
-    // The low band: brightness blurred by `radius` (on a quarter-size copy), sampled back with wrap.
-    const q = 4, qw = Math.max(1, Math.floor(w / q)), qh = Math.max(1, Math.floor(h / q));
-    const low = new Float32Array(qw * qh);
-    for (let y = 0; y < qh; y++) for (let x = 0; x < qw; x++) {
-        let s = 0;
-        for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) s += L[(y * q + j) * w + x * q + i];
-        low[y * qw + x] = s / (q * q);
-    }
-    blurWrap(low, qw, qh, Math.max(1, Math.round((R.radius ?? 8) / q / 1.7)));
-    const sampleLow = (x, y) => {
-        const fx = x / q - 0.5, fy = y / q - 0.5;
-        const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
-        const X0 = ((x0 % qw) + qw) % qw, X1 = (X0 + 1) % qw, Y0 = ((y0 % qh) + qh) % qh, Y1 = (Y0 + 1) % qh;
-        const a = low[Y0 * qw + X0], b = low[Y0 * qw + X1], cc = low[Y1 * qw + X0], e = low[Y1 * qw + X1];
-        return (a + (b - a) * tx) * (1 - ty) + (cc + (e - cc) * tx) * ty;
-    };
-    const kLow = R.low ?? 1, kHigh = R.high ?? 1, dark = R.dark ?? Infinity, light = R.light ?? Infinity;
-    const target = (R.level ?? S().level) * 255;
-    const soft = (v, lim) => (v >= 0 ? v : -lim * (1 - Math.exp(v / lim)));
-    let sum = 0;
-    const out = new Float32Array(n);
-    for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k++) {
-        const lo = sampleLow(x, y);
-        let hi = L[k] - lo;
-        hi = isFinite(dark) ? soft(hi, dark) : hi;
-        if (isFinite(light)) hi = -soft(-hi, light);
-        let lb = lo - M;
-        if (isFinite(dark)) lb = soft(lb, dark * 2);
-        out[k] = M + lb * kLow + hi * kHigh;
-        sum += out[k];
-    }
-    const lift = target / Math.max(1, sum / n);
-    for (let i = 0, k = 0; k < n; i += 4, k++) {
-        const l = out[k] * lift;
-        px[i] = l * ratio[k * 3];
-        px[i + 1] = l * ratio[k * 3 + 1];
-        px[i + 2] = l * ratio[k * 3 + 2];
-    }
-    g.putImageData(d, 0, 0);
-    tex.setSource(c);
-}
-
-/** The old per-channel softening (pull every colour toward the scan's mean by k), for scans without a recipe. */
+/** Pull every colour of a scan toward its mean by k (the figures' fine grain, LOOK.carve.grime). */
 export function soften(tex, k) {
     if (k >= 1) return;
     const img = tex.getSource();
@@ -183,24 +79,6 @@ export function soften(tex, k) {
     const n = px.length / 4;
     for (let j = 0; j < 3; j++) mean[j] /= n;
     for (let i = 0; i < px.length; i += 4) for (let j = 0; j < 3; j++) px[i + j] = mean[j] + (px[i + j] - mean[j]) * k;
-    g.putImageData(d, 0, 0);
-    tex.setSource(c);
-}
-
-/** Flatten a normal map toward straight up by k (0 leaves it, 1 flat): for scans whose relief is itself the damage. */
-export function flattenNormals(tex, k) {
-    if (!k) return;
-    const img = tex.getSource();
-    if (!img || !img.width) return;
-    const c = canvasOf(img.width, img.height);
-    const g = c.getContext('2d', { willReadFrequently: true });
-    g.drawImage(img, 0, 0);
-    const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
-    for (let i = 0; i < px.length; i += 4) {
-        px[i] += (128 - px[i]) * k;
-        px[i + 1] += (128 - px[i + 1]) * k;
-        px[i + 2] += (255 - px[i + 2]) * k;
-    }
     g.putImageData(d, 0, 0);
     tex.setSource(c);
 }

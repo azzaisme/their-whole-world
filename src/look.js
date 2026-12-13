@@ -366,53 +366,39 @@ export const LOOK = {
     // The peg dolls' heads and hands: painted wood under a coat of varnish.
     wood: { gloss: 0.42, clearCoat: 0.22, clearCoatGloss: 0.6 },
 
-    // The carved world (src/world/carve.js): how glossy worn wood is under its grime, and how deep
-    // each scan's normal map reads (grain weathered boards, fine the figures, worn old planks,
-    // weave the rug and baskets).
+    // The carved world (src/world/carve.js): how glossy its surfaces are, and how deep each
+    // painted surface's normal map reads (tools/paint/paint.py; fine is the figures' grain scan).
     carve: { gloss: 0.18,
-        // How much of each scan's light-and-dark is kept (src/world/models.js soften): below 1 the
-        // grime goes soft and the surface reads warm and cared for, still worn but not dirty.
-        grime: { default: 0.6, grain: 0.4, worn: 0.4, fine: 0.7, plaster: 0.3, lino: 0.45, leaves: 0.8, bark: 0.75, weave: 0.7, rug: 0.88, rug2: 0.88, quilt: 0.92 }, // scans in LOOK.surfaces.scan use their recipe instead
-        ao: 0.55, // how much each scan's own crevice shading darkens it
-        // Mean of each roughness map (green of *_arm.jpg), so a material's gloss is what it shows on average.
-        roughMean: { asphalt: 0.77, bark: 0.9, brick: 0.53, fine: 0.44, grain: 0.51, lawn: 0.69, leaves: 0.93, lino: 0.31, paving: 0.86, plaster: 0.91, quilt: 0.58, rock: 0.82, roof: 0.92, rug2: 0.58, rug: 0.58, weave: 0.58, worn: 0.67 },
-        bump: { grain: 0.75, fine: 0.6, worn: 0.7, weave: 0.8, plaster: 0.5, rock: 0.7, rug: 0.8, quilt: 0.7, lawn: 0.5, asphalt: 0.45, paving: 0.4, brick: 0.45, roof: 0.4, soil: 0.3 } },
+        // The one scan left (fine, the figures' grain): how much of its light-and-dark is kept.
+        // Painted surfaces are clean as painted and are not softened.
+        grime: { fine: 0.7 },
+        ao: 0.55, // how much each surface's own painted occlusion darkens it
+        // Mean of each roughness map (green of *_arm), so a material's gloss is what it shows on
+        // average. tools/paint/paint.py prints these for the painted sets.
+        roughMean: { asphalt: 0.84, bark: 0.88, brick: 0.81, fine: 0.44, grain: 0.7, gravel: 0.88, lawn: 0.86, leaves: 0.86, lino: 0.45, paving: 0.86, plaster: 0.9, quilt: 0.92, rock: 0.82, roof: 0.86, rug2: 0.92, rug: 0.92, satin: 0.6, weave: 0.9, worn: 0.72 },
+        bump: { grain: 0.75, fine: 0.6, worn: 0.7, satin: 0.5, weave: 0.8, plaster: 0.5, rock: 0.7, rug: 0.8, quilt: 0.7, lawn: 0.5, asphalt: 0.45, paving: 0.4, gravel: 0.6, brick: 0.45, roof: 0.4, soil: 0.3 } },
 
     // The shared surface library (src/world/surfaces.js, docs/visual-overhaul.md sections 6-7).
-    // Each scan below is normalised once at load and then looks the same wherever it is used;
-    // a scan not listed keeps carve.grime's softening. Colours stay in the materials (LOOK.yard,
-    // furniture, diorama): every scan is balanced to neutral grey at `level`, so a colour reads
-    // about `level` times as bright as written over any of them.
+    // Every surface is hand-painted (tools/paint/paint.py) as a grey of mean `level`; colours stay
+    // in the materials (LOOK.yard, furniture, diorama), so a colour reads about `level` times as
+    // bright as written over any of them.
     surfaces: {
         level: 0.72,
-        // radius: px where broad tone ends and fine detail begins; low / high: how much of each is
-        // kept; dark: how far (levels of 255) dark detail may fall below its surroundings, softly
-        // (cracks, seams, grime); chroma: how much of the scan's own hue variation stays;
-        // flatten: how far its normal map is laid flat (the relief that is itself damage).
-        scan: {
-            lawn: { radius: 16, low: 0.35, high: 0.55, dark: 16, chroma: 0 },
-            asphalt: { radius: 24, low: 0.15, high: 0.8, dark: 5, light: 18, chroma: 0, flatten: 0.6 },
-            paving: { radius: 6, low: 0.35, high: 0.4, dark: 6, chroma: 0 },
-            brick: { radius: 10, low: 0.3, high: 0.55, dark: 20, chroma: 0.2 },
-            roof: { radius: 12, low: 0.45, high: 0.42, dark: 12, chroma: 0 },
-            rock: { radius: 16, low: 0.45, high: 0.45, dark: 16, chroma: 0 },
-            leaves: { radius: 10, low: 0.3, high: 0.4, dark: 14, chroma: 0 },
-            bark: { radius: 10, low: 0.4, high: 0.6, dark: 18, chroma: 0.15 }
-        },
         // Broad variation over metres: size of one tile of it (m), the tints where it is low and
         // high (sRGB, at most 1; the material's colour is the average), lattice cells per tile.
         broad: {
             lawn: { size: 7, cells: 3, dark: [0.8, 0.9, 0.88], light: [1, 1, 0.9], contrast: 1.6, seed: 3 },
             asphalt: { size: 9, cells: 3, dark: [0.92, 0.93, 0.95], light: [1, 1, 1], contrast: 1.4, seed: 5 },
             paving: { size: 6, cells: 3, dark: [0.93, 0.93, 0.93], light: [1, 0.99, 0.97], contrast: 1.4, seed: 6 },
+            gravel: { size: 5, cells: 3, dark: [0.93, 0.92, 0.9], light: [1, 0.99, 0.97], contrast: 1.4, seed: 12 },
             brick: { size: 3, cells: 3, dark: [0.9, 0.86, 0.84], light: [1, 0.98, 0.94], contrast: 1.5, seed: 8 },
             roof: { size: 4, cells: 3, dark: [0.88, 0.86, 0.86], light: [1, 0.98, 0.95], contrast: 1.5, seed: 9 }
         },
-        // How much each scan's own crevice shading (its AO map) darkens it; others use carve.ao.
-        ao: { lawn: 0.35, asphalt: 0.1, paving: 0.2, brick: 0.3, roof: 0.3, soil: 0.2 },
+        // How much each surface's own painted occlusion (its AO map) darkens it; others use carve.ao.
+        ao: { lawn: 0.35, asphalt: 0.1, paving: 0.2, gravel: 0.3, brick: 0.3, roof: 0.3, soil: 0.2 },
         // The chunk's exposed sides: warm soil in bands from the top down ([sRGB colour, share of
         // the depth]), their edges wandering by `wave` of the depth and blending over `blend` of
-        // each band, a little `speckle`, on the relief of a smooth scan.
+        // each band, a little `speckle`, on the relief of the painted plaster.
         soil: {
             bands: [[[0.49, 0.366, 0.269], 0.1], [[0.589, 0.444, 0.324], 0.16], [[0.71, 0.57, 0.428], 0.07], [[0.6, 0.455, 0.335], 0.2], [[0.688, 0.548, 0.411], 0.09], [[0.545, 0.41, 0.307], 0.38]], // understated: each band about half as far from the mean as Phase B's
             wave: 0.025, blend: 0.25, speckle: 0.1, relief: 'plaster'

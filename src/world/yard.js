@@ -525,7 +525,7 @@ export function pathRing(parent, { c, rx, rz, width = 0.62, top = 0.012, seed = 
         t.push([k, j, j + 1], [k, j + 1, k + 1]);
     }
     const g = orient({ v, t }, [c[0], -10, c[1]]);
-    return carved(parent, g, woodMat(Y().gravel, { tex: 'paving', key: 'gravel' }), { name: 'path', texSize: 0.9, shadows: false });
+    return carved(parent, g, woodMat(Y().gravel, { tex: 'gravel', key: 'gravel' }), { name: 'path', texSize: 0.9, shadows: false });
 }
 
 /**
@@ -535,7 +535,7 @@ export function pathRing(parent, { c, rx, rz, width = 0.62, top = 0.012, seed = 
 export function bicycle(parent, pos = [0, 0, 0], color) {
     const r = node(parent, 'bicycle', pos);
     const paint = woodMat(FUR.chalky(color), { tex: 'plaster', key: 'bike', gloss: 0.4, bump: 0.3 });
-    const metal = woodMat(Y().steel, { tex: 'fine', key: 'steel', gloss: 0.6, bump: 0.2 });
+    const metal = woodMat(Y().steel, { tex: 'satin', key: 'steel', gloss: 0.6, bump: 0.2 });
     const rubber = woodMat(Y().tyre, { tex: 'rock', key: 'tyre', gloss: 0.15, bump: 0.5 });
     const wheels = [];
     for (const z of [-0.33, 0.33]) {
@@ -573,7 +573,7 @@ export function bicycle(parent, pos = [0, 0, 0], color) {
     piece(r, 'grips', grips, rubber, { shadows: false, texSize: 0.1 });
     const saddle = block(0.09, 0.035, 0.17, { edge: 0.015, rough: 0.002, seed: 3 });
     for (const p of saddle.v) if (p[2] > 0.03) p[0] *= 1 - (p[2] - 0.03) * 4;
-    carved(r, at(saddle, 0, 0.395, -0.16), woodMat(Y().saddle, { tex: 'fine', key: 'saddle', gloss: 0.35 }), { name: 'seat', texSize: 0.2 });
+    carved(r, at(saddle, 0, 0.395, -0.16), woodMat(Y().saddle, { tex: 'satin', key: 'saddle', gloss: 0.35 }), { name: 'seat', texSize: 0.2 });
     node(r, 'seat-spot', [0, 0.42, -0.16]);
     node(r, 'grip-left', [0.17, 0.52, 0.3]);
     node(r, 'grip-right', [-0.17, 0.52, 0.3]);
