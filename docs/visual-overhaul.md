@@ -14,6 +14,7 @@
 - **All characters derive from the owner's two wooden figures**, `public/models/people/wood-male.glb` and `wood-female.glb` (rigged by `tools/people/wood.py`). Babies, children, teens, adults and the elderly are all built from these two with age-specific proportions, never by uniformly shrinking an adult. Nothing MakeHuman-derived remains when Phase D is done.
 - **Background:** keep the floating chunk, with tidy rounded edges, a grass lip and soil bands. Daytime and ordinary chapters sit against a soft, lit warm-to-cool gradient. True black only for the menu blow-out, the birth reveal, the hospital fade and the ending.
 - **Branching:** all work lands on the epic branch `claude/visual-overhaul`. Each phase is done on its own branch and merged into the epic. The epic merges into `claude/festive-fermat-jnpfkk` (which deploys to itch.io) only when every phase is 100% complete, nothing skipped.
+- **Owner note, 13 Dec:** "I think you need to scale the big headed dolls down to about 67%". The grown-up wooden figures are too big against the world and the other people. Phase D scales them to about 67% overall, and every age is sized consistently from that new adult height. Holds, reaches, carries, props attached to hands, MARKS spacing and framing must all still work.
 - `docs/reference/ch4-before.png` is the Chapter 4 screenshot this brief audits.
 
 ## 1. Assignment and non-negotiables
