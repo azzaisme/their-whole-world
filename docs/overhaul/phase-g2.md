@@ -111,7 +111,7 @@ All on SwiftShader, 1280 × 720, DPR 1 unless said.
 | Every chapter plays to its end (`tools/playall.sh`, chapter 4 steering `KeyD`, `KeyS`): 1 → 2 at 74.5 s, 2 → 3 at 68.8, 3 → 4 at 89.6, 4 → 5 at 88.2, 5 → 6 at 100.5, 6 → 7 at 89.3, 7 → 8 at 75.2, chapter 8 → title at 55.7; `crashes: none` in all eight | **observed pass** (after the last change) |
 | Joint audit of that play-through (`jointaudit-after.txt`, run on the identical uncompressed bake with `--dir`: the tool reads raw buffers): 12 joints out of band, the same 12 as Phase G1's after-audit (the newborn's folded limbs) | **observed pass** |
 | `npm run build` | **observed pass** |
-| Hospital variants: father and mother both play through to the title (chapter 8 above is the default variant; both variants' start frames `c9-hospital-room-*.jpg`) | father: observed in frames only; default variant played through |
+| Hospital variants: the father variant (`?variant=father`, autoplay) also plays to the title: hold at 9.0 s, release at 32.0, title at 55.7, `crashes: none` | **observed pass** |
 
 ### Performance (chapters 3, 4, 7, 8 at their mid beats; `tools/perf.js`, `game.state()`, engine stats)
 
@@ -136,7 +136,6 @@ Draw calls stay within ±10 (contact shadows add two per person; batching unchan
 - **The autumn garden tree** is deeper than before but still a strong orange in the sunset light (C8).
 - **One small sliver** of sleeve paint remains at the inner back of one cuff on the male carving (C11).
 - **The hospital duvet crop** is not pixel-aligned before/after (the entrance moved, so the follow camera frames differently).
-- **The father variant** of chapter 8 was captured at its start but not played to the title in this phase's play-through (the default variant was).
 - **Texture seams on curved props**: UVs are still projected per triangle on its dominant axis, so a painted texture can change direction across a 45° line on a round piece; with the low-contrast painted textures this was not visible in the frames checked, but it was not fixed (it would need per-shape UVs).
 - **Peg-doll fallback** not re-checked (its shared factories are untouched: `shapes.js`).
 - Everything judged on SwiftShader at 1280 × 720; no playtester or owner feedback gathered.
