@@ -203,3 +203,27 @@ export async function pegs({ view = 1.6, gap = 0.42, turn = 20 } = {}) {
     game.camera.snap(origin.clone().add(new Vec3(0, 0.45, 0)), view);
     return figs.length;
 }
+
+/** Trees for look checks: the sculpted tree at several growths and seeds, under day light. */
+export async function trees({ view = 2.0, growths = [0.3, 0.55, 0.8, 1], seeds = [3, 11], leaf = null } = {}) {
+    const game = window.game;
+    const app = game.app;
+    clearStage(game);
+    game.stage.light('DaylightHopeful', 0);
+    const Yd = await import('/src/world/yard.js');
+    const root = new Entity('canon');
+    app.root.addChild(root);
+    const origin = new Vec3(100, 0, 100);
+    prim(root, 'box', { pos: [origin.x, -0.05, origin.z], scale: [14, 0.1, 14], color: new Color(0.56, 0.64, 0.46) });
+    let i = 0;
+    const n = growths.length * seeds.length;
+    for (const sd of seeds) for (const g of growths) {
+        const x = (i - (n - 1) / 2) * 0.75;
+        const t = Yd.tree(root, [origin.x + x * 0.707, 0, origin.z - x * 0.707], { seed: sd });
+        t.setGrowth(g, leaf ?? undefined);
+        i++;
+    }
+    game.camera.follow = null;
+    game.camera.snap(origin.clone().add(new Vec3(0, 1.1, 0)), view);
+    return n;
+}

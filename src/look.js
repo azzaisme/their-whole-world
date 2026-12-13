@@ -545,7 +545,20 @@ export const LOOK = {
         // The school gateway: post size, arch section [depth, height], arch rise; how far the leaf stands open.
         gate: { post: 0.13, arch: [0.08, 0.1], rise: 0.14, open: 75 },
         bark: new Color(0.62, 0.55, 0.5),
-        leaf: new Color(0.44, 0.54, 0.31),
+        leaf: new Color(0.46, 0.55, 0.36), // muted sage-olive; the canopy's painted light (canopy) goes over it
+        // The sculpted tree (src/world/yard.js tree, canopy): the fork's height up the trunk (0..1)
+        // and how many branches; the canopy's lift above the fork (crown units), its centre, radii
+        // and grid; lobes (how many, how many reach up, size and sharpness ranges); how flat the
+        // underside is; the painted light: direction, and the multipliers below (cool olive),
+        // middle and above (warm sage); how deep the creases and the shade round the branches go;
+        // a matte finish; the bark's surface.
+        canopy: {
+            fork: 0.62, branches: [4, 5], lift: 0.3, reachOut: [0.26, 0.4], reachUp: [0.1, 0.22], branchRadius: 0.058, centre: 0.42, radii: [0.46, 0.46, 0.44], rows: 48, cols: 64,
+            lobes: 9, reach: 4, lobeSize: [0.24, 0.5], lobeSharp: [5, 11], flat: 0.42,
+            mounds: 18, moundSize: [0.04, 0.09], moundSharp: [16, 30], // small sculpted swellings over the lobes
+            light: [0.35, 1, 0.25], below: [0.4, 0.47, 0.5], middle: [0.6, 0.64, 0.6], above: [0.8, 0.76, 0.58], // at the painted surfaces' value (their maps average 0.72)
+            crease: 0.3, branchShade: 0.4, gloss: 0.18, spec: 0.25, barkTex: 'toy', barkBump: 0.6, bark: new Color(0.6, 0.45, 0.33) // smooth warm painted wood
+        },
         // A crown in three tones (sunlit top, middle, shaded underside: the shade a little bluer),
         // and how many leafy knobs break each clump's outline.
         leafTones: [[1.1, 1.08, 0.97], [1, 1, 1], [0.82, 0.86, 0.9]], // softer steps: cotton is lit softly
