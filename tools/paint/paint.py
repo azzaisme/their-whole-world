@@ -161,11 +161,11 @@ def lawn():
 def asphalt():
     """A quiet toy road: smooth, a broad soft swell of tone and a fine painted stipple. No cracks."""
     S, R = 512, rng(102)
-    img = 0.72 + 0.02 * (plateaus(unit(noise(S, 70, 4)), 3) - 0.5) * 2 + 0.014 * noise(S, 0.9, 5)
-    h = 0.5 * noise(S, 1.0, 6)
-    for _ in range(700):
+    img = 0.72 + 0.02 * (plateaus(unit(noise(S, 70, 4)), 3) - 0.5) * 2 + 0.009 * noise(S, 0.9, 5)
+    h = 0.3 * noise(S, 1.0, 6)
+    for _ in range(500):
         x, y = R.uniform(0, S, 2)
-        dab(img, S, x, y, R.uniform(1.5, 2.6), R.uniform(1.2, 2.0), R.uniform(0, math.pi), img[int(y), int(x)] + R.choice([0.05, -0.025]), alpha=0.6)
+        dab(img, S, x, y, R.uniform(1.5, 2.6), R.uniform(1.2, 2.0), R.uniform(0, math.pi), img[int(y), int(x)] + R.choice([0.035, -0.02]), alpha=0.5)
     save('asphalt', level(blur(img, 0.4)), h, 0.6, 0.84, cavity(h, 2, 0.1))
 
 
@@ -451,11 +451,11 @@ def rug(name, seed, field, border, accents, deep):
             r0 = 1 - k / len(cols)
             put((d < r0) & (eq < 0.83), c)
     ring = [accents[0], deep, accents[1], border, accents[2], deep, border, accents[0]]
-    medallion(0, 0, 0.5, 0.62, ring)
-    medallion(-0.83, 0, 0.26, 0.34, ring[:5])
-    medallion(0.83, 0, 0.26, 0.34, ring[:5])
-    for cu in (-0.55, 0.55):
-        for cv in (-0.6, 0.6):
+    medallion(0, 0, 0.6, 0.76, ring)
+    medallion(-0.83, 0, 0.36, 0.5, ring[:6])
+    medallion(0.83, 0, 0.36, 0.5, ring[:6])
+    for cu in (-0.5, 0.5):
+        for cv in (-0.62, 0.62):
             d = np.abs(uq - cu) / 0.09 + np.abs(vq - cv) / 0.11
             put(d < 1, border)
             put(d < 0.6, accents[1])
@@ -534,8 +534,8 @@ SETS = {
     'lawn': lawn, 'asphalt': asphalt, 'paving': paving, 'gravel': gravel, 'rock': rock,
     'brick': brick, 'roof': roof, 'plaster': plaster, 'lino': lino,
     'grain': grain, 'worn': worn, 'satin': satin, 'bark': bark, 'leaves': leaves, 'weave': weave,
-    'rug': lambda: rug('rug', 170, hexrgb('#A9604F'), hexrgb('#DCCBAA'), [hexrgb('#C99A55'), hexrgb('#7E9677'), hexrgb('#6F889A')], hexrgb('#6E4038')),
-    'rug2': lambda: rug('rug2', 180, hexrgb('#6E8597'), hexrgb('#DCCBAA'), [hexrgb('#C07766'), hexrgb('#C99A55'), hexrgb('#869C78')], hexrgb('#465A6C')),
+    'rug': lambda: rug('rug', 170, hexrgb('#A46A5A'), hexrgb('#DCCBAA'), [hexrgb('#C99A55'), hexrgb('#7E9677'), hexrgb('#6F889A')], hexrgb('#6E4038')),
+    'rug2': lambda: rug('rug2', 180, hexrgb('#71869A'), hexrgb('#DCCBAA'), [hexrgb('#C07766'), hexrgb('#C99A55'), hexrgb('#869C78')], hexrgb('#465A6C')),
     'quilt': quilt,
 }
 
