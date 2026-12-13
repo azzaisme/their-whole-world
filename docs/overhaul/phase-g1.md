@@ -98,14 +98,14 @@ The bike
 
 Draw calls (`game.state().draws`; per person: `tools/drawprobe.js`)
 
-- Per person, Phase D (`4f12f71`) → this branch at the same moments: chapter 1 reveal, parent with the newborn 71 → 71; chapter 8 hold, grandparent 28 → 28, grown son 20 → 20, partner 17 → 20 before the bun fix; chapter 7, mid-life parent 24 → 27, grown son 32 → 33. Every person draws the same units as in Phase D (5 skinned parts and one batch of accents, plus the scarf or bump where worn; checked in the batcher). The chapter 7 differences come from where they stand that frame (how many lamp shadow passes reach them: the parts' counts vary 4–8 between runs) — **observed pass** for chapters 1 and 8 (grandparent, son); partner after the bun fix: see the final line below; chapter 7 within that noise, not proven equal.
+- Per person, Phase D (`4f12f71`) → this branch at the same moments: chapter 1 reveal, parent with the newborn 71 → 71; chapter 8 hold, grandparent 28 → 28, grown son 20 → 20, partner 17 → 17 (20 before the bun stopped casting a shadow; the whole frame 192 → 195); chapter 7, mid-life parent 24 → 27, grown son 32 → 33. Every person draws the same units as in Phase D (5 skinned parts and one batch of accents, plus the scarf or bump where worn; checked in the batcher). The chapter 7 differences come from where they stand that frame (how many lamp shadow passes reach them: the parts' counts vary 4–8 between runs) — **observed pass** for chapters 1 and 8 (every person equal to Phase D); chapter 7 within that noise, not proven equal.
 - Whole frames, Phase D2 → this branch (lookshots): ch1 revealed 240 → 231, ch2 mid 305 → 297, ch3 mid 334 → 325, ch4 mid 384 → 372, ch5 mid 358 → 341, ch6 mid 369 → 358, ch7 mid 462 → 451, ch8 mid 212 → 196, ch8 end 351 → 332; menu 40 → 40 — **observed pass** (fewer in every frame with people). Several are still above Phase D's frames (ch1 205, ch4 357, ch7 430); the rest of that rise is the world Phase D2 added (rooms, trees, roofs), not the people.
 
 Narrative frames, play-through, build
 
 - True black stays true black (pixels above the subtitle band): `ch1-black`, `ch1-flicker`, `ch1-settle`, `ch8-flicker` max 0 before and after; `ch8-black` 4 and 4; `menu-out` 42 and 42 — **observed pass**.
 - `birthLightReveal()` unchanged: `src/light.js` has no diff against `3cdac03`; `ch1-early` 31 → 32, `ch1-grow` 106 → 106, `ch1-revealed` 150 → 150 — **observed pass**. `MARKS` unchanged (`src/world/house.js` no diff).
-- Autoplay of every chapter from its start (`tools/playall.sh`, chapter 4 with `steer: ['KeyD','KeyS']`): `crashes: none` for 1–8, each reaches the next chapter, chapter 8 the title; chapter lengths as Phase D2's — **observed pass** (after the final re-bake; the bun shadow change came after it and was played only in chapter 8's probe).
+- Autoplay of every chapter from its start (`tools/playall.sh`, chapter 4 with `steer: ['KeyD','KeyS']`): `crashes: none` for 1–8, each reaches the next chapter, chapter 8 the title; chapter lengths as Phase D2's — **observed pass** (after the final re-bake; the bun's shadow change came after it and was played only in chapter 8's draw probe, with no crash).
 - `npm run build` — **observed pass**.
 
 ## Not done
