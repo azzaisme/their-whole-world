@@ -270,9 +270,10 @@ export async function chapter2(game) {
     // to look at it and laugh.
     parent.faceTo(marks);
     parent.armsBusy = true;
-    parent.figure.reachFor('right', () => marks.clone().add(new Vec3(0.02, 0.5, 0)));
+    const markAt = LOOK.people.height.toddler - LOOK.interior.markBelowCrown; // the crown of their head
+    parent.figure.reachFor('right', () => marks.clone().add(new Vec3(0.02, markAt, 0)));
     await clock.wait(0.5);
-    const mark = stage.house.addHeightMark(0.5);
+    const mark = stage.house.addHeightMark(markAt);
     audio.sfx.scribble?.();
     await clock.wait(0.5);
     parent.figure.reachFor('right', null);

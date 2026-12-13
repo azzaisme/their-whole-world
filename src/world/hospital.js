@@ -15,17 +15,19 @@ const L = (x, z) => new Vec3(HOSPITAL_ORIGIN.x + x, 0, HOSPITAL_ORIGIN.z + z);
 
 export const HOSP = {
     enter: L(2.0, 1.7),
-    bed: L(0.2, -0.7), // bed centre; head toward -z
-    bedSide: L(-0.75, -0.55), // where the hand-hold happens (parent's spot)
-    chair: L(1.0, -1.2), // the father variant sits here, by the partner's head
+    // The bed (sized to the 67% people, LOOK.interior.scale.hospitalBed) spans x -0.09..0.49 and
+    // z -1.76..-0.56, its head toward the far wall.
+    bed: L(0.2, -1.15), // bed centre; head toward -z
+    bedSide: L(-0.3, -1.1), // where the hand-hold happens (parent's spot)
+    chair: L(0.7, -1.42), // the father variant sits here, by the partner's head
     // Where the parent stands to take the hand: the bedside facing the camera (mother), or by the
     // window behind the chair (father), so nobody stands between the camera and the two hands.
-    holdMother: L(-0.62, -0.88),
-    holdFather: L(1.15, -1.85),
+    holdMother: L(-0.3, -1.38),
+    holdFather: L(0.86, -1.88),
     walk: [
-        { x0: L(-1.9, 0).x, x1: L(2.2, 0).x, z0: -0.2, z1: 1.9 },
-        { x0: L(-1.9, 0).x, x1: L(-0.55, 0).x, z0: -1.6, z1: 0.2 },
-        { x0: L(0.75, 0).x, x1: L(2.2, 0).x, z0: -2.0, z1: 0.2 }
+        { x0: L(-1.9, 0).x, x1: L(2.2, 0).x, z0: -0.45, z1: 1.9 },
+        { x0: L(-1.9, 0).x, x1: L(-0.24, 0).x, z0: -1.85, z1: 0.2 },
+        { x0: L(0.62, 0).x, x1: L(2.2, 0).x, z0: -2.0, z1: 0.2 }
     ]
 };
 
@@ -33,7 +35,7 @@ export function buildHospital(app) {
     const root = new Entity('hospital');
     root.setPosition(HOSPITAL_ORIGIN);
     app.root.addChild(root);
-    const H = 2.3, T = 0.14;
+    const H = LOOK.interior.wall, T = 0.14;
     const C = LOOK.furniture.hospital;
     // A floating room like the house: worn linoleum on a concrete slab, earth and roots below.
     Yard.ground(root, { x0: -2.5, x1: 2.5, z0: -2.3, z1: 2.3, top: 0.01, thick: 0.03, tex: 'lino', color: C.floor, seed: 81, name: 'floor', texSize: 1.8, ragged: 0.01 });
@@ -46,10 +48,11 @@ export function buildHospital(app) {
     skirting(root, [-2.5 + T + 0.012, -2.3 + T], [-2.5 + T + 0.012, 2.3], { color: C.skirting, seed: 87 });
 
     // Window with soft daylight; a curtain pulled to one side.
-    const win = node(root, 'window', [1.2, 1.35, -2.3 + T + 0.01]);
-    const pane = FUR.windowFrame(win, { w: 1.3, h: 0.95, cols: 2, rows: 1, paneMaterial: mat(new Color(0.75, 0.85, 0.92)) });
-    const setBeam = windowLight(app, win, { cols: 2, rows: 1, aspect: 1.37 });
-    const setDust = sunbeamDust(app, win, { width: 1.3, floorY: 1.35 });
+    const [wy, ww, wh] = LOOK.interior.windows.hospital;
+    const win = node(root, 'window', [1.15, wy, -2.3 + T + 0.01]);
+    const pane = FUR.windowFrame(win, { w: ww, h: wh, cols: 2, rows: 1, paneMaterial: mat(new Color(0.75, 0.85, 0.92)) });
+    const setBeam = windowLight(app, win, { cols: 2, rows: 1, aspect: ww / wh });
+    const setDust = sunbeamDust(app, win, { width: ww, floorY: wy });
     const setWindowLight = light => {
         setBeam(light);
         setDust(light);
@@ -62,7 +65,7 @@ export function buildHospital(app) {
     cm.twoSidedLighting = true;
     cm.update();
     {
-        const rows = 40, cols = 26, top = 2.25, bottom = 0.28, cr = rng(93);
+        const rows = 40, cols = 26, top = H - 0.05, bottom = 0.2, cr = rng(93);
         const kinks = Array.from({ length: 5 }, () => cr() * Math.PI * 2);
         const pts = [], uv = [];
         for (let i = 0; i < rows; i++) {
@@ -70,38 +73,40 @@ export function buildHospital(app) {
             const hem = 0.03 * Math.sin(kinks[0] + t * 3) * t;
             for (let j = 0; j < cols; j++) {
                 const u = j / (cols - 1);
-                const width = 0.3 + 0.16 * t ** 0.8;
+                const width = 0.24 + 0.12 * t ** 0.8;
                 const x = (u - 0.5) * width + 0.02 * t * Math.sin(kinks[1] + u * 4);
                 const amp = 0.022 + 0.04 * t ** 0.7;
                 const z = amp * Math.sin(u * Math.PI * 7 + kinks[2] * t) + 0.005 * Math.sin(u * 19 + kinks[3]) * t;
                 const y = top - t * (top - bottom) + (t > 0.97 ? 0.012 * Math.sin(u * 17 + kinks[4]) : 0) + hem * (u - 0.5);
-                pts.push([2.05 + x, y, -2.1 + z + 0.05]);
+                pts.push([1.98 + x, y, -2.1 + z + 0.05]);
                 uv.push([u * width * 1.6, (top - y)]);
             }
         }
         cloth(root, { pts, uv, rows, cols }, cm, { name: 'curtain', texSize: 0.3, facing: [0, 0, 1] });
     }
-    carved(root, rod([[0.4, 2.27, -2.1], [2.35, 2.27, -2.1]], 0.012, { sides: 6 }), woodMat(C.frame, { tex: 'satin', key: 'rail', gloss: 0.5 }), { name: 'rail', shadows: false });
+    carved(root, rod([[0.5, H - 0.03, -2.1], [2.25, H - 0.03, -2.1]], 0.012, { sides: 6 }), woodMat(C.frame, { tex: 'satin', key: 'rail', gloss: 0.5 }), { name: 'rail', shadows: false });
 
-    const bed = P.hospitalBed(root, [0.2, 0, -0.7], 0);
+    const bed = P.hospitalBed(root, [HOSP.bed.x - HOSPITAL_ORIGIN.x, 0, HOSP.bed.z - HOSPITAL_ORIGIN.z], 0);
     // A backless visitor's stool, so it never stands between the camera and the hands.
-    const chair = P.chair(root, [1.0, 0, -1.2], -90, { color: new Color(0.55, 0.6, 0.65), back: false });
-    const side = node(root, 'bedside', [-0.85, 0, -1.86]); // tucked into the corner, clear of where you stand
-    FUR.drawers(node(side, 'cabinet', [0, 0, 0]), { w: 0.45, h: 0.64, d: 0.4, rows: 2, seed: 88 });
-    const plant = node(side, 'plant', [-0.11, 0.64, -0.02]); // the keepsake goes beside it (chapter 8)
+    const chair = P.chair(root, [HOSP.chair.x - HOSPITAL_ORIGIN.x + 0.02, 0, HOSP.chair.z - HOSPITAL_ORIGIN.z], -90, { color: new Color(0.55, 0.6, 0.65), back: false });
+    const side = node(root, 'bedside', LOOK.hospital.cabinet); // beside the bed's head, clear of where you stand
+    FUR.drawers(node(side, 'cabinet', [0, 0, 0]), { w: 0.45, h: 0.64, d: 0.4, rows: 2, seed: 88, size: 'cabinet' });
+    const plant = node(side, 'plant', [-0.07, LOOK.interior.top.cabinet, -0.02]); // the keepsake goes beside it (chapter 8)
+    plant.setLocalScale(0.72, 0.72, 0.72);
     carved(plant, lathe([[0.05, 0], [0.065, 0.02], [0.072, 0.12], [0.078, 0.14], [0.07, 0.145]], { sides: 10, seed: 89, rough: 0.002 }), woodMat(C.pot, { tex: 'plaster', key: 'pot' }), { name: 'pot', texSize: 0.2 });
     Yard.bush(plant, [0, 0.1, 0], 0.22, 90);
     // No shadow from the bedside lamp: from beside the headboard it threw one big grey oval up the wall.
-    const lamp = P.lampLight(side, [0, 0.9, 0.2], new Color(1, 0.8, 0.6), 1.2, 2.8, { shadows: false });
+    const lamp = P.lampLight(side, [0, 0.62, 0.2], new Color(1, 0.8, 0.6), 1.2, 2.8, { shadows: false });
 
     // A second, plain chair by the wall and a folded blanket: lived-in, not clinical.
-    P.chair(root, [-1.9, 0, 1.2], 90, { color: new Color(0.55, 0.6, 0.65) });
+    P.chair(root, [-1.95, 0, 1.2], 90, { color: new Color(0.55, 0.6, 0.65) });
     // Folded on the seat, its end slipped over the front edge.
     const fm = woodMat(new Color(1, 1, 1), { tex: 'quilt', key: 'folded', gloss: 0.04 });
     fm.cull = CULLFACE_NONE;
     fm.twoSidedLighting = true;
     fm.update();
-    const fold = node(root, 'folded-blanket', [-1.9, 0, 1.2], [0, 90, 0]);
+    const fold = node(root, 'folded-blanket', [-1.95, 0, 1.2], [0, 90, 0]);
+    fold.setLocalScale(...LOOK.interior.scale.chair);
     cloth(fold, FUR.drape({ hw: 0.15, z0: -0.15, z1: 0.17, top: 0.42, loft: 0.045, r: 0.028, drop: 0.012, footDrop: 0.2, headDrop: 0.008, seed: 91, step: 0.025 }), fm, { name: 'folds', texSize: 0.4 });
 
     return { root, bed, chair, lamp, pane, setWindowLight, dynamic: [pane] };

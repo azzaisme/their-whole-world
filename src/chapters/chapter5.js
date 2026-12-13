@@ -58,7 +58,9 @@ export async function chapter5(game) {
         parent.walkable = OUT.parkWalk;
         child = setChild(game, 'bike');
         child.figure.sitPose(LOOK.bike.sit);
-        child.figure.feet = bike.pedals.map(p => () => p.getPosition().clone().add(new Vec3(0, 0.03, 0)));
+        // The soles on the pedals: the ankle sits its own height above each pedal's tread.
+        const ankleUp = (child.figure.parts.ankleY ?? 0.03) + 0.005;
+        child.figure.feet = bike.pedals.map(p => () => p.getPosition().clone().add(new Vec3(0, ankleUp, 0)));
         child.armsBusy = true;
         child.figure.reachFor('left', () => bike.findByName('grip-left').getPosition());
         child.figure.reachFor('right', () => bike.findByName('grip-right').getPosition());

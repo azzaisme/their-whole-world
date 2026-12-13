@@ -32,12 +32,12 @@ function measure(f, label) {
     return { label, height: +h.toFixed(3), head: +head.toFixed(3), headsTall: +(h / head).toFixed(2), hips: +(f.parts.legLen ?? 0).toFixed(3) };
 }
 
-export async function lineup({ ages = ['toddler', 'small', 'school', 'bike', 'teen', 'adult', 'elder'], gens = [0, 1, 2, 3], view = 2.6, turn = 0, gap = 0.55, row = 1.25, extras = true } = {}) {
+export async function lineup({ ages = ['toddler', 'small', 'school', 'bike', 'teen', 'adult', 'midlife', 'elder'], gens = [0, 1, 2, 3], view = 2.6, turn = 0, gap = 0.55, row = 1.25, extras = true } = {}) {
     const game = window.game;
     const app = game.app;
     clearStage(game);
     const ids = [];
-    for (const g of gens) for (const a of ages) ids.push(a === 'elder' || a === 'adult' ? `p${g}-adult` : `p${g}-${a}`);
+    for (const g of gens) for (const a of ages) ids.push(`p${g}-${a}`);
     if (extras) ids.push('partner', 'friend-0', 'friend-1', 'friend-2', ...gens.map(g => `p${g}-baby`));
     await (await import('/src/characters/people.js')).loadPeople(app, ids);
     const root = new Entity('lineup');
@@ -54,15 +54,9 @@ export async function lineup({ ages = ['toddler', 'small', 'school', 'bike', 'te
     };
     const rows = gens.length + (extras ? 1 : 0);
     gens.forEach((g, gi) => ages.forEach((a, ai) => {
-        const age = a === 'elder' ? 'adult' : a;
-        const model = age === 'adult' ? `p${g}-adult` : `p${g}-${age}`;
-        const f = createFigure(app, { ...person(g), ...AGES[age], model, age, height: height(age), name: `lineup-${g}-${a}` });
+        const f = createFigure(app, { ...person(g), ...(AGES[a] ?? AGES.adult), model: `p${g}-${a}`, age: a, height: height(a), name: `lineup-${g}-${a}` });
         place(f, ai, gi - (rows - 1) / 2, ages.length);
-        if (a === 'elder') {
-            f.setGrey(0.95);
-            f.setAge(1);
-            f.target.lean = 12;
-        }
+        older(f, a);
         report.push(measure(f, `p${g}-${a}`));
         figs.push(f);
     }));
@@ -70,7 +64,7 @@ export async function lineup({ ages = ['toddler', 'small', 'school', 'bike', 'te
     if (extras) {
         const zi = rows - 1 - (rows - 1) / 2;
         const ex = [
-            ['partner', { model: 'partner', height: LOOK.people.height.partner, top: LOOK.hospital.gown, bottom: new Color(0.62, 0.74, 0.8), hair: new Color(0.2, 0.13, 0.1), hairStyle: 'bob', skin: PALETTE.skin[4], garment: 'shirt' }],
+            ['partner', { model: 'partner', height: LOOK.people.height.partner, top: LOOK.hospital.gown, bottom: new Color(0.62, 0.74, 0.8), hair: new Color(0.2, 0.13, 0.1), hairStyle: 'bun', skin: PALETTE.skin[4], garment: 'shirt' }],
             ...[0, 1, 2].map(i => [`friend-${i}`, { ...friend(i), height: LOOK.people.height.friend }])
         ];
         ex.forEach(([id, o], i) => {
@@ -95,13 +89,25 @@ export async function lineup({ ages = ['toddler', 'small', 'school', 'bike', 'te
     return JSON.stringify(report);
 }
 
+/** As the parent ages (cast.js ageParent): grey and a stoop in the middle years and in old age. */
+function older(f, a) {
+    if (a === 'midlife') {
+        f.setGrey(0.35);
+        f.target.lean = 2;
+    }
+    if (a === 'elder') {
+        f.setGrey(0.95);
+        f.target.lean = 12;
+    }
+}
+
 /** One person at every age side by side (a canon sheet), facing the camera or turned. */
-export async function canon(g, { turn = 0, view = 1.3, gap = 0.5 } = {}) {
+export async function canon(g, { turn = 0, view = 1.3, gap = 0.45 } = {}) {
     const game = window.game;
     const app = game.app;
     clearStage(game);
-    const ages = ['baby', 'toddler', 'small', 'school', 'bike', 'teen', 'adult', 'elder'];
-    await (await import('/src/characters/people.js')).loadPeople(app, ages.map(a => (a === 'elder' ? `p${g}-adult` : `p${g}-${a}`)));
+    const ages = ['baby', 'toddler', 'small', 'school', 'bike', 'teen', 'adult', 'midlife', 'elder'];
+    await (await import('/src/characters/people.js')).loadPeople(app, ages.map(a => `p${g}-${a}`));
     const root = new Entity('canon');
     app.root.addChild(root);
     const origin = new Vec3(100, 0, 100);
@@ -119,16 +125,11 @@ export async function canon(g, { turn = 0, view = 1.3, gap = 0.5 } = {}) {
             nbs.push(nb);
             return;
         }
-        const age = a === 'elder' ? 'adult' : a;
-        const f = createFigure(app, { ...person(g), ...AGES[age], model: `p${g}-${age}`, age, height: height(age), name: `canon-${g}-${a}` });
+        const f = createFigure(app, { ...person(g), ...(AGES[a] ?? AGES.adult), model: `p${g}-${a}`, age: a, height: height(a), name: `canon-${g}-${a}` });
         root.addChild(f.root);
         f.root.setPosition(...pos);
         f.root.setEulerAngles(0, 45 + turn, 0);
-        if (a === 'elder') {
-            f.setGrey(0.95);
-            f.setAge(1);
-            f.target.lean = 12;
-        }
+        older(f, a);
         f.snap();
         figs.push(f);
     });
@@ -165,4 +166,64 @@ export async function people(ids, { height = 1.56, per = 6, view = 2.2, gap = 0.
     game.camera.follow = null;
     game.camera.snap(origin.clone().add(new Vec3(0, focus, 0)), view);
     return figs.length;
+}
+
+/**
+ * The peg-doll fallback (what stands in if a carved figure fails to load): every person at
+ * toddler, school, teen and grown-up size, and a newborn, as peg dolls.
+ */
+export async function pegs({ view = 1.6, gap = 0.42, turn = 20 } = {}) {
+    const game = window.game;
+    const app = game.app;
+    clearStage(game);
+    const root = new Entity('canon');
+    app.root.addChild(root);
+    const origin = new Vec3(100, 0, 100);
+    prim(root, 'box', { pos: [origin.x, -0.05, origin.z], scale: [10, 0.1, 10], color: new Color(0.62, 0.6, 0.56) });
+    const figs = [], nbs = [];
+    const ages = ['toddler', 'school', 'teen', 'adult'];
+    [0, 1, 2, 3].forEach((g, gi) => ages.forEach((a, ai) => {
+        const x = (gi * ages.length + ai - (4 * ages.length - 1) / 2) * gap * 0.5;
+        const z = (gi - 1.5) * 0.25;
+        const f = createFigure(app, { ...person(g), ...AGES[a], model: null, name: `peg-${g}-${a}` });
+        root.addChild(f.root);
+        f.root.setPosition(origin.x + x * 0.707 + z * 0.707, 0, origin.z - x * 0.707 + z * 0.707);
+        f.root.setEulerAngles(0, 45 + turn, 0);
+        f.snap();
+        figs.push(f);
+    }));
+    const p = person(1);
+    const nb = createNewborn(app, { skin: p.skin, hair: p.hair, swaddle: p.scarf, model: null });
+    root.addChild(nb.root);
+    nb.root.setPosition(origin.x - 1.2 * 0.707 + 0.4, 0.12, origin.z + 1.2 * 0.707 + 0.4);
+    nb.root.setEulerAngles(0, 45 + turn, 0);
+    nbs.push(nb);
+    game.tickers.add(dt => { for (const f of figs) f.update(dt); for (const n of nbs) n.update(dt); });
+    game.camera.follow = null;
+    game.camera.snap(origin.clone().add(new Vec3(0, 0.45, 0)), view);
+    return figs.length;
+}
+
+/** Trees for look checks: the sculpted tree at several growths and seeds, under day light. */
+export async function trees({ view = 2.0, growths = [0.3, 0.55, 0.8, 1], seeds = [3, 11], leaf = null } = {}) {
+    const game = window.game;
+    const app = game.app;
+    clearStage(game);
+    game.stage.light('DaylightHopeful', 0);
+    const Yd = await import('/src/world/yard.js');
+    const root = new Entity('canon');
+    app.root.addChild(root);
+    const origin = new Vec3(100, 0, 100);
+    prim(root, 'box', { pos: [origin.x, -0.05, origin.z], scale: [14, 0.1, 14], color: new Color(0.56, 0.64, 0.46) });
+    let i = 0;
+    const n = growths.length * seeds.length;
+    for (const sd of seeds) for (const g of growths) {
+        const x = (i - (n - 1) / 2) * 0.75;
+        const t = Yd.tree(root, [origin.x + x * 0.707, 0, origin.z - x * 0.707], { seed: sd });
+        t.setGrowth(g, leaf ?? undefined);
+        i++;
+    }
+    game.camera.follow = null;
+    game.camera.snap(origin.clone().add(new Vec3(0, 1.1, 0)), view);
+    return n;
 }

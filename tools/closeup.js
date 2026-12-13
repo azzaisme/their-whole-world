@@ -34,3 +34,20 @@ export function restore() {
     saved = null;
     return 'ok';
 }
+
+/**
+ * Close look at the people in a moment (a seat, a bed, the cot): frame the middle of every person
+ * near the parent, or the child (who: 'child'), within `near` metres,, at `up` metres above the floor, for one capture.
+ *   |eval:import('/tools/closeup.js').then(m=>m.people())|t0.05|s:crop|eval:import('/tools/closeup.js').then(m=>m.restore())
+ */
+export function people({ height = 0.8, up = 0.32, near = 1.6, who = 'parent' } = {}) {
+    const game = window.game;
+    const p0 = ((who === 'child' && game.child) || (who === 'grandparent' && game.grandparent) || game.parent).root.getPosition();
+    const roots = game.app.root.find(e => e.enabled && e.parent === game.app.root && (e.findByName('person') || e.findByName('newborn') || e.name === 'newborn') && e.getPosition().distance(p0) < near);
+    const c = new Vec3();
+    for (const r of roots) c.add(r.getPosition());
+    c.mulScalar(1 / Math.max(1, roots.length));
+    if (!roots.length || who !== 'parent') c.copy(p0); // on that person
+    c.y += up;
+    return closeup({ height, at: [c.x, c.y, c.z] }) + ` (${roots.length})`;
+}

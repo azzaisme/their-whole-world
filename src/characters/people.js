@@ -36,7 +36,7 @@ async function loadIndex() {
 
 /**
  * Who a model id is: which of the two figures, and at what age.
- * `p<n>-<age>` (n 0..3; ages baby, toddler, small, school, bike, teen, adult), `partner`, `friend-<n>`.
+ * `p<n>-<age>` (n 0..3; ages baby, toddler, small, school, bike, teen, adult, midlife, elder), `partner`, `friend-<n>`.
  */
 export function whoIs(id) {
     if (!id) return null;
@@ -71,7 +71,7 @@ export async function loadPeople(app, ids) {
 }
 
 /** Every figure of one person (all ages), by person number. */
-export const personIds = n => ['baby', 'toddler', 'small', 'school', 'bike', 'teen', 'adult'].map(a => `p${n}-${a}`);
+export const personIds = n => ['baby', 'toddler', 'small', 'school', 'bike', 'teen', 'adult', 'midlife', 'elder'].map(a => `p${n}-${a}`);
 
 /** 'male' or 'female' for a figure. */
 export const bodyOf = id => {
@@ -135,7 +135,7 @@ function ageSkeleton(info, P) {
     const len = (a, b) => A[b].clone().sub(A[a]);
     const Q = { hips: Quat.IDENTITY, chest: Quat.IDENTITY, neck: Quat.IDENTITY, head: Quat.IDENTITY };
     const S = {
-        hips: [P.girth, P.body, P.girth], chest: [P.girth, P.body, P.girth],
+        hips: [P.waist ?? P.girth, P.body, P.waist ?? P.girth], chest: [P.shoulders ?? P.girth, P.body, P.girth],
         neck: [P.neckGirth ?? P.girth, P.neck, P.neckGirth ?? P.girth], head: [P.head, P.head, P.head]
     };
     for (const s of ['left', 'right']) {
@@ -301,7 +301,9 @@ export function buildPerson(app, o) {
     // turns about its joint (for a hand, the wrist).
     const skinBones = pivots.slice();
     for (const h of skinHands) skinBones[h.i] = h.e;
-    const mids = MIDS.map(([a, b]) => ({ a: skinBones[a], b: skinBones[b], ia: a, ib: b, at: skinHands.find(h => h.i === b)?.inHand ?? new Vec3(), e: node(root, 'mid') }));
+    // The shoulders' half-joints lean toward the arm (LOOK.people.shoulderMid): a raised arm then
+    // carries the armpit with it instead of stretching it from the ribs.
+    const mids = MIDS.map(([a, b]) => ({ a: skinBones[a], b: skinBones[b], ia: a, ib: b, share: a === 1 && (b === 4 || b === 7) ? LOOK.people.shoulderMid : 0.5, at: skinHands.find(h => h.i === b)?.inHand ?? new Vec3(), e: node(root, 'mid') }));
     const _p = new Vec3();
     const turnMids = () => {
         for (const h of skinHands) {
@@ -313,7 +315,7 @@ export function buildPerson(app, o) {
         }
         for (const m of mids) {
             m.e.setPosition(m.b.getWorldTransform().transformPoint(m.at, _p));
-            m.e.setRotation(_q.slerp(m.a.getRotation(), m.b.getRotation(), 0.5));
+            m.e.setRotation(_q.slerp(m.a.getRotation(), m.b.getRotation(), m.share));
         }
     };
     turnMids();
@@ -345,8 +347,12 @@ export function buildPerson(app, o) {
     flat(true);
     // Faces lifted a touch toward the camera above.
     headSocket.setLocalEulerAngles(-LOOK.people.headLift, 0, 0);
+    // The skin at rest, for the joint audit (tools/posesample.js, tools/people/jointaudit.py):
+    // every age is measured against its own rest pose, not the adult carving's.
+    turnMids();
+    root.restPalette = bones.map((b, i) => new Mat4().copy(b.getWorldTransform()).mul(ibms[i]));
 
-    const parts = { root, body, hips, legPivot, legs, knees, ankles, knee: knees[0], chest, neck, head, eyes: [], arms, legLen: J.hips.y, thigh, shin };
+    const parts = { root, body, hips, legPivot, legs, knees, ankles, knee: knees[0], chest, neck, head, eyes: [], arms, legLen: J.hips.y, thigh, shin, ankleY: J['ankle-left'].y };
     const model = asset.resource.instantiateRenderEntity({ castShadows: true, receiveShadows: true });
     model.name = 'person';
     root.addChild(model);
@@ -356,6 +362,7 @@ export function buildPerson(app, o) {
     app.on('prerender', onRender);
     root.once('destroy', () => app.off('prerender', onRender));
     root.woodBody = info.body;
+    root.woodAge = who.age;
     root.turnMids = turnMids; // for tools that read the skin between frames (tools/posesample.js)
     const meshes = {}; // mesh instances by part (skin, hair, top, bottom, shoes, eyes)
     for (const r of model.findComponents('render')) {

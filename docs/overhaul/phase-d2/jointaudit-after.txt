@@ -1,0 +1,174 @@
+wood-male 14144 vertices; shoulder-left 245, shoulder-right 229, elbow-left 180, elbow-right 182, wrist-left 175, wrist-right 169, hip-left 242, hip-right 238, knee-left 79, knee-right 76, waist 249, neck 280, nape 1164
+wood-female 14578 vertices; shoulder-left 205, shoulder-right 206, elbow-left 204, elbow-right 202, wrist-left 112, wrist-right 119, hip-left 153, hip-right 158, knee-left 73, knee-right 70, waist 163, neck 112, nape 848
+10849 samples
+body                  joint             bend   keep   mean  bulge  torn%  rip%  worst frame
+wood-female           elbow-left           0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           elbow-right          0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           hip-left             0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           hip-right            0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           knee-left            0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           knee-right           0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           nape                 0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           neck                 0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           shoulder-left        0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           shoulder-right       0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           waist                0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           wrist-left           0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female           wrist-right          0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-female/adult     elbow-left          98   0.95   0.98   1.03    4.6   0.4  ch1 cot t56.52 parent-0
+wood-female/adult     elbow-right         95   0.96   0.98   1.04    4.8   0.0  ch1 cot t56.52 parent-0
+wood-female/adult     hip-left            88   0.62   0.95   1.14    5.0   1.2  ch3 tower t9.52 parent-0
+wood-female/adult     hip-right           88   0.61   0.92   1.15    8.3   0.7  ch3 tower t9.68 parent-0
+wood-female/adult     knee-left           88   0.80   0.97   1.08    2.2   0.0  ch3 tower t9.35 parent-0
+wood-female/adult     knee-right          88   0.84   0.99   1.15    5.8   0.0  ch3 tower t9.35 parent-0
+wood-female/adult     nape                47   0.93   0.98   1.00    7.1   0.1  ch2 up t65.35 parent-0
+wood-female/adult     neck                28   0.88   0.97   1.03   10.1   0.3  ch2 up t60.18 parent-0
+wood-female/adult     shoulder-left      110   0.90   0.95   1.01   14.6   0.7  ch2 up t61.02 parent-0
+wood-female/adult     shoulder-right     129   0.85   0.91   1.01   18.2   1.3  ch1 finger-hold t38.35 parent-0
+wood-female/adult     waist               35   0.93   0.98   1.03    3.0   1.0  ch3 tower t9.02 parent-0
+wood-female/adult     wrist-left          32   1.00   1.00   1.00    0.0   0.0  ch3 nap t82.68 parent-0
+wood-female/adult     wrist-right         71   0.92   0.95   1.00    3.0   0.0  ch1 finger-hold t31.52 parent-0
+wood-female/baby      elbow-left           8   1.00   1.00   1.00    0.0   0.0  ch8 None t43.02 newborn-body
+wood-female/baby      elbow-right          0   0.29   0.56   0.94   28.5   0.7  ch8 None t43.85 newborn-body  <-
+wood-female/baby      hip-left             0   0.47   0.89   1.00   15.5   1.5  ch8 None t48.02 newborn-body
+wood-female/baby      hip-right            0   0.37   0.87   1.00   17.5   1.5  ch8 None t43.18 newborn-body
+wood-female/baby      knee-left            0   0.37   0.70   0.97   24.1   1.3  ch8 None t43.35 newborn-body  <-
+wood-female/baby      knee-right           0   0.36   0.69   0.96   24.3   0.0  ch8 None t45.35 newborn-body  <-
+wood-female/baby      nape                 8   1.00   1.00   1.00    0.3   0.1  ch8 None t50.02 newborn-body
+wood-female/baby      neck                 0   0.99   1.00   1.01    1.6   0.7  ch8 None t50.18 newborn-body
+wood-female/baby      shoulder-left        9   1.00   1.00   1.00    0.0   0.0  ch8 None t44.18 newborn-body
+wood-female/baby      shoulder-right       0   0.29   0.85   1.00   14.1   2.0  ch8 None t44.18 newborn-body
+wood-female/baby      waist                0   0.99   1.00   1.00    0.0   0.0  ch8 None t44.18 newborn-body
+wood-female/baby      wrist-left           4   1.00   1.00   1.00    0.0   0.0  ch8 None t43.02 newborn-body
+wood-female/baby      wrist-right          0   0.48   0.84   1.00   17.6   1.2  ch8 None t43.68 newborn-body  <-
+wood-female/elder     elbow-left          85   0.96   0.98   1.00    3.6   0.2  ch8 None t43.02 parent-0
+wood-female/elder     elbow-right         85   0.97   0.98   1.04    3.1   0.0  ch8 None t43.02 parent-0
+wood-female/elder     hip-left            82   0.64   0.96   1.13    5.2   0.0  ch8 None t43.02 parent-0
+wood-female/elder     hip-right           82   0.63   0.93   1.16    7.5   0.2  ch8 None t43.02 parent-0
+wood-female/elder     knee-left           82   0.81   0.98   1.08    2.2   0.0  ch8 None t43.02 parent-0
+wood-female/elder     knee-right          82   0.85   0.99   1.14    3.5   0.0  ch8 None t43.02 parent-0
+wood-female/elder     nape                42   0.94   0.98   1.00    8.6   0.0  ch8 None t53.35 parent-0
+wood-female/elder     neck                28   0.93   0.98   1.02   13.4   0.3  ch8 None t52.18 parent-0
+wood-female/elder     shoulder-left       35   0.99   1.00   1.01    0.4   0.0  ch8 None t44.52 parent-0
+wood-female/elder     shoulder-right      91   0.94   0.96   1.00    9.3   0.6  ch8 None t58.02 parent-0
+wood-female/elder     waist               24   0.93   0.99   1.03    1.8   0.0  ch8 None t56.68 parent-0
+wood-female/elder     wrist-left          17   1.00   1.00   1.00    0.0   0.0  ch8 None t5.52 parent-0
+wood-female/elder     wrist-right         28   1.00   1.00   1.00    0.0   0.0  ch8 None t43.02 parent-0
+wood-female/midlife   elbow-left          65   0.98   0.99   1.04    2.9   0.2  ch6 sofa t68.35 parent-0
+wood-female/midlife   elbow-right         77   0.97   0.99   1.05    3.1   0.0  ch5 None t23.02 parent-0
+wood-female/midlife   hip-left            84   0.64   0.96   1.12    4.7   0.2  ch6 sofa t62.18 parent-0
+wood-female/midlife   hip-right           84   0.62   0.93   1.15    7.8   0.2  ch6 sofa t62.68 parent-0
+wood-female/midlife   knee-left           84   0.81   0.96   1.08    2.6   0.0  ch4 pickup t58.18 parent-0
+wood-female/midlife   knee-right          84   0.85   0.96   1.15    4.9   0.0  ch5 scrape t75.35 parent-0
+wood-female/midlife   nape                42   0.94   0.98   1.00    9.0   0.0  ch6 None t57.85 parent-0
+wood-female/midlife   neck                28   0.92   0.98   1.02   13.0   0.7  ch6 None t54.35 parent-0
+wood-female/midlife   shoulder-left      149   0.81   0.91   1.01   18.6   2.2  ch5 bench t52.52 parent-0
+wood-female/midlife   shoulder-right     149   0.81   0.91   1.01   18.6   2.4  ch5 None t37.85 parent-0
+wood-female/midlife   waist               40   0.93   0.99   1.03    2.6   0.4  ch5 bench t52.18 parent-0
+wood-female/midlife   wrist-left          31   1.00   1.00   1.00    0.0   0.0  ch7 echo t64.18 parent-0
+wood-female/midlife   wrist-right         40   1.00   1.00   1.00    0.0   0.0  ch5 None t23.02 parent-0
+wood-male             elbow-left           0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-male             elbow-right          0   1.00   1.00   1.00    0.0   0.0  ch4 None t53.02 person
+wood-male             hip-left             0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-male             hip-right            0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-male             knee-left            0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-male             knee-right           0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-male             nape                 0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-male             neck                 0   1.00   1.00   1.00    0.0   0.0  ch4 None t53.02 person
+wood-male             shoulder-left        0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-male             shoulder-right       0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-male             waist                0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-male             wrist-left           0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-male             wrist-right          0   1.00   1.00   1.00    0.0   0.0  ch4 None t5.02 person
+wood-male/adult       elbow-left          99   0.96   0.98   1.04   14.3   2.0  ch8 None t52.18 parent-1
+wood-male/adult       elbow-right        108   0.88   0.94   1.01   17.4   3.4  ch8 hospital-hand t13.18 child-1-adult  <-
+wood-male/adult       hip-left            84   0.61   0.95   1.18   18.4   2.9  ch8 hospital-hand t15.52 child-1-adult
+wood-male/adult       hip-right           84   0.58   0.93   1.18   18.2   2.0  ch8 None t7.68 child-1-adult
+wood-male/adult       knee-left           84   0.84   0.94   1.03    3.5   0.0  ch8 None t5.02 child-1-adult
+wood-male/adult       knee-right          84   0.83   0.94   1.03    5.3   0.0  ch8 None t5.02 child-1-adult
+wood-male/adult       nape                42   0.96   0.98   1.00   19.4   4.0  ch7 give-memory t9.02 child-1-adult  <-
+wood-male/adult       neck                28   0.91   0.98   1.02   21.5   3.5  ch7 give-memory t9.68 child-1-adult  <-
+wood-male/adult       shoulder-left      115   0.89   0.93   1.00   20.0   3.3  ch7 goodbye-hug t24.18 child-1-adult  <-
+wood-male/adult       shoulder-right     148   0.81   0.89   1.00   26.1   5.9  ch7 None t43.18 child-1-adult  <-
+wood-male/adult       waist               26   0.95   0.99   1.06    5.9   0.8  ch8 None t7.68 child-1-adult
+wood-male/adult       wrist-left          38   1.00   1.00   1.00    0.0   0.0  ch8 hospital-hand t27.85 child-1-adult
+wood-male/adult       wrist-right         41   1.00   1.00   1.00    0.0   0.0  ch7 goodbye-hug t30.85 child-1-adult
+wood-male/baby        elbow-left          20   1.00   1.00   1.02    2.0   0.7  ch1 None t42.18 newborn-body
+wood-male/baby        elbow-right          0   0.27   0.59   0.98   24.7   2.0  ch1 finger-hold t14.52 newborn-body  <-
+wood-male/baby        hip-left             0   0.44   0.86   1.00   17.9   2.8  ch1 None t10.35 newborn-body
+wood-male/baby        hip-right            0   0.43   0.86   1.00   16.8   4.6  ch1 None t3.02 newborn-body  <-
+wood-male/baby        knee-left            0   0.42   0.66   0.94   30.1   1.5  ch1 None t10.35 newborn-body  <-
+wood-male/baby        knee-right           0   0.36   0.66   0.93   28.6   3.3  ch1 None t3.02 newborn-body  <-
+wood-male/baby        nape                 8   1.00   1.00   1.00    0.0   0.0  ch1 None t8.85 newborn-body
+wood-male/baby        neck                 0   0.99   1.00   1.01    0.1   0.0  ch2 None t3.18 newborn-body
+wood-male/baby        shoulder-left       73   0.95   0.98   1.00   12.3   2.3  ch1 finger-hold t19.52 newborn-body
+wood-male/baby        shoulder-right       0   0.31   0.85   1.00   17.0   5.5  ch1 None t3.02 newborn-body  <-
+wood-male/baby        waist                0   0.99   1.00   1.01    1.7   0.3  ch1 None t42.18 newborn-body
+wood-male/baby        wrist-left          13   1.00   1.00   1.00    0.0   0.0  ch1 finger-hold t20.52 newborn-body
+wood-male/baby        wrist-right          0   0.60   0.89   1.00   23.9  10.2  ch1 None t3.02 newborn-body  <-
+wood-male/bike        elbow-left          80   0.98   0.99   1.04   13.2   2.2  ch5 scrape t73.02 child-1-bike
+wood-male/bike        elbow-right         45   1.00   1.00   1.01    2.3   0.0  ch5 None t91.02 child-1-bike
+wood-male/bike        hip-left           123   0.60   0.94   1.18   25.8   3.5  ch5 bench t47.68 child-1-bike  <-
+wood-male/bike        hip-right          124   0.58   0.92   1.18   24.0   2.6  ch5 None t5.02 child-1-bike
+wood-male/bike        knee-left          143   0.74   0.88   1.09   16.2   0.4  ch5 bench t51.85 child-1-bike
+wood-male/bike        knee-right         143   0.71   0.88   1.08   15.5   0.4  ch5 bench t49.68 child-1-bike
+wood-male/bike        nape                42   0.96   0.98   1.00   17.8   2.4  ch5 None t24.68 child-1-bike
+wood-male/bike        neck                28   0.92   0.98   1.03   21.9   5.2  ch5 bicycle t14.35 child-1-bike  <-
+wood-male/bike        shoulder-left      115   0.89   0.94   1.00   17.1   4.1  ch5 scrape t73.68 child-1-bike  <-
+wood-male/bike        shoulder-right     149   0.81   0.89   1.00   26.9   5.7  ch5 None t34.35 child-1-bike  <-
+wood-male/bike        waist               26   0.94   0.98   1.08    6.3   0.8  ch5 scrape t73.02 child-1-bike
+wood-male/bike        wrist-left          45   1.00   1.00   1.00    0.0   0.0  ch5 None t90.52 child-1-bike
+wood-male/bike        wrist-right         33   1.00   1.00   1.00    0.0   0.0  ch5 bench t53.35 child-1-bike
+wood-male/school      elbow-left          48   0.99   1.00   1.05    2.5   0.9  ch4 school-hand t24.35 child-1-school
+wood-male/school      elbow-right         38   1.00   1.00   1.01    0.9   0.0  ch4 None t70.02 child-1-school
+wood-male/school      hip-left            25   0.97   1.00   1.05    0.6   0.0  ch4 None t78.68 child-1-school
+wood-male/school      hip-right           24   0.97   1.00   1.05    0.3   0.0  ch4 None t77.68 child-1-school
+wood-male/school      knee-left           46   0.96   0.99   1.03    0.4   0.0  ch4 None t82.18 child-1-school
+wood-male/school      knee-right          46   0.96   0.99   1.03    0.8   0.0  ch4 None t83.18 child-1-school
+wood-male/school      nape                42   0.96   0.98   1.00   17.6   2.2  ch4 None t73.35 child-1-school
+wood-male/school      neck                28   0.92   0.98   1.00   22.5   5.4  ch4 school-hand t8.02 child-1-school  <-
+wood-male/school      shoulder-left      130   0.85   0.92   1.00   21.9   4.4  ch4 pickup t60.52 child-1-school  <-
+wood-male/school      shoulder-right     149   0.81   0.90   1.00   26.9   6.0  ch4 None t35.85 child-1-school  <-
+wood-male/school      waist               14   0.98   1.00   1.06    2.3   0.8  ch4 school-hand t7.02 child-1-school
+wood-male/school      wrist-left          47   1.00   1.00   1.00    0.0   0.0  ch4 None t77.85 child-1-school
+wood-male/school      wrist-right         28   1.00   1.00   1.00    0.0   0.0  ch4 None t70.18 child-1-school
+wood-male/small       elbow-left          17   1.00   1.00   1.02    2.0   0.4  ch3 None t24.02 child-1-small
+wood-male/small       elbow-right         43   1.00   1.00   1.01    0.9   0.0  ch3 None t55.35 child-1-small
+wood-male/small       hip-left           114   0.67   0.94   1.14   20.7   4.0  ch3 None t21.68 child-1-small  <-
+wood-male/small       hip-right          114   0.66   0.92   1.14   23.5   2.0  ch3 nap t73.52 child-1-small
+wood-male/small       knee-left           88   0.83   0.94   1.12    7.7   0.0  ch3 tower t12.68 child-1-small
+wood-male/small       knee-right          88   0.83   0.94   1.12   10.6   0.0  ch3 None t5.02 child-1-small
+wood-male/small       nape                44   0.96   0.98   1.00   18.6   2.9  ch3 None t39.02 child-1-small
+wood-male/small       neck                28   0.89   0.98   1.04   24.0   5.7  ch3 None t60.18 child-1-small  <-
+wood-male/small       shoulder-left       71   0.95   0.97   1.00   11.4   2.6  ch3 None t49.85 child-1-small
+wood-male/small       shoulder-right     157   0.80   0.90   1.00   27.7   6.2  ch3 None t49.02 child-1-small  <-
+wood-male/small       waist                0   0.95   0.99   1.04    3.4   0.4  ch3 None t58.35 child-1-small
+wood-male/small       wrist-left          23   1.00   1.00   1.00    0.0   0.0  ch3 None t33.68 child-1-small
+wood-male/small       wrist-right         45   1.00   1.00   1.00    0.0   0.0  ch3 None t57.35 child-1-small
+wood-male/teen        elbow-left          79   0.99   1.00   1.01    7.2   0.0  ch6 None t6.85 child-1-teen
+wood-male/teen        elbow-right         79   0.98   0.99   1.01    9.0   0.0  ch6 None t14.02 child-1-teen
+wood-male/teen        hip-left           109   0.60   0.94   1.19   20.4   2.9  ch6 None t19.18 child-1-teen
+wood-male/teen        hip-right           98   0.58   0.93   1.19   19.5   1.8  ch6 None t6.85 child-1-teen
+wood-male/teen        knee-left           82   0.85   0.94   1.14    2.7   0.0  ch6 sofa t62.18 child-1-teen
+wood-male/teen        knee-right          82   0.84   0.94   1.12    3.3   0.0  ch6 sofa t59.85 child-1-teen
+wood-male/teen        nape                49   0.96   0.98   1.00   22.1   4.5  ch6 sofa t60.35 child-1-teen  <-
+wood-male/teen        neck                27   0.89   0.99   1.05   19.4   3.8  ch6 sofa t60.35 child-1-teen  <-
+wood-male/teen        shoulder-left       33   0.99   1.00   1.00    1.8   0.0  ch6 None t12.35 child-1-teen
+wood-male/teen        shoulder-right     148   0.81   0.89   1.00   26.1   5.9  ch6 None t88.85 child-1-teen  <-
+wood-male/teen        waist               14   0.96   0.99   1.04    3.4   0.4  ch6 None t12.35 child-1-teen
+wood-male/teen        wrist-left          24   1.00   1.00   1.00    0.0   0.0  ch6 None t50.52 child-1-teen
+wood-male/teen        wrist-right         27   1.00   1.00   1.00    0.0   0.0  ch6 None t48.68 child-1-teen
+wood-male/toddler     elbow-left          49   0.97   0.99   1.03    2.0   1.6  ch2 first-steps t25.52 child-1-toddler
+wood-male/toddler     elbow-right         29   1.00   1.00   1.00    0.9   0.0  ch2 first-steps t10.18 child-1-toddler
+wood-male/toddler     hip-left            88   0.71   0.95   1.13   20.1   1.8  ch2 None t33.68 child-1-toddler
+wood-male/toddler     hip-right           88   0.69   0.93   1.14   17.2   1.4  ch2 None t33.18 child-1-toddler
+wood-male/toddler     knee-left           90   0.84   0.95   1.03    9.7   0.0  ch2 None t33.85 child-1-toddler
+wood-male/toddler     knee-right          90   0.84   0.95   1.03   12.7   1.2  ch2 None t33.52 child-1-toddler
+wood-male/toddler     nape                49   0.95   0.98   1.00   18.9   3.4  ch2 first-steps t11.52 child-1-toddler  <-
+wood-male/toddler     neck                28   0.91   0.98   1.04   27.2   5.6  ch2 first-steps t11.52 child-1-toddler  <-
+wood-male/toddler     shoulder-left      179   0.71   0.84   1.00   25.1   6.0  ch2 first-steps t25.52 child-1-toddler  <-
+wood-male/toddler     shoulder-right     150   0.81   0.90   1.00   25.7   6.7  ch2 None t37.85 child-1-toddler  <-
+wood-male/toddler     waist               26   0.94   0.99   1.08    5.6   1.6  ch2 None t32.52 child-1-toddler
+wood-male/toddler     wrist-left          46   1.00   1.00   1.00    0.0   0.0  ch2 None t37.35 child-1-toddler
+wood-male/toddler     wrist-right         34   1.00   1.00   1.00    0.0   0.0  ch2 up t58.52 child-1-toddler
+joints out of band: 32

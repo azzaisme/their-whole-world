@@ -160,7 +160,7 @@ export async function chapter3(game) {
     child.armsBusy = false;
     await clock.wait(0.6);
     // To the left of the mural, so their body never covers it: they reach across to draw.
-    const wallSpot = new Vec3(SPOTS.scribbleWall.x - 0.4, 0, -2.08);
+    const wallSpot = new Vec3(SPOTS.scribbleWall.x - 0.32, 0, SPOTS.scribbleWall.z + 0.24);
     await child.walkTo(wallSpot, 0.95);
     child.faceYaw(180);
     child.armsBusy = true;
@@ -194,12 +194,15 @@ export async function chapter3(game) {
     child.armsBusy = false;
     await child.walkTo(SPOTS.tableChairChild.clone().add(new Vec3(0, 0, -0.05)), 0.8);
     child.faceYaw(0);
-    child.figure.sitPose(0.48);
-    paper = P.drawing(game.app.root, [6.9, 0.65, -0.7], [0, 0, 0], []);
-    const crayonSpots = [[6.5, -0.32], [6.75, -0.22], [7.05, -0.22], [7.3, -0.32]];
+    child.figure.sitPose(LOOK.interior.sit.chair);
+    // On the dining table (sized to the people): the paper in front of them, crayons along the near edge.
+    const top = LOOK.interior.top.table;
+    paper = P.drawing(game.app.root, [6.9, top + 0.002, -0.64], [0, 0, 0], []);
+    paper.setLocalScale(0.75, 1, 0.75);
+    const crayonSpots = [[6.7, -0.42], [6.83, -0.37], [6.97, -0.37], [7.1, -0.42]];
     const names = ['red', 'blue', 'yellow', 'green'];
     crayons = crayonSpots.map(([x, z], i) => {
-        const c = P.crayon(game.app.root, [x, 0.66, z], P.COLORS[names[i]]);
+        const c = P.crayon(game.app.root, [x, top + 0.013, z], P.COLORS[names[i]]);
         c.colorName = names[i];
         return c;
     });
@@ -227,7 +230,7 @@ export async function chapter3(game) {
                 const c = nearestCrayon();
                 return c ? front(c.getPosition()) : null;
             },
-            hint: () => front(nearestCrayon()?.getPosition() ?? new Vec3(6.9, 0, -0.2)),
+            hint: () => front(nearestCrayon()?.getPosition() ?? new Vec3(6.9, 0, -0.3)),
             hintSize: 0.5,
             lingerMax: 1.5,
             onHoldStart: () => {
@@ -286,7 +289,7 @@ export async function chapter3(game) {
     paper.setLocalEulerAngles(90, 0, 0);
     child.armsBusy = true;
     child.figure.setArm('right', -110, -10);
-    await child.walkTo(SPOTS.fridge.clone().add(new Vec3(-0.15, 0, 0.35)), 0.8);
+    await child.walkTo(SPOTS.fridge.clone().add(new Vec3(-0.08, 0, 0.3)), 0.8);
     child.faceYaw(180);
     child.figure.setArm('right', -160, 0);
     await clock.wait(0.6);
@@ -337,7 +340,7 @@ export async function chapter3(game) {
     show.reparent(child.figure.parts.arms.right.hand);
     show.setLocalPosition(0, -0.04, 0.03);
     child.figure.reachFor('right', null);
-    child.figure.setArm('right', -165, 10);
+    child.figure.setArm('right', LOOK.people.waveRaise, 10);
     bounce(game, child, 2);
     await clock.wait(3);
     // The block goes on top: the tower is finished.
@@ -424,7 +427,7 @@ async function nap(game, child) {
                 parent.faceLocked = true;
                 parent.position.copy(seat);
                 parent.yaw = parent.yawTarget = 0;
-                parent.figure.sitPose(0.52);
+                parent.figure.sitPose(LOOK.interior.sit.sofa);
                 audio.sfx.cloth(0.7);
                 seated = true;
                 camera.heightTarget = LOOK.camera.orthoHeightTight;
@@ -508,5 +511,5 @@ async function nap(game, child) {
 
 const floor = p => new Vec3(p.x, 0, p.z);
 // Where you stand to pick up a crayon: in front of the table, opposite the child.
-const front = p => new Vec3(p.x, 0, 0.14);
+const front = p => new Vec3(p.x, 0, -0.1); // in front of the table, near enough to reach across
 const i2r = b => (b.getLocalPosition().x * 300) % 40;

@@ -57,7 +57,7 @@ export function buildOutdoors(app) {
 
     // Home: the front of the house, warm brick under clay tiles, with the garden gate.
     const home = node(root, 'home');
-    Y.house(home, [1.8, 0, -1.6], { w: 3.4, h: 2.2, d: 1.6, wall: 'brick', color: Yd.home, seed: 45, name: 'home-house', door: { x: -0.6, w: 0.62, h: 1.45, color: Yd.doors.home }, windows: [[0.7, 1.3, 0.8, 0.6, 2, 2]] });
+    Y.house(home, [1.8, 0, -1.6], { w: 3.4, h: 2.2, d: 1.6, wall: 'brick', color: Yd.home, seed: 45, name: 'home-house', door: { x: -0.6, w: 0.6, h: 1.3, color: Yd.doors.home }, windows: [[0.7, 1.3, 0.8, 0.6, 2, 2]] });
     P.fence(home, [0.05, 0.15], [1.25, 0.15]);
     P.fence(home, [2.0, 0.15], [3.6, 0.15]);
     const homeTree = P.tree(home, [3.3, 0, -0.4]);

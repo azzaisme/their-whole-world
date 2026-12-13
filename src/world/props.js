@@ -110,7 +110,7 @@ export function photo(parent, pos, rot = [0, 0, 0], tint = COLORS.blue) {
     const { root, face } = F.frame(parent, pos, rot, { seed: Math.round(pos[0] * 10) });
     // A little tower of blocks in the photo, its colours gone soft with years of sun.
     [COLORS.red, tint, PALETTE.childSignature].forEach((c, i) => prim(face, 'box', { pos: [0, -0.07 + i * 0.045, 0], scale: [0.04, 0.04, 0.003], color: F.chalky(c), shadows: false }));
-    return root;
+    return F.fit(root, 'photo');
 }
 
 export function softToy(parent, pos, rot = [0, 0, 0]) {
@@ -189,9 +189,8 @@ export function armchair(parent, pos, rot = 0) {
 /** A kit tree for the street and the park (the garden tree stays procedural: it grows with the eras). */
 export function kitTree(parent, pos, kind = 'tree1', height = 3, rot = 0) {
     // A grown tree as tall as the kit tree it replaces (the crown top sits near 0.93 + 2.41 x growth).
-    const t = Yd.tree(parent, pos, { seed: Math.round(rot) + kind.length });
+    const t = Yd.tree(parent, pos, { seed: Math.round(rot) + kind.length, rot: rot % 360 });
     t.setGrowth(Math.max(0.2, Math.min(1, (height - 0.93) / 2.41)));
-    t.setLocalEulerAngles(0, rot % 360, 0);
     return t;
 }
 

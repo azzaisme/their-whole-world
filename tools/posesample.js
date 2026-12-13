@@ -4,6 +4,7 @@
 import { Mat4 } from 'playcanvas';
 
 const samples = [];
+const rests = new Map(); // each figure's skin at rest (people.js restPalette), by its root
 let frame = 0;
 let handler = null;
 
@@ -26,6 +27,7 @@ function people(app) {
 export function start({ every = 10 } = {}) {
     const app = window.game.app;
     samples.length = 0;
+    rests.clear();
     frame = 0;
     handler = () => {
         if (frame++ % every) return;
@@ -35,7 +37,8 @@ export function start({ every = 10 } = {}) {
             p.root.turnMids?.();
             const inv = new Mat4().copy(p.root.getWorldTransform()).invert();
             const mats = p.si.bones.map((b, i) => Array.from(new Mat4().copy(inv).mul(b.getWorldTransform()).mul(p.si.skin.inverseBindPose[i]).data, v => +v.toFixed(5)));
-            samples.push({ who: p.root.name, body: p.root.woodBody, verts: p.verts, ch: st.chapter, moment: st.moment, t: st.time, mats });
+            if (!rests.has(p.root) && p.root.restPalette) rests.set(p.root, { id: rests.size, mats: p.root.restPalette.map(m => Array.from(m.data, v => +v.toFixed(5))) });
+            samples.push({ who: p.root.name, body: p.root.woodBody, age: p.root.woodAge, verts: p.verts, ch: st.chapter, moment: st.moment, t: st.time, mats, rest: rests.get(p.root)?.id });
         }
     };
     // Chapters clear the tickers when they change: keep this one in.
@@ -49,5 +52,5 @@ export function start({ every = 10 } = {}) {
 export function dump() {
     window.game.tickers.delete(handler);
     delete window.game.tickers.clear;
-    return 'POSES ' + JSON.stringify(samples);
+    return 'POSES ' + JSON.stringify(samples) + '\nRESTS ' + JSON.stringify([...rests.values()].map(r => r.mats));
 }

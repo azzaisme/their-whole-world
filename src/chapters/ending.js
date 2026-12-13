@@ -57,7 +57,7 @@ export async function ending(game) {
     grandparent.place(g.pos, g.yaw);
     grandparent.driven = true;
     grandparent.armsBusy = true;
-    grandparent.figure.sitPose(0.46);
+    grandparent.figure.sitPose(LOOK.interior.sit.armchair);
     // Both hands on the arms of the chair.
     const armrest = sx => () => {
         const [x, y, z] = LOOK.ending.armrest;

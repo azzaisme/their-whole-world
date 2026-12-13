@@ -212,7 +212,7 @@ export function plasterWall(parent, a, b, { height, thick, color, seed = 4, brok
         const core = shape(thick * W.coreThick, W.coreRise, W.coreRise);
         jitter(core, W.rough * 0.5, seed + 1, [1, 1, 0.3]);
         transform(core, { pos: [0, height / 2, 0] });
-        carved(e, core, woodMat(W.core, { tex: 'brick', key: 'wall-core' }), { name: 'core', grain: 'x', texSize: W.coreTex, shadows: false });
+        carved(e, core, woodMat(W.core, { tex: 'brick', key: 'wall-core' }), { name: 'core', grain: 'y', texSize: W.coreTex, shadows: false }); // brick courses level
     }
     return e;
 }

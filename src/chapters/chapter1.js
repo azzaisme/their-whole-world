@@ -220,7 +220,7 @@ async function layDown(game, baby) {
     const stand = new Vec3(N.cotStand[0], 0, N.cotStand[1]);
     const ring = new Vec3(N.cotRing[0], 0, N.cotRing[1]);
     // Round the end of the cot to its far side.
-    const route = [new Vec3(-0.8, 0, -1.25), new Vec3(-0.8, 0, stand.z), stand];
+    const route = [new Vec3(-1.08, 0, -0.92), new Vec3(-1.08, 0, stand.z), stand];
     const bed = new Vec3(...N.cotBed);
     // Lying on their back on the mattress, head toward you.
     // Turned a little toward the room, so you can see their face from where you stand.
@@ -230,9 +230,9 @@ async function layDown(game, baby) {
     const pool = parent.walkable;
     parent.walkable = [
         ...pool,
-        { x0: ring.x - 0.2, x1: 0.9, z0: -1.2, z1: -0.8 }, // in front of the cot
-        { x0: -0.95, x1: 0.9, z0: -2.27, z1: -0.8 }, // the gap between the cot and the drawers
-        { x0: stand.x - 0.2, x1: -0.8, z0: -2.27, z1: -2.05 } // behind the cot, against the wall
+        { x0: ring.x - 0.2, x1: 0.9, z0: -1.0, z1: -0.6 }, // in front of the cot
+        { x0: -1.15, x1: 0.9, z0: -1.76, z1: -0.6 }, // the gap between the cot and the drawers
+        { x0: stand.x - 0.2, x1: -1.0, z0: -1.78, z1: -1.62 } // behind the cot, against the wall
     ];
 
     let down = 0, downTarget = 0, inCot = false, settled = 0, going = false;
@@ -270,7 +270,7 @@ async function layDown(game, baby) {
     camera.follow = () => {
         if (!going && !inCot && down < 0.02) return follow();
         const f = new Vec3().lerp(parent.position, bed, 0.5);
-        f.y = 0.45;
+        f.y = 0.32;
         return f;
     };
     // Your hands go with them, under their back and head, then one rests on their chest.

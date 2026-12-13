@@ -4,8 +4,8 @@
 // trees whose crowns are clumps of leaves, a bench, a pond, a bicycle. Nothing is square or new.
 // Every piece keeps the origin, size and part names of the primitive it replaces.
 
-import { Color, Entity } from 'playcanvas';
-import { block, boxGeo, lathe, rod, curve, merge, transform, jitter, orient, carved, woodMat, rng } from './carve.js';
+import { Color, Entity, Mesh, MeshInstance, StandardMaterial, CULLFACE_NONE } from 'playcanvas';
+import { block, boxGeo, lathe, rod, curve, merge, transform, jitter, orient, carved, woodMat, rng, getWoodTextures } from './carve.js';
 import { node } from './build.js';
 import * as FUR from './furniture.js';
 import { LOOK } from '../look.js';
@@ -142,17 +142,17 @@ function prism(points, depth) {
 }
 
 /**
- * A house front: walls (brick or painted render), a clay tile roof with a chimney, a panelled
+ * A house front: walls (brick or painted render), a shingled roof with a chimney, a panelled
  * door, framed windows and a step. pos is the centre of its footprint; the front faces +z.
  */
 export function house(parent, pos, { w, h, d, wall = 'brick', color, roofColor = Y().roof, door = null, windows = [], chimney = true, seed = 1, name = 'house', flatRoof = false } = {}) {
     const root = node(parent, name, pos);
     const B = Y().building;
     const wallG = block(w, h, d, { edge: B.wallEdge, rough: 0.004, cell: 0.4, seed });
-    carved(root, wallG, woodMat(color, { tex: wall, key: name }), { name: 'walls', texSize: wall === 'brick' ? 1.1 : 1.5, grain: 'x' });
+    carved(root, wallG, woodMat(color, { tex: wall, key: name }), { name: 'walls', texSize: wall === 'brick' ? 1.1 : 1.5, grain: wall === 'brick' ? 'y' : 'x' }); // brick courses lie level: the texture's v runs up the wall
     // A plinth of darker brick where the wall meets the ground, splashed with soil.
-    carved(root, at(block(w + 0.04, 0.14, d + 0.04, { edge: B.plinthEdge, rough: 0.003, cell: 0.4, seed: seed + 9 }), 0, 0, 0), woodMat(shade(Y().plinth, 1), { tex: 'brick', key: 'plinth' }), { name: 'plinth', texSize: 1.1 });
-    const roofMat = woodMat(roofColor, { tex: 'roof', key: 'roof' });
+    carved(root, at(block(w + 0.04, 0.14, d + 0.04, { edge: B.plinthEdge, rough: 0.003, cell: 0.4, seed: seed + 9 }), 0, 0, 0), woodMat(shade(Y().plinth, 1), { tex: 'brick', key: 'plinth' }), { name: 'plinth', texSize: 1.1, grain: 'y' });
+    const roofMat = woodMat(roofColor, { tex: flatRoof ? 'roof' : Y().roofTex ?? 'roof', key: 'roof' });
     const wood = woodMat(Y().trim, { tex: 'worn', key: 'trim' });
     if (flatRoof) {
         carved(root, at(block(w + 0.2, 0.16, d + 0.2, { edge: B.roofEdge * 1.6, rough: 0.005, cell: 0.4, seed: seed + 3 }), 0, h, 0), roofMat, { name: 'roof', texSize: 1.2, grain: 'z' });
@@ -162,14 +162,14 @@ export function house(parent, pos, { w, h, d, wall = 'brick', color, roofColor =
         piece(root, 'roof', parts, roofMat, { texSize: 1.2, grain: 'z' });
         // Gable ends in the wall's own material, and a ridge capping.
         const gable = [-1, 1].map(s => at(prism([[-d / 2, 0], [d / 2, 0], [0, rise]], 0.06), s * (w / 2 - 0.03), h, 0, { rotY: 90 }));
-        carved(root, merge(...gable), woodMat(color, { tex: wall, key: name }), { name: 'gables', texSize: wall === 'brick' ? 1.1 : 1.5 });
+        carved(root, merge(...gable), woodMat(color, { tex: wall, key: name }), { name: 'gables', texSize: wall === 'brick' ? 1.1 : 1.5, grain: wall === 'brick' ? 'y' : 'x' });
         carved(root, at(rod([[-w / 2 - 0.18, 0, 0], [w / 2 + 0.18, 0, 0]], 0.05, { sides: 6, seed }), 0, h + rise + 0.06, 0), roofMat, { name: 'ridge', texSize: 0.5 });
         // Fascia boards under the eaves, painted and peeling.
         const fascia = [-1, 1].map(s => at(block(w + 0.36, 0.09, 0.035, { edge: 0.012, seed: seed + 5 + s }), 0, h - 0.05, s * (d / 2 + 0.17)));
         piece(root, 'fascia', fascia, wood, { texSize: 0.6 });
         if (chimney) {
             const cx = w * 0.28;
-            carved(root, at(block(0.32, rise + 0.55, 0.32, { edge: 0.015, rough: 0.006, cell: 0.2, seed: seed + 6 }), cx, h + rise * 0.3, -d * 0.18), woodMat(Y().chimney, { tex: 'brick', key: 'chimney' }), { name: 'chimney', texSize: 1.1 });
+            carved(root, at(block(0.32, rise + 0.55, 0.32, { edge: 0.015, rough: 0.006, cell: 0.2, seed: seed + 6 }), cx, h + rise * 0.3, -d * 0.18), woodMat(Y().chimney, { tex: 'brick', key: 'chimney' }), { name: 'chimney', texSize: 1.1, grain: 'y' });
             carved(root, at(lathe([[0.06, 0], [0.065, 0.12], [0.05, 0.14]], { sides: 8, seed }), cx, h + rise * 0.85 + 0.55, -d * 0.18), woodMat(Y().pot, { tex: 'plaster', key: 'pot' }), { name: 'pot', texSize: 0.3 });
         }
     }
@@ -310,7 +310,7 @@ function clump(radius, seed, { sx = 1, sy = 0.85, sz = 1, sides = 9 } = {}) {
  * A soft foliage volume: a smooth, slightly squashed ball with only a slow wobble in its outline,
  * shaded smooth (see `leafy`), so a bush or a crown reads as a cluster of rounded leaf masses.
  */
-function foliage(radius, seed, { sy = 0.82, sides = 12, rings = 7 } = {}) {
+function foliage(radius, seed, { sy = 0.86, sides = 18, rings = 11 } = {}) {
     const prof = [];
     for (let k = 0; k <= rings; k++) {
         const t = (Math.PI * k) / rings;
@@ -339,55 +339,314 @@ function plantTint(c, seed, spread) {
     return new Color(c.r * v * (1 + h), c.g * v, c.b * v * (1 - h));
 }
 
-/** A leafy material: the normalised leaf scan, a satin-matte finish. */
-const leafMat = (c, key) => woodMat(c, { tex: 'leaves', key, bump: Y().plant.bump });
+/**
+ * Foliage as soft green cotton (owner, 13 Dec): the painted fluff surface (tools/paint/paint.py
+ * cotton), fully matte, with a soft fabric sheen at grazing angles so the puffs' edges glow a
+ * little paler, like cotton wool, never like leaves or plastic.
+ */
+const leafMat = (c, key) => {
+    const C = Y().plant.cotton;
+    const m = woodMat(c, { tex: C.tex, key: `cotton-${key}`, bump: Y().plant.bump });
+    if (!m.useSheen) {
+        m.useSheen = true;
+        m.sheenGloss = C.sheenGloss;
+    }
+    m.sheen.set(Math.min(1, c.r * C.sheen + C.sheenLift), Math.min(1, c.g * C.sheen + C.sheenLift), Math.min(1, c.b * C.sheen + C.sheenLift));
+    m.update();
+    return m;
+};
 
 /**
- * A tree: a crooked, tapering bark trunk forking into the crown, and the crown a pile of leaf
- * clumps. setGrowth(grow, leaf) scales sapling to old tree and sets the season's leaf colour
- * (same sizes as the primitive tree it replaces, so every chapter's framing holds).
+ * A tree like a handcrafted storybook miniature (owner, 13 Dec, with a reference picture): a warm,
+ * twisting trunk that flares into roots and forks into branches reaching out to the crown; the
+ * crown a few soft, felted clumps in tiers (a big mass on top, others overlapping round and below
+ * it, the lowest hanging at the branch ends), each a rounded cloud with a scalloped lower edge,
+ * yellow-green where the light falls and deeper green beneath, shaded where the clumps press
+ * together and round where the branches go in; a few small leaf pairs on top; grass tufts, little
+ * flowers and pebbles at its foot. setGrowth(grow, leaf) scales sapling to old tree and sets the
+ * season's colour (same overall sizes as before, so every chapter's framing holds).
  */
-export function tree(parent, pos, { seed = 1 } = {}) {
+export function tree(parent, pos, { seed = 1, dressing = true, rot = 0 } = {}) {
     const r = node(parent, 'tree', pos);
+    r.setLocalEulerAngles(0, rot, 0);
+    // The camera's direction in the tree's own space (the sprigs sit on the rim it sees).
+    const V = Y().canopy.sprigs.view, ra = (rot * Math.PI) / 180;
+    const view = [V[0] * Math.cos(ra) - V[2] * Math.sin(ra), V[1], V[0] * Math.sin(ra) + V[2] * Math.cos(ra)];
     const rr = rng(seed);
-    const lean = [(rr() - 0.5) * 0.12, (rr() - 0.5) * 0.12];
-    // The trunk is built 1 tall and scaled by growth; its forks reach into the crown.
-    const trunkG = [rod(curve([[0, 0, 0], [lean[0] * 0.5, 0.45, lean[1] * 0.5], [lean[0], 1.0, lean[1]]], 8), s => 0.75 * (1 - s * 0.45) + (s < 0.08 ? (0.08 - s) * 4 : 0), { sides: 9, seed, rough: 0.03 })];
-    for (let i = 0; i < 3; i++) {
-        const a = rr() * Math.PI * 2;
-        trunkG.push(rod(curve([[lean[0], 0.85, lean[1]], [lean[0] + Math.cos(a) * 0.5, 1.15, lean[1] + Math.sin(a) * 0.5], [lean[0] + Math.cos(a) * 1.2, 1.35, lean[1] + Math.sin(a) * 1.2]], 6), s => 0.32 * (1 - s * 0.7), { sides: 6, seed: seed + i, rough: 0.01 }));
-    }
+    const C = Y().canopy;
     const T = Y().plant;
-    const trunk = carved(r, merge(...trunkG), woodMat(plantTint(Y().bark, seed, T.barkSpread), { tex: 'bark', key: 'bark' }), { name: 'trunk', grain: 'y', texSize: 0.35 });
+    const barkMat = woodMat(plantTint(C.bark, seed, T.barkSpread), { tex: C.barkTex, key: 'bark-sculpt', bump: C.barkBump });
+    // The trunk, built 1 tall (x and z in trunk widths) and scaled by growth: a twisting S-bend,
+    // a soft flare at the foot, tapering up to the fork.
+    const lean = [(rr() - 0.5) * 0.3, (rr() - 0.5) * 0.3];
+    const tw = rr() * Math.PI * 2, bend = [Math.cos(tw) * C.twist * 0.5, Math.sin(tw) * C.twist * 0.5]; // an S-twist: one way low, back the other way higher
+    const top = [lean[0] * 2, C.fork, lean[1] * 2];
+    const trunkG = [rod(curve([[0, 0, 0], [0, 0.1, 0], [0, 0.18, 0], [bend[0] * 0.5, 0.34, bend[1] * 0.5], [-bend[0] * 0.4 + lean[0], 0.5, -bend[1] * 0.4 + lean[1]], top], 22),
+        s => C.trunkRadius * (1 - s * 0.45) + C.flare * Math.max(0, 1 - s / 0.2) ** 2.4, { sides: 18, seed, rough: 0.004 })]; // flaring softly into the ground
+    const trunk = carved(r, merge(...trunkG), barkMat, { name: 'trunk', grain: 'y', texSize: 0.35, smooth: true });
+    // The crown's clumps (crown space): a big mass on top, others round and below it.
     const crown = node(r, 'crown', [0, 1.1, 0]);
-    // Crown laid out in the primitive tree's blobs (centre, two sides, top), each a few rounded
-    // leaf masses; masses fall into three tones by height (sunlit top, middle, shaded underside).
-    const blobs = [[0, 0.2, 0, 0.55], [0.35, 0.0, 0.2, 0.36], [-0.3, 0.05, -0.2, 0.38], [0.05, 0.45, -0.1, 0.35], [-0.15, 0.1, 0.32, 0.3], [0.2, 0.3, -0.3, 0.3]];
-    const tones = [[], [], []];
-    const addClump = (g, y) => tones[y > 0.3 ? 0 : y > 0.05 ? 1 : 2].push(g);
-    blobs.forEach(([x, y, z, rad], i) => {
-        addClump(at(foliage(rad, seed * 10 + i), x, y, z), y);
-        for (let k = 0; k < T.crownMasses; k++) {
-            const a = rr() * Math.PI * 2, el = (rr() * 1.1 - 0.25) * Math.PI / 2;
-            const kr = rad * (0.45 + rr() * 0.15), d = rad * 0.72;
-            const ky = y + Math.sin(el) * d * 0.85;
-            addClump(at(foliage(kr, seed * 100 + i * 20 + k, { sides: 10, rings: 6 }), x + Math.cos(a) * Math.cos(el) * d, ky, z + Math.sin(a) * Math.cos(el) * d), ky);
-        }
+    const turn = rr() * Math.PI * 2;
+    const clumps = C.clumps.map(([x, y, z, rad], i) => {
+        const a = Math.atan2(z, x) + turn + (rr() - 0.5) * 0.4, d = Math.hypot(x, z) * (0.9 + rr() * 0.2);
+        return { c: [Math.cos(a) * d, y + (rr() - 0.5) * 0.06, Math.sin(a) * d], r: rad * (0.9 + rr() * 0.2), seed: seed * 17 + i };
     });
+    // Branches from the top of the trunk (lift below the crown's origin) out to the clumps that
+    // hang lowest, ending inside each clump's underside; and one up into the top mass.
+    const branchG = [], entries = [];
+    const reach = clumps.filter(k => k.c[1] < C.branchTo).concat([clumps[0]]);
+    reach.forEach((k, i) => {
+        const end = [k.c[0] * 0.85, k.c[1] - k.r * 0.35, k.c[2] * 0.85];
+        const y0 = -C.lift + 0.02 * i;
+        branchG.push(rod(curve([[0, y0, 0], [end[0] * 0.25, y0 + (end[1] - y0) * 0.55, end[2] * 0.25], [end[0] * 0.7, end[1] - 0.03, end[2] * 0.7], end], 10),
+            sb => C.branchRadius * (1 - sb * 0.68), { sides: 10, seed: seed + i, rough: 0.002 }));
+        entries.push(end);
+    });
+    carved(crown, merge(...branchG), barkMat, { name: 'branches', grain: 'y', texSize: 0.25, smooth: true });
     const vary = plantTint(new Color(1, 1, 1), seed + 1, T.leafSpread);
-    const toneMat = (leaf, k) => leafMat(new Color(leaf.r * vary.r * Y().leafTones[k][0], leaf.g * vary.g * Y().leafTones[k][1], leaf.b * vary.b * Y().leafTones[k][2]), 'leaf');
-    const crownMeshes = tones.map((gs, k) => gs.length ? [k, carved(crown, merge(...gs), toneMat(Y().leaf, k), { name: 'leaves', texSize: 0.45, smooth: true })] : null).filter(Boolean);
+    const leaves = new Entity('leaves');
+    const spots = [];
+    leaves.addComponent('render', { meshInstances: [new MeshInstance(canopy(clumps, entries, spots, view), canopyMat(Y().leaf, vary))], castShadows: true, receiveShadows: true });
+    crown.addChild(leaves);
+    // A few small leaf pairs resting on the sunlit tops of the clumps.
+    const sprigs = new Entity('sprigs');
+    sprigs.addComponent('render', { meshInstances: [new MeshInstance(sprigMesh(spots, seed, view), canopyMat(Y().leaf, vary, true))], castShadows: false, receiveShadows: true });
+    crown.addChild(sprigs);
+    // At its foot: grass, a few little flowers, pebbles (at world size, never scaled by growth).
+    if (dressing) {
+        const D = C.dressing;
+        for (let i = 0; i < D.tufts; i++) {
+            const a = rr() * Math.PI * 2, d = D.ring[0] + rr() * (D.ring[1] - D.ring[0]);
+            tuft(r, [Math.cos(a) * d, 0, Math.sin(a) * d], D.tuftSize * (0.8 + rr() * 0.4), seed * 3 + i);
+        }
+        flowers(r, [0, 0, 0], { n: D.flowers, spread: D.ring[1], colors: [D.flower], seed: seed * 5 + 1 });
+        for (let i = 0; i < D.pebbles; i++) {
+            const a = rr() * Math.PI * 2, d = D.ring[0] + rr() * (D.ring[1] - D.ring[0]) * 0.8;
+            carved(r, clump(D.pebble * (0.7 + rr() * 0.6), seed * 7 + i, { sy: 0.55, sides: 8 }), woodMat(D.pebbleColor, { tex: 'plaster', key: 'pebble', bump: 0.3 }), { name: 'pebble', pos: [Math.cos(a) * d, 0.004, Math.sin(a) * d], texSize: 0.2, shadows: false });
+        }
+    }
     r.setGrowth = (grow, leaf = Y().leaf) => {
         const h = 0.6 + 1.6 * grow;
         const t = 0.06 + 0.14 * grow; // the old trunk's width
-        trunk.setLocalScale(t / 1, h, t / 1);
+        trunk.setLocalScale(t, h, t);
         const c = 0.35 + 0.85 * grow;
         crown.setLocalScale(c, c, c);
-        crown.setLocalPosition(lean[0] * t, h, lean[1] * t);
-        for (const [k, e] of crownMeshes) e.render.meshInstances[0].material = toneMat(leaf, k);
+        // The crown sits on the branches: its lowest clumps hang just above the fork, so they show.
+        crown.setLocalPosition(top[0] * t, h * C.fork + C.lift * c, top[2] * t);
+        leaves.render.meshInstances[0].material = canopyMat(leaf, vary);
+        sprigs.render.meshInstances[0].material = canopyMat(leaf, vary, true);
     };
     r.setGrowth(0.3);
     return r;
+}
+
+/** The crown's material: the season's leaf colour over the felt, the painted light in its vertices. */
+const canopyMats = new Map();
+function canopyMat(leaf, vary, sprig = false) {
+    const C = Y().canopy;
+    const k = sprig ? C.sprigTint : [1, 1, 1];
+    const g = C.gain; // vertex colours are stored 0..1: the painted light is divided by this, the colour multiplied
+    const c = new Color(leaf.r * vary.r * k[0] * g, leaf.g * vary.g * k[1] * g, leaf.b * vary.b * k[2] * g);
+    const key = `${c.toString()}|${sprig}`;
+    if (canopyMats.has(key)) return canopyMats.get(key);
+    const m = new StandardMaterial();
+    m.diffuse = c;
+    m.diffuseVertexColor = true;
+    const felt = getWoodTextures(C.tex);
+    if (felt && !sprig) m.diffuseMap = felt.diff;
+    m.useMetalness = true;
+    m.metalness = 0;
+    m.gloss = C.gloss;
+    m.useMetalnessSpecularColor = true;
+    m.specular = new Color(1, 1, 1);
+    m.specularityFactor = sprig ? 0 : C.spec; // a glint on a sprig reads as a scratch
+    if (!sprig) {
+        // A soft fabric sheen: felt catches a little light at its edges.
+        m.useSheen = true;
+        m.sheenGloss = C.sheenGloss;
+        m.sheen = new Color(c.r * C.sheen, c.g * C.sheen, c.b * C.sheen);
+    }
+    if (sprig) m.cull = CULLFACE_NONE; // the little leaves are single sheets
+    m.update();
+    canopyMats.set(key, m);
+    return m;
+}
+
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * The crown as one mesh of soft felted clumps (crown space). Each clump is a dense, smooth shell
+ * round its centre: a little uneven (a few broad lobes), flatter beneath, its lower edge broken
+ * into soft scallops like the edge of a cloud. Vertex colours carry the painted light (warm
+ * yellow-green facing the sky, deeper green beneath), the shade where clumps press into each
+ * other, and the shade round where the branches (entries) go in.
+ */
+/** Does a ray from p along d (unit) pass through the sphere (c, r)? */
+function rayHits(p, d, c, r) {
+    const o = [c[0] - p[0], c[1] - p[1], c[2] - p[2]];
+    const t = dot3(o, d);
+    return t > 0 && dot3(o, o) - t * t < r * r;
+}
+
+function canopy(clumps, entries, spots = [], view = Y().canopy.sprigs.view) {
+    const C = Y().canopy;
+    const pos = [], nor = [], col = [], uv = [], idx = [];
+    const sun = (() => { const l = C.light, m = Math.hypot(...l); return l.map(v => v / m); })();
+    const ys = clumps.map(k => k.c[1]), yLo = Math.min(...ys) - 0.3, yHi = Math.max(...ys) + 0.4;
+    const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+    for (const k of clumps) {
+        const rr = rng(k.seed);
+        const lobes = [];
+        for (let i = 0; i < C.lobes; i++) {
+            const az = rr() * Math.PI * 2, el = -0.1 + rr() * 1.2;
+            lobes.push({ u: [Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)], a: C.lobeSize[0] + rr() * (C.lobeSize[1] - C.lobeSize[0]), p: 3 + rr() * 4 });
+        }
+        // Scallops round the lower edge: a ring of soft bulges just below the clump's middle.
+        const scal = [];
+        const ns = C.scallops[0] + Math.floor(rr() * (C.scallops[1] - C.scallops[0] + 1));
+        for (let i = 0; i < ns; i++) {
+            const az = (i / ns) * Math.PI * 2 + rr() * 0.3, el = -0.45 + rr() * 0.35;
+            scal.push({ u: [Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)], a: C.scallopSize * (0.8 + rr() * 0.4), p: C.scallopSharp });
+        }
+        const radius = d => {
+            let b = 0;
+            for (const L of lobes) b += L.a * Math.max(0, dot3(d, L.u)) ** L.p;
+            for (const L of scal) b += L.a * Math.max(0, dot3(d, L.u)) ** L.p;
+            let rad = k.r * (1 + b) * (1 + C.stretchY * d[1] * d[1] * Math.sign(d[1]));
+            if (d[1] < 0) rad *= 1 - C.flat * Math.min(1, -d[1]) ** 1.6;
+            return rad;
+        };
+        const rows = C.rows, cols = C.cols, base = pos.length / 3;
+        const P = [];
+        for (let i = 0; i <= rows; i++) {
+            const th = (Math.PI * i) / rows;
+            for (let j = 0; j <= cols; j++) {
+                const ph = (2 * Math.PI * j) / cols;
+                const d = [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)];
+                const rad = radius(d);
+                P.push([k.c[0] + d[0] * rad, k.c[1] + d[1] * rad, k.c[2] + d[2] * rad]);
+                // The felt laid round the clump, its scale in crown units.
+                uv.push((ph * k.r) / C.texSize, (th * k.r) / C.texSize);
+            }
+        }
+        const at2 = (i, j) => i * (cols + 1) + j;
+        const local = [];
+        for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+            const a = at2(i, j), b = at2(i, j + 1), c = at2(i + 1, j), e = at2(i + 1, j + 1);
+            if (i > 0) local.push(a, c, b);
+            if (i < rows - 1) local.push(b, c, e);
+        }
+        const N = P.map(() => [0, 0, 0]);
+        for (let t = 0; t < local.length; t += 3) {
+            const [a, b, c] = [P[local[t]], P[local[t + 1]], P[local[t + 2]]];
+            const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+            for (const q of [local[t], local[t + 1], local[t + 2]]) { N[q][0] += n[0]; N[q][1] += n[1]; N[q][2] += n[2]; }
+        }
+        for (let i = 0; i <= rows; i++) {
+            const a = N[at2(i, 0)], b = N[at2(i, cols)];
+            for (let q = 0; q < 3; q++) a[q] = b[q] = a[q] + b[q];
+        }
+        // Face outward whichever way the grid wound.
+        let outward = 0;
+        P.forEach((p, q) => { outward += dot3(N[q], [p[0] - k.c[0], p[1] - k.c[1], p[2] - k.c[2]]) > 0 ? 1 : -1; });
+        const flip = outward < 0;
+        for (let t = 0; t < local.length; t += 3) idx.push(base + local[t], base + local[flip ? t + 2 : t + 1], base + local[flip ? t + 1 : t + 2]);
+        P.forEach((p, q) => {
+            const m = Math.hypot(...N[q]) || 1;
+            const n = N[q].map(v => (flip ? -v : v) / m);
+            pos.push(...p);
+            nor.push(...n);
+            // Painted light: deeper green beneath, yellow-green where it faces the light and high up.
+            const lit = Math.max(0, Math.min(1, 0.5 + 0.5 * dot3(n, sun)));
+            const high = Math.max(0, Math.min(1, (p[1] - yLo) / (yHi - yLo)));
+            const t = Math.max(0, Math.min(1, lit * 0.7 + high * 0.3));
+            let c = t < 0.5 ? mix(C.below, C.middle, t / 0.5) : mix(C.middle, C.above, (t - 0.5) / 0.5);
+            // Shade where this clump presses into another.
+            let occ = 0;
+            for (const o of clumps) {
+                if (o === k) continue;
+                const dd = Math.hypot(p[0] - o.c[0], p[1] - o.c[1], p[2] - o.c[2]) / (o.r * 1.45);
+                occ += Math.max(0, 1 - dd) ** 1.5 * (o.c[1] > p[1] - 0.05 ? 1 : 0.5);
+            }
+            // And round where the branches go in, underneath.
+            let br = 0;
+            for (const e of entries) br = Math.max(br, Math.max(0, 1 - Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]) / 0.22));
+            const ao = (1 - C.crease * Math.min(1, occ)) * (1 - C.branchShade * br * Math.max(0, -n[1] + 0.3));
+            // Spots for the little leaves: on the upper rim as the camera sees it (so they poke out
+            // past the outline, as in a storybook tree), not in a crease.
+            if (Math.abs(dot3(n, view) - C.sprigs.rimAt) < C.sprigs.rim && n[1] > C.sprigs.minUp && ao > 0.9 && clumps.indexOf(k) < C.sprigs.clumps
+                && clumps.every(o => o === k || !rayHits(p, view, o.c, o.r * 1.1))) spots.push([p, n]); // and no clump in front of it
+            c = c.map(v => Math.min(1, (v * ao) / C.gain));
+            col.push(c[0], c[1], c[2], 1);
+        });
+    }
+    const mesh = new Mesh(carved.device);
+    mesh.setPositions(pos);
+    mesh.setNormals(nor);
+    mesh.setColors(col);
+    mesh.setUvs(0, uv);
+    mesh.setIndices(idx);
+    mesh.update();
+    return mesh;
+}
+
+/** A few small leaf sprigs poking out of the upper rim of the top clumps (crown space). */
+function sprigMesh(spots, seed, view = Y().canopy.sprigs.view) {
+    const C = Y().canopy, S = C.sprigs, rr = rng(seed * 29 + 3);
+    const V = view.map(v => v / Math.hypot(...view)); // towards the camera
+    const norm = a => { const m = Math.hypot(...a); return a.map(v => v / m); };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const pos = [], nor = [], col = [], idx = [];
+    const leaf = (centre, ax, size) => {
+        // An almond leaf: a fan of triangles from its stem, its face turned to the camera, cupped a
+        // little and the tip curling towards the viewer; darker at the stem, lighter at the tip.
+        const base = pos.length / 3, n = 8;
+        const ac = norm(cross(ax, V)), face = norm(cross(ac, ax));
+        const P = [[0, 0, 0]];
+        for (let i = 0; i <= n; i++) {
+            const t = i / n, w = Math.sin(Math.PI * t) ** 0.7 * S.width;
+            P.push([t, S.lift * t * t, w], [t, S.lift * t * t, -w]);
+        }
+        for (const [u, v, w] of P) {
+            pos.push(...[0, 1, 2].map(i => centre[i] + (ax[i] * u + face[i] * (v + Math.abs(w) * S.cup) + ac[i] * w) * size));
+            nor.push(...norm(face.map((f, i) => f + ax[i] * 0.15)));
+            const k = S.stem + (1 - S.stem) * u;
+            col.push(...C.sprigColour.map(v => Math.min(1, (v * k) / C.gain)), 1);
+        }
+        for (let i = 0; i < n; i++) {
+            const a = 1 + i * 2, b = a + 2;
+            idx.push(base, b, a, base, a + 1, b + 1, a, b, a + 1, b, b + 1, a + 1);
+        }
+    };
+    // A few spots on the sunlit front of the top clumps, spread apart.
+    const chosen = [];
+    for (let tries = 0; tries < 200 && chosen.length < S.count && spots.length; tries++) {
+        const [p, n] = spots[Math.floor(rr() * spots.length)];
+        if (chosen.some(([q]) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < S.apart)) continue;
+        chosen.push([p, n]);
+    }
+    for (const [p, n] of chosen) {
+        const size = S.size * (0.8 + rr() * 0.4);
+        // Rooted a little inside the felt, reaching outwards and up, fanned round the view axis.
+        const at = p.map((v, i) => v - n[i] * size * S.root);
+        // Outwards and up, flattened into the picture plane so no leaf points at the camera.
+        const o = [n[0], n[1] + S.up, n[2]], ov = dot3(o, V);
+        const out = norm(o.map((v, i) => v - V[i] * ov));
+        const side = norm(cross(out, V));
+        for (let l = 0; l < 3; l++) {
+            const a = (l - 1) * S.fan + (rr() - 0.5) * 0.3, ca = Math.cos(a), sa = Math.sin(a);
+            leaf(at, norm(out.map((v, i) => v * ca + side[i] * sa)), size * (l === 1 ? 1 : 0.78));
+        }
+    }
+    const mesh = new Mesh(carved.device);
+    mesh.setPositions(pos);
+    mesh.setNormals(nor);
+    mesh.setColors(col);
+    mesh.setUvs(0, pos.map(() => 0).slice(0, (pos.length / 3) * 2));
+    mesh.setIndices(idx);
+    mesh.update();
+    return mesh;
 }
 
 /**
@@ -483,7 +742,7 @@ export function bench(parent, pos, { w = 1.32 } = {}) {
     }
     piece(root, 'iron', iron, woodMat(Y().iron, { tex: 'worn', key: 'iron', gloss: Y().ironGloss, bump: 0.3, spec: 0.6 }), { texSize: 0.3 });
     piece(root, 'arms', arms, woodMat(Y().benchWood, { tex: 'grain', key: 'bench' }), { grain: 'z', texSize: 0.4 });
-    return root;
+    return FUR.fit(root, 'bench');
 }
 
 /** A fire hydrant: a satin coral body with a domed bonnet, a collar and two side nozzles; smooth turned shapes. */

@@ -62,7 +62,7 @@ export async function chapter8(game) {
     let labouring; // whoever is giving birth
 
     const recline = (actor, x, z) => {
-        actor.place([x, 0.52, z], 0);
+        actor.place([x, LOOK.hospital.mattress, z], 0);
         actor.driven = true;
         actor.figure.sitPose(0.1);
         actor.figure.target.pitch = -45;
@@ -86,17 +86,17 @@ export async function chapter8(game) {
         parent.place([HOSP.enter.x, 0, HOSP.enter.z], 250);
         child = setChild(game, 'adult');
         if (variant === 'mother') {
-            recline(child, HOSP.bed.x, HOSP.bed.z - 0.25);
+            recline(child, HOSP.bed.x, HOSP.bed.z - LOOK.hospital.lieBack);
             labouring = child;
         } else {
             partner = makePartner(game.app);
             game.extras.add(partner);
-            recline(partner, HOSP.bed.x, HOSP.bed.z - 0.25);
+            recline(partner, HOSP.bed.x, HOSP.bed.z - LOOK.hospital.lieBack);
             labouring = partner;
             // Beside the bed, by their partner's head, holding their hand with their left.
             child.place([HOSP.chair.x, 0, HOSP.chair.z], -90);
             child.driven = true;
-            child.figure.sitPose(0.51); // thighs on the stool, not in it
+            child.figure.sitPose(LOOK.interior.sit.stool); // thighs on the stool, not in it
             child.armsBusy = partner.armsBusy = true;
             child.figure.reachFor('left', () => partner.handPosition('left'));
             partner.figure.reachFor('left', () => child.handPosition('left'));
@@ -109,7 +109,7 @@ export async function chapter8(game) {
         const kept = game.memory.choices.keptObject;
         const k = [HOSPITAL_ORIGIN.x + H.keepsake[0], H.keepsake[1], HOSPITAL_ORIGIN.z + H.keepsake[2]];
         const root = game.app.root;
-        const keepsake = kept === 'photo' ? P.photo(root, [k[0], k[1] + 0.13, k[2]], [0, 20, 0], P.COLORS.blue)
+        const keepsake = kept === 'photo' ? P.photo(root, [k[0], k[1] + 0.105, k[2]], [0, 20, 0], P.COLORS.blue)
             : kept === 'toy' ? P.softToy(root, [k[0], k[1], k[2]], [0, 30, 0])
             : kept === 'drawing' ? P.drawing(root, [k[0], k[1] + 0.004, k[2]], [0, 15, 0], (game.memory.choices.crayonColours ?? ['yellow', 'blue']).map(c => P.COLORS[c]))
             : null;

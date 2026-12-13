@@ -71,6 +71,8 @@ npm run dev &
 node tools/screenshot.mjs "http://localhost:5173/?skipMenu=1&manualTime=1" shots "w2|t9.6|s:revealed|hold|t2|s:hold"
 ```
 
+Scale and motion checks: `tools/moments.sh <dir> [port]` captures the interior moments (seats, beds, cot) at fixed story beats with close crops; `tools/body.js` measures every age (knee, hip, waist, reach) for sizing the world; `tools/feet.js` measures foot sliding in the walk at every age; `tools/crank.js` checks the feet on the bike pedals through a crank turn; `tools/playall.sh <dir> [port]` plays every chapter with joint sampling for `tools/people/jointaudit.py`; `lineup.js` `pegs()` stands the peg-doll fallback.
+
 Whole-game look checks: `tools/lookshots.sh <dir>` saves the same frames of the menu, the birth reveal, every chapter and the hospital fade on each run; `python3 -I tools/contact.py <dir> <sheet.jpg>` tiles them. `tools/swatch.js` lays a grey and palette swatch card under the current light and can bypass one part of the picture at a time (grade, vignette, SSAO, ...).
 
 Steps are separated by `|`: `w2` waits 2 s real time, `t3` steps game time 3 s, `s:name` saves a PNG, `hold`/`release` press Space, `rock`/`stop` hold D, `eval:<js>` runs JavaScript in the page.

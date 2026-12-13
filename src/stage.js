@@ -28,7 +28,7 @@ export function resolve(name) {
     const p = merged(name);
     return {
         sun: energy(p.key), sunAngle: p.key.angle, sky: energy(p.sky), ground: energy(p.bounce), ambient: energy(p.ambient),
-        bgTop: p.backdrop[0], bgBottom: p.backdrop[1], window: p.window, windowLight: p.windowLight,
+        bgTop: p.backdrop[0], bgBottom: p.backdrop[1], window: p.window, windowLight: p.windowLight, windowGlow: p.windowGlow ?? 1,
         fireflies: p.fireflies ?? 0, underside: p.underside ?? 0, lamps: !!p.lamps, followWarm: !!p.followWarm
     };
 }
@@ -171,7 +171,7 @@ export class Stage {
         this.app.scene.ambientLight.copy(_col.set(...c.ambient).gamma());
         this.backdrop?.set(c.bgTop, c.bgBottom);
         this.camera.camera.clearColor = _col.set(...c.bgBottom);
-        this.house.setWindows(_col.set(...c.window), c.windowLight);
+        this.house.setWindows(_col.set(...c.window), c.windowLight, this.preset?.windowGlow ?? 1);
         this.hospital.setWindowLight?.(c.windowLight);
         this._night();
     }

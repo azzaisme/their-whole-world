@@ -702,6 +702,102 @@ def part_contacts(V, F, W, fpart, grp, joined):
             np.r_[keepP, np.array(newP)], len(newV))
 
 
+# Hair styles carved from each figure's own hair, so the two women and the two men differ in
+# silhouette (owner: every person recognisable): the woman's long gathered hair cut to a bob; the
+# man's crop with a quiff at the front of the crown (tuft), or worked all over into round curls.
+HAIR = {'wood-female': ['bob'], 'wood-male': ['tuft', 'curls']}
+# The skull the hair sits on (figure units): centre and radii, per figure.
+SKULL = {'wood-female': ((0.0, 0.84, 0.005), (0.152, 0.158, 0.152)), 'wood-male': ((0.0, 0.84, 0.01), (0.152, 0.158, 0.152))}
+
+
+def subdivide(V, F, W):
+    """Split every triangle in four at its edge midpoints (shared midpoints), weights averaged."""
+    E = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1)
+    uE, inv = np.unique(E, axis=0, return_inverse=True)
+    inv = inv.reshape(-1)
+    mid = len(V) + np.arange(len(uE))
+    V2 = np.r_[V, (V[uE[:, 0]] + V[uE[:, 1]]) / 2]
+    W2 = np.r_[W, (W[uE[:, 0]] + W[uE[:, 1]]) / 2]
+    n = len(F)
+    a, b, c = F[:, 0], F[:, 1], F[:, 2]
+    ab, bc, ca = mid[inv[:n]], mid[inv[n:2 * n]], mid[inv[2 * n:]]
+    F2 = np.concatenate([np.stack([a, ab, ca], 1), np.stack([ab, b, bc], 1), np.stack([ca, bc, c], 1), np.stack([ab, bc, ca], 1)])
+    return V2, F2, W2
+
+
+def hair_variant(V, Fh, W, style, J):
+    """A hair part of a new style, from the figure's hair faces: (vertices, faces, weights)."""
+    name = 'wood-female' if style == 'bob' else 'wood-male'
+    used = np.unique(Fh)
+    remap = -np.ones(len(V), int)
+    remap[used] = np.arange(len(used))
+    Vh, Fs, Wh = V[used].copy(), remap[Fh], W[used].copy()
+    Vh, Fs, Wh = subdivide(Vh, Fs, Wh)
+    c, rad = (np.array(v) for v in SKULL[name])
+    rel = Vh - c
+    e = np.sqrt(((rel / rad) ** 2).sum(1))
+    y = Vh[:, 1]
+    if style == 'bob':
+        # A rounded bob: everything past a shell a little outside the skull is drawn in to it, the
+        # shell flaring a touch toward the jaw; hair below the jaw line turns up into the hem.
+        hem = 0.705
+        yy = np.where(y < hem, hem + (hem - y) * 0.12, y)
+        rel[:, 1] = yy - c[1]
+        e = np.sqrt(((rel / rad) ** 2).sum(1))
+        flare = 1.13 + 0.07 * smoothstep(0.86, 0.72, yy)
+        # Only behind and beside the face: the fringe and the hair framing the face stay as carved.
+        behind = smoothstep(0.06, -0.04, Vh[:, 2]) * 1.0
+        k = np.where(e > flare, flare / e, 1.0)
+        k = 1 + (k - 1) * np.maximum(behind, (y < hem).astype(float))
+        Vh = c + rel * k[:, None]
+        # The hem rolls under a little, as a cut bob does.
+        low = smoothstep(0.75, 0.705, Vh[:, 1])
+        Vh[:, 0] *= 1 - 0.05 * low
+        Vh[:, 2] = c[2] + (Vh[:, 2] - c[2]) * (1 - 0.05 * low)
+    elif style == 'tuft':
+        # A quiff: the hair at the front of the crown lifts and sweeps forward and a little across.
+        q = np.array([0.025, 0.965, 0.07])
+        g = np.exp(-(((Vh - q) / np.array([0.075, 0.06, 0.07])) ** 2).sum(1))
+        out = e > 0.98
+        Vh = Vh + (g * out)[:, None] * np.array([0.012, 0.04, 0.03])
+    elif style == 'curls':
+        # Round curls all over the crop: soft bumps on a scatter of points over the hair, each
+        # pushing the surface out along its normal.
+        Nn = vertex_normals(Vh, Fs)
+        rng = np.random.default_rng(7)
+        k = 140
+        pts = []
+        while len(pts) < k:
+            d = rng.normal(size=3)
+            d /= np.linalg.norm(d)
+            p = c + d * rad * 1.05
+            if p[1] > 0.74 and not (p[2] > 0.06 and p[1] < 0.9):
+                pts.append(p)
+        pts = np.array(pts)
+        d2 = ((Vh[:, None, :] - pts[None, :, :]) ** 2).sum(2)
+        bump = np.exp(-d2 / (0.022 ** 2)).max(1)
+        top = smoothstep(0.76, 0.8, Vh[:, 1])
+        Vh = Vh + Nn * (0.016 * bump * top)[:, None] + Nn * (0.006 * top)[:, None]
+    return Vh, Fs, Wh
+
+
+def older_face(V, fp, F, name, J):
+    """The face, older: below the eyes the cheeks and jaw fill out and settle a little (a softer
+    jaw line, a fuller lower face) and the chin softens back; the brow is untouched."""
+    c, rad = (np.array(v) for v in SKULL[name])
+    on = np.zeros(len(V), bool)
+    on[np.unique(F[fp == 'face'])] = True
+    Vo = V.copy()
+    y, x, z = V[:, 1], V[:, 0], V[:, 2]
+    band = np.exp(-((y - 0.745) / 0.04) ** 2) * on  # the jaw line
+    lower = smoothstep(0.81, 0.73, y) * smoothstep(0.66, 0.7, y) * on  # cheeks to chin
+    Vo[:, 0] = x * (1 + 0.07 * band + 0.02 * lower)
+    Vo[:, 1] = y - 0.008 * lower
+    front = smoothstep(0.0, 0.1, z - c[2])
+    Vo[:, 2] = z - 0.012 * band * front * smoothstep(0.03, 0.0, np.abs(x)) + 0.006 * lower * (1 - front)
+    return Vo
+
+
 def write(name, r):
     V, F, W, J = r['V'], r['F'], r['W'], r['J']
     N = vertex_normals(V, F)
@@ -730,8 +826,22 @@ def write(name, r):
     names = ['skin', 'hair', 'top', 'bottom', 'shoes', 'eyes']
     fp = r['fpart']
     tris = 0
-    for pn in names:
-        Fs = F[fp == pn]
+    # The face is its own part (so an older face can stand in for it): skin faces on the head.
+    head = r['head']
+    fcen_head = head[F].sum(1) >= 2
+    fp = fp.copy()
+    fp[(fp == 'skin') & fcen_head & (V[F][:, :, 1].mean(1) > r['J']['neck'][1] - 0.02)] = 'face'
+    names = ['skin', 'face', 'hair', 'top', 'bottom', 'shoes', 'eyes']
+    parts = [(pn, V, N, F[fp == pn], W) for pn in names]
+    # The face grown old: the jaw and cheeks soften and settle (FACE_OLD).
+    Vo = older_face(V, fp, F, name, J)
+    parts.append(('face-old', Vo, vertex_normals(Vo, F), F[fp == 'face'], W))
+    # Hair variants carved from this figure's own hair (HAIR): written as extra parts named
+    # hair-<style>; the game shows one hair part per person.
+    for style in HAIR.get(name, []):
+        Vh, Fh, Wh = hair_variant(V, F[fp == 'hair'], W, style, J)
+        parts.append((f'hair-{style}', Vh, vertex_normals(Vh, Fh), Fh, Wh))
+    for pn, V, N, Fs, W in parts:
         if not len(Fs):
             continue
         # Planar UVs per facet direction (as the game's carved pieces): one vertex per corner and

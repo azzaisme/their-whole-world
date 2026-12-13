@@ -11,9 +11,9 @@ import { transition, setChild, hugAround, atHome, frameBoth, lightBetween, until
 import { PALETTE, LOOK } from '../look.js';
 
 // The keepsake sits on the top box of the pile, then on the box they carry out.
-const KEEP_ON_PILE = new Vec3(1.25, 0.64, -1.22);
-const BOX_TOP = 0.29;
-const SIT_UP = { photo: 0.12, drawing: 0.004 }; // the frame stands on its edge; the toy sits on its base
+const KEEP_ON_PILE = new Vec3(1.22, 0.445, -1.2);
+const BOX_TOP = 0.2;
+const SIT_UP = { photo: 0.105, drawing: 0.004 }; // the frame stands on its edge; the toy sits on its base
 // The goodbye hug: where the child waits (from the garden doorway), and the line between you,
 // turned across the camera so neither of you hides the other.
 const HUG = { child: new Vec3(-0.35, 0, -0.35), dir: new Vec3(0.95, 0, -0.31).normalize(), apart: 0.27 }; // apart: chest to chest for the 67% grown-ups
@@ -34,12 +34,14 @@ export async function chapter7(game) {
         const colors = memory.choices.crayonColours ?? ['yellow', 'blue'];
         house.setFridgeDrawing(null);
         objects = [
-            { name: 'photo', ent: P.photo(app.root, [1.6, 0.92, -2.08], [0, 0, 0], P.COLORS.blue) },
-            { name: 'drawing', ent: P.drawing(app.root, [7.85, 0.85, -1.73], [90, 0, 0], colors.map(c => P.COLORS[c])) },
-            { name: 'toy', ent: P.softToy(app.root, [-1.55, 0.45, -1.0], [0, 60, 0]) }
+            // On the chest of drawers, on the fridge door (at the fridge's scale), on the bed.
+            { name: 'photo', ent: P.photo(app.root, [1.42, LOOK.interior.top.drawers + 0.105, LOOK.interior.back + 0.3], [0, 0, 0], P.COLORS.blue) },
+            { name: 'drawing', ent: P.drawing(app.root, [SPOTS.fridge.x - 0.03, 0.51, SPOTS.fridge.z + 0.01], [90, 0, 0], colors.map(c => P.COLORS[c])) },
+            { name: 'toy', ent: P.softToy(app.root, [-1.3, 0.22, -1.45], [0, 60, 0]) }
         ];
         // The packing boxes are solid: you walk round them, not through them.
-        parent.obstacles = [...stage.house.obstacles, { x: 1.35, z: -0.98, r: 0.5 }];
+        objects[1].ent.setLocalScale(LOOK.interior.scale.fridge[0], 1, LOOK.interior.scale.fridge[0]);
+        parent.obstacles = [...stage.house.obstacles, { x: 1.33, z: -1.02, r: 0.38 }];
         light.snapRelationship(0.55, 1.6);
         light.follow = lightBetween(game);
         light.setAnchor(parent.position, true);
@@ -53,7 +55,7 @@ export async function chapter7(game) {
     let packing = true;
     (async () => {
         while (packing) {
-            await child.walkTo(new Vec3(0.9, 0, -1.6), 0.7);
+            await child.walkTo(new Vec3(0.9, 0, -1.42), 0.7);
             if (!packing) break;
             child.faceYaw(180);
             await clock.wait(0.8);
@@ -165,7 +167,7 @@ export async function chapter7(game) {
     const carryBox = top.clone();
     carryBox.enabled = true;
     child.figure.parts.chest.addChild(carryBox);
-    carryBox.setLocalPosition(0, 0.05, 0.3);
+    carryBox.setLocalPosition(0, -0.1, 0.19);
     carryBox.setLocalEulerAngles(0, 0, 0);
     const keepsake = carried.ent;
     const onBox = () => {
@@ -321,7 +323,7 @@ export async function chapter7(game) {
     await clock.wait(phase >= 2 ? 1.6 : 0.8);
     child.autoFace = true;
     carryBox.reparent(child.figure.parts.chest);
-    carryBox.setLocalPosition(0, 0.05, 0.3);
+    carryBox.setLocalPosition(0, -0.1, 0.19);
     carryBox.setLocalEulerAngles(0, 0, 0);
     onBox();
     child.figure.setArm('left', -70, -30);
@@ -330,7 +332,7 @@ export async function chapter7(game) {
     await child.walkTo(new Vec3(9.2, 0, 0.5), 0.85);
     await child.walkTo(new Vec3(12.6, 0, 0.45), 0.85);
     child.faceTo(parent.position);
-    child.figure.setArm('right', -165, 20);
+    child.figure.setArm('right', LOOK.people.waveRaise, 20);
     await clock.wait(1.6);
     child.figure.setArm('right', -70, 30);
     await child.walkTo(new Vec3(14.5, 0, 0.45), 0.85);
@@ -349,9 +351,9 @@ export async function chapter7(game) {
     // comes back, faintly. Walk on whenever you like.
     const echoes = [
         { at: new Vec3(0.1, 0, 0.7), touch: new Vec3(0.1, 0.05, 0.2), lean: 40, giggle: 1.55 }, // the nursery rug
-        { at: new Vec3(-1.85, 0, 0.62), touch: new Vec3(-2.48, 0.9, 0.62), lean: 6, giggle: 1.3 }, // the height marks
-        { at: new Vec3(7.85, 0, -0.95), touch: new Vec3(7.85, 0.95, -1.45), lean: 6, giggle: 1.2 }, // the fridge
-        { at: new Vec3(5.25, 0, -1.0), touch: new Vec3(5.48, 0.5, -1.8), lean: 26, giggle: 0 }, // their side of the sofa
+        { at: new Vec3(SPOTS.heightMarks.x + 0.4, 0, 0.62), touch: new Vec3(SPOTS.heightMarks.x - 0.13, 0.72, 0.62), lean: 6, giggle: 1.3 }, // the height marks
+        { at: new Vec3(SPOTS.fridge.x, 0, SPOTS.fridge.z + 0.5), touch: new Vec3(SPOTS.fridge.x, 0.5, SPOTS.fridge.z), lean: 6, giggle: 1.2 }, // the fridge
+        { at: new Vec3(SPOTS.sofaSeatRight.x - 0.15, 0, -1.0), touch: new Vec3(SPOTS.sofaSeatRight.x, 0.22, SPOTS.sofaSeatRight.z), lean: 26, giggle: 0 }, // their side of the sofa
         { at: new Vec3(11.2, 0, -0.65), touch: new Vec3(11.2, 1.0, -1.1), lean: 4, giggle: 1.1 } // the tree
     ];
     const held = new Set();
