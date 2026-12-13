@@ -93,3 +93,50 @@ Each change has a before/after pair at the same frame (`c<N>-*.jpg`: before left
 **C11. Clean sleeve cuffs** (`tools/people/wood.py` `dress`, re-baked and re-compressed figures, `people.json`). Cause: the sleeve's paint ends where each coarse face's centre crosses a plane down the arm, so the edge stepped round the arm face by face; and a face the limb split gives to the body hung below the cuff as a tooth of sleeve paint at its back. Effect: body faces lying in the arm's tube beyond the cuff become arm skin (one face per figure), and the vertices on the cuff's edge slide along the arm onto the cut before subdivision, so the cuff is one even ring. The elbow pivots move by at most 2 mm (`people.json`). `c11-cuffs-male-crop.jpg` (2×, the grown son as an adult and in mid-life, front): the tooth is gone and the ring is even — **observed pass**, a small sliver remains at the inner back of one cuff (**observed**); `c11-cuffs-female.jpg` (the parent, four child ages) unchanged apart from the cuffs — **observed pass**. The bake stays deterministic (an untouched bake reproduced the committed file byte for byte before the change).
 
 **LOD (audit line 9): decided, no distance LOD added.** The camera is a fixed orthographic one, so a piece is drawn at the same size on screen wherever it stands; "distant" can only mean small on screen. The density rule of C1 is that criterion: each piece gets the sides and profile steps its own radius needs at the closest gameplay zoom (chord 1 mm), so small background things (grass blades, flower stems and petals, roots under the chunk, pebbles) come out at 5–9 sides while nothing near the action is reduced; the first C1 attempt (0.5 mm chord, refinement by angle) gave 413 k vertices to the flowers' petals alone and was cut back by this rule, not by lowering any near piece. Off-screen parts still cull by the 6 m static-batch cells.
+
+**The menu candle** (`carve.js` `setAsBuilt`, `candle.js`). The first full run showed the approved menu frame changed through the shared factories (smoother dish and ring, satin on the table: mean 1.2 levels). The candle room is now built with every Phase G2 factory change switched off while it is built: menu frame vs. the untouched base mean 0.09 levels (a few flame pixels), the Start blow-out frame identical (0.0) — **observed pass**.
+
+## 4. Verification
+
+All on SwiftShader, 1280 × 720, DPR 1 unless said.
+
+| Check | Result |
+|---|---|
+| Contact sheets of the menu, the reveal, chapters 1–8 and the ending, the same 28 frames before (`3c43ee3`) and after: `sheet-before.jpg`, `sheet-after.jpg` | **observed pass**: same story beats, rounder and smoother world, olive trees, no yellow lawn, snugger hospital, no daylight haze |
+| Full-size crops, before left / after right: edges `crop-edges-fence-ch4.jpg`, `crop-edges-roof-ch4.jpg`; curves `crop-curves-chair-ball-ch3.jpg`, `crop-curves-bike-pond-ch5.jpg`; materials `crop-materials-ch2.jpg`, `crop-materials-kitchen-ch7.jpg`; AO and contact `crop-contact-ch1.jpg`, `crop-contact-ch8.jpg` | **observed pass** (2–3× crops of the lookshot frames) |
+| True black stays black (max pixel above the subtitle band): `ch1-black`, `ch1-flicker`, `ch1-settle`, `ch8-flicker` 0 → 0; `ch8-black` (mid-fade) 5 → 5 | **observed pass** |
+| `birthLightReveal()` unchanged: `src/light.js` has no diff against `3c43ee3`; reveal brightness `ch1-early` max 53 → 52, `ch1-grow` 147 → 146, `ch1-revealed` 198 → 196 (the haze bloom removed, C6) | **observed pass** |
+| `MARKS` unchanged (`src/world/house.js` MARKS untouched); camera fixed and orthographic (no camera code changed except the bloom threshold toggle in `menuMode`/`isoMode`); no on-screen text added | **observed pass** (code and frames) |
+| Lights never disabled: no new `enabled = false` on a light; the metal reflection and bloom are uniforms | observed in code |
+| Every chapter plays to its end (`tools/playall.sh`, chapter 4 steering `KeyD`, `KeyS`): 1 → 2 at 74.5 s, 2 → 3 at 68.8, 3 → 4 at 89.6, 4 → 5 at 88.2, 5 → 6 at 100.5, 6 → 7 at 89.3, 7 → 8 at 75.2, chapter 8 → title at 55.7; `crashes: none` in all eight | **observed pass** (after the last change) |
+| Joint audit of that play-through (`jointaudit-after.txt`, run on the identical uncompressed bake with `--dir`: the tool reads raw buffers): 12 joints out of band, the same 12 as Phase G1's after-audit (the newborn's folded limbs) | **observed pass** |
+| `npm run build` | **observed pass** |
+| Hospital variants: father and mother both play through to the title (chapter 8 above is the default variant; both variants' start frames `c9-hospital-room-*.jpg`) | father: observed in frames only; default variant played through |
+
+### Performance (chapters 3, 4, 7, 8 at their mid beats; `tools/perf.js`, `game.state()`, engine stats)
+
+| | ch3 | ch4 | ch7 | ch8 |
+|---|---|---|---|---|
+| Draw calls, before → after | 305 → 313 | 379 → 371 | 423 → 433 | 233 → 231 |
+| Scene triangles (each mesh once) | 192 k → 432 k | 292 k → 649 k | 196 k → 444 k | 149 k → 180 k |
+| Vertex buffers on the GPU (all sets, batches included) | 59 → 122 MB | 69 → 139 MB | 60 → 123 MB | 55 → 103 MB |
+| Texture memory | 216.7 → 216.7 MB | 212.8 → 212.9 | 216.7 → 216.7 | 216.7 → 216.7 |
+| Frame time, SwiftShader (software; comparison only) | 802 → 925 ms | 856 → 918 | 827 → 970 | 926 → 852 |
+| Building the sets at start (JS, this container) | 1.8 → 3.6 s | 1.6 → 3.8 | 1.6 → 3.7 | 1.5 → 3.7 |
+
+Draw calls stay within ±10 (contact shadows add two per person; batching unchanged). Triangles are 2.2× in the play areas. Vertex memory doubles to 100–140 MB. Frame time on SwiftShader rises 7–17 % (chapter 8 falls 8 %, the smaller room); SwiftShader is CPU rasterisation, so this says little about a GPU. The laptop-safe default is the frame-time governor (C3) on top of native resolution. **Real-GPU frame time: unverified** (owner's PC). People files 7.6 → 2.3 MB (C10).
+
+## 5. Not done
+
+- **Real GPU, DPR above 1, motion.** MSAA quality on a real GPU, shimmer and crawl of fence pickets, roofs and hair in motion at 60 fps, the governor stepping down on a weak laptop, and frame time are all **unverified**: SwiftShader shows still frames only. DPR 2 was checked only as a canvas size and scale (2560 × 1440 at scale 1.0) and one crop.
+- **No post AA pass** (TAA/FXAA/SMAA): MSAA 4× measured effective through the chain; a post pass was judged not worth its ghosting or softening without real-GPU motion tests.
+- **Build time** of the world at start doubled (1.6 → 3.7 s in this container); it happens behind the loading of the menu, not measured on the owner's PC. The vertex memory doubled (to at most 139 MB).
+- **SSAO left as Phase A tuned it**; the sun's shadow map stays 1024² (no visible gain at 2048²). Contact shadows only for people; furniture and props rely on SSAO and the light's own shadows (the rocking chair's rockers still read lightly).
+- **Contact shadows in motion** (the fade as a foot lifts) checked by construction only, not frame by frame.
+- **The autumn garden tree** is deeper than before but still a strong orange in the sunset light (C8).
+- **One small sliver** of sleeve paint remains at the inner back of one cuff on the male carving (C11).
+- **The hospital duvet crop** is not pixel-aligned before/after (the entrance moved, so the follow camera frames differently).
+- **The father variant** of chapter 8 was captured at its start but not played to the title in this phase's play-through (the default variant was).
+- **Texture seams on curved props**: UVs are still projected per triangle on its dominant axis, so a painted texture can change direction across a 45° line on a round piece; with the low-contrast painted textures this was not visible in the frames checked, but it was not fixed (it would need per-shape UVs).
+- **Peg-doll fallback** not re-checked (its shared factories are untouched: `shapes.js`).
+- Everything judged on SwiftShader at 1280 × 720; no playtester or owner feedback gathered.
