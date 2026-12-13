@@ -21,7 +21,7 @@ const script = (process.argv[4] ?? 'w1|s:black|w9|s:reveal').split('|');
 fs.mkdirSync(outDir, { recursive: true });
 
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width: +(process.env.W ?? 1280), height: +(process.env.H ?? 720) }, deviceScaleFactor: +(process.env.DPR ?? 1) }); // W, H, DPR: other screens
 page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log(`[${m.type()}]`, m.text()); });
 page.on('pageerror', e => console.log('[pageerror]', e.message));
 await page.goto(url);

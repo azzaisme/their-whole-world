@@ -419,8 +419,12 @@ export const LOOK = {
         // Engine primitives drawn through prim() (src/world/build.js): segment counts.
         prim: { sphere: [40, 56], cylinder: 64, cone: 64, capsule: 48 } },
 
-    // Most pixels the 3D scene renders per frame before it is scaled to the screen (1080p is 2.07 M).
-    pixelBudget: 2.2e6,
+    // Resolution (src/engine.js): the scene renders at native pixels (CSS size x device pixel ratio,
+    // the ratio capped at 2, 1.25 on touch screens) up to `pixels` (2560 x 1440 is 3.69 M), so
+    // 1080p and 1440p screens and a 1080p laptop at 125-150% scaling are drawn 1:1, unstretched.
+    // governor: if more than `share` of `window` real frames are slower than minFps (after `settle`
+    // seconds), the budget steps down by `step` (never below minPixels, 1600 x 900), once per settle.
+    render: { pixels: 3.7e6, minPixels: 1.44e6, governor: { minFps: 40, window: 90, share: 0.5, step: 0.8, settle: 4 } },
     // Parts smaller than this (metres, largest side) don't cast shadows unless asked to.
     shadowMinSize: 0.12,
     // Static batches are cut into cells this many metres across, so off-screen parts still cull.

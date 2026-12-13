@@ -6,6 +6,7 @@
 // on SwiftShader this is software time, useful only to compare two builds on one machine),
 // and how long the sets took to build at start (game.buildMs, if recorded).
 export async function perf({ frames = 8 } = {}) {
+    const { resolution } = await import('/src/engine.js');
     const game = window.game, app = game.app;
     const meshes = new Set();
     let verts = 0, tris = 0;
@@ -26,7 +27,7 @@ export async function perf({ frames = 8 } = {}) {
     for (let i = 0; i < frames; i++) { game.step(0); await new Promise(r => requestAnimationFrame(r)); }
     const ms = (performance.now() - t0) / frames;
     const s = app.stats;
-    return JSON.stringify({ chapter: game.state().chapter, draws: s.drawCalls.total, frameTris: s.frame.triangles, sceneVerts: verts, sceneTris: Math.round(tris), meshes: meshes.size, texMB: game.state().texMB, vbMB: +((app.graphicsDevice._vram?.vb ?? 0) / 1048576).toFixed(1), ibMB: +((app.graphicsDevice._vram?.ib ?? 0) / 1048576).toFixed(1), frameMs: +ms.toFixed(1), buildMs: game.buildMs ?? null });
+    return JSON.stringify({ chapter: game.state().chapter, draws: s.drawCalls.total, frameTris: s.frame.triangles, sceneVerts: verts, sceneTris: Math.round(tris), meshes: meshes.size, texMB: game.state().texMB, vbMB: +((app.graphicsDevice._vram?.vb ?? 0) / 1048576).toFixed(1), ibMB: +((app.graphicsDevice._vram?.ib ?? 0) / 1048576).toFixed(1), frameMs: +ms.toFixed(1), buildMs: game.buildMs ?? null, canvas: [app.graphicsDevice.width, app.graphicsDevice.height], resolution: resolution.read() });
 }
 
 /** The meshes with the most vertices in the enabled scene, by entity name (summed). */

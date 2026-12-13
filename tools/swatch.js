@@ -71,6 +71,7 @@ export function bypass(what) {
         case 'fill': st.apply({ sky: [0, 0, 0], ground: [0, 0, 0], ambient: [0, 0, 0] }); break;
         case 'sun': st.apply({ sunColor: [1, 1, 1] }); break;
         case 'tonemap': f.rendering.toneMapping = TONEMAP_LINEAR; break;
+        case 'msaa': f.rendering.samples = 1; break;
         default: return `unknown ${what}`;
     }
     f.update();

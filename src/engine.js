@@ -24,6 +24,9 @@ import {
 import { LOOK } from './look.js';
 import { Backdrop } from './backdrop.js';
 
+/** Dev probe: the current pixel budget and scale (tools/perf.js). */
+export const resolution = { read: () => null };
+
 const TONEMAPS = { aces2: TONEMAP_ACES2, neutral: TONEMAP_NEUTRAL, agx: TONEMAP_AGX };
 
 export function createApp(canvas) {
@@ -138,11 +141,16 @@ export function createCamera(app) {
     // The orthographic SSAO patch needs the view height in world units.
     const orthoSize = app.graphicsDevice.scope.resolve('uOrthoSize');
     app.on('prerender', () => orthoSize.setValue(2 * camera.camera.orthoHeight));
-    // Pixel budget: the scene and its post effects render at most LOOK.pixelBudget pixels and are
-    // scaled up to the screen, so a 1440p or ultrawide display costs about what 1080p does.
+    // Resolution (Phase G2): the scene renders at the canvas's own pixels (CSS size x device pixel
+    // ratio, capped in createApp) up to LOOK.render.pixels, with nothing stretched. Only a screen
+    // bigger than that (a 4K monitor at full ratio) renders smaller and is scaled up. A machine
+    // that cannot keep up (LOOK.render.governor) steps the budget down, never below minPixels,
+    // and never back up in the same session, so the picture does not pump.
+    const R = LOOK.render;
+    let pixels = R.pixels;
     const budget = () => {
         const { width, height } = app.graphicsDevice;
-        const scale = Math.min(1, Math.sqrt(LOOK.pixelBudget / Math.max(1, width * height)));
+        const scale = Math.min(1, Math.sqrt(pixels / Math.max(1, width * height)));
         const r = Math.round(scale * 100) / 100;
         if (frame.rendering.renderTargetScale !== r) {
             frame.rendering.renderTargetScale = r;
@@ -151,6 +159,24 @@ export function createCamera(app) {
     };
     budget();
     app.graphicsDevice.on('resizecanvas', budget);
+    const G = R.governor;
+    let slow = 0, seen = 0, wait = G.settle;
+    app.on('update', dt => {
+        // Real frame time only: manualTime tests and paused tabs give no reading.
+        if (!(dt > 0 && dt < 0.5) || app.timeScale === 0) return;
+        if ((wait -= dt) > 0) return;
+        seen++;
+        if (dt > 1 / G.minFps) slow++;
+        if (seen < G.window) return;
+        const { width, height } = app.graphicsDevice;
+        if (slow / seen > G.share && pixels > R.minPixels && width * height > R.minPixels) {
+            pixels = Math.max(R.minPixels, Math.min(pixels, width * height) * G.step);
+            budget();
+            wait = G.settle;
+        }
+        slow = seen = 0;
+    });
+    resolution.read = () => ({ pixels, scale: frame.rendering.renderTargetScale });
     const backdrop = new Backdrop(app, camera);
     return { camera, frame, backdrop };
 }
