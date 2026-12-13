@@ -60,7 +60,7 @@ A pad press that chooses a menu option never counts as a hold in the game until 
 
 ## Narration
 
-`node tools/export-script.mjs > narration.tsv` lists every line and the file name the game looks for in `src/voice/`. Only recorded lines are loaded. `python3 -I tools/voice/render.py` renders them with a local open-licensed voice (Kokoro-82M); see `src/voice/README.txt`. Subtitles are on by default until the voice is recorded.
+`node tools/export-script.mjs > narration.tsv` lists every line and the file name the game looks for in `src/voice/`. Only recorded lines are loaded. `python3 -I tools/voice/render.py` renders them with a local open-licensed voice (Kokoro-82M); see `src/voice/README.txt`. Subtitles are optional and off by default.
 
 ## Screenshots and playtest hooks
 
@@ -79,4 +79,4 @@ Steps are separated by `|`: `w2` waits 2 s real time, `t3` steps game time 3 s, 
 
 ## Status
 
-The whole game is built end to end: candle menu, chapters 1–8, the ending, and the loop into the next generation. Everything is made from primitives; the narrator has no recorded voice yet.
+The whole game is built end to end: candle menu, chapters 1–8, the ending, and the loop into the next generation. Everything is made from primitives; the narrator is voiced (Kokoro-82M, rendered by `tools/voice/render.py`).

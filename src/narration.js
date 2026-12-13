@@ -105,8 +105,8 @@ export class Narrator {
         const buf = this.buffers.get(id);
         const words = text.split(/\s+/).length;
         const dur = buf ? buf.duration : 0.9 + words * 0.36;
-        // Subtitles only when switched on (the brief's one exception to no text in play). They are on
-        // by default while the voice isn't recorded; switched off, an unvoiced line passes silently.
+        // Subtitles only when switched on (the brief's one exception to no text in play); off by
+        // default. Switched off, a line with no voice file passes silently.
         const showText = this.settings.subtitles;
         if (showText) this._subtitle(text);
         if (buf) audio.duck(true);

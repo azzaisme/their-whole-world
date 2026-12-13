@@ -8,7 +8,7 @@ const defaults = {
     reducedFlicker: false,
     reducedMotion: false,
     narration: true,
-    subtitles: true, // on until the narrator's voice is recorded (src/voice/)
+    subtitles: false, // optional; the narrator is voiced (src/voice/)
     masterVolume: 1,
     narratorVolume: 1
 };

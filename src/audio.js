@@ -7,6 +7,13 @@ import { Sfx } from './sfx.js';
 
 /** Gain before the limiter, about +12 dB. */
 const MAKEUP_GAIN = 4;
+/**
+ * The narrator's lines are mastered to -18 LUFS (tools/voice/render.py), which the make-up gain
+ * would push about 16 dB over the music and into the limiter. This trim (about -13 dB) puts
+ * the voice's peaks near -3 dBFS at the output, clear of the limiter, and about 12 dB over the
+ * ducked music (measured with tools/audiometer.js).
+ */
+const NARRATOR_TRIM = 0.22;
 
 export class AudioDirector {
     constructor() {
@@ -88,7 +95,7 @@ export class AudioDirector {
     applyVolumes() {
         if (!this.ctx) return;
         this.master.gain.value = this._hostMuted ? 0 : settings.masterVolume;
-        this.narratorBus.gain.value = settings.narratorVolume;
+        this.narratorBus.gain.value = settings.narratorVolume * NARRATOR_TRIM;
     }
 
     get now() {

@@ -26,13 +26,13 @@ import soundfile as sf
 
 # ---------------------------------------------------------------- the chosen voice
 # A voice is a Kokoro voice name, or a blend {name: weight, ...} (weights are normalised).
-VOICE = {'bm_george': 0.7, 'bm_lewis': 0.3}
+VOICE = {'bm_george': 0.7, 'am_onyx': 0.3}   # audition 'blend_george70_onyx30'
 SPEED = 0.9          # Kokoro's speed (1 = its default pace); a little slower reads older
 LANG = 'en-gb'       # phonemizer language: en-gb for the bm_* voices, en-us for am_*
 
 # ---------------------------------------------------------------- post-processing (ffmpeg)
 POST = {
-    'pitch': 1.0,        # pitch factor (0.97 = about half a semitone down). 1 = untouched
+    'pitch': 0.97,       # pitch factor (0.97 = about half a semitone down). 1 = untouched
     'low_shelf_db': 2.5, # warmth: gentle low shelf at 160 Hz
     'high_cut_hz': 11000, # takes the synthetic fizz off the top
     'room': 0.07,        # a touch of room (two short reflections); 0 = dry
@@ -61,6 +61,8 @@ CANDIDATES = {
     'blend_george50_fable50':  ({'bm_george': 0.5, 'bm_fable': 0.5}, 0.9, 'en-gb', {}),
     'blend_michael60_onyx40':  ({'am_michael': 0.6, 'am_onyx': 0.4}, 0.88, 'en-us', {}),
     'blend_george70_lewis30_low': ({'bm_george': 0.7, 'bm_lewis': 0.3}, 0.88, 'en-gb', {'pitch': 0.97}),
+    'blend_george60_lewis40_lower': ({'bm_george': 0.6, 'bm_lewis': 0.4}, 0.88, 'en-gb', {'pitch': 0.95}),
+    'blend_george70_onyx30':  ({'bm_george': 0.7, 'am_onyx': 0.3}, 0.9, 'en-gb', {'pitch': 0.97}),
 }
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
