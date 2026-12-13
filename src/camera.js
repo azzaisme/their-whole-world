@@ -61,6 +61,7 @@ export class CameraDirector {
         this.frame.ssao.type = SSAOTYPE_NONE;
         this.frame.dof.enabled = false;
         this.frame.bloom.intensity = LOOK.post.bloom.menu; // the candle's glow
+        this.frame.bloom.threshold = 0; // as approved: the menu's bloom is untouched by the play threshold
         if (this.backdrop) this.backdrop.entity.enabled = false; // the candle's room has its own dark
         Object.assign(this.frame.vignette, LOOK.post.closeness.menu);
         this.frame.update();
@@ -78,8 +79,9 @@ export class CameraDirector {
             this.frame.dof.enabled = true;
             this.frame.update();
         }
-        if (this.frame.bloom.intensity !== LOOK.post.bloom.intensity) {
+        if (this.frame.bloom.intensity !== LOOK.post.bloom.intensity || this.frame.bloom.threshold !== LOOK.post.bloom.threshold) {
             this.frame.bloom.intensity = LOOK.post.bloom.intensity;
+            this.frame.bloom.threshold = LOOK.post.bloom.threshold;
             this.frame.update();
         }
         if (this.backdrop) this.backdrop.entity.enabled = true;

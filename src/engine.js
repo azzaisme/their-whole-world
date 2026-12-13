@@ -105,6 +105,7 @@ export function createCamera(app) {
     frame.rendering.sharpness = 0;
 
     frame.bloom.intensity = p.bloom.intensity;
+    frame.bloom.threshold = p.bloom.threshold;
     frame.bloom.blurLevel = p.bloom.blurLevel;
 
     frame.vignette.intensity = p.vignette.intensity;

@@ -169,8 +169,11 @@ export function buildHouse(app) {
     const drawers = node(nursery, 'drawers', [1.6, 0, drawersZ]);
     FUR.drawers(drawers);
     const lamp = node(nursery, 'lamp', [1.82, LOOK.interior.top.drawers, drawersZ]);
-    const shadeOff = mat(new Color(0.95, 0.88, 0.72), { gloss: 0.1 });
-    const shadeOn = mat(new Color(0.95, 0.88, 0.72), { gloss: 0.1, emissive: new Color(1, 0.8, 0.5), emissiveIntensity: 1.5 });
+    // The shade is cloth: lit, it glows warm through its own weave (the emissive follows the
+    // fabric's painted texture), so it keeps its colour and pleats instead of a flat white blob.
+    const SL = LOOK.light.lamp;
+    const shadeOff = woodMat(SL.shade, { tex: 'weave', key: 'lampshade', bump: 0.5 });
+    const shadeOn = woodMat(SL.shade, { tex: 'weave', key: 'lampshade-on', bump: 0.5, glow: SL.shadeGlow });
     const shade = FUR.lampStand(lamp, { height: 0.34, shadeOff });
     const lampLight = P.lampLight(lamp, [0, 0.3, 0.3], LOOK.light.lamp.color, 0, LOOK.light.lamp.rangeTable, { shadows: true });
 

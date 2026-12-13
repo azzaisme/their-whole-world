@@ -309,7 +309,7 @@ export function lampStand(root, { height = 0.3, floor = false, shadeOff }) {
         : [[0.075, 0], [0.07, 0.025], [0.03, 0.04], [0.045, h * 0.4], [0.02, h * 0.7], [0.022, h]];
     carved(root, lathe(prof, { sides: 9, seed: floor ? 5 : 3 }), wood, { name: 'stand', grain: 'y', texSize: 0.4 });
     // A pleated cloth shade with a rolled hem: gathered pleats round it, a little uneven.
-    const sh = lathe([[floor ? 0.172 : 0.132, -0.006], [floor ? 0.17 : 0.13, 0.004], [floor ? 0.15 : 0.11, 0.07], [floor ? 0.095 : 0.068, floor ? 0.216 : 0.156], [floor ? 0.09 : 0.065, floor ? 0.22 : 0.16]], { sides: 32, seed: 7, cap: false, rough: 0.0005 });
+    const sh = lathe([[floor ? 0.172 : 0.132, -0.006], [floor ? 0.17 : 0.13, 0.004], [floor ? 0.15 : 0.11, 0.07], [floor ? 0.095 : 0.068, floor ? 0.216 : 0.156], [floor ? 0.09 : 0.065, floor ? 0.22 : 0.16]], { sides: 128, seed: 7, cap: false, rough: 0.0005 }); // 8 sides to each of the 16 pleats, so they are soft folds, not a zigzag
     for (const p of sh.v) {
         const a = Math.atan2(p[2], p[0]);
         const k = 1 + 0.018 * Math.cos(a * 16) + 0.006 * Math.sin(a * 3);

@@ -648,6 +648,7 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
     }
     m.useMetalness = true;
     m.metalness = 0;
+    if (glow && glow.r + glow.g + glow.b <= 0) glow = null; // a black glow is none (and no emissive map)
     if (glow) {
         // A faint glow of its own: for things outside every lamp that must still read in the dark.
         m.emissive = glow.clone();

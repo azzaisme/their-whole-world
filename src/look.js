@@ -454,9 +454,12 @@ export const LOOK = {
     post: {
         toneMapping: 'neutral',
         exposure: 1.0,
-        // Bloom has no threshold in the engine, so it stays tiny in play (only HDR sources such as
-        // the relationship light and lamps show it); the menu candle gets its own, a little more.
-        bloom: { intensity: 0.008, menu: 0.022, blurLevel: 16 },
+        // Bloom only on what is brighter than a sunlit wall (Phase G2): `threshold` is in linear
+        // scene light (a cream wall in full sun is about 1.3; knee half of it), so the lamps, the
+        // relationship light and the dust in a sunbeam glow and nothing else hazes. Without it
+        // (before G2) 0.008 lifted every daylight frame by about 5 levels. The menu candle keeps
+        // exactly its approved bloom: `menu`, no threshold.
+        bloom: { intensity: 0.03, threshold: 1.5, menu: 0.022, blurLevel: 16 },
         // No vignette in ordinary play. Chapter 1 (and the ending, which reuses it) keeps the dark
         // drawn close round the first pool of light: that is the birth motif, not a grade.
         vignette: { intensity: 0, inner: 0.35, outer: 1.25, curvature: 0.6 },
@@ -483,7 +486,9 @@ export const LOOK = {
         skyAngle: [70, 20],
         bounceAngle: [-80, 200],
         // Table and floor lamps: warm pools with their own soft shadows.
-        lamp: { table: 2.2, floor: 2.6, rangeTable: 3.6, rangeFloor: 4.6, shadowResolution: 512, color: new Color(1, 0.74, 0.44) },
+        // shade: the cloth's colour; shadeGlow: its glow when lit, through the weave's own texture
+        // (mean 0.72), so the lit cloth is a warm 1.0, 0.78, 0.5 before the tone map, never white.
+        lamp: { table: 2.2, floor: 2.6, rangeTable: 3.6, rangeFloor: 4.6, shadowResolution: 512, color: new Color(1, 0.74, 0.44), shade: new Color(0.95, 0.88, 0.72), shadeGlow: new Color(1.4, 1.08, 0.7) },
         // Daylight through the windows: a spot with a window-frame cookie, landing on the floor.
         window: { tilt: -52, angle: 38, range: 6.5, shadowResolution: 1024 }
     },
