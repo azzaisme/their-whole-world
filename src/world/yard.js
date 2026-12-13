@@ -74,22 +74,15 @@ export function road(parent, { x0, x1, z0, z1, top = -0.02, seed = 4 } = {}) {
         patches.push(at(g, x0 + r() * (x1 - x0), top + 0.002, z0 + 0.3 + r() * (z1 - z0 - 0.6)));
     }
     piece(root, 'patches', patches, woodMat(Y().patch, { tex: 'asphalt', key: 'patch' }), { texSize: 2.2, shadows: false });
-    // Centre dashes, every 2 m, each a few flakes of old paint with gaps worn through.
-    const flakes = [];
+    // Centre dashes: clean, one length and width, evenly spaced, their ends gently softened.
+    const D = Y().dash, dashes = [];
     const zc = (z0 + z1) / 2;
-    for (let x = x0 + 1; x < x1 - 0.5; x += 2) {
-        let u = -0.45;
-        while (u < 0.45) {
-            const l = 0.06 + r() * 0.16;
-            if (r() > 0.18) {
-                const g = boxGeo(Math.min(l, 0.45 - u), 0.003, 0.055 - r() * 0.015, { cell: 0.1 });
-                jitter(g, 0.006, Math.round(x * 31 + u * 100), [1, 0, 1]);
-                flakes.push(at(g, x + u + l / 2, top + 0.003, zc + (r() - 0.5) * 0.01));
-            }
-            u += l + 0.01 + r() * 0.03;
-        }
+    for (let x = x0 + 1; x < x1 - 0.5; x += D.every) {
+        const g = block(D.length, 0.003, D.width, { edge: 0.0015, rough: 0, cell: 0.5, seed: Math.round(x * 31), centred: true });
+        for (const p of g.v) if (Math.abs(p[0]) > D.length / 2 - D.width / 2) p[2] *= 0.85; // rounded-ish ends
+        dashes.push(at(g, x, top + 0.003, zc));
     }
-    piece(root, 'lines', flakes, woodMat(Y().linePaint, { tex: 'plaster', key: 'line', bump: 0.3 }), { texSize: 0.6, shadows: false });
+    piece(root, 'lines', dashes, woodMat(Y().linePaint, { tex: 'plaster', key: 'line', bump: 0.2 }), { texSize: 0.6, shadows: false });
     return root;
 }
 
@@ -159,10 +152,10 @@ export function house(parent, pos, { w, h, d, wall = 'brick', color, roofColor =
     const front = d / 2;
     if (door) {
         const dr = node(root, 'door', [door.x, 0.12, front + 0.01], [0, -90, 0]);
-        FUR.door(dr, { w: door.w ?? 0.62, h: door.h ?? 1.36 });
+        FUR.door(dr, { w: door.w ?? 0.62, h: door.h ?? 1.36, leaf: door.color, tex: Y().doors.tex });
         carved(root, at(block((door.w ?? 0.62) + 0.3, 0.12, 0.3, { edge: 0.015, rough: 0.004, cell: 0.3, seed: seed + 7 }), door.x, 0, front + 0.15), woodMat(Y().step, { tex: 'paving', key: 'step' }), { name: 'door-step', texSize: 0.8 });
     }
-    const glass = woodMat(Y().glass, { tex: 'plaster', gloss: 0.85, bump: 0.15, key: 'glass' });
+    const glass = woodMat(Y().glass, { tex: 'plaster', gloss: Y().glassGloss, bump: 0.1, key: 'glass' });
     for (const [x, y, ww, wh, cols = 2, rows = 2] of windows) {
         const wn = node(root, 'window', [x, y, front + 0.005]);
         FUR.windowFrame(wn, { w: ww, h: wh, cols, rows, paneMaterial: glass });
@@ -358,7 +351,7 @@ export function bench(parent, pos, { w = 1.32 } = {}) {
         iron.push(rod(curve([[x, 0.5, 0.2], [x, 0.46, 0.235], [x, 0.43, 0.21], [x, 0.45, 0.19]], 4), 0.013, { sides: 6 }));
         arms.push(at(block(0.05, 0.025, 0.3, { edge: 0.01, rough: 0.003, seed: 40 + x * 10 }), x, 0.605, 0.02));
     }
-    piece(root, 'iron', iron, woodMat(Y().iron, { tex: 'worn', key: 'iron', gloss: 0.3, bump: 0.4 }), { texSize: 0.3 });
+    piece(root, 'iron', iron, woodMat(Y().iron, { tex: 'worn', key: 'iron', gloss: Y().ironGloss, bump: 0.3, spec: 0.6 }), { texSize: 0.3 });
     piece(root, 'arms', arms, woodMat(Y().benchWood, { tex: 'grain', key: 'bench' }), { grain: 'z', texSize: 0.4 });
     return root;
 }
@@ -368,7 +361,7 @@ export function hydrant(parent, pos, rot = 0) {
     const root = node(parent, 'hydrant', pos, [0, rot, 0]);
     const body = [lathe([[0.09, 0], [0.09, 0.04], [0.07, 0.05], [0.07, 0.3], [0.08, 0.32], [0.075, 0.36], [0.04, 0.42], [0, 0.44]], { sides: 10, seed: 4, rough: 0.002 })];
     for (const s of [-1, 1]) body.push(at(lathe([[0.03, 0], [0.032, 0.06], [0.04, 0.065], [0, 0.07]], { sides: 7 }), s * 0.06, 0.24, 0, { rotZ: -s * 90 }));
-    piece(root, 'body', body, woodMat(FUR.chalky(Y().hydrant), { tex: 'plaster', key: 'hydrant', gloss: 0.3 }), { texSize: 0.25 });
+    piece(root, 'body', body, woodMat(FUR.chalky(Y().hydrant), { tex: 'plaster', key: 'hydrant', gloss: Y().hydrantGloss, bump: 0.25, spec: 0.6 }), { texSize: 0.25 });
     return root;
 }
 

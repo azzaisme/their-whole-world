@@ -372,11 +372,50 @@ export const LOOK = {
     carve: { gloss: 0.18,
         // How much of each scan's light-and-dark is kept (src/world/models.js soften): below 1 the
         // grime goes soft and the surface reads warm and cared for, still worn but not dirty.
-        grime: { default: 0.6, grain: 0.45, worn: 0.42, fine: 0.7, plaster: 0.3, rock: 0.75, asphalt: 0.6, paving: 0.55, lino: 0.8, lawn: 0.7, leaves: 0.8, brick: 0.75, roof: 0.7, bark: 0.75, weave: 0.7, rug: 1, rug2: 1, quilt: 1 },
+        grime: { default: 0.6, grain: 0.4, worn: 0.4, fine: 0.7, plaster: 0.3, lino: 0.45, leaves: 0.8, bark: 0.75, weave: 0.7, rug: 0.88, rug2: 0.88, quilt: 0.92 }, // scans in LOOK.surfaces.scan use their recipe instead
         ao: 0.55, // how much each scan's own crevice shading darkens it
         // Mean of each roughness map (green of *_arm.jpg), so a material's gloss is what it shows on average.
         roughMean: { asphalt: 0.77, bark: 0.9, brick: 0.53, fine: 0.44, grain: 0.51, lawn: 0.69, leaves: 0.93, lino: 0.31, paving: 0.86, plaster: 0.91, quilt: 0.58, rock: 0.82, roof: 0.92, rug2: 0.58, rug: 0.58, weave: 0.58, worn: 0.67 },
-        bump: { grain: 0.75, fine: 0.6, worn: 0.7, weave: 0.8, plaster: 0.5, rock: 0.95, rug: 0.8, quilt: 0.7 } },
+        bump: { grain: 0.75, fine: 0.6, worn: 0.7, weave: 0.8, plaster: 0.5, rock: 0.7, rug: 0.8, quilt: 0.7, lawn: 0.5, asphalt: 0.45, paving: 0.4, brick: 0.45, roof: 0.4, soil: 0.3 } },
+
+    // The shared surface library (src/world/surfaces.js, docs/visual-overhaul.md sections 6-7).
+    // Each scan below is normalised once at load and then looks the same wherever it is used;
+    // a scan not listed keeps carve.grime's softening. Colours stay in the materials (LOOK.yard,
+    // furniture, diorama): every scan is balanced to neutral grey at `level`, so a colour reads
+    // about `level` times as bright as written over any of them.
+    surfaces: {
+        level: 0.72,
+        // radius: px where broad tone ends and fine detail begins; low / high: how much of each is
+        // kept; dark: how far (levels of 255) dark detail may fall below its surroundings, softly
+        // (cracks, seams, grime); chroma: how much of the scan's own hue variation stays;
+        // flatten: how far its normal map is laid flat (the relief that is itself damage).
+        scan: {
+            lawn: { radius: 16, low: 0.35, high: 0.55, dark: 16, chroma: 0 },
+            asphalt: { radius: 24, low: 0.15, high: 0.8, dark: 5, light: 18, chroma: 0, flatten: 0.6 },
+            paving: { radius: 6, low: 0.35, high: 0.4, dark: 6, chroma: 0 },
+            brick: { radius: 10, low: 0.3, high: 0.55, dark: 20, chroma: 0.2 },
+            roof: { radius: 12, low: 0.45, high: 0.42, dark: 12, chroma: 0 },
+            rock: { radius: 16, low: 0.45, high: 0.45, dark: 16, chroma: 0 }
+        },
+        // Broad variation over metres: size of one tile of it (m), the tints where it is low and
+        // high (sRGB, at most 1; the material's colour is the average), lattice cells per tile.
+        broad: {
+            lawn: { size: 7, cells: 3, dark: [0.8, 0.9, 0.88], light: [1, 1, 0.9], contrast: 1.6, seed: 3 },
+            asphalt: { size: 9, cells: 3, dark: [0.92, 0.93, 0.95], light: [1, 1, 1], contrast: 1.4, seed: 5 },
+            paving: { size: 6, cells: 3, dark: [0.93, 0.93, 0.93], light: [1, 0.99, 0.97], contrast: 1.4, seed: 6 },
+            brick: { size: 3, cells: 3, dark: [0.9, 0.86, 0.84], light: [1, 0.98, 0.94], contrast: 1.5, seed: 8 },
+            roof: { size: 4, cells: 3, dark: [0.88, 0.86, 0.86], light: [1, 0.98, 0.95], contrast: 1.5, seed: 9 }
+        },
+        // How much each scan's own crevice shading (its AO map) darkens it; others use carve.ao.
+        ao: { lawn: 0.35, asphalt: 0.1, paving: 0.2, brick: 0.3, roof: 0.3, soil: 0.2 },
+        // The chunk's exposed sides: warm soil in bands from the top down ([sRGB colour, share of
+        // the depth]), their edges wandering by `wave` of the depth and blending over `blend` of
+        // each band, a little `speckle`, on the relief of a smooth scan.
+        soil: {
+            bands: [[[0.4, 0.29, 0.21], 0.1], [[0.58, 0.43, 0.31], 0.16], [[0.8, 0.66, 0.5], 0.07], [[0.6, 0.45, 0.33], 0.2], [[0.76, 0.62, 0.47], 0.09], [[0.5, 0.37, 0.28], 0.38]],
+            wave: 0.025, blend: 0.25, speckle: 0.1, relief: 'plaster'
+        }
+    },
 
     // The floating diorama's structure (src/world/diorama.js). Sizes in metres. Colours multiply
     // a grey scan whose mean is about 0.72, so they read about 0.72 times as bright as written.
@@ -384,11 +423,11 @@ export const LOOK = {
         // plank width range, thickness, gap between boards, board length range, how far a ragged
         // end runs past the edge, how off-square ends are sawn, how much a board sags and cups.
         floor: { plank: [0.24, 0.34], thick: 0.085, gap: 0.009, length: [1.3, 2.8], overhang: 0.1, skew: 0.05, sag: 0.008, cup: 0.004, edge: 0.012, rough: 0.0035, texSize: 0.9,
-            tones: [new Color(0.62, 0.5, 0.4), new Color(0.56, 0.44, 0.35), new Color(0.68, 0.56, 0.44), new Color(0.52, 0.42, 0.34), new Color(0.64, 0.54, 0.45)] },
+            tones: [new Color(0.8, 0.65, 0.5), new Color(0.74, 0.59, 0.46), new Color(0.86, 0.7, 0.55), new Color(0.7, 0.57, 0.45), new Color(0.82, 0.68, 0.54)] }, // warm honey timber, not heavy brown
         joist: { size: 0.12, out: 0.16, color: new Color(0.5, 0.35, 0.24) },
         // depth below the floor, how far it pinches in toward the bottom (0..1) and how sharply,
         // facet size, how knocked about, roots.
-        earth: { depth: 1.5, pinch: 0.6, curve: 2.6, cell: 0.42, rough: 0.09, texSize: 1.6, color: new Color(0.56, 0.42, 0.32), roots: 22, rootLength: [0.35, 0.9], rootRadius: 0.018, rootColor: new Color(0.36, 0.26, 0.2), glow: new Color(0, 0, 0), // no glow of its own: the reveal's black must be black
+        earth: { depth: 1.5, pinch: 0.6, curve: 2.6, cell: 0.42, rough: 0.09, texSize: 1.6, color: new Color(1, 1, 1), tex: 'soil', bandsAcross: 4, bandDepth: 0.7, /* the soil's own colours (surfaces.soil), in bands from the top, repeating every bandDepth m */ roots: 22, rootLength: [0.35, 0.9], rootRadius: 0.018, rootColor: new Color(0.36, 0.26, 0.2), glow: new Color(0, 0, 0), // no glow of its own: the reveal's black must be black
             // its own night light (from the camera's side, a little below): colour, strength, [pitch, yaw]
             light: { color: new Color(0.7, 0.72, 0.85), intensity: 0.9, angle: [100, 20] } },
         wall: { cell: 0.32, broken: 0.12, rough: 0.012, texSize: 1.3, lift: 1.3, crumble: 0.028, coreThick: 0.6, coreRise: 0.012, coreTex: 0.9, core: new Color(0.72, 0.5, 0.4), nursery: new Color(0.84, 0.72, 0.58), living: new Color(0.8, 0.74, 0.62) }, // lift: plaster is written in the room's palette colours, lifted to undo the scan's grey
@@ -404,21 +443,28 @@ export const LOOK = {
 
     // The street, the school, the park and the garden (src/world/yard.js): worn, weathered outdoors.
     yard: {
-        lawn: new Color(0.46, 0.5, 0.33),
-        paving: new Color(0.78, 0.75, 0.7),
-        kerb: new Color(0.72, 0.7, 0.66),
-        asphalt: new Color(0.42, 0.41, 0.42),
-        patch: new Color(0.37, 0.37, 0.38),
-        linePaint: new Color(0.86, 0.84, 0.76),
-        yardPaving: new Color(0.74, 0.7, 0.64),
-        gravel: new Color(0.84, 0.74, 0.6),
-        roof: new Color(0.5, 0.52, 0.56), // old clay tiles (a cool tint mutes the orange scan), sun-bleached and lichened
-        trim: new Color(0.85, 0.82, 0.74),
-        plinth: new Color(0.62, 0.5, 0.46),
-        chimney: new Color(0.9, 0.82, 0.78),
-        pot: new Color(0.7, 0.42, 0.3),
-        step: new Color(0.7, 0.67, 0.62),
-        glass: new Color(0.1, 0.13, 0.17),
+        // Ground surfaces from the shared library (LOOK.surfaces): fresh grass, quiet blue-grey
+        // asphalt, pale warm-grey paving (docs/visual-overhaul.md section 4 swatches, over a scan at 0.72).
+        lawn: new Color(0.8, 0.88, 0.62),
+        paving: new Color(0.99, 1.0, 1.0),
+        kerb: new Color(0.92, 0.92, 0.91),
+        asphalt: new Color(0.56, 0.6, 0.64),
+        patch: new Color(0.545, 0.585, 0.625), // a later strip of the same tar, barely different
+        linePaint: new Color(1.14, 1.12, 1.04),
+        dash: { length: 0.9, width: 0.06, every: 2 }, // clean centre dashes, one per `every` metres
+        yardPaving: new Color(1.0, 0.98, 0.96),
+        gravel: new Color(1.0, 0.9, 0.76),
+        roof: new Color(0.82, 0.6, 0.53), // one coherent muted clay, a step deeper than the brick
+        trim: new Color(1.1, 1.06, 0.96),
+        plinth: new Color(0.86, 0.64, 0.56),
+        chimney: new Color(1.02, 0.78, 0.66),
+        pot: new Color(0.9, 0.56, 0.42),
+        step: new Color(0.96, 0.95, 0.93),
+        // Glass: a soft sky-and-room blue-grey, a little glossy; never a black hole, never a lamp by day.
+        glass: new Color(0.6, 0.69, 0.76),
+        glassGloss: 0.62,
+        // Front doors: painted sage, dusty blue or cream, or warm timber; [home, neighbours..., school].
+        doors: { home: new Color(0.8, 0.9, 0.74), neighbours: [new Color(0.78, 0.9, 1.02), new Color(1.12, 1.06, 0.94)], school: new Color(1.04, 0.8, 0.58), tex: 'worn' },
         fence: new Color(0.95, 0.93, 0.88),
         fenceTones: [[1, 0.97, 0.9], [0.97, 0.96, 0.94], [0.9, 0.89, 0.86]], // cream, white, weathered
         bark: new Color(0.62, 0.55, 0.5),
@@ -430,27 +476,29 @@ export const LOOK = {
         // The garden through the years (chapter eras): leaves, then the lawn.
         seasons: {
             leaf: { winter: new Color(0.55, 0.57, 0.5), spring: new Color(0.5, 0.62, 0.36), autumn: new Color(0.78, 0.5, 0.26) },
-            grass: { winter: new Color(0.55, 0.57, 0.5), spring: new Color(0.45, 0.56, 0.34), autumn: new Color(0.52, 0.52, 0.34) }
+            grass: { winter: new Color(0.7, 0.8, 0.62), spring: new Color(0.64, 0.88, 0.52), summer: new Color(0.66, 0.86, 0.54), autumn: new Color(0.74, 0.82, 0.52) }
         },
         bush: new Color(0.38, 0.46, 0.3),
         tuft: new Color(0.56, 0.58, 0.38),
         stem: new Color(0.34, 0.5, 0.28),
         rock: new Color(0.68, 0.64, 0.6),
         benchWood: new Color(0.62, 0.46, 0.32),
-        iron: new Color(0.2, 0.3, 0.24), // park-bench green
-        hydrant: new Color(0.82, 0.22, 0.16),
-        water: new Color(0.16, 0.26, 0.3),
+        iron: new Color(0.4, 0.54, 0.46), // park-bench green, satin
+        ironGloss: 0.5,
+        hydrant: new Color(1.12, 0.46, 0.4), // restrained coral-red, satin
+        hydrantGloss: 0.5,
+        water: new Color(0.26, 0.38, 0.42), // deep but never black
         steel: new Color(0.7, 0.7, 0.7),
         tyre: new Color(0.13, 0.12, 0.12),
         saddle: new Color(0.2, 0.15, 0.12),
         backpack: new Color(0.42, 0.5, 0.6), // faded denim canvas
         // Facades: the home in brick like its inside walls' warmth, neighbours in brick and render.
-        home: new Color(0.7, 0.7, 0.72),
-        neighbours: [new Color(0.86, 0.8, 0.7), new Color(0.95, 0.9, 0.86)],
+        home: new Color(0.96, 0.75, 0.67), // soft terracotta
+        neighbours: [new Color(1.2, 1.14, 1.02), new Color(1.12, 0.98, 0.84)], // cream render, buff brick
         neighbourWalls: ['plaster', 'brick'],
-        school: new Color(1.2, 1.1, 0.86),
-        schoolRoof: new Color(0.6, 0.62, 0.66),
-        schoolFence: new Color(0.3, 0.42, 0.36)
+        school: new Color(1.14, 0.94, 0.78), // pale warm brick
+        schoolRoof: new Color(0.74, 0.77, 0.82), // soft slate
+        schoolFence: new Color(0.8, 0.95, 0.74) // soft sage paint, never a dark railing
     },
 
     furniture: {
@@ -464,14 +512,14 @@ export const LOOK = {
         sofa: { cloth: new Color(0.6, 0.6, 0.46), feet: new Color(0.45, 0.3, 0.2) },
         lamp: new Color(0.55, 0.38, 0.26),
         window: new Color(0.8, 0.68, 0.54),
-        door: { frame: new Color(0.7, 0.55, 0.4), leaf: new Color(0.62, 0.42, 0.28), knob: new Color(0.9, 0.7, 0.35) },
+        door: { frame: new Color(0.86, 0.72, 0.56), leaf: new Color(0.82, 0.62, 0.44), knob: new Color(0.9, 0.7, 0.35) }, // warm honey timber, never near-black
         teddy: { fur: new Color(0.86, 0.62, 0.4) },
         kitchen: { enamel: new Color(1.15, 1.1, 1.0), chrome: new Color(0.85, 0.85, 0.82), cupboard: new Color(0.78, 0.7, 0.58), door: new Color(0.84, 0.76, 0.62), top: new Color(0.6, 0.43, 0.3), kettle: new Color(0.95, 0.42, 0.34) },
         box: { card: new Color(0.88, 0.68, 0.46), tape: new Color(0.9, 0.82, 0.62) },
         guitar: { body: new Color(0.95, 0.6, 0.32), neck: new Color(0.45, 0.3, 0.2) },
         armchair: { cloth: new Color(0.7, 0.52, 0.48), feet: new Color(0.42, 0.28, 0.2) },
         hospital: { frame: new Color(0.8, 0.82, 0.8), panel: new Color(0.72, 0.6, 0.46), sheet: new Color(0.96, 0.95, 0.9), duvet: new Color(0.86, 0.7, 0.5), // a honey-coloured blanket, soft and warm
-            drape: { loft: 0.09, bend: 0.11, drop: 0.24, footDrop: 0.16, bump: 0.35, texSize: 0.09 }, cabinet: new Color(0.84, 0.82, 0.76), curtain: new Color(0.68, 0.76, 0.7), pot: new Color(0.72, 0.42, 0.3), wall: new Color(0.88, 0.8, 0.68), floor: new Color(0.8, 0.76, 0.68), skirting: new Color(0.62, 0.68, 0.64),
+            drape: { loft: 0.09, bend: 0.11, drop: 0.24, footDrop: 0.16, bump: 0.35, texSize: 0.09 }, cabinet: new Color(0.84, 0.82, 0.76), curtain: new Color(0.68, 0.76, 0.7), pot: new Color(0.72, 0.42, 0.3), wall: new Color(0.95, 0.9, 0.8), floor: new Color(0.8, 0.76, 0.68), skirting: new Color(0.62, 0.68, 0.64),
             slab: { color: new Color(0.56, 0.53, 0.48), edge: 0.03, rough: 0.012, chips: 14, chipSize: [0.12, 0.34], texSize: 0.9 } },
         frame: new Color(0.46, 0.32, 0.22),
         paper: new Color(0.9, 0.86, 0.76),

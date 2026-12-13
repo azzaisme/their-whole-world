@@ -7,7 +7,7 @@
 // Geometry is plain arrays ({ v: [[x,y,z]...], t: [[a,b,c]...] }) until toMesh() turns it into a
 // PlayCanvas mesh. Everything is deterministic: the same seed always carves the same piece.
 
-import { Entity, Mesh, MeshInstance, StandardMaterial, Color, calculateTangents } from 'playcanvas';
+import { Entity, Mesh, MeshInstance, StandardMaterial, Color, Vec2, calculateTangents } from 'playcanvas';
 import { LOOK } from '../look.js';
 
 // ---- Random -------------------------------------------------------------------------------
@@ -279,7 +279,7 @@ export function curve(pts, steps = 8) {
  * (1 / texSize repeats per metre), with the grain (the texture's v) along `grain` ('x'|'y'|'z').
  */
 export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, planar = null, smooth = false } = {}) {
-    const P = [], N = [], U = [], I = [], T = [];
+    const P = [], N = [], U = [], U1 = [], I = [], T = [];
     const ga = { x: 0, y: 1, z: 2 }[grain];
     const r = rng(uvSeed + 7);
     const off = [r(), r()];
@@ -301,6 +301,9 @@ export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, plan
             // planar: one picture laid once across the piece (a rug, a quilt): [axis, start, length] for u and v.
             if (planar) U.push((p[planar.u[0]] - planar.u[1]) / planar.u[2], (p[planar.v[0]] - planar.v[1]) / planar.v[2]);
             else U.push(p[uAxis] / texSize + off[0], p[vAxis] / texSize + off[1]);
+            // The second set is plain metres on the same projection: the surface library's broad
+            // variation lies on it, continuous across pieces whatever their scan size.
+            U1.push(p[uAxis], p[vAxis]);
         }
         // The tangent follows u exactly: u and v are each a straight measure along one axis, so the
         // tangent is that axis laid onto the facet. (Solving it from the UVs divides by the facet's
@@ -338,15 +341,17 @@ export function toMesh(device, g, { texSize = 0.8, grain = 'x', uvSeed = 0, plan
     mesh.setPositions(P);
     mesh.setNormals(N);
     mesh.setUvs(0, U);
+    mesh.setUvs(1, U1);
     mesh.setIndices(I);
     mesh.setVertexStream('TANGENT', T, 4);
     mesh.update();
     return mesh;
 }
 
-const woodTextures = new Map(); // name -> { diff, nor, arm }
+const woodTextures = new Map(); // name -> { diff, nor, arm, broad }
 export const setWoodTextures = (name, set) => woodTextures.set(name, set);
 export const hasWood = () => woodTextures.size > 0;
+export const getWoodTextures = name => woodTextures.get(name) ?? null;
 
 const mats = new Map();
 
@@ -361,6 +366,17 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
     if (mats.has(k)) return mats.get(k);
     const m = new StandardMaterial();
     m.diffuse = color.clone();
+    const t = woodTextures.get(tex);
+    if (t?.broad) {
+        // Broad variation over metres (src/world/surfaces.js), its average tint divided back out
+        // of the colour so the surface keeps the colour LOOK gives it.
+        const b = t.broad;
+        m.diffuseDetailMap = b.tex;
+        m.diffuseDetailMapUv = 1;
+        m.diffuseDetailMapTiling = new Vec2(1 / b.size, 1 / b.size);
+        m.diffuseDetailMode = 'mul';
+        m.diffuse.set(color.r / b.mean[0], color.g / b.mean[1], color.b / b.mean[2]);
+    }
     m.useMetalness = true;
     m.metalness = 0;
     if (glow) {
@@ -368,7 +384,6 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
         m.emissive = glow.clone();
         m.emissiveIntensity = 1;
     }
-    const t = woodTextures.get(tex);
     if (t && glow) m.emissiveMap = t.diff;
     if (t) {
         m.diffuseMap = t.diff;
@@ -376,7 +391,7 @@ export function woodMat(color, { tex = 'grain', gloss = null, bump = null, key =
         m.bumpiness = bump ?? W.bump[tex] ?? 1;
         m.aoMap = t.arm;
         m.aoMapChannel = 'r';
-        m.aoIntensity = W.ao;
+        m.aoIntensity = LOOK.surfaces.ao[tex] ?? W.ao;
         m.glossMap = t.arm;
         m.glossMapChannel = 'g';
         // Inverted, the engine shows 1 - gloss x map: so gloss here scales the roughness map, set

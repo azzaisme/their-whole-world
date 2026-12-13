@@ -94,7 +94,8 @@ export function earth(parent, { x0, x1, z0, z1, seed = 3, top = -LOOK.diorama.fl
     for (const p of g.v) if (p[1] > E.depth / 2 - 0.01) p[1] = E.depth / 2;
     transform(g, { pos: [(x0 + x1) / 2, top - E.depth / 2, (z0 + z1) / 2] });
     const root = node(parent, 'earth');
-    underside(carved(root, g, woodMat(E.color, { tex: 'rock', glow: E.glow }), { name: 'earth-chunk', grain: 'y', texSize: E.texSize, shadows: false }));
+    // Soil laid once from the top down (its bands follow the depth), wrapping round the sides.
+    underside(carved(root, g, woodMat(E.color, { tex: E.tex, glow: E.glow, key: 'earth' }), { name: 'earth-chunk', planar: { u: [0, x0, E.bandsAcross], v: [1, top, -E.bandDepth] }, shadows: false }));
     // Roots: thin, crooked, tapering, hanging from the sides and underneath.
     const roots = [];
     for (let i = 0; i < E.roots; i++) {

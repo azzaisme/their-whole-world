@@ -73,7 +73,7 @@ export function buildHouse(app) {
     earth(root, { x0: -2.5 - T, x1: 13, z0: -2.5, z1: 2.5, seed: 13 });
     fireflies(app, root, { x0: -2.5 - T, x1: 13, z0: -2.5, z1: 2.5 });
     const turf = F.thick + 0.02;
-    const gardenGround = Yard.ground(root, { x0: 8.5, x1: 13.0, z0: -2.5, z1: 2.5, top: 0.01, thick: turf, color: lawnColor(P.COLORS.grass), seed: 14, name: 'garden' });
+    const gardenGround = Yard.ground(root, { x0: 8.5, x1: 13.0, z0: -2.5, z1: 2.5, top: 0.01, thick: turf, color: LOOK.yard.lawn, seed: 14, name: 'garden' });
     // Stepping stones from the garden door to the gate, sunk into the lawn.
     Yard.slabs(root, { x0: 8.6, x1: 12.9, z0: 0.3, z1: 0.7, size: 0.55, top: 0.02, seed: 15, color: LOOK.yard.paving, name: 'path' });
 
@@ -330,8 +330,8 @@ export function buildHouse(app) {
             const S = LOOK.yard.seasons;
             const leaf = { ...S.leaf, summer: COLORS_LEAF }[seasons[era] ?? 'summer'];
             treeEnt.setGrowth(Math.min(1, 0.1 + era * 0.12), leaf);
-            const grass = { ...S.grass, summer: P.COLORS.grass }[seasons[era] ?? 'summer'];
-            gardenGround.render.meshInstances[0].material = woodMat(lawnColor(grass), { tex: 'lawn', key: 'garden' });
+            const grass = S.grass[seasons[era] ?? 'summer'] ?? LOOK.yard.lawn;
+            gardenGround.render.meshInstances[0].material = woodMat(grass, { tex: 'lawn', key: 'garden' });
             const colors = memory?.choices?.crayonColours;
             house.setFridgeDrawing(era >= 4 && colors ? colors.map(c => P.COLORS[c]) : null);
             // Height marks: one per year that has passed since the first steps.
@@ -345,8 +345,6 @@ export function buildHouse(app) {
 }
 
 const COLORS_LEAF = LOOK.yard.leaf;
-// The palette's grass colours were set for a flat texture; over the grey lawn scan they need lifting.
-const lawnColor = c => new Color(c.r * 1.3, c.g * 1.3, c.b * 1.3);
 
 function buildCot(root) {
     return FUR.cot(root);

@@ -318,7 +318,7 @@ export function windowFrame(root, { w = 1.0, h = 0.8, cols = 2, rows = 2, paneMa
 }
 
 /** A panelled wooden door in its frame, facing local +x (it sits on the -x wall). */
-export function door(root, { w = 0.82, h = 1.86 } = {}) {
+export function door(root, { w = 0.82, h = 1.86, leaf: leafColor = null, tex = 'grain' } = {}) {
     const F = FUR().door;
     const frame = [], leaf = [];
     for (const sz of [-1, 1]) frame.push(at(block(0.05, h + 0.06, 0.08, { edge: 0.01, seed: 2 + sz }), 0.005, 0, sz * (w / 2 + 0.04)));
@@ -326,7 +326,7 @@ export function door(root, { w = 0.82, h = 1.86 } = {}) {
     piece(root, 'frame', frame, woodMat(F.frame, { tex: 'worn' }), { grain: 'y', texSize: 0.6 });
     leaf.push(at(block(0.035, h, w, { edge: 0.008, seed: 7 }), 0, 0, 0));
     for (const [y, ph] of [[0.12, 0.7], [0.98, 0.72]]) for (const sz of [-1, 1]) leaf.push(at(block(0.012, ph, w / 2 - 0.12, { edge: 0.004, seed: 9 + y * 10 + sz }), 0.022, y, sz * (w / 4 - 0.005)));
-    piece(root, 'leaf', leaf, woodMat(F.leaf, { tex: 'grain' }), { grain: 'y', texSize: 0.7 });
+    piece(root, 'leaf', leaf, woodMat(leafColor ?? F.leaf, { tex }), { grain: 'y', texSize: 0.7 });
     carved(root, at(lathe([[0.018, 0], [0.026, 0.02], [0.02, 0.04], [0, 0.045]], { sides: 8 }), 0.02, 0.95, w / 2 - 0.08, { rotZ: -90 }), woodMat(F.knob, { tex: 'fine', gloss: 0.5 }), { name: 'knob', shadows: false });
     return root;
 }

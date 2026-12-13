@@ -55,7 +55,7 @@ export function buildOutdoors(app) {
 
     // Home: the front of the house, warm brick under clay tiles, with the garden gate.
     const home = node(root, 'home');
-    Y.house(home, [1.8, 0, -1.6], { w: 3.4, h: 2.2, d: 1.6, wall: 'brick', color: Yd.home, seed: 45, name: 'home-house', door: { x: -0.6, w: 0.62, h: 1.45 }, windows: [[0.7, 1.3, 0.8, 0.6, 2, 2]] });
+    Y.house(home, [1.8, 0, -1.6], { w: 3.4, h: 2.2, d: 1.6, wall: 'brick', color: Yd.home, seed: 45, name: 'home-house', door: { x: -0.6, w: 0.62, h: 1.45, color: Yd.doors.home }, windows: [[0.7, 1.3, 0.8, 0.6, 2, 2]] });
     P.fence(home, [0.05, 0.15], [1.25, 0.15]);
     P.fence(home, [2.0, 0.15], [3.6, 0.15]);
     const homeTree = P.tree(home, [3.3, 0, -0.4]);
@@ -66,7 +66,7 @@ export function buildOutdoors(app) {
     // Neighbours along the street: one in painted render, one in brick.
     for (let i = 0; i < 2; i++) {
         const n = node(root, 'neighbour', [5.2 + i * 2.6, 0, -1.7]);
-        Y.house(n, [0, 0, 0], { w: 2.2, h: 1.8, d: 1.4, wall: Yd.neighbourWalls[i], color: Yd.neighbours[i], seed: 50 + i * 5, name: `neighbour-${i}`, door: { x: -0.5, w: 0.52, h: 1.25 }, windows: [[0.5, 1.1, 0.6, 0.5, 2, 1]], chimney: i === 1 });
+        Y.house(n, [0, 0, 0], { w: 2.2, h: 1.8, d: 1.4, wall: Yd.neighbourWalls[i], color: Yd.neighbours[i], seed: 50 + i * 5, name: `neighbour-${i}`, door: { x: -0.5, w: 0.52, h: 1.25, color: Yd.doors.neighbours[i] }, windows: [[0.5, 1.1, 0.6, 0.5, 2, 1]], chimney: i === 1 });
         P.fence(n, [-1.1, 1.85], [1.1, 1.85], { h: 0.4 });
     }
 
@@ -76,7 +76,7 @@ export function buildOutdoors(app) {
     // School: a low building behind a painted railing, a gate on the pavement, a paved yard.
     const school = node(root, 'school');
     const doorX = 13.65;
-    Y.house(school, [14.2, 0, -2.6], { w: 4.4, h: 2.0, d: 1.4, wall: 'brick', color: Yd.school, roofColor: Yd.schoolRoof, flatRoof: true, seed: 60, name: 'school-house', door: { x: doorX - 14.2, w: 0.66, h: 1.4 }, windows: [-1.6, 0.5, 1.55].map(x => [x, 1.3, 0.6, 0.5, 2, 2]) });
+    Y.house(school, [14.2, 0, -2.6], { w: 4.4, h: 2.0, d: 1.4, wall: 'brick', color: Yd.school, roofColor: Yd.schoolRoof, flatRoof: true, seed: 60, name: 'school-house', door: { x: doorX - 14.2, w: 0.66, h: 1.4, color: Yd.doors.school }, windows: [-1.6, 0.5, 1.55].map(x => [x, 1.3, 0.6, 0.5, 2, 2]) });
     Y.slabs(school, { x0: 12.0, x1: 16.4, z0: -1.9, z1: -0.1, size: 0.6, seed: 61, color: Yd.yardPaving, name: 'yard' });
     P.fence(school, [10.6, 0.1], [12.15, 0.1], { h: 0.75, color: Yd.schoolFence });
     P.fence(school, [13.05, 0.1], [16.2, 0.1], { h: 0.75, color: Yd.schoolFence });
