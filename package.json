@@ -11,9 +11,11 @@
     "shot": "node tools/screenshot.mjs"
   },
   "dependencies": {
+    "meshoptimizer": "^1.3.0",
     "playcanvas": "2.24.4"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
     "vite": "^8.4.2"
   }
 }

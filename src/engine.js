@@ -19,8 +19,10 @@ import {
     Keyboard,
     TouchDevice,
     ShaderChunks,
-    SHADERLANGUAGE_GLSL
+    SHADERLANGUAGE_GLSL,
+    meshoptInitialize
 } from 'playcanvas';
+import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { LOOK } from './look.js';
 import { Backdrop } from './backdrop.js';
 
@@ -30,6 +32,8 @@ export const resolution = { read: () => null };
 const TONEMAPS = { aces2: TONEMAP_ACES2, neutral: TONEMAP_NEUTRAL, agx: TONEMAP_AGX };
 
 export function createApp(canvas) {
+    // The people's figures are meshopt-compressed (tools/people/compress.sh): the decoder is bundled.
+    meshoptInitialize({ decoder: MeshoptDecoder });
     const app = new Application(canvas, {
         mouse: new Mouse(canvas),
         keyboard: new Keyboard(window),
