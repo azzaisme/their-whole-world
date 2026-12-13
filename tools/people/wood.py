@@ -104,7 +104,7 @@ FIGURES = {
     'wood-male': dict(src='wood/wooden-male.glb', copy=1,
                       y=dict(hips=0.33, chest=0.52, neck=0.705, head=0.75, shoulder=0.625, elbow=0.455, wrist=0.355, palm=0.315,
                              leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
-                      sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745, armJoin=0.06, legsJoin=0.03, foldSmooth=120),
+                      sleeve=0.505, hem=0.335, collar=0.70, shoe=0.06, hairline=0.885, hairBack=0.745, armJoin=0.06, legsJoin=0.03, foldSmooth=60),
     'wood-female': dict(src='wood/wooden-female.glb', copy=0,
                         y=dict(hips=0.33, chest=0.52, neck=0.70, head=0.745, shoulder=0.62, elbow=0.455, wrist=0.35, palm=0.31,
                                leg=0.29, knee=0.155, ankle=0.045, toe=0.02, eye=0.82, crown=1.0),
