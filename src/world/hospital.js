@@ -132,5 +132,5 @@ function concreteSlab(parent, { w, d, top, thick, seed }) {
         }
     }
     transform(g, { pos: [0, top - thick / 2, 0] });
-    return underside(carved(parent, g, woodMat(S.color, { tex: 'rock', key: 'slab' }), { name: 'slab', grain: 'x', texSize: S.texSize, shadows: false }));
+    return underside(carved(parent, g, woodMat(S.color, { tex: S.tex, key: 'slab' }), { name: 'slab', grain: 'x', texSize: S.texSize, shadows: false }));
 }

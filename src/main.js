@@ -169,7 +169,8 @@ if (import.meta.env.DEV) {
         time: +clock.time.toFixed(2),
         build: import.meta.env.MODE,
         renderer: app.graphicsDevice.isWebGL2 ? 'webgl2' : app.graphicsDevice.deviceType,
-        pixels: [app.graphicsDevice.width, app.graphicsDevice.height]
+        pixels: [app.graphicsDevice.width, app.graphicsDevice.height],
+        draws: app.stats.drawCalls.total // draw calls in the last rendered frame (all passes)
     });
 }
 window.addEventListener('unhandledrejection', e => console.error('[story]', e.reason?.stack ?? e.reason));

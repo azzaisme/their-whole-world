@@ -4,7 +4,7 @@
 // Everything is seeded, so the house is carved the same way every time it is built.
 
 import { Color, MASK_AFFECT_DYNAMIC, MASK_AFFECT_LIGHTMAPPED } from 'playcanvas';
-import { block, boxGeo, jitter, transform, merge, rod, curve, rng, carved, woodMat } from './carve.js';
+import { block, boxGeo, jitter, transform, merge, rod, curve, rng, carved, woodMat, orient } from './carve.js';
 import { node } from './build.js';
 import { LOOK } from '../look.js';
 
@@ -74,28 +74,80 @@ export function joists(parent, { x0, x1, zs, seed = 2 } = {}) {
 }
 
 /**
- * The lump of earth and rock the room floats on: a box under the floor, pinched in toward a
- * rough point below and knocked about, with roots hanging from it.
+ * The chunk of earth the world floats on: a rounded slab whose top edge is softly bevelled under
+ * the grass or planks above (so they overhang it a touch, a tidy lip), with straight sides of one
+ * depth (`band`) and below that a gentle taper to a rounded underside. Smooth shaded, with only a
+ * slow wander in its outline, so it reads as a crafted base and never as torn rock.
  */
 export function earth(parent, { x0, x1, z0, z1, seed = 3, top = -LOOK.diorama.floor.thick - LOOK.diorama.joist.size - 0.02, depth = null } = {}) {
     const E = { ...LOOK.diorama.earth, ...(depth ? { depth } : {}) };
-    const w = x1 - x0, d = z1 - z0;
-    const g = boxGeo(w, E.depth, d, { cell: E.cell });
+    const w = x1 - x0, d = z1 - z0, hw = w / 2, hd = d / 2, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const r = rng(seed);
-    for (const p of g.v) {
-        const t = (E.depth / 2 - p[1]) / E.depth; // 0 at the top, 1 at the bottom
-        const pinch = 1 - E.pinch * Math.pow(t, E.curve);
-        p[0] *= pinch;
-        p[2] *= pinch;
-        if (t > 0.99) p[1] -= E.depth * 0.15 * (1 - Math.hypot(p[0] / (w / 2), p[2] / (d / 2)));
+    const ph = [r() * 6.3, r() * 6.3, r() * 6.3];
+    // Inset of the outline and its corner radius at s metres below the top.
+    const shape = s => {
+        let inset = 0;
+        if (s < E.bevel) inset = E.bevel - Math.sqrt(Math.max(0, E.bevel ** 2 - (E.bevel - s) ** 2));
+        const t = Math.max(0, (s - E.band) / (E.depth - E.band));
+        const f = 1 - E.pinch * Math.pow(t, E.curve);
+        return { hx: (hw - inset) * f, hz: (hd - inset) * f, rc: E.corner + (1 - f) * Math.min(hw, hd) * 0.5, t };
+    };
+    // Rows from the top down: the bevel, the straight band, then the taper.
+    const rows = [0, E.bevel * 0.15, E.bevel * 0.4, E.bevel * 0.7, E.bevel];
+    for (let k = 1; k <= 2; k++) rows.push(E.bevel + (E.band - E.bevel) * k / 2);
+    for (let k = 1; k <= E.rows; k++) rows.push(E.band + (E.depth - E.band) * (k / E.rows) ** 0.85);
+    // A rounded rectangle with a fixed number of points per side and per corner, so rows line up.
+    const nx = Math.max(2, Math.round(w / E.cell)), nz = Math.max(2, Math.round(d / E.cell)), nc = 5;
+    const ring = (y, s) => {
+        const { hx, hz, rc: rc0, t } = shape(s);
+        const rc = Math.min(rc0, hx * 0.9, hz * 0.9);
+        const pts = [];
+        const sides = [[[hx, -hz + rc], [hx, hz - rc], nz, [hx - rc, hz - rc], 0], [[hx - rc, hz], [-hx + rc, hz], nx, [-hx + rc, hz - rc], 90], [[-hx, hz - rc], [-hx, -hz + rc], nz, [-hx + rc, -hz + rc], 180], [[-hx + rc, -hz], [hx - rc, -hz], nx, [hx - rc, -hz + rc], 270]];
+        for (const [a, b, n, cc, deg] of sides) {
+            for (let i = 0; i < n; i++) pts.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]);
+            for (let i = 0; i < nc; i++) {
+                const ang = ((deg + 90 * i / nc) * Math.PI) / 180;
+                pts.push([cc[0] + Math.cos(ang) * rc, cc[1] + Math.sin(ang) * rc]);
+            }
+        }
+        // A slow wander, nothing at the top (the lip stays tidy), more toward the underside.
+        const amp = E.wander[0] + (E.wander[1] - E.wander[0]) * t;
+        return pts.map(([x, z]) => {
+            const u = Math.atan2(z / hz, x / hx);
+            const k = 1 + amp * (Math.sin(u * 3 + ph[0] + s * 2) * 0.5 + Math.sin(u * 7 + ph[1] - s * 3) * 0.3 + Math.sin(u * 13 + ph[2]) * 0.2) / Math.min(hx, hz);
+            return [cx + x * k, y, cz + z * k];
+        });
+    };
+    const v = [], tr = [];
+    let n = 0;
+    rows.forEach((s, j) => {
+        const pts = ring(top - s, s);
+        n = pts.length;
+        v.push(...pts);
+        if (j > 0) for (let i = 0; i < n; i++) {
+            const a = (j - 1) * n + i, b = (j - 1) * n + (i + 1) % n, c = j * n + i, e = j * n + (i + 1) % n;
+            tr.push([a, c, b], [b, c, e]);
+        }
+    });
+    // Close the top (hidden under the ground) and round off the bottom to a low point.
+    const topC = v.length; v.push([cx, top, cz]);
+    const botC = v.length; v.push([cx, top - E.depth - E.depth * E.drop, cz]);
+    const last = (rows.length - 1) * n;
+    for (let i = 0; i < n; i++) {
+        tr.push([topC, i, (i + 1) % n]);
+        tr.push([botC, last + (i + 1) % n, last + i]);
     }
-    jitter(g, E.rough, seed, [1, 0.6, 1]);
-    // The top stays flat and tucked in under the planks.
-    for (const p of g.v) if (p[1] > E.depth / 2 - 0.01) p[1] = E.depth / 2;
-    transform(g, { pos: [(x0 + x1) / 2, top - E.depth / 2, (z0 + z1) / 2] });
+    const g = orient({ v, t: tr }, [cx, top - E.depth * 0.5, cz]);
+    const surface = (x, z, s) => {
+        // A point on the side at depth s nearest (x, z): for the roots.
+        const { hx, hz } = shape(s);
+        const dx = x - cx, dz = z - cz;
+        const k = Math.min(hx / Math.max(1e-6, Math.abs(dx)), hz / Math.max(1e-6, Math.abs(dz)));
+        return [cx + dx * k * 0.97, cz + dz * k * 0.97];
+    };
     const root = node(parent, 'earth');
     // Soil laid once from the top down (its bands follow the depth), wrapping round the sides.
-    underside(carved(root, g, woodMat(E.color, { tex: E.tex, glow: E.glow, key: 'earth' }), { name: 'earth-chunk', planar: { u: [0, x0, E.bandsAcross], v: [1, top, -E.bandDepth] }, shadows: false }));
+    underside(carved(root, g, woodMat(E.color, { tex: E.tex, glow: E.glow, key: 'earth' }), { name: 'earth-chunk', planar: { u: [0, x0, E.bandsAcross], v: [1, top, -E.bandDepth] }, shadows: false, smooth: true }));
     // Roots: thin, crooked, tapering, hanging from the sides and underneath.
     const roots = [];
     for (let i = 0; i < E.roots; i++) {
@@ -103,8 +155,7 @@ export function earth(parent, { x0, x1, z0, z1, seed = 3, top = -LOOK.diorama.fl
         const x = side === 0 ? x0 + 0.3 + u * (w - 0.6) : side === 1 ? x0 + 0.25 : x1 - 0.25;
         const z = side === 0 ? z1 - 0.25 : z0 + 0.3 + u * (d - 0.6);
         const t0 = 0.3 + r() * 0.5;
-        const pinch = 1 - E.pinch * Math.pow(t0, E.curve);
-        const sx = (x - (x0 + x1) / 2) * pinch + (x0 + x1) / 2, sz = (z - (z0 + z1) / 2) * pinch + (z0 + z1) / 2;
+        const [sx, sz] = surface(x, z, E.depth * t0);
         const y = top - E.depth * t0;
         const len = E.rootLength[0] + r() * (E.rootLength[1] - E.rootLength[0]);
         const out = [(sx - (x0 + x1) / 2) * 0.08, (sz - (z0 + z1) / 2) * 0.08];

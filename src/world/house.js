@@ -242,7 +242,7 @@ export function buildHouse(app) {
     const gardenBike = P.bicycle(garden, [12.5, 0, -1.9], P.COLORS.red);
     gardenBike.setLocalEulerAngles(0, 80, 0);
     Yard.helmet(gardenBike, [0, 0, 0.45], 30, P.COLORS.blue);
-    P.scatter(garden, [['bush2', 8.95, -2.1, 0.45], ['bush1', 9.5, -2.15, 0.35, 40], ['bush4', 12.55, 2.05, 0.4], ['bush2', 12.6, 1.55, 0.35, 80], ['rock1', 10.2, 2.1, 0.22], ['grass1', 9.7, 1.25, 0.2], ['grass2', 11.8, -0.4, 0.2, 60]]);
+    P.scatter(garden, [['bush2', 8.95, -2.1, 0.45], ['bush1', 9.5, -2.15, 0.35, 40], ['bush4', 12.55, 2.05, 0.4], ['bush2', 12.6, 1.55, 0.35, 80], ['rock1', 10.2, 2.1, 0.22], ['grass1', 9.7, 1.25, 0.2], ['grass2', 11.8, -0.4, 0.2, 60], ['grass1', 10.6, 0.85, 0.16], ['grass2', 12.4, 0.2, 0.16], ['grass1', 11.3, -2.2, 0.18], ['grass2', 12.7, -0.9, 0.16]]);
     Yard.flowers(garden, [9.25, 0, 1.82], { n: 14, spread: 0.32, colors: [P.COLORS.red, PALETTE.childSignature, P.COLORS.white], seed: 16 });
 
     // ---- Eras ----

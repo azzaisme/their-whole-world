@@ -7,8 +7,6 @@ import { node } from './build.js';
 import * as Y from './yard.js';
 import { earth } from './diorama.js';
 import { fireflies } from './air.js';
-import { block, rod, curve, merge, transform, carved, woodMat } from './carve.js';
-import { chalky } from './furniture.js';
 import { PALETTE, LOOK } from '../look.js';
 import * as P from './props.js';
 import { createFigure } from '../characters/pegdoll.js';
@@ -46,12 +44,15 @@ export function buildOutdoors(app) {
 
     const Yd = LOOK.yard;
     // The ground: a lawn over a chunk of earth with roots, the street along its front edge.
-    earth(root, { x0: -0.4, x1: 30.4, z0: -3.7, z1: 3.3, seed: 41, top: -0.08 });
+    earth(root, { x0: -0.2, x1: 30.2, z0: -3.6, z1: 3.25, seed: 41, top: -0.08 }); // flush with the lawn and road above it: their rounded edges are the lip
     fireflies(app, root, { x0: -0.4, x1: 30.4, z0: -3.7, z1: 3.3 });
-    Y.ground(root, { x0: -0.2, x1: 30.2, z0: -3.6, z1: 1.26, color: Yd.lawn, seed: 42, name: 'ground' });
+    Y.ground(root, { x0: -0.2, x1: 30.2, z0: -3.6, z1: 1.19, color: Yd.lawn, seed: 42, name: 'ground' }); // stops under the kerb: no strip of lawn between kerb and road
     Y.slabs(root, { x0: -0.1, x1: 14.1, z0: 0.25, z1: 1.13, size: 0.5, seed: 43 });
-    Y.kerb(root, { x0: -0.1, x1: 14.1, z: 1.19 });
-    Y.road(root, { x0: -0.2, x1: 30.2, z0: 1.25, z1: 3.25, seed: 44 });
+    // The pavement ends on purpose past the school: the kerb turns back along its end.
+    Y.kerb(root, { x0: -0.1, x1: 14.1, z: 1.19, returns: [[14.16, 0.2, 1.13]] });
+    // The front path from the home's step to its garden gate, and through the school gate into the yard.
+    Y.slabs(root, { x0: 1.3, x1: 1.95, z0: -0.55, z1: 0.25, size: 0.4, seed: 47, color: Yd.paving, name: 'home-path' });
+    Y.road(root, { x0: -0.2, x1: 30.2, z0: 1.19, z1: 3.25, seed: 44 }); // its near edge tucked under the kerb
 
     // Home: the front of the house, warm brick under clay tiles, with the garden gate.
     const home = node(root, 'home');
@@ -72,6 +73,9 @@ export function buildOutdoors(app) {
 
     P.scatter(root, [['bush4', 4.6, 0.05, 0.4], ['bush2', 7.2, 0.0, 0.42], ['bush1', 9.8, 0.0, 0.35], ['grass1', 6.1, -0.2, 0.2]]);
     Y.hydrant(root, [9.2, 0.015, 1.0], 20);
+    // Sparse tufts where the lawn meets the fences, the paths and the gate posts; a few flowers by the school gate.
+    P.scatter(root, [['grass1', 0.3, 0.05, 0.18], ['grass2', 2.15, 0.02, 0.16], ['grass1', 3.45, 0.04, 0.18], ['grass2', 1.2, -0.3, 0.15], ['grass1', 4.2, -1.0, 0.16], ['grass2', 6.4, 0.06, 0.16], ['grass1', 8.3, 0.04, 0.18], ['grass2', 10.4, 0.02, 0.17], ['grass1', 11.9, -0.05, 0.18], ['grass2', 13.25, -0.02, 0.16], ['grass1', 14.4, 0.3, 0.18], ['grass2', 16.0, -0.02, 0.17]]);
+    Y.flowers(root, [11.75, 0, -0.2], { n: 8, spread: 0.18, colors: [P.COLORS.white, PALETTE.childSignature], seed: 48 });
 
     // School: a low building behind a painted railing, a gate on the pavement, a paved yard.
     const school = node(root, 'school');
@@ -80,10 +84,11 @@ export function buildOutdoors(app) {
     Y.slabs(school, { x0: 12.0, x1: 16.4, z0: -1.9, z1: -0.1, size: 0.6, seed: 61, color: Yd.yardPaving, name: 'yard' });
     P.fence(school, [10.6, 0.1], [12.15, 0.1], { h: 0.75, color: Yd.schoolFence });
     P.fence(school, [13.05, 0.1], [16.2, 0.1], { h: 0.75, color: Yd.schoolFence });
-    // Gate posts, an arch over them, and the gate leaf standing open.
-    const gatePaint = woodMat(chalky(Yd.schoolFence), { tex: 'worn', key: 'fence' });
-    carved(school, merge(...[12.15, 13.05].map((x, k) => transform(block(0.1, 1.0, 0.1, { edge: 0.015, seed: 62 + k }), { pos: [x, 0, 0.1] })), rod(curve([[12.15, 0.98, 0.1], [12.6, 1.12, 0.1], [13.05, 0.98, 0.1]], 8), 0.03, { sides: 6 })), gatePaint, { name: 'gate-posts', grain: 'y', texSize: 0.5 });
-    P.fence(school, [12.146, 0.086], [12.354, -0.686], { h: 0.6, color: Yd.schoolFence });
+    // The gate: stout capped posts and a cream arch over a paved opening, the leaf hung on the left
+    // post and standing open into the yard, so the way in reads at a glance.
+    Y.slabs(school, { x0: 12.2, x1: 13.0, z0: -0.15, z1: 0.3, size: 0.4, seed: 63, color: Yd.yardPaving, name: 'gate-path' });
+    Y.gateway(school, { x0: 12.15, x1: 13.05, z: 0.1, h: 1.02, color: Yd.trim, seed: 62 });
+    Y.gateLeaf(school, { hinge: [12.21, 0.1], w: 0.78, h: 0.62, open: Yd.gate.open, color: Yd.schoolFence, seed: 64 });
 
     const friends = [];
     const fColors = [P.COLORS.red, P.COLORS.green, new Color(0.6, 0.45, 0.75)];
