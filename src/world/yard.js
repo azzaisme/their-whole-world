@@ -306,30 +306,6 @@ function clump(radius, seed, { sx = 1, sy = 0.85, sz = 1, sides = 9 } = {}) {
     return g;
 }
 
-/**
- * A soft foliage volume: a smooth, slightly squashed ball with only a slow wobble in its outline,
- * shaded smooth (see `leafy`), so a bush or a crown reads as a cluster of rounded leaf masses.
- */
-function foliage(radius, seed, { sy = 0.86, sides = 18, rings = 11 } = {}) {
-    const prof = [];
-    for (let k = 0; k <= rings; k++) {
-        const t = (Math.PI * k) / rings;
-        prof.push([Math.max(0.001, Math.sin(t) * radius), -Math.cos(t) * radius * sy]);
-    }
-    prof[0][0] = 0;
-    prof[rings][0] = 0;
-    const g = lathe(prof, { sides, seed, rough: 0 });
-    const ph = rng(seed)() * 6.3;
-    for (const p of g.v) {
-        const a = Math.atan2(p[2], p[0]);
-        const k = 1 + Y().plant.wobble * (Math.sin(a * 3 + ph) * 0.6 + Math.sin(a * 5 - ph + p[1] * 9) * 0.4);
-        p[0] *= k;
-        p[2] *= k;
-        if (p[1] < -radius * sy * 0.5) p[1] = -radius * sy * 0.5 + (p[1] + radius * sy * 0.5) * 0.4; // a flatter underside
-    }
-    return g;
-}
-
 /** A plant's own tint: plants differ from each other a little in hue and value, never within one. */
 function plantTint(c, seed, spread) {
     // One of a few set variants (not a fresh colour per plant): each variant is one material, so
@@ -338,23 +314,6 @@ function plantTint(c, seed, spread) {
     const v = 1 + (k / Math.max(1, n - 1) - 0.5) * spread[0], h = (((k * 2) % n) / Math.max(1, n - 1) - 0.5) * spread[1];
     return new Color(c.r * v * (1 + h), c.g * v, c.b * v * (1 - h));
 }
-
-/**
- * Foliage as soft green cotton (owner, 13 Dec): the painted fluff surface (tools/paint/paint.py
- * cotton), fully matte, with a soft fabric sheen at grazing angles so the puffs' edges glow a
- * little paler, like cotton wool, never like leaves or plastic.
- */
-const leafMat = (c, key) => {
-    const C = Y().plant.cotton;
-    const m = woodMat(c, { tex: C.tex, key: `cotton-${key}`, bump: Y().plant.bump });
-    if (!m.useSheen) {
-        m.useSheen = true;
-        m.sheenGloss = C.sheenGloss;
-    }
-    m.sheen.set(Math.min(1, c.r * C.sheen + C.sheenLift), Math.min(1, c.g * C.sheen + C.sheenLift), Math.min(1, c.b * C.sheen + C.sheenLift));
-    m.update();
-    return m;
-};
 
 /**
  * A tree like a handcrafted storybook miniature (owner, 13 Dec, with a reference picture): a warm,
@@ -654,22 +613,27 @@ function sprigMesh(spots, seed, view = Y().canopy.sprigs.view) {
  * tones (sunlit top, shaded base), each bush its own shade of green from LOOK.yard.bushes.
  */
 export function bush(parent, pos, size = 0.4, seed = 1, rot = 0) {
-    const T = Y().plant, rr = rng(seed);
-    const top = [], low = [];
-    const n = T.bushMasses[0] + Math.floor(rr() * (T.bushMasses[1] - T.bushMasses[0] + 1));
+    // Made like the trees' crowns (Phase G2: the owner's reference): a mound of soft felted clumps
+    // with scalloped lower edges, painted light and shade where they press together; built in
+    // bush units (1 = the bush's size) and scaled.
+    const B = Y().bush3, rr = rng(seed);
+    const n = B.ring[0] + Math.floor(rr() * (B.ring[1] - B.ring[0] + 1)), turn = rr() * Math.PI * 2;
+    const clumps = [{ c: [0, B.top[0], 0], r: B.top[1] * (0.92 + rr() * 0.16), seed: seed * 13 }];
     for (let i = 0; i < n; i++) {
-        const ring = i < n - 2;
-        const a = (i / Math.max(1, n - 2)) * Math.PI * 2 + rr() * 0.8;
-        const rad = size * (ring ? 0.36 + rr() * 0.12 : 0.42 + rr() * 0.1);
-        const out = ring ? size * (0.32 + rr() * 0.1) : size * 0.1 * rr();
-        const y = ring ? rad * 0.7 : size * 0.45 + rr() * size * 0.12;
-        (y > size * 0.4 ? top : low).push(at(foliage(rad, seed * 7 + i), Math.cos(a) * out, y, Math.sin(a) * out));
+        const a = turn + (i / n) * Math.PI * 2 + (rr() - 0.5) * 0.5, d = B.out * (0.85 + rr() * 0.3);
+        clumps.push({ c: [Math.cos(a) * d, B.low[0] + rr() * 0.08, Math.sin(a) * d], r: B.low[1] * (0.85 + rr() * 0.3), seed: seed * 13 + i + 1 });
     }
-    const base = Y().bushes[((seed % Y().bushes.length) + Y().bushes.length) % Y().bushes.length]; // a few set greens, one material each
+    const V = Y().canopy.sprigs.view, ra = (rot * Math.PI) / 180;
+    const view = [V[0] * Math.cos(ra) - V[2] * Math.sin(ra), V[1], V[0] * Math.sin(ra) + V[2] * Math.cos(ra)];
+    const spots = [];
+    const leaf = Y().bushes[((seed % Y().bushes.length) + Y().bushes.length) % Y().bushes.length]; // a few set greens, one material each
+    const vary = new Color(1, 1, 1);
     const root = node(parent, 'bush', pos, [0, rot, 0]);
-    const shadows = size >= 0.25;
-    if (top.length) carved(root, merge(...top), leafMat(shade(base, T.bushTones[0]), 'bush'), { name: 'bush', texSize: 0.35, shadows, smooth: true });
-    if (low.length) carved(root, merge(...low), leafMat(shade(base, T.bushTones[1]), 'bush'), { name: 'bush', texSize: 0.35, shadows, smooth: true });
+    const body = node(root, 'bush-body', [0, 0, 0]);
+    body.setLocalScale(size, size, size);
+    const leaves = new Entity('bush');
+    leaves.addComponent('render', { meshInstances: [new MeshInstance(canopy(clumps, [], spots, view), canopyMat(leaf, vary))], castShadows: size >= 0.25, receiveShadows: true });
+    body.addChild(leaves);
     return root;
 }
 

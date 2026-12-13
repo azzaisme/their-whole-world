@@ -524,7 +524,7 @@ export const LOOK = {
         // Broad variation over metres: size of one tile of it (m), the tints where it is low and
         // high (sRGB, at most 1; the material's colour is the average), lattice cells per tile.
         broad: {
-            lawn: { size: 7, cells: 3, dark: [0.8, 0.9, 0.88], light: [1, 1, 0.9], contrast: 1.6, seed: 3 },
+            lawn: { size: 7, cells: 3, dark: [0.87, 0.92, 0.89], light: [1, 1, 0.97], contrast: 1.25, seed: 3 }, // value, not hue: the light patches were yellow (blue 0.9) at contrast 1.6, read as blotches (Phase G2)
             asphalt: { size: 9, cells: 3, dark: [0.92, 0.93, 0.95], light: [1, 1, 1], contrast: 1.4, seed: 5 },
             paving: { size: 6, cells: 3, dark: [0.93, 0.93, 0.93], light: [1, 0.99, 0.97], contrast: 1.4, seed: 6 },
             gravel: { size: 5, cells: 3, dark: [0.93, 0.92, 0.9], light: [1, 0.99, 0.97], contrast: 1.4, seed: 12 },
@@ -606,7 +606,7 @@ export const LOOK = {
         // The school gateway: post size, arch section [depth, height], arch rise; how far the leaf stands open.
         gate: { post: 0.13, arch: [0.08, 0.1], rise: 0.14, open: 75 },
         bark: new Color(0.62, 0.55, 0.5),
-        leaf: new Color(0.46, 0.55, 0.36), // muted sage-olive; the canopy's painted light (canopy) goes over it
+        leaf: new Color(0.336, 0.347, 0.227), // olive (Phase G2: matched to the owner's reference, docs/overhaul/phase-d2/trees-reference.jpg); the canopy's painted light (canopy) goes over it
         // The sculpted tree (src/world/yard.js tree, canopy): the fork's height up the trunk (0..1)
         // and how many branches; the canopy's lift above the fork (crown units), its centre, radii
         // and grid; lobes (how many, how many reach up, size and sharpness ranges); how flat the
@@ -628,13 +628,13 @@ export const LOOK = {
             // Painted light (vertex multipliers over the leaf colour and the felt, whose map averages
             // 0.72): direction; deeper green below, middle, warm yellow-green above; shade where
             // clumps press together and round the branches; matte with a soft felt sheen.
-            light: [0.35, 1, 0.25], below: [0.72, 0.86, 0.6], middle: [1.18, 1.24, 0.78], above: [1.66, 1.58, 0.72],
-            crease: 0.34, branchShade: 0.45, gain: 1.9, gloss: 0.12, spec: 0.2, sheen: 0.5, sheenGloss: 0.25,
+            light: [0.35, 1, 0.25], below: [0.64, 0.75, 0.42], middle: [1.18, 1.24, 0.78], above: [2.07, 1.93, 0.91],
+            crease: 0.34, branchShade: 0.45, gain: 2.2, gloss: 0.12, spec: 0.2, sheen: 0.5, sheenGloss: 0.25,
             // Leaf pairs on the top clumps (how many clumps, sprigs each, leaf length), their colour.
             // Leaf sprigs on the clumps' upper rim as the camera sees it (`view` points to the camera).
-            sprigs: { clumps: 6, count: 4, apart: 0.2, size: 0.15, width: 0.26, lift: 0.12, cup: 0.25, stem: 0.6, root: -0.3, up: 0.6, fan: 0.85,
+            sprigs: { clumps: 6, count: 5, apart: 0.2, size: 0.165, width: 0.26, lift: 0.12, cup: 0.25, stem: 0.6, root: -0.3, up: 0.6, fan: 0.85,
                 view: [0.58, 0.57, 0.58], rimAt: 0.62, rim: 0.28, minUp: 0.2 },
-            sprigColour: [0.66, 0.86, 0.36], sprigTint: [1, 1, 1],
+            sprigColour: [1.62, 1.6, 1.0], sprigTint: [1, 1, 1], // leaf pairs a step lighter and yellower than the clump under them (leaf x this), so they read at play distance
             // At the foot: tufts, flowers, pebbles within a ring [inner, outer] (metres).
             dressing: { tufts: 3, tuftSize: 0.16, flowers: 4, flower: new Color(0.98, 0.92, 0.78), pebbles: 3, pebble: 0.05, pebbleColor: new Color(0.86, 0.82, 0.74), ring: [0.1, 0.24] }
         },
@@ -650,10 +650,14 @@ export const LOOK = {
             // (the colour times sheen, lifted by sheenLift) and how tight that sheen is.
             cotton: { tex: 'cotton', sheen: 0.5, sheenLift: 0.08, sheenGloss: 0.22 } },
         // Shrub greens, one per bush in turn: fresh, deeper, a little blue-grey.
-        bushes: [new Color(0.56, 0.7, 0.42), new Color(0.46, 0.62, 0.38), new Color(0.52, 0.64, 0.5)],
+        bushes: [new Color(0.3, 0.32, 0.205), new Color(0.265, 0.295, 0.195), new Color(0.28, 0.305, 0.225)], // olive, like the trees (Phase G2)
+        // Bushes built like the crowns (yard.js bush), in units of the bush's size: the top clump
+        // [height, radius], the ring of lower clumps [height, radius], how far out, how many [min,
+        // max]. No leaf sprigs: at a bush's size they read as glints.
+        bush3: { top: [0.55, 0.37], low: [0.3, 0.33], out: 0.44, ring: [4, 5] },
         // The garden through the years (chapter eras): leaves, then the lawn.
         seasons: {
-            leaf: { winter: new Color(0.55, 0.57, 0.5), spring: new Color(0.5, 0.62, 0.36), autumn: new Color(0.78, 0.5, 0.26) },
+            leaf: { winter: new Color(0.4, 0.36, 0.32), spring: new Color(0.365, 0.39, 0.227), autumn: new Color(0.5, 0.32, 0.19) }, // scaled with the olive summer leaf; autumn a muted russet, not pumpkin (Phase G2)
             grass: { winter: new Color(0.7, 0.8, 0.62), spring: new Color(0.64, 0.88, 0.52), summer: new Color(0.66, 0.86, 0.54), autumn: new Color(0.74, 0.82, 0.52) }
         },
         bush: new Color(0.38, 0.46, 0.3),
