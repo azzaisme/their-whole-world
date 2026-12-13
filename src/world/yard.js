@@ -310,7 +310,7 @@ function clump(radius, seed, { sx = 1, sy = 0.85, sz = 1, sides = 9 } = {}) {
  * A soft foliage volume: a smooth, slightly squashed ball with only a slow wobble in its outline,
  * shaded smooth (see `leafy`), so a bush or a crown reads as a cluster of rounded leaf masses.
  */
-function foliage(radius, seed, { sy = 0.82, sides = 12, rings = 7 } = {}) {
+function foliage(radius, seed, { sy = 0.86, sides = 18, rings = 11 } = {}) {
     const prof = [];
     for (let k = 0; k <= rings; k++) {
         const t = (Math.PI * k) / rings;
@@ -339,8 +339,22 @@ function plantTint(c, seed, spread) {
     return new Color(c.r * v * (1 + h), c.g * v, c.b * v * (1 - h));
 }
 
-/** A leafy material: the normalised leaf scan, a satin-matte finish. */
-const leafMat = (c, key) => woodMat(c, { tex: 'leaves', key, bump: Y().plant.bump });
+/**
+ * Foliage as soft green cotton (owner, 13 Dec): the painted fluff surface (tools/paint/paint.py
+ * cotton), fully matte, with a soft fabric sheen at grazing angles so the puffs' edges glow a
+ * little paler, like cotton wool, never like leaves or plastic.
+ */
+const leafMat = (c, key) => {
+    const C = Y().plant.cotton;
+    const m = woodMat(c, { tex: C.tex, key: `cotton-${key}`, bump: Y().plant.bump });
+    if (!m.useSheen) {
+        m.useSheen = true;
+        m.sheenGloss = C.sheenGloss;
+    }
+    m.sheen.set(Math.min(1, c.r * C.sheen + C.sheenLift), Math.min(1, c.g * C.sheen + C.sheenLift), Math.min(1, c.b * C.sheen + C.sheenLift));
+    m.update();
+    return m;
+};
 
 /**
  * A tree: a crooked, tapering bark trunk forking into the crown, and the crown a pile of leaf
@@ -367,11 +381,12 @@ export function tree(parent, pos, { seed = 1 } = {}) {
     const addClump = (g, y) => tones[y > 0.3 ? 0 : y > 0.05 ? 1 : 2].push(g);
     blobs.forEach(([x, y, z, rad], i) => {
         addClump(at(foliage(rad, seed * 10 + i), x, y, z), y);
+        // Puffs round it, like cotton pulled into soft balls: more of them, rounder, a little smaller.
         for (let k = 0; k < T.crownMasses; k++) {
             const a = rr() * Math.PI * 2, el = (rr() * 1.1 - 0.25) * Math.PI / 2;
-            const kr = rad * (0.45 + rr() * 0.15), d = rad * 0.72;
+            const kr = rad * (0.38 + rr() * 0.16), d = rad * 0.74;
             const ky = y + Math.sin(el) * d * 0.85;
-            addClump(at(foliage(kr, seed * 100 + i * 20 + k, { sides: 10, rings: 6 }), x + Math.cos(a) * Math.cos(el) * d, ky, z + Math.sin(a) * Math.cos(el) * d), ky);
+            addClump(at(foliage(kr, seed * 100 + i * 20 + k, { sides: 14, rings: 9, sy: 0.92 }), x + Math.cos(a) * Math.cos(el) * d, ky, z + Math.sin(a) * Math.cos(el) * d), ky);
         }
     });
     const vary = plantTint(new Color(1, 1, 1), seed + 1, T.leafSpread);

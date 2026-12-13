@@ -429,6 +429,29 @@ def leaves():
     save('leaves', level(img), h, 1.2, 0.86, cavity(h, 3, 0.25))
 
 
+def cotton():
+    """Tree crowns as soft green cotton: no leaves, just fluff. Broad soft puffs of tone, and over
+    them a felt of fine wispy fibres, short and curling every way, a touch paler than the puffs,
+    so the surface reads soft and tufted, never leafy or noisy. Nearly flat in relief."""
+    S, R = 512, rng(113)
+    puffs = blur(noise(S, 26, 114), 4)
+    img = 0.72 + 0.06 * (plateaus(unit(puffs), 3, 0.4) - 0.5) * 2
+    h = 0.6 * unit(puffs)
+    # Tufts: small soft clouds of fluff, paler on top, each raising the surface a little.
+    for _ in range(900):
+        x, y = R.uniform(0, S, 2)
+        b = R.uniform(0.7, 0.82)
+        dab(img, S, x, y, R.uniform(9, 16), R.uniform(7, 12), R.uniform(0, math.pi), lambda u, v, b=b: b + 0.04 * (-v), alpha=0.35, height=h, hval=lambda u, v: 0.5 * (1 - u * u) * (1 - v * v))
+    # Fibres over them, short and curling every way.
+    for _ in range(3200):
+        x, y = R.uniform(0, S, 2)
+        b = R.uniform(0.66, 0.86)
+        dab(img, S, x, y, R.uniform(8, 18), R.uniform(1.0, 1.8), R.uniform(0, math.pi), lambda u, v, b=b: b, alpha=0.35, height=h, hval=0.15)
+    img = blur(img, 0.7) + 0.008 * noise(S, 0.8, 115)
+    h = blur(h, 1.4)
+    save('cotton', level(img), h, 1.4, 0.95, cavity(h, 5, 0.25))
+
+
 # ---- Cloth ---------------------------------------------------------------------------------------
 
 def weave_field(S, period, seed):
@@ -572,7 +595,7 @@ def quilt():
 SETS = {
     'lawn': lawn, 'asphalt': asphalt, 'paving': paving, 'gravel': gravel, 'rock': rock,
     'brick': brick, 'roof': roof, 'shingle': shingle, 'plaster': plaster, 'lino': lino,
-    'grain': grain, 'worn': worn, 'satin': satin, 'toy': toy, 'bark': bark, 'leaves': leaves, 'weave': weave,
+    'grain': grain, 'worn': worn, 'satin': satin, 'toy': toy, 'bark': bark, 'leaves': leaves, 'cotton': cotton, 'weave': weave,
     'rug': lambda: rug('rug', 170, hexrgb('#A46A5A'), hexrgb('#DCCBAA'), [hexrgb('#C99A55'), hexrgb('#7E9677'), hexrgb('#6F889A')], hexrgb('#6E4038')),
     'rug2': lambda: rug('rug2', 180, hexrgb('#71869A'), hexrgb('#DCCBAA'), [hexrgb('#C07766'), hexrgb('#C99A55'), hexrgb('#869C78')], hexrgb('#465A6C')),
     'quilt': quilt,

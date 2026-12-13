@@ -451,7 +451,7 @@ export const LOOK = {
         ao: 0.55, // how much each surface's own painted occlusion darkens it
         // Mean of each roughness map (green of *_arm), so a material's gloss is what it shows on
         // average. tools/paint/paint.py prints these for the painted sets.
-        roughMean: { asphalt: 0.84, bark: 0.88, brick: 0.81, fine: 0.44, grain: 0.7, gravel: 0.88, lawn: 0.86, leaves: 0.86, lino: 0.45, paving: 0.86, plaster: 0.9, quilt: 0.92, rock: 0.82, roof: 0.86, shingle: 0.9, rug2: 0.92, rug: 0.92, satin: 0.6, toy: 0.66, weave: 0.9, worn: 0.72 },
+        roughMean: { asphalt: 0.84, bark: 0.88, brick: 0.81, fine: 0.44, grain: 0.7, gravel: 0.88, lawn: 0.86, leaves: 0.86, cotton: 0.95, lino: 0.45, paving: 0.86, plaster: 0.9, quilt: 0.92, rock: 0.82, roof: 0.86, shingle: 0.9, rug2: 0.92, rug: 0.92, satin: 0.6, toy: 0.66, weave: 0.9, worn: 0.72 },
         bump: { grain: 0.75, fine: 0.6, worn: 0.7, satin: 0.5, weave: 0.8, plaster: 0.5, rock: 0.7, rug: 0.8, quilt: 0.7, lawn: 0.5, asphalt: 0.45, paving: 0.4, gravel: 0.6, brick: 0.45, roof: 0.4, shingle: 0.45, soil: 0.3 } },
 
     // The shared surface library (src/world/surfaces.js, docs/visual-overhaul.md sections 6-7).
@@ -548,12 +548,15 @@ export const LOOK = {
         leaf: new Color(0.44, 0.54, 0.31),
         // A crown in three tones (sunlit top, middle, shaded underside: the shade a little bluer),
         // and how many leafy knobs break each clump's outline.
-        leafTones: [[1.14, 1.1, 0.95], [1, 1, 1], [0.74, 0.8, 0.86]],
+        leafTones: [[1.1, 1.08, 0.97], [1, 1, 1], [0.82, 0.86, 0.9]], // softer steps: cotton is lit softly
         leafKnobs: 9,
         // Plants (src/world/yard.js): outline wobble of a leaf mass, extra masses round each crown
         // blob, masses in a bush [min, max], bush tones [top, base]; how much plants differ from
         // each other [value, warm-cool], the same for bark; the leaf scan's relief.
-        plant: { variants: 3, wobble: 0.06, crownMasses: 3, bushMasses: [5, 7], bushTones: [1.08, 0.86], leafSpread: [0.16, 0.08], barkSpread: [0.18, 0.06], bump: 0.35 },
+        plant: { variants: 3, wobble: 0.035, crownMasses: 5, bushMasses: [5, 7], bushTones: [1.08, 0.86], leafSpread: [0.16, 0.08], barkSpread: [0.18, 0.06], bump: 0.6,
+            // Crowns and bushes read as soft green cotton: the painted fluff surface, a fabric sheen
+            // (the colour times sheen, lifted by sheenLift) and how tight that sheen is.
+            cotton: { tex: 'cotton', sheen: 0.5, sheenLift: 0.08, sheenGloss: 0.22 } },
         // Shrub greens, one per bush in turn: fresh, deeper, a little blue-grey.
         bushes: [new Color(0.56, 0.7, 0.42), new Color(0.46, 0.62, 0.38), new Color(0.52, 0.64, 0.5)],
         // The garden through the years (chapter eras): leaves, then the lawn.
