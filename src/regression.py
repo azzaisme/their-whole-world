@@ -1,9 +1,76 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import subprocess,sys,base64,tempfile,shutil
+import json, re
+# Keep the candle's memories concrete. Contractions split at apostrophes.
+dialogue = json.loads(Path('candle.json').read_text())
+pronouns = set("""
+i me my mine myself we us our ours ourselves you your yours yourself yourselves
+he him his himself she her hers herself it its itself they them their theirs themselves
+this that these those who whom whose which what whoever whomever whatever whichever
+someone somebody something anyone anybody anything everyone everybody everything
+nobody nothing none oneself
+""".split())
+lengths = []
+for key, line in dialogue.items():
+ words = set(re.findall(r"[a-z]+", line.lower()))
+ assert not words & pronouns, (key, words & pronouns)
+ lengths.extend(len(sentence.split()) for sentence in re.split(r"[.!?…]+", line) if sentence.strip())
+assert min(lengths) == 1 and max(lengths) >= 16, "Check the rhythm of the candle dialogue"
 src=Path('game.js').read_text().replace("from './","from '../").replace('requestAnimationFrame(frame)','void 0')
 src+="""
 let released=new Set(),history=[],duration=0,paused=0,records=[],lastId,stuck=0
+window.levelCheck=async()=>{
+ const saved=[audio,master,voice,duck,$('vol').value,$('speech').value]
+ try {
+  const rate=48000
+  const lines=Object.keys(script)
+  const duration=lines.reduce((t,k)=>t+clips[k].duration+.2,0)
+  audio=new OfflineAudioContext(2,Math.ceil((duration+3)*rate),rate)
+  master=audio.createGain()
+  voice=audio.createGain()
+  duck=audio.createGain()
+  bindSound()
+  $('vol').value=$('speech').value=100
+  volume()
+  if(voice.gain.value>1 || master.gain.value>1)throw Error("Excess gain at max volume")
+  const play=(key,at,gain,bus,loop=false)=>{
+   const source=audio.createBufferSource(),env=audio.createGain()
+   source.buffer=clips[key];source.loop=loop
+   env.gain.value=gain
+   source.connect(env).connect(bus)
+   source.start(at)
+  }
+  play('cradle',0,.42,master,true)
+  play('room',0,.15,master,true)
+  let t=0
+  for(const k of lines){
+   play(k,t,1,voice)
+   play('cloth',t+.1,.15,master)
+   duck.gain.setTargetAtTime(.32,t,.075)
+   t+=clips[k].duration
+   duck.gain.setTargetAtTime(1,t,.22)
+   t+=.2
+  }
+  // Stress the output separately with coincident effects.
+  for(let i=0;i<8;i++)play('clack',duration+.6,.6,master)
+  const result=await audio.startRendering()
+  let peak=0,stress=0
+  for(let c=0;c<2;c++){
+   const channel=result.getChannelData(c)
+   for(let i=0;i<channel.length;i++){
+    const amp=Math.abs(channel[i])
+    if(i<duration*rate)peak=Math.max(peak,amp)
+    else stress=Math.max(stress,amp)
+   }
+  }
+  if(!(peak>.1 && peak<.9 && stress>.5 && stress<.95))throw Error(JSON.stringify({peak,stress}))
+  return {lines:lines.length,peak,stress}
+ } finally {
+  ;[audio,master,voice,duck,$('vol').value,$('speech').value]=saved
+  volume()
+ }
+}
 window.audioCheck=async()=>{
  await Promise.all(Object.values(loads))
  if(!Object.keys(bank).every(k=>clips[k]?.duration>.1))throw Error('Undecodable audio')
@@ -11,6 +78,7 @@ window.audioCheck=async()=>{
   const data=buffer.getChannelData(0)
   let peak=0
   for(const sample of data)peak=Math.max(peak,Math.abs(sample))
+  if(id in script && peak>.68)throw Error('Narration headroom '+id)
   if(!(peak>.01 && peak<1))throw Error('Silent or clipping asset '+id)
  }
  for(const key of pieces.filter(Boolean))if(!(clips[key]?.duration>12))throw Error('Missing score '+key)
@@ -422,6 +490,7 @@ with sync_playwright() as w:
   p.evaluate('runStart("'+name+'")')
   if name=='Mother':
    print('Decoded clips',p.evaluate('audioCheck()'),flush=True)
+   print('Full volume',p.evaluate('levelCheck()'),flush=True)
    print('Transfer',p.evaluate('transferCheck()'),flush=True)
    p.evaluate("runStart('Mother')")
    print('Light',p.evaluate('lightCheck()'),flush=True)
