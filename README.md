@@ -15,7 +15,7 @@ Start at the candle. The first moments of darkness are intentional. Watch the ha
 * Move across the nursery stars or use left and right while holding to vary the notes. The melody comes back later.
 * Choose the next block with the mouse or touchscreen, or cycle with Q and E before holding. After the child builds, hold to draw together. Drag on the paper to add marks, and release to keep the picture.
 * Release at the school gate. When the child turns around, hold to wave back. On the bicycle ride, release once the child is steady, then wave as they return.
-* Use Escape, P or the pause icon for controls, audio, toggle hold, reduced camera movement, reduced flicker and the story variant. Select the variant before entering the hospital. M toggles sound. Basic gamepad support uses left stick, the bottom face button and Start.
+* Use Escape, P or the pause icon for controls, audio, toggle hold, reduced camera and scenery motion, reduced flicker and the story variant. Select the variant before entering the hospital. M toggles sound. Basic gamepad support uses left stick, the bottom face button and Start.
 * There are no scores or failures. Walk, wait and linger at your own pace.
 
 ## Photographs and checkpoints

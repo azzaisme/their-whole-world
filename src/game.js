@@ -552,7 +552,7 @@ const horizon = paint(1536, 960, (c, w, h) => {
   c.fillStyle = '#121d26'
   c.fillRect(0, 0, w, h)
   lightwash(c, 765, 476, 850, 810, '#726454', '#394957', '#23333f', '#172531', '#111b25')
-  cloudBank(c, w, h, 0.48)
+  cloudBank(c, w, h, 0.22)
   for (let i = 0; i < 200; i++)
     oval(
       c,
@@ -702,6 +702,16 @@ function nightWindow(x, y, z, s = 1, rot = 0) {
     noise(c, w, h, 13)
   })
   surface(g, 0, 0, 0.026, 1.07, 1.25, sky)
+  if (C === 0 || C === 8) {
+    const tail = Array.from({ length: 12 }, (_, j) => shine(0, 0, 0.041, 0.147 - j * 0.009, 0.7, g))
+    scenery.push((t) => {
+      for (let j = 0; j < tail.length; j++) {
+        const q = (((t + 4) % 13.6) - j * 0.024) / 1.53
+        tail[j].position.set(-0.47 + 0.94 * q, 0.54 - 0.42 * q, 0.041)
+        tail[j].material.opacity = sin(pi * cl(q)) ** 2 * (1 - j / 12) * 0.84
+      }
+    })
+  }
   for (let i of [-1, 0, 1]) {
     box(i * 0.554, 0, 0.059, i ? 0.07 : 0.04, 1.32, 0.105, 0x925930, g, 0.009)
     box(0, i * 0.634, 0.06, 1.16, i ? 0.072 : 0.04, 0.106, 0x965833, g, 0.009)
@@ -735,7 +745,7 @@ function lamp(x, z, s = 1) {
   for (let y of [0.77, 1.178]) box(0, y, 0, 0.339, 0.054, 0.339, 0x613b25, g, 0.014)
   for (let i of [-1, 1])
     for (let j of [-1, 1]) box(i * 0.134, 0.973, j * 0.134, 0.027, 0.39, 0.027, 0x5b3924, g, 0.003)
-  glowMat(box(0, 0.974, 0, 0.244, 0.329, 0.244, linen, g, 0.006), 0xffdd81)
+  const glass = glowMat(box(0, 0.974, 0, 0.244, 0.329, 0.244, linen, g, 0.006), 0xffdd81)
   const roof = add(
     g,
     new T.Mesh((geo.lanternRoof ??= new T.ConeGeometry(0.28, 0.17, 4)), mats[walnut]),
@@ -760,9 +770,21 @@ function lamp(x, z, s = 1) {
     box(0.012, 0.214 + 0.067 * j, 0.048, 0.315, 0.041, 0.314, linen, g, 0.009)
   }
 
-  add(g, new T.PointLight(0xffca63, 1.64 * s * s, 3.4 * s), 0.06, 1.11, 0.08)
-  shine(0.14, 1.02, 0.104, 1.35, 0.53, g)
-  shine(0.157, 1.02, 0.169, 0.76, 0.45, g)
+  const flame = add(g, new T.PointLight(0xffca63, 1.64 * s * s, 3.4 * s), 0.06, 1.11, 0.08)
+  lantern(
+    glass,
+    flame,
+    [shine(0.14, 1.02, 0.104, 1.35, 0.53, g), shine(0.157, 1.02, 0.169, 0.76, 0.45, g)],
+    x,
+  )
+  for (let j = 0; j < 3; j++) {
+    let mote = shine(0, 1.41, 0, 0.08, 0.4, g)
+    scenery.push((t, l) => {
+      const f = (t * 0.23 + j / 3) % 1
+      mote.position.set(0.1 + 0.11 * sin(5 * f + j), 1.33 + f * 0.72, 0.12 + 0.08 * cos(f * 4))
+      mote.material.opacity = 0.61 * sin(pi * f) ** 2
+    })
+  }
 }
 function bear(x, y, z, s, rot = 0.25, parent = world) {
   let g = group(x, y, z, parent)
@@ -785,6 +807,12 @@ function bear(x, y, z, s, rot = 0.25, parent = world) {
 }
 function rocking(x, z, s = 1) {
   let g = group(x, 0, z)
+  animateSet(g, (t) => {
+    const a = 0.047 * sin(2.23 * t) * (0.53 + 0.47 * cos(0.43 * t))
+    g.rotation.order = 'YXZ'
+    g.rotation.x = a
+    g.position.y = 0.86 * a * a
+  })
   g.rotation.y = 1.025
   g.scale.setScalar(s)
   shade(x, z, 1.7 * s, 1.48 * s)
@@ -793,7 +821,7 @@ function rocking(x, z, s = 1) {
     for (let j = -6; j <= 6; j++) pts.push(new V(i * 0.338, 0.045 + j * j * 0.0034, j * 0.108))
     mesh(
       g,
-      (geo.rail ??= new T.TubeGeometry(new T.CatmullRomCurve3(pts), 18, 0.036, 8, false)),
+      (geo['rail' + i] ??= new T.TubeGeometry(new T.CatmullRomCurve3(pts), 18, 0.036, 8, false)),
       walnut,
       0,
       0,
@@ -838,7 +866,132 @@ function crib() {
         j * 0.09
   }
 }
+// The environment has a separate clock so reduced motion can stop it without
+// freezing the parent, the child's actions or the musical prompts.
+let breezeTime = 0,
+  lightTime = 0,
+  scenery = []
+function drift(x, t = breezeTime) {
+  const q = t - 0.32 * x
+  return (
+    (0.54 + 0.35 * sin(0.55 * q)) * (sin(q * 1.63) + 0.36 * sin(3.44 * q + 0.24 * x)) + 0.23 * sin(0.76 * q)
+  )
+}
+function animateSet(root, update) {
+  root.userData.moving = true
+  scenery.push(update)
+}
+function lantern(glass, light, halos, phase) {
+  const base = glass.material.color.clone(),
+    strength = light?.intensity
+  const sprites = halos.map((o) => [o, o.material.opacity, o.scale.x])
+  scenery.push((t, l) => {
+    const q = l + phase
+    const flame =
+      0.45 * sin(4.1 * q + 0.8 * sin(q * 2.1)) +
+      0.22 * sin(8.71 * q) +
+      0.15 * sin(11.4 * q) +
+      0.18 * cos(1.82 * q)
+    glass.material.color.copy(base).multiplyScalar(0.97 + 0.16 * flame)
+    if (light) {
+      light.intensity =
+        strength *
+        (1 +
+          0.168 * flame +
+          (!C && !$('soft').checked ? 0.12 * bells.reduce((n, b) => Math.max(n, b.life), 0) : 0))
+      light.position.x = 0.06 + 0.018 * sin(q * 3.1)
+      light.position.y = 1.08 + 0.026 * flame
+    }
+    for (const [o, alpha, r] of sprites) {
+      o.material.opacity = alpha * (1 + 0.25 * flame)
+      o.scale.setScalar(r * (1 + 0.095 * flame))
+    }
+  })
+}
+function flutter(anchor, phase, day) {
+  const root = group(...anchor),
+    wings = []
+  for (const side of [-1, 1]) {
+    const wing = group(0, 0, 0, root)
+    ball(0.057 * side, 0, 0, 0.069, 0.012, 0.051, day ? 0xffbd56 : 0xffedba, wing)
+    ball(0.037 * side, 0, -0.055, 0.044, 0.009, 0.03, day ? 0xb84e24 : 0xb88a52, wing)
+    wings.push(wing)
+  }
+  ball(0, 0, 0, 0.011, 0.012, 0.08, walnut, root)
+  root.scale.setScalar(day ? 1 : 0.54)
+  animateSet(root, (t) => {
+    const a = t + phase,
+      b = day ? 1.26 : 0.46
+    root.position.set(
+      anchor[0] + b * sin(a * 1.36),
+      anchor[1] + 0.31 * cos(a * 1.68) + 0.09 * sin(4 * a),
+      anchor[2] + b * 0.68 * sin(a * 2.72),
+    )
+    root.rotation.set(0.28 * sin(a * 3), Math.atan2(cos(a * 1.36), 1.36 * cos(a * 2.72)), 0.21 * sin(a * 2))
+    wings[0].rotation.z = -0.4 - 0.86 * sin(23 * a)
+    wings[1].rotation.z = -wings[0].rotation.z
+  })
+}
+function sparks() {
+  const street = C === 3 || C === 4,
+    n = street ? 62 : 38
+  const points = new T.BufferGeometry(),
+    attr = new T.BufferAttribute(new Float32Array(3 * n), 3)
+  points.setAttribute('position', attr)
+  const material = new T.PointsMaterial({
+    size: street ? 0.063 : 0.042,
+    map: halo,
+    transparent: true,
+    opacity: 0.79,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  })
+  const dust = add(world, new T.Points(points, material))
+  dust.frustumCulled = false
+  dust.userData.facet = true
+  scenery.push((t) => {
+    material.size = Math.max(3, Math.min(10, R.domElement.height * (street ? 0.011 : 0.009)))
+    for (let i = 0; i < n; i++) {
+      const f = (i * 0.618 + t * (0.039 + 0.012 * sin(9 * i))) % 1
+      const x = (street ? 7 : C ? 3.4 : 1.67) * sin(i * 67) + 0.25 * sin(i + t * 0.61) + 0.094 * drift(i, t)
+      attr.setXYZ(i, x, 0.12 + f * 2.78, (C ? 2.18 : 1.64) * cos(i * 28) + 0.16 * sin(t + i))
+    }
+    attr.needsUpdate = true
+  })
+}
+// One periodic noise map. Two currents sample it at different scales and speeds.
+function cloudNoise() {
+  const old = seed
+  seed = 912883
+  const w = 256,
+    data = new Uint8Array(w * w),
+    field = new Float32Array(w * w)
+  for (let n = 4; n <= 128; n *= 2) {
+    const grid = Float32Array.from({ length: n * n }, () => random() - 0.5)
+    const at = (x, y) => grid[(x % n) + (y % n) * n]
+    for (let j = 0; j < w; j++)
+      for (let i = 0; i < w; i++) {
+        const x = (i * n) / w,
+          y = (j * n) / w,
+          a = Math.floor(x),
+          b = Math.floor(y),
+          u = ease(x - a),
+          v = ease(y - b)
+        field[i + w * j] +=
+          mix(mix(at(a, b), at(a + 1, b), u), mix(at(a, b + 1), at(a + 1, b + 1), u), v) * (4 / n) ** 0.68
+      }
+  }
+  seed = old
+  for (let i = 0; i < data.length; i++) data[i] = 255 * cl(0.5 + 0.74 * field[i])
+  const tex = new T.DataTexture(data, w, w, T.RedFormat)
+  tex.wrapS = tex.wrapT = T.RepeatWrapping
+  tex.magFilter = tex.minFilter = T.LinearFilter
+  tex.needsUpdate = true
+  return tex
+}
+
 function airlight() {
+  const time = breezeTime
   let size = Math.min(H, W),
     fx = W / 2,
     fy = H / 2
@@ -848,7 +1001,7 @@ function airlight() {
     let x = fx + size * (0.64 * sin(i * 523.12) + 0.012 * sin(time * 0.232 + i)),
       y = fy + size * (0.485 * cos(i * 182.77) + 0.032 * sin(i + time * 0.2))
     let r = ((0.4 + 0.51 * (i % 3)) * size) / 960
-    v.globalAlpha = (0.51 + 0.39 * sin(i * 45 + time * 0.716)) * (C ? 0.4 : 0.61)
+    v.globalAlpha = (0.51 + 0.39 * sin(i * 45 + lightTime * 0.716)) * (C ? 0.4 : 0.61)
     oval(v, x, y, r, r, '#ffd998')
   }
   let pt = (C === 0 ? hand : K.head).getWorldPosition(new V()).project(cam)
@@ -975,7 +1128,7 @@ function nursery() {
     ball(x, 0.094, 0.07 + stepZ, 0.102, 0.079, 0.201, 0x8d563b, g)
     cyl(x, 0.168, stepZ, 0.079, 0.154, cream, g)
     taper(g, [x, 0.226, stepZ], [x, 0.697, 0.069 + stepZ * 0.62], 0.089, 0.111, slacks)
-    taper(g, [x, 0.688, 0.069 + stepZ * 0.62], [x * 0.94, 1.25, -0.078], 0.11, 0.147, slacks)
+    taper(g, [x, 0.688, 0.069 + stepZ * 0.62], [x * 0.94, 1.208, -0.078], 0.11, 0.124, slacks)
     ball(x, 0.694, 0.069 + stepZ * 0.62, 0.113, 0.115, 0.115, slacks, g)
     cyl(x, 0.261, stepZ, 0.104, 0.081, 0x8c7258, g)
   }
@@ -983,8 +1136,22 @@ function nursery() {
   g = group(0, -1.14, 0, pivot)
   let top = group(0, 1.146, -0.077, g)
   top.rotation.x = 0.272
-  taper(top, [0, 0, 0], [0, 0.739, 0], 0.282, 0.247, oat).scale.z = 0.8
-  cyl(0, 0.031, 0, 0.289, 0.099, 0xbd9675, top).scale.z = 0.231
+  const knit = (geo.knitBody ??= new T.LatheGeometry(
+    [
+      [0, -0.047],
+      [0.295, -0.047],
+      [0.308, -0.036],
+      [0.309, 0.038],
+      [0.305, 0.054],
+      [0.297, 0.065],
+      [0.285, 0.159],
+      [0.25, 0.69],
+      [0.221, 0.739],
+      [0, 0.739],
+    ].map(([x, y]) => new T.Vector2(x, y)),
+    24,
+  ))
+  mesh(top, knit, oat, 0, 0, 0, 1, 1, 0.825)
   ball(0, 0.701, 0, 0.291, 0.147, 0.211, oat, top)
   cyl(0, 0.829, 0, 0.116, 0.16, peach, top)
   cyl(0, 0.798, 0, 0.143, 0.082, 0xbf9771, top)
@@ -993,7 +1160,7 @@ function nursery() {
   head.rotation.y = -0.18
   hero.userData.head = head
   face(head, hairTone)
-  for (let j = 0; j < 3; j++) ball(0, 0.65 - 0.131 * j, 0.209, 0.019, 0.019, 0.016, walnut, top)
+
   for (let i of [-1, 1]) {
     let shoulder = new V(i * 0.24, 1.826, 0.113),
       mid = new V(i * 0.317, 1.435, 0.261)
@@ -1260,8 +1427,14 @@ function adorn(n, hosp) {
   nightWindow(-n + 0.122, 1.879, -0.193, 1.344, pi / 2)
   box(-n + 0.274, 1.002, -0.193, 0.411, 0.102, 2.149, cream)
   for (let i of [-1, 1])
-    for (let j = 0; j < 4; j++)
-      cyl(-n + 0.221, 1.791, -0.194 + i * (0.926 + 0.103 * j), 0.104, 2.323, hosp ? 0xb4c7bc : 0xb7745b)
+    for (let j = 0; j < 4; j++) {
+      const pleat = group(-n + 0.221, 2.952, -0.194 + i * (0.926 + 0.103 * j))
+      cyl(0, -1.161, 0, 0.104, 2.323, hosp ? 0xb4c7bc : 0xb7745b, pleat)
+      animateSet(pleat, (t) => {
+        pleat.rotation.z = 0.032 + 0.021 * drift(i + j * 0.41, t)
+        pleat.rotation.x = 0.018 * sin(t * 1.54 + i + j * 0.25)
+      })
+    }
 }
 const lightOak = 0xbb8963
 function landscape() {
@@ -1293,11 +1466,15 @@ function landscape() {
         )
       }
     }
+    const meadow = group(x + 0.32, 0, 0)
+    animateSet(meadow, (t) => {
+      meadow.rotation.z = -0.19 * drift(x, t)
+    })
     for (let j = 0; j < 4; j++) {
-      let a = x + random() * 0.651,
+      let a = random() * 0.651 - 0.32,
         b = 2.412 + random() * 0.88
-      ball(a, 0.119, b, 0.054, 0.192, 0.044, 0x657a49).rotation.z = random() - 0.5
-      ball(a, 0.308, b, 0.063, 0.065, 0.064, [milk, honey, rust][j % 3])
+      ball(a, 0.119, b, 0.054, 0.192, 0.044, 0x657a49, meadow).rotation.z = 0.17 * (random() - 0.5)
+      ball(a, 0.308, b, 0.063, 0.065, 0.064, [milk, honey, rust][j % 3], meadow)
     }
   }
   for (let i = 0; i < 103; i++)
@@ -1450,16 +1627,21 @@ function plant(x, y, z, s = 1) {
   g.scale.setScalar(s)
   cyl(0, 0.19, 0, 0.22, 0.38, rust, g)
   cyl(0, 0.36, 0, 0.245, 0.09, pink, g)
+  const leaves = group(0, 0.37, 0, g)
+  animateSet(leaves, (t) => {
+    leaves.rotation.z = 0.091 * drift(x, t)
+    leaves.rotation.x = 0.044 * sin(t * 1.3 + z)
+  })
   for (let i = 0; i < 8; i++)
     ball(
       0.2 * sin(i * 5),
-      0.61 + 0.09 * cos(i),
+      0.24 + 0.09 * cos(i),
       0.19 * cos(i * 5),
       0.116,
       0.32,
       0.105,
       [green, 0x78964d, 0x467d54][i % 3],
-      g,
+      leaves,
     ).rotation.z = -sin(i * 5) * 0.84
 }
 // Hand-painted textiles and indirect window light.
@@ -1528,8 +1710,13 @@ function strand(x, y, z, w, n, sag) {
     last = pos
     let [a, b, c] = pos
     cyl(a, b - 0.039, c, 0.012, 0.073, walnut)
-    glowMat(ball(a, b - 0.089, c, 0.034, 0.051, 0.034, cream), 0xffdfa1)
-    shine(a, b - 0.094, c + 0.026, 0.418, 0.51)
+    const bulb = glowMat(ball(a, b - 0.089, c, 0.034, 0.051, 0.034, cream), 0xffdfa1)
+    const aura = shine(a, b - 0.094, c + 0.026, 0.418, 0.51)
+    scenery.push((t, l) => {
+      const q = 0.5 + 0.5 * cos(2 * l - i * 0.73)
+      aura.material.opacity = 0.34 + 0.4 * q * q
+      bulb.scale.y = 0.043 + 0.012 * q
+    })
   }
 }
 function floorLight() {
@@ -1555,6 +1742,12 @@ function floorLight() {
     true,
   )
   s.material.blending = T.AdditiveBlending
+  const origin = s.position.x,
+    alpha = s.material.opacity
+  scenery.push((t, l) => {
+    s.position.x = origin + 0.12 * sin(0.41 * t)
+    s.material.opacity = alpha * (0.94 + 0.19 * sin(0.63 * l))
+  })
 }
 function bouquet(x, y, z, s = 1) {
   let g = group(x, y, z)
@@ -1571,6 +1764,10 @@ function bouquet(x, y, z, s = 1) {
     rod(g, [0, 0.409, 0], [a, b, d], 0.012, 0x6c7641)
     ball(a * 0.81, b - 0.115, d * 0.78, 0.052, 0.137, 0.04, 0x748749, g).rotation.z = -sin(theta) * 0.98
     let flower = group(a, b, d, g)
+    animateSet(flower, (t) => {
+      flower.rotation.x = 0.48 + 0.14 * drift(theta, t)
+      flower.rotation.z = theta + 0.11 * sin(t * 1.72 + theta)
+    })
     flower.rotation.set(0.48, theta, theta)
     for (let j = 0; j < 5; j++) {
       let angle = pi * j * 0.4
@@ -1674,6 +1871,12 @@ function townhouse() {
 function canopy(x, z, s) {
   let g = group(x, 0, z)
   g.scale.setScalar(s)
+  animateSet(g, (t) => {
+    const q = drift(x, t)
+    g.rotation.z = -0.046 * q
+    g.rotation.x = 0.021 * sin(t * 1.44 + x)
+    g.rotation.y = 0.039 * sin(t * 1.17 - x)
+  })
   let spring = C === 3,
     autumn = C >= 4
   let colors = spring
@@ -1682,7 +1885,10 @@ function canopy(x, z, s) {
       ? [0x913a2c, 0xb64d24, 0xe57932, 0xf5aa42]
       : [0x3b5944, 0x5f7846, 0x93a74b, 0xbec35e]
   taper(g, [0, 0, 0], [0.086, 1.91, 0.061], 0.182, 0.104, 0x724734)
-  shade(x, z, 3.66 * s, 2.072 * s, 0.74)
+  const shadeTree = shade(x, z, 3.66 * s, 2.072 * s, 0.74)
+  scenery.push((t) => {
+    shadeTree.position.x = x + 0.102 * drift(x, t)
+  })
   for (let i = 0; i < 10; i++) {
     let a = i * 2.399,
       b = i / 9,
@@ -1727,6 +1933,7 @@ function canopy(x, z, s) {
 }
 function avenue() {
   const spring = C === 3
+  if (spring) for (let x of [-4, 0.12, 4.8]) flutter([x, 0.82, 2.33], x, true)
   let road = paint(1536, 288, (c, w, h) => {
     c.fillStyle = spring ? '#dab487' : '#d69a5c'
     c.fillRect(0, 0, w, h)
@@ -1757,11 +1964,12 @@ function avenue() {
     cyl(0, 1.3, 0, 0.059, 2.61, 0x263442, g)
     cyl(0, 0.24, 0, 0.11, 0.49, 0x343844, g)
     cyl(0, 2.5, 0, 0.173, 0.099, walnut, g)
-    glowMat(cyl(0, 2.741, 0, 0.151, 0.389, linen, g), 0xffedac)
+    const glass = glowMat(cyl(0, 2.741, 0, 0.151, 0.389, linen, g), 0xffedac)
     for (let i of [-1, 1]) for (let j of [-1, 1]) cyl(i * 0.11, 2.737, j * 0.111, 0.014, 0.416, blue, g)
     taper(g, [0, 2.92, 0], [0, 3.082, 0], 0.265, 0.062, 0x33414b)
     ball(0, 3.131, 0, 0.056, 0.076, 0.056, honey, g)
-    shine(0, 2.69, 0.099, 1.28, 0.61, g)
+    lantern(glass, null, [shine(0, 2.69, 0.099, 1.44, 0.63, g)], x)
+    flutter([x, 2.64, -0.76], x, false)
   }
   if (spring) {
     for (let i of [-1, 1]) {
@@ -2025,7 +2233,7 @@ function lullaby() {
   }
   if (C === 0) {
     bells.forEach(({ star, shinePoint, gold, life }, i) => {
-      let k = stage === 2 ? 0.33 + 0.08 * sin(time * 2 + i) : 0.08
+      let k = stage === 2 ? 0.33 + 0.08 * sin(lightTime * 2 + i) : 0.08
       gold.scale.setScalar(0.011 + 0.045 * life + 0.023 * k)
       shinePoint.material.opacity = k + life * 0.62
       shinePoint.scale.setScalar(0.16 + 0.42 * life)
@@ -2052,28 +2260,30 @@ function batchRoom() {
   ])
   let bins = new Map()
   world.updateMatrixWorld(true)
-  function collect(o) {
+  function collect(o, owner = world) {
+    if (o.userData.moving) owner = o
     if (exclude.has(o) || !o.visible) return
     if (o.isMesh && o.material === mats[o.material.color.getHex()] && !o.material.transparent) {
-      let key = o.geometry.uuid
-      if (!bins.has(key)) bins.set(key, [])
-      bins.get(key).push(o)
+      let key = owner.id + ':' + o.geometry.uuid
+      if (!bins.has(key)) bins.set(key, { owner, parts: [] })
+      bins.get(key).parts.push(o)
     }
-    o.children.forEach(collect)
+    for (const child of o.children) collect(child, owner)
   }
-  world.children.forEach(collect)
-  for (let parts of bins.values()) {
+  for (const child of world.children) collect(child)
+  for (let { owner, parts } of bins.values()) {
     if (parts.length < 5) continue
+    const inverse = owner.matrixWorld.clone().invert()
     let mat = parts[0].material.clone()
     mat.color.set(0xffffff)
     let inst = new T.InstancedMesh(parts[0].geometry, mat, parts.length)
     inst.receiveShadow = inst.castShadow = true
     parts.forEach((o, i) => {
-      inst.setMatrixAt(i, o.matrixWorld)
+      inst.setMatrixAt(i, new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld))
       inst.setColorAt(i, o.material.color)
       o.removeFromParent()
     })
-    world.add(inst)
+    owner.add(inst)
   }
 }
 
@@ -2440,13 +2650,20 @@ function decorate() {
   }
 }
 function seasons() {
+  const time = breezeTime
   for (let [m, x, y, z] of weather) {
     if (C === 5) {
       let b = (y + time * z) % 1.49
       m.position.set(x - 0.68 + 0.11 * (0.75 - b), 0.745 - b, 0.028)
     } else {
-      let b = (time * 0.47 + y) % 4.16
-      m.position.set(x - 7.5 + 0.37 * sin(time * 1.52 + x), 4.16 - b, z - 3 + 0.211 * cos(time + x))
+      let b = (time * (0.36 + 0.1 * sin(x * 5)) + y) % 4.16
+      m.scale.y = 0.012 * ease(b * 3)
+      m.visible = b > 0.04
+      m.position.set(
+        x - 7.5 + 0.27 * sin(time * 1.52 + x) + 0.34 * drift(x - 7.5) + 0.38 * b - 0.66,
+        4.16 - b,
+        z - 3 + 0.211 * cos(time + x),
+      )
       m.rotation.set(x + time * 1.8, z + time * 0.5, time + y)
     }
   }
@@ -2760,6 +2977,7 @@ function init(c) {
   if (!c && mode !== 'loop') save.song = []
   lens = null
   pointer = null
+  scenery = []
   weather = []
   doorParts = []
   marked = false
@@ -2832,7 +3050,7 @@ function init(c) {
             lightwash(ctx, x, y, r, r, '#ffebb719', '#ffe0ab00')
             oval(ctx, x, y, 0.9, 0.9, '#ffeebe85')
           }
-          cloudBank(ctx, w, h, 0.34)
+          cloudBank(ctx, w, h, 0.14)
           noise(ctx, w, h, 6)
         })
   world.add(
@@ -2870,6 +3088,7 @@ function init(c) {
     nursery()
     sparkleWindow()
     P = K = { pos: new V(), head: hand }
+    sparks()
     batchRoom()
     return
   }
@@ -2933,6 +3152,7 @@ function init(c) {
     }
   }
   decorate()
+  sparks()
   batchRoom()
 }
 function step() {
@@ -3013,6 +3233,8 @@ function playScene() {
   u += dt
   lullaby()
   score()
+  if (!$('still').checked) breezeTime += dt
+  if (!$('soft').checked) lightTime += dt
   seasons()
   pointerSpeed *= Math.exp(-dt * 3)
   let p = P.pos,
@@ -3635,6 +3857,8 @@ const film = (() => {
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2))
   quad.frustumCulled = false
   const uniforms = {
+    clouds: { value: cloudNoise() },
+    wind: { value: 0 },
     frameTex: { value: target.texture },
     zTex: { value: depth },
     mistTex: { value: bloom.texture },
@@ -3654,7 +3878,8 @@ const film = (() => {
       fragmentShader:
         `
  varying vec2 coord;
- uniform sampler2D frameTex,zTex,mistTex;
+ uniform sampler2D frameTex,zTex,mistTex,clouds;
+ uniform float wind;
  uniform vec2 px,centre;
  uniform float span,power;
  uniform vec3 mood;
@@ -3707,7 +3932,14 @@ const film = (() => {
  col+=shade*(1.-smoothstep(.01,.29,luminance))*.53;
  col=col*(1.22+.21*col)/(1.+.64*col);
  col*=1.-.20*smoothstep(.09,.53,vig);
- }else{col+=glow*.25;}
+ }else{
+ vec2 p=(coord-vec2(.5,.38))*vec2(1.3,2.1);
+ float bank=1.-smoothstep(.12,.66,length(p));
+ float a=texture2D(clouds,p*.73-vec2(wind*.019,wind*.004)).r;
+ float b=texture2D(clouds,p*1.47+vec2(wind*.013,wind*.009)+.18*a).r;
+ float mist=bank*smoothstep(.22,.84,a*.62+b*.38);
+ col=mix(col,vec3(.23,.336,.429),mist*.39)+glow*.25;
+ }
  col+=vec3(.008,.003,.0)*max(.0,1.-length(coord-centre)*2.);
  col=pow(max(col,vec3(.0)),vec3(.455));
  col=col*1.079-.041;
@@ -3722,6 +3954,7 @@ const film = (() => {
     target.setSize(w, h)
     bloom.setSize(Math.ceil(w / 5), Math.ceil(h / 5))
     uniforms.px.value.set(1 / w, 1 / h)
+    uniforms.wind.value = breezeTime
     uniforms.span.value = cam.top * 2
     uniforms.mood.value.set(
       ...[
@@ -3773,6 +4006,7 @@ function render() {
     L.position.lerp(mid.add(new V(0, 0.41, 0.53)), ease(u / 2.23))
     L.intensity = 2.06 + sin(u * 1.83) * 0.28
   }
+  for (const update of scenery) update(breezeTime, lightTime)
   if (!C) cradleMotion()
   if (!(birth && t < 1.58)) {
     film()
