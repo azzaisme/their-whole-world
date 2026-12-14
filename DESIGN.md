@@ -23,9 +23,9 @@ The candle remembers playing the station in a toy railway. The quiet house bring
 
 ### Sound
 
-On a fresh start the candle remembers a parent who stayed after a sleeping child opened their hand. A crackling wick plays under Adam Stone’s voice. Pauses follow the ends of the recordings. The player can blow out the candle at the last ring or let it fade on its own. “Oh, charming.” and “Now, back to the very first night.” lead into darkness, a heartbeat and a newborn’s small voice.
+On a fresh start the candle remembers a parent who stayed after a sleeping child opened their hand. A crackling wick plays under Adam Stone’s voice. The flame follows the voice recording, with the tip moving a beat behind the core. Pauses follow the ends of the recordings. The player can blow out the candle at the last ring or let it fade on its own. “Oh, charming.” and “Come on, then… let's go back to your first night together.” lead into darkness, a heartbeat and a newborn’s small voice.
 
-The first nursery keeps the transfer quiet. In both control modes the baby searches for a finger, then the grip softens as the room warms. “And sometimes… love means letting go.” begins at the first release cue. The candle remembers how parents keep swaying even with empty arms. These memories follow the visual hints setting.
+The first nursery keeps the transfer quiet. In both control modes the baby searches for a finger, then the grip softens as the room warms. “And sometimes… well, you just have to let go.” begins at the first release cue. The candle remembers how parents keep swaying even with empty arms. These memories follow the visual hints setting.
 
 The piano in the nursery gives way to the family’s own eight-note song. The player chooses notes on the five stars. That melody returns an octave lower during the rainy evening, then at its original pitch in the final nursery. The closing music waits for it to finish.
 
