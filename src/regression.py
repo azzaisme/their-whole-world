@@ -18,6 +18,23 @@ window.run=(stop,wait=1)=>{
  if(release&&held){if($('toggle').checked)down();else up()}
  else if(hint&&!held){pointer=null;down()}
  playScene()
+ if(C){
+  for(const actor of [P,K]){
+   for(const joint of [...actor.arms,...actor.legs,actor.head,actor.body]){
+    if(!Number.isFinite(joint.position.lengthSq()+joint.quaternion.lengthSq()))throw Error("Invalid pose "+id)
+   }
+  }
+  if(C===4){
+   const [back,front]=bike.userData.wheels
+   if(back.rotation.z!==front.rotation.z||Math.abs(back.rotation.z+ride/.432)>1e-5)throw Error("Wheel drift")
+   for(let i=0;i<2;i++){
+    const sole=K.legs[i].userData.shoe.localToWorld(new V(0,-.083,.034))
+    const pedal=bike.userData.pedals[i].getWorldPosition(new V())
+    if(sole.distanceTo(pedal)>.065)throw Error("Pedal gap "+sole.distanceTo(pedal))
+   }
+  }
+  if(C===5&&stage>=2&&P.motion.sit<.99)throw Error("Lost seated pose")
+ }
  cameraBeat(!C||C===8,C===3||C===4,false);if(!C)cradleMotion()
  if(shot>=0){records.push(shot);if(stop!=='skip')render();else shot=-1}
  if(fade){fade+=dt;if(fade>2.05){if(C===8){mode='loop';init(0)}else init(C+1)}}

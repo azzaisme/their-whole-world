@@ -753,6 +753,7 @@ function nursery() {
   let head = group(0, 1.104, 0.066, top)
   head.rotation.x = 0.24
   head.rotation.y = -0.18
+  hero.userData.head = head
   face(head, hairTone)
   for (let j = 0; j < 3; j++) ball(0, 0.65 - 0.131 * j, 0.209, 0.019, 0.019, 0.016, walnut, top)
   for (let i of [-1, 1]) {
@@ -788,7 +789,7 @@ function nursery() {
     ball(-0.369, 0.201, 0.09 * i, 0.026, 0.013, 0.024, pink, kid)
   }
   ball(-0.382, 0.217, 0, 0.016, 0.021, 0.014, peach, kid)
-  ball(0.046, 0, 0, 0.437, 0.176, 0.207, 0xfdeacb, kid)
+  kid.userData.blanket = ball(0.046, 0, 0, 0.437, 0.176, 0.207, 0xfdeacb, kid)
   box(0.5, -0.031, 0, 0.923, 0.302, 0.877, 0xead3af, kid, 0.13)
   infant = group(-0.158, 0.109, 0.024, kid)
   cyl(0, 0.117, 0, 0.052, 0.227, cream, infant)
@@ -806,10 +807,20 @@ function nursery() {
   beam = Array.from({ length: 13 }, () => shine(0, 0, 0, 0.174, 0.47))
 }
 function cradleMotion() {
-  reachAmt += ((held || stage ? 1 : 0) - reachAmt) * cl(dt * 2.55)
+  reachAmt += ((held || stage ? 1 : 0) - reachAmt) * response(2.55)
   hero.rotation.y = 2.257 + 0.012 * sin(time * 1.72) + 0.035 * sin(rock)
   infant.rotation.z = -0.2 + 0.45 * reachAmt + 0.19 * sin(time * 2.24) * (1 - reachAmt)
   infant.rotation.x = 0.18 + 0.206 * reachAmt
+  const pulse = sin(time * 3.4)
+  const cradleHead = hero.userData.head
+  cradleHead.rotation.x = 0.24 + 0.091 * reachAmt + 0.031 * sin(time * 1.8)
+  cradleHead.rotation.z = 0.054 * sin(rock) + 0.071 * reachAmt
+  infant.parent.userData.blanket.scale.y = 0.176 + 0.008 * pulse
+  for (let j = 0; j < 5; j++) {
+    let finger = infant.children[2 + j]
+    finger.rotation.x = -0.12 - 0.59 * ease((reachAmt - 0.62) / 0.38) + 0.13 * sin(4 * time + j * 0.72)
+    finger.rotation.z = (2 - j) * (0.261 - 0.112 * reachAmt)
+  }
   let tip = infant.localToWorld(new V(0, 0.337, 0))
   hand.parent.parent.rotation.x = reachAmt * 0.213 + 0.074 * sin(rock)
   let dest = hand.parent.worldToLocal(tip.clone())
@@ -818,7 +829,10 @@ function cradleMotion() {
     dest.add(new V(0, 0.103, -0.176)),
     reachAmt,
   )
-  hand.rotation.x = 0.449
+  hand.position.y += 0.102 * sin(pi * reachAmt)
+  hand.rotation.x = 0.449 + 0.12 * sin(pi * reachAmt)
+  for (let j = 0; j < 4; j++)
+    hand.children[2 + j].rotation.x = 0.25 + 0.18 * reachAmt + 0.04 * sin(time * 2 + j)
   forearm.position.lerpVectors(elbow, hand.position, 0.5)
   forearm.scale.y = hand.position.distanceTo(elbow)
   forearm.quaternion.setFromUnitVectors(new V(0, 1, 0), hand.position.clone().sub(elbow).normalize())
@@ -863,9 +877,11 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
   for (let j = 0; j < 3; j++)
     ball(0, 1.33 - j * 0.107, 0.171 + j * 0.006, 0.017, 0.017, 0.011, child ? walnut : timber, body)
   cyl(0, 1.435, 0, 0.128, 0.046, child ? 0xdb7b45 : 0xd4b397, body)
+  let scarf
   if (child && C === 4) {
     cyl(0, 1.425, 0, 0.151, 0.097, rust, body)
-    box(0, 1.372, -0.351, 0.146, 0.057, 0.519, rust, body).rotation.x = -0.231
+    scarf = group(0, 1.418, -0.11, body)
+    box(0, 0, -0.25, 0.146, 0.057, 0.519, rust, scarf)
   }
   if (C >= 7 && hair === 0xdbc8af) {
     for (let i of [-1, 1]) {
@@ -895,12 +911,13 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
     let arm = group(i * 0.215, 1.358, 0, body),
       leg = group(i * 0.106, 0.82, 0, body)
     ball(0, -0.032, 0, 0.105, 0.117, 0.105, shirt, arm)
-    taper(arm, [0, -0.02, 0], [0, -0.272, 0.012], 0.101, 0.081, shirt)
-    ball(0, -0.265, 0.012, 0.084, 0.086, 0.084, shirt, arm)
-    taper(arm, [0, -0.265, 0.012], [0, -0.47, 0.054], 0.083, 0.067, shirt)
-    cyl(0, -0.476, 0.054, 0.07, 0.074, shirt, arm)
-    ball(0, -0.563, 0.071, 0.05, 0.093, 0.055, peach, arm)
-    ball(-i * 0.043, -0.55, 0.101, 0.023, 0.053, 0.027, peach, arm)
+    taper(arm, [0, -0.02, 0], [0, -0.265, 0], 0.101, 0.081, shirt)
+    let fore = (arm.userData.fore = group(0, -0.265, 0, arm))
+    ball(0, 0, 0, 0.084, 0.086, 0.084, shirt, fore)
+    taper(fore, [0, 0, 0], [0, -0.205, 0], 0.083, 0.067, shirt)
+    cyl(0, -0.211, 0, 0.07, 0.074, shirt, fore)
+    ball(0, -0.298, 0, 0.05, 0.093, 0.055, peach, fore)
+    ball(-i * 0.043, -0.285, 0.03, 0.023, 0.053, 0.027, peach, fore)
     let pants = child ? 0x495363 : slacks
     taper(leg, [0, 0, 0], [0, -0.369, 0], 0.116, 0.093, pants)
     let knee = group(0, -0.365, 0, leg)
@@ -909,12 +926,24 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
     taper(knee, [0, 0, 0], [0, -0.25, 0], 0.093, 0.076, pants)
     cyl(0, -0.254, 0, 0.084, 0.065, pants, knee)
     cyl(0, -0.326, 0, 0.066, 0.099, cream, knee)
-    ball(0, -0.396, 0.057, 0.091, 0.067, 0.159, walnut, knee)
+    let shoe = (leg.userData.shoe = group(0, -0.396, 0, knee))
+    ball(0, 0, 0.057, 0.091, 0.067, 0.159, walnut, shoe)
     arms.push(arm)
     legs.push(leg)
   }
   root.rotation.y = 0.45
-  return { root, body, arms, legs, eyes, head, s, pos: root.position }
+  return {
+    scarf,
+    motion: { x, z, phase: 0, lift: 0, raise: 0, waveTime: 0, sit: 0, bow: 0 },
+    root,
+    body,
+    arms,
+    legs,
+    eyes,
+    head,
+    s,
+    pos: root.position,
+  }
 }
 function adorn(n, hosp) {
   shade(-n + 0.8, -1.51, 2.59, 3.45, 0.83)
@@ -1060,22 +1089,110 @@ function landscape() {
     }
   }
 }
+// Exponential response keeps gesture timing independent of refresh rate.
+function response(rate) {
+  return -Math.expm1(-dt * rate)
+}
+function bendLeg(leg, down, forward, pitch = 0, sit = 0) {
+  const a = 0.365,
+    b = 0.396,
+    d = Math.min(a + b, Math.max(0.04, Math.hypot(down, forward)))
+  const hip =
+    -Math.atan2(forward, down) - Math.acos(T.MathUtils.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1))
+  const knee = Math.acos(T.MathUtils.clamp((d * d - a * a - b * b) / (2 * a * b), -1, 1))
+  leg.rotation.x = mix(hip, -1.33, sit)
+  leg.userData.knee.rotation.x = mix(knee, 1.17, sit)
+  leg.userData.shoe.rotation.x = pitch - leg.rotation.x - leg.userData.knee.rotation.x
+}
 function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, nod = 0) {
-  let { root, body, head, arms, legs, eyes, s } = o
-  root.rotation.y += Math.atan2(sin(yaw - root.rotation.y), cos(yaw - root.rotation.y)) * cl(dt * 6)
-  let step = sin(time * 8) * walk
-  body.position.y = s * (0.055 * Math.abs(step) + 0.012 * sin(time * 2) - 0.13 * sit)
-  head.rotation.set(nod + 0.04 * sin(time * 2), 0.09 * sin(time * 1.2), lean)
-  eyes.forEach(
-    (e) => (e.scale.y = 0.021 * ((time + s * 3) % 4 < 0.168 || (C === 5 && stage === 3) ? 0.12 : 1)),
+  const { root, body, head, arms, legs, eyes, s, motion: m } = o
+  const rider = C === 4 && o === K,
+    young = s < 0.6,
+    offset = o === P ? 0 : o === K ? 2.34 : 4.15
+  const dist = Math.hypot(o.pos.x - m.x, o.pos.z - m.z) / s
+  m.x = o.pos.x
+  m.z = o.pos.z
+  const traveling = walk && dist > 0.00001 && dist < 0.6
+  const stride = young ? 0.65 : 1.02,
+    prev = m.phase
+  if (traveling) m.phase += dist / stride
+  m.lift = mix(m.lift, traveling ? 1 : 0, response(traveling ? 18 : 11))
+  if (Math.floor(2 * prev) !== Math.floor(2 * m.phase)) air(0.094, young ? 720 : 465, 0.19)
+  let turn = Math.atan2(sin(yaw - root.rotation.y), cos(yaw - root.rotation.y))
+  root.rotation.y += turn * (rider || !m.ready ? 1 : response(8))
+  const breath = sin(time * (young ? 2.95 : 1.94) + offset),
+    sway = sin(m.phase * 2 * pi) * m.lift
+  const bounce = (1 - cos(m.phase * 4 * pi)) * 0.5 * m.lift
+  m.sit = mix(m.sit, sit, m.ready ? response(11) : 1)
+  body.position.y = s * (0.02 - 0.041 * m.lift + 0.034 * bounce - 0.13 * m.sit + 0.006 * breath)
+  body.position.x = rider ? -0.457 * sin(m.bank) : s * (young ? 0.051 : 0.029) * sway
+  head.rotation.set(
+    mix(head.rotation.x, nod + 0.032 * breath, m.ready ? response(8) : 1),
+    0.064 * sin(time * 1.25 + offset) + 0.29 * T.MathUtils.clamp(turn, -1, 1) * (rider ? 0 : 1),
+    mix(head.rotation.z, lean - 0.038 * sway, response(9)),
   )
+  const blink = (time + offset) % (3.87 + 0.3 * s)
+  for (let e of eyes)
+    e.scale.y = 0.021 * (C === 5 && stage === 3 ? 0.1 : 1 - 0.94 * sin(pi * cl(blink / 0.18)) ** 2)
+  if (wave && !m.waving) m.waveTime = 0
+  m.waving = wave
+  m.waveTime += dt
+  m.raise = mix(m.raise, +wave, response(wave ? 10 : 6))
+  const beat =
+    sin(m.waveTime * (young ? 9 : 6.8) + 0.35 * sin(m.waveTime * 3)) *
+    (1 - 0.65 * ease((m.waveTime - 2) / 1.4))
   for (let j = 0; j < 2; j++) {
-    let i = j * 2 - 1
-    arms[j].scale.y = 1
-    legs[j].rotation.x = i * step * 0.484 - sit * 1.33
-    legs[j].userData.knee.rotation.x = sit * 1.17 + Math.max(0, -i * cos(time * 8)) * walk * 0.64
-    arms[j].rotation.set(-reach - i * step * 0.38, 0, i * (0.12 + reach * 0.08))
-    if (j && wave) arms[j].rotation.set(-0.4, 0, 2.35 + sin(time * 7) * 0.43)
+    let i = j * 2 - 1,
+      leg = legs[j],
+      arm = arms[j],
+      fore = arm.userData.fore
+    // The planted foot travels backwards at exactly the root's forward speed.
+    let f = (m.phase + 0.5 * j) % 1,
+      q = cl(2 * f - 1),
+      swing = sin(pi * q) ** 2
+    let z = (f < 0.5 ? 0.25 - f : 0.5 * ease(q) - 0.25) * stride * m.lift
+    bendLeg(
+      leg,
+      0.747 - 0.041 * m.lift + 0.034 * bounce + 0.006 * breath - (young ? 0.164 : 0.13) * swing * m.lift,
+      z,
+      0.32 * sin(2 * pi * q) * m.lift,
+      m.sit,
+    )
+    let w = j * m.raise
+    arm.scale.y = fore.scale.y = 1
+    arm.rotation.set(
+      mix(-reach + z * 1.36 - 0.022 * breath, -0.76, w),
+      0,
+      mix(i * (0.117 + reach * 0.082), 1.63 + 0.16 * beat, w),
+    )
+    fore.rotation.set(mix(-0.17 - 0.18 * m.lift - 0.14 * reach, -0.5, w), 0, w * (0.93 + 0.51 * beat))
+    arm.userData.aim = false
+  }
+  if (o.scarf) {
+    o.scarf.rotation.x = -0.32 + 0.14 * sin(ride * 5.2) + 0.04 * breath
+    o.scarf.rotation.y = 0.15 * sin(ride * 3.1) + 0.34 * sin(cycleYaw)
+  }
+  m.ready = true
+}
+// Resolve the final arm pose once, after all chapter-specific targets are known.
+function settle(o) {
+  for (const arm of o.arms) {
+    const a = arm.userData,
+      f = a.fore
+    if (!a.last) {
+      a.last = arm.quaternion.clone()
+      a.lower = f.quaternion.clone()
+      a.stretch = 1
+    }
+    const gain = response(a.aim ? (a.wasAiming ? 36 : 14) : 10)
+    a.last.slerp(arm.quaternion, gain)
+    arm.quaternion.copy(a.last)
+    a.lower.slerp(f.quaternion, gain)
+    f.quaternion.copy(a.lower)
+    a.stretch = mix(a.stretch, arm.scale.y, gain)
+    arm.scale.y = 1 + (a.stretch - 1) * 0.9
+    f.scale.y = 1 + (a.stretch - 1) * 0.12
+    a.wasAiming = a.aim
   }
 }
 function cradle(o) {
@@ -1533,6 +1650,13 @@ function outdoors() {
     }
   } else {
     bike = group(-4, 0, 0.7)
+    bike.userData.wheels = []
+    bike.userData.pedals = []
+    const crank = (bike.userData.crank = group(0.088, 0.58, 0, bike))
+    for (let i of [1, -1]) {
+      rod(crank, [0, 0, i * 0.112], [i * 0.117, 0, i * 0.112], 0.019, blue)
+      bike.userData.pedals.push(box(i * 0.117, 0, i * 0.112, 0.145, 0.025, 0.107, walnut, crank))
+    }
     for (let i of [-1, 1]) {
       let wheel = add(
         bike,
@@ -1544,6 +1668,7 @@ function outdoors() {
         0.47,
         0,
       )
+      bike.userData.wheels.push(wheel)
       for (let j = 0; j < 6; j++) box(0, 0, 0, 0.72, 0.016, 0.017, milk, wheel, 0).rotation.z = (j * pi) / 6
       rod(bike, [i * 0.58, 0.47, 0], [0, 0.51, 0], 0.05, rust)
       rod(bike, [i * 0.58, 0.47, 0], [0, 0.89, 0], 0.048, rust)
@@ -2595,10 +2720,30 @@ function move(o, x, z, speed = 1.53) {
   return d > 0.04
 }
 function touch(o, i, target) {
-  let a = o.arms[i],
-    d = o.body.worldToLocal(target.clone()).sub(a.position)
-  a.scale.y = Math.max(0.65, Math.min(1.6, d.length() / 0.565))
-  a.quaternion.setFromUnitVectors(new V(0, -1, 0), d.normalize())
+  const arm = o.arms[i],
+    fore = arm.userData.fore
+  const d = o.body.worldToLocal(target.clone()).sub(arm.position)
+  const len = d.length(),
+    axis = d.normalize(),
+    down = new V(0, -1, 0)
+  const pole = new V(i ? 0.54 : -0.54, -1, -0.32)
+  pole.addScaledVector(axis, -axis.dot(pole)).normalize()
+  const a = 0.265,
+    b = 0.298,
+    r = T.MathUtils.clamp(len, 0.082, 0.561)
+  const along = (r * r + a * a - b * b) / (2 * r)
+  const bend = axis
+    .clone()
+    .multiplyScalar(along)
+    .addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along)))
+  const wrist = axis.clone().multiplyScalar(r).sub(bend)
+  arm.quaternion.setFromUnitVectors(down, bend.normalize())
+  fore.quaternion.setFromUnitVectors(
+    down,
+    wrist.normalize().applyQuaternion(arm.quaternion.clone().invert()),
+  )
+  arm.scale.y = Math.min(1.52, Math.max(1, len / r))
+  arm.userData.aim = true
 }
 function join(i, j, ratio = 0.53) {
   let pt = P.arms[i].getWorldPosition(new V()).lerp(K.arms[j].getWorldPosition(new V()), ratio)
@@ -2614,7 +2759,6 @@ let hint,
   ghost = 0,
   openDoor = 0,
   doorParts = [],
-  foot = 0,
   ride = 0,
   cycleYaw = 0
 function change(n) {
@@ -2838,7 +2982,7 @@ function playScene() {
       yaw = 1.87
       kr = 1.43
       lean = 0.17 * sin(u * 4)
-      k.y = 0.106 * Math.abs(sin(u * 6))
+      k.y = 0.114 * sin(pi * cl((u - 1.25) / 0.55)) ** 2 + 0.092 * sin(pi * cl((u - 2.1) / 0.51)) ** 2
       kw = +move(K, 0.568, 0.494, 0.38)
       blocks.forEach((m, i) => {
         let q = ease((u - 1.25) / 0.97),
@@ -2984,7 +3128,14 @@ function playScene() {
         }
       } else hint = !h
     } else {
-      let q = Math.min(u * 1.557, 12.12)
+      // Accelerate away from the parent's hand and coast to rest.
+      const phase = cl(u / 7.82),
+        ramp = 0.09
+      const edge = (x) => (x * x) / (2 * ramp)
+      const q =
+        (12.12 *
+          (phase < ramp ? edge(phase) : phase > 1 - ramp ? 1 - ramp - edge(1 - phase) : phase - ramp / 2)) /
+        (1 - ramp)
       ride = 6.61 + q
       if (q < 2.76) k.x = 2.61 + q
       else if (q < 2.76 + pi * 0.515) {
@@ -3009,7 +3160,7 @@ function playScene() {
         cycleYaw = pi
         ky = -pi / 2
         ride = 18.73
-        k.set(-2.372, 0.457, 1.73)
+        k.set(5.37 - (12.12 - 2.76 - pi * 0.515), 0.457, 1.73)
         kv = 1
         wave = 1
         yaw = -1.35
@@ -3022,7 +3173,12 @@ function playScene() {
     bike.rotation.y = -cycleYaw
     K.body.rotation.z = 0.127 * (1 - progress) * (stage < 2 ? 1 : 0) * sin(t * 4) + 0.13 * sin(cycleYaw)
     bike.rotation.x = K.body.rotation.z
-    bike.children.slice(0, 2).forEach((w) => (w.rotation.z = -ride / 0.375))
+    bike.userData.wheels.forEach((w) => (w.rotation.z = -ride / 0.432))
+    const { crank, pedals } = bike.userData
+    crank.rotation.z = -ride * 2.82
+    pedals.forEach((p) => (p.rotation.z = -crank.rotation.z))
+    K.root.position.y = 0.457 * cos(bike.rotation.x)
+    K.motion.bank = bike.rotation.x
   } else if (C === 5) {
     if (stage === -1) {
       yaw = 2.03
@@ -3043,7 +3199,7 @@ function playScene() {
       nod = 0.47
       if (!stage && approach(0.012, -1.344, 0.24, 0)) change(1)
       if (stage) {
-        sit = ease(u / 0.78)
+        sit = stage === 1 ? ease(u / 0.78) : 1
         p.y = 0.252 * sit
         yaw = 0.25
         if (stage === 1 && u > 3.2) advance(2)
@@ -3153,12 +3309,16 @@ function playScene() {
     yaw = 1.46
     reach = t < 8 ? 1.28 : 0.38
     kr = 1.46
-    K.body.rotation.z = 0.048 * sin(time * 1.55)
+    const sway = sin(time * 1.55)
+    K.body.rotation.z = 0.048 * sway
+    baby.position.y = 1.167 + 0.021 * sin(time * 3.1)
+    baby.position.x = 0.032 * sin(time * 1.55 - 0.36)
     baby.rotation.z = 1.12 + 0.078 * sin(time * 2)
     if (t > 15) remember(7)
     if (t > 21) end()
   }
   pose(P, yaw, walk, reach, wave, sit, 0, C == 1 ? 0.343 : C == 7 ? 0.19 : 0.076)
+  bow = P.motion.bow = mix(P.motion.bow, bow, response(10))
   P.body.position.z = 0
   P.body.rotation.x = bow
   if (bow) {
@@ -3174,15 +3334,15 @@ function playScene() {
   }
   if (connected) {
     join(1, 0, C == 1 ? 0.67 : 0.53)
-    if (C == 1 && progress < 0.33) join(0, 1, 0.68)
+    if (C == 1 && (stage === 0 || progress < 0.33)) join(0, 1, 0.68)
     if (C == 6) {
       for (let i of [-1, 1]) {
         const side = (i + 1) / 2
         touch(P, side, K.body.localToWorld(new V(-i * 0.248, 1.23, -0.048)))
         touch(K, side, P.body.localToWorld(new V(-i * 0.241, 1.073, -0.06)))
       }
-      P.head.rotation.z = -0.17
-      K.head.rotation.z = -0.15
+      P.head.rotation.z = -0.17 * ease(stage === 3 ? 1 : progress * 3)
+      K.head.rotation.z = -0.15 * ease(stage === 3 ? 1 : progress * 3)
     }
   }
   if (C === 1 && stage < 0 && bow > 0.46) touch(P, 1, marble.position)
@@ -3200,9 +3360,8 @@ function playScene() {
     if (stage < 2 && reach) touch(P, 1, new V(k.x - 0.181, 0.96, k.z))
     for (let i = 0; i < 2; i++) {
       if (!kv || !i) touch(K, i, bike.localToWorld(new V(0.48, 1.26, i ? -0.231 : 0.231)))
-      let pedal = ride * 4.67 + i * pi
-      K.legs[i].rotation.x = -0.89 + 0.492 * sin(pedal)
-      K.legs[i].userData.knee.rotation.x = 0.986 - 0.57 * sin(pedal) + 0.26 * cos(pedal)
+      const ankle = K.body.worldToLocal(bike.userData.pedals[i].getWorldPosition(new V()))
+      bendLeg(K.legs[i], 0.82 - ankle.y - 0.083, ankle.z - 0.034, 0.12 * sin(ride * 2.82 + i * pi))
     }
   }
   if (C === 6) {
@@ -3221,7 +3380,9 @@ function playScene() {
     for (let i = 0; i < 2; i++) touch(K, i, baby.localToWorld(new V(0, i ? -0.18 : 0.142, 0.053)))
     if (t < 8) touch(P, 1, K.arms[0].getWorldPosition(new V()))
   }
-  if ((walk || kw) && Math.floor(time * 3) !== Math.floor((time - dt) * 3)) air(0.11, 480, 0.426)
+  settle(P)
+  settle(K)
+  if (partner) settle(partner)
 }
 // Render in linear light, then shade contact edges and scatter bright light.
 // Opposite samples cancel on slopes. All depth differences are in world units.
@@ -3401,6 +3562,11 @@ function render() {
       '#ff943400',
     )
     v.restore()
+  }
+  // A brief dissolve hides the cut to the second school morning.
+  if (C === 3 && (stage === 3 || stage === 4)) {
+    v.fillStyle = 'rgba(255,225,184,' + (stage === 3 ? ease((u - 4.04) / 0.6) : 1 - ease(u / 0.86)) + ')'
+    v.fillRect(0, 0, W, H)
   }
   if (birth && t < 8) {
     let pulse = $('soft').checked
