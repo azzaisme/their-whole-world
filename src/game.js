@@ -55,11 +55,6 @@ function glow(c, x, y, r, ...colors) {
   colors.forEach((col, i) => g.addColorStop(i / (colors.length - 1), col))
   return g
 }
-function grad(x, y, X, Y, ...colors) {
-  let g = b.createLinearGradient(x, y, X, Y)
-  colors.forEach((col, i) => g.addColorStop(i / (colors.length - 1), col))
-  return g
-}
 function oval(c, x, y, r, h, color, rot = 0) {
   c.fillStyle = color
   c.beginPath()
@@ -78,217 +73,98 @@ function path(c, d, color, width) {
   }
 }
 let scale, X, Y
+const cover = new Image()
+cover.onload = base
+cover.src = 'data:image/webp;base64,TITLE_WEBP'
 function base() {
-  seed = 429
   bg.width = art.width = W
   bg.height = art.height = H
-  scale = Math.min(W / (portrait ? 760 : 1480), H / (portrait ? 1350 : 950))
-  X = W * (portrait ? 0.5 : 0.707)
-  Y = H * (portrait ? 0.585 : 0.345)
-  b.translate(X, Y)
-  b.scale(scale, scale)
-  b.fillStyle = glow(b, 0, 30, 1100, '#a96236', '#513435', '#302837', '#191b30', '#101326')
-  b.fillRect(-4000, -4000, 8000, 8000)
-  b.save()
-  b.translate(290, -240)
-  b.rotate(0.057)
-  b.shadowColor = '#949deb73'
-  b.shadowBlur = 74
-  b.fillStyle = grad(0, -180, 0, 480, '#131429', '#202642', '#56547c')
-  b.fillRect(-131, -510, 740, 890)
-  b.shadowBlur = 0
-  for (let j = 0; j < 91; j++) {
-    let x = random() * 625 - 125,
-      y = random() * 710 - 402
-    oval(b, x, y, 1.75, 1.75, '#fff0c8')
-    lightwash(b, x, y, 15, 15, '#ffde8990', '#faefbf00')
+  b.fillStyle = '#101225'
+  b.fillRect(0, 0, W, H)
+  let fit = portrait ? Math.max(W / 1140, H / 1630) : Math.max(H / 1360, Math.min(W / 1666, H / 928))
+  scale = fit
+  X = portrait ? W * 0.5 : W * 0.709
+  Y = portrait ? H * 0.563 : H * 0.393
+  if (!cover.naturalWidth) return
+  const x = X - 1507.52 * fit,
+    y = Y - 503.86 * fit
+  b.drawImage(cover, x, y, 2160 * fit, 1440 * fit)
+  if (x > 0) b.drawImage(cover, 0, 0, 4, 1440, 0, y, Math.ceil(x) + 1, 1440 * fit)
+  if (x + 2160 * fit < W) b.drawImage(cover, 2158, 0, 2, 1440, x + 2160 * fit - 1, y, W, 1440 * fit)
+  if (portrait || y > 0) {
+    let g = b.createLinearGradient(0, Math.max(0, y), 0, Y)
+    g.addColorStop(0, '#101225')
+    g.addColorStop(0.28, '#101225c0')
+    g.addColorStop(0.92, '#10122500')
+    b.fillStyle = g
+    b.fillRect(0, 0, W, Y)
   }
-  for (let x of [-152, 81, 371]) {
-    b.fillStyle = '#19162a'
-    b.fillRect(x, -510, 28, 890)
-    b.fillStyle = '#8c7072'
-    b.fillRect(x, -510, 3, 890)
-  }
-  b.fillStyle = '#19162a'
-  b.fillRect(-147, 30, 654, 29)
-  b.fillStyle = '#65575b'
-  b.fillRect(-147, 57, 655, 4)
-  b.restore()
-  b.fillStyle = glow(b, 0, -35, 670, '#ffb64e8e', '#db682034', '#de601200')
-  b.fillRect(-670, -705, 1340, 1340)
-  for (let i = 0; i < 105; i++) {
-    let x = random() * 1750 - 1200,
-      y = Math.random() * 1000 - 850,
-      r = 5 + Math.random() * 48
-    oval(b, x, y, r, r, glow(b, x, y, r, '#ffb1530b', '#ffbf5b0c', '#ffab5100'))
-  }
-  b.save()
-  b.translate(0, 330)
-  b.transform(1, -0.042, 0, 1, 0, 0)
-  b.fillStyle = glow(b, 0, 90, 950, '#f79d44', '#9e4826', '#4c2221', '#190f19', '#0d0b15')
-  b.fillRect(-4000, -98, 8000, 4000)
-  for (let y of [-97, -40, 44, 181, 390, 670]) {
-    b.fillStyle = '#1d0915aa'
-    b.fillRect(-3000, y, 6000, 4)
-    b.fillStyle = '#ffb35a40'
-    b.fillRect(-3000, y + 4, 6000, 2)
-  }
-  for (let i = 0; i < 3000; i++) {
-    let x = Math.random() * 2100 - 1450,
-      y = Math.random() * 800 - 96
-    oval(
-      b,
-      x,
-      y,
-      Math.random() * 165,
-      Math.random() * 2,
-      i % 2 ? '#2c09171e' : '#ffcb7220',
-      0.01 * sin(x * 0.01 + y * 0.07),
-    )
-  }
-  b.restore()
-  oval(b, 0, 420, 390, 80, '#210f17a0')
-  oval(b, 0, 417, 250, 56, '#2f1214')
-  let brass = grad(
-    -236,
-    0,
-    236,
-    0,
-    '#66271c',
-    '#e68c39',
-    '#8a3c21',
-    '#421918',
-    '#26131b',
-    '#702c1b',
-    '#ffa64a',
-  )
-  path(b, 'M-235 363Q-185 490 125 441Q211 425 235 363Z', brass)
-  oval(b, 0, 363, 237, 62, '#ffce73')
-  oval(b, 0, 363, 231, 57, grad(0, 305, 0, 420, '#76311a', '#ffbd50', '#a6471d', '#461819'))
-  path(b, 'M182 325 C300 198 352 369 214 386', brass, 19)
-  path(b, 'M180 319 C300 192 352 363 214 380', '#ffcb68', 3)
-  oval(b, 0, 372, 152, 34, '#532114')
-  oval(b, 0, 366, 138, 30, brass)
-  for (let i = 0; i < 30; i++) {
-    let x = (i - 14.5) * 12
-    oval(b, x, 433 - 0.00083 * x * x, 2.66, 2.8, '#ffbe5b95')
-  }
-  let wax = grad(0, 0, 0, 386, '#fffad2', '#ffd479', '#efa448', '#cc682a', '#7d3019')
-  path(b, 'M-119 30Q-128 12 -65 16Q-5 42 66 12Q120 2 119 35L119 360C119 399 -119 399 -119 360Z', wax)
-  oval(b, 0, 34, 119, 26, '#ffef99')
-  oval(b, 0, 31, 94, 18, '#ffba40')
-  for (let [x, h, r] of [
-    [-110, 121, 8],
-    [-88, 197, 11],
-    [-64, 87, 9],
-    [-28, 115, 6],
-    [55, 158, 10],
-    [77, 90, 12],
-    [103, 241, 7],
-  ]) {
-    let d =
-      'M' +
-      (x - r * 1.6) +
-      ' 40 Q' +
-      (x - r / 2) +
-      ' 55 ' +
-      (x - r) +
-      ' ' +
-      h +
-      ' q' +
-      r +
-      ' ' +
-      3 * r +
-      ' ' +
-      2 * r +
-      ' 0 L' +
-      (x + r) +
-      ' 38'
-    path(b, d, '#88341450', 4)
-    path(b, d, grad(0, 35, 0, h, '#fff7ae', '#ffce6b', '#ffba55'))
-    oval(b, x - 3, h, 2, 6, '#fff7c28a')
-  }
-  path(b, 'M-119 25Q-86 45 -10 42T119 20L119 52Q80 38 63 71T12 63Q-10 49 -53 70T-119 47Z', '#fff3a1')
-  b.save()
-  b.clip(new Path2D('M-119 26L119 26L119 357C119 398 -119 398 -119 357Z'))
-  b.fillStyle = grad(-119, 0, 119, 0, '#5c233375', '#6d2c1b21', '#ffcb5512', '#fff1a12a', '#692d1c45')
-  b.fillRect(-119, 44, 238, 350)
-  for (let j = 0; j < 19; j++) {
-    let x = sin(j * 4) * 112,
-      y = 184 + 73 * sin(j * 17) + j * 5,
-      l = 2 + (j % 6)
-    b.save()
-    b.translate(x, y)
-    b.scale(l, l)
-    path(b, 'M0 -1.5Q0 0 1 0Q0 0 0 1.5Q0 0 -1 0Q0 0 0 -1.5', '#ffde85bb')
-    b.restore()
-  }
-  for (let i = 0; i < 2; i++) {
-    b.beginPath()
-    b.ellipse(0, 319 + 9 * i, 121, 29, 0, 0, pi)
-    b.lineWidth = i ? 1.4 : 3
-    b.strokeStyle = '#ffcb6c9c'
-    b.stroke()
-  }
-  b.restore()
-  path(b, 'M0 32Q6 14 -4 -8', '#592219', 7)
-  for (let j = 0; j < 3; j++) {
-    b.save()
-    b.translate(j == 1 ? 460 : -440, 500 + j * 20)
-    b.rotate(j == 1 ? 2.91 : -0.5 + j * 0.28)
-    path(b, 'M0 0Q120 -48 306 -6', '#ac6333', 3)
-    for (let i = 0; i < 9; i++) {
-      let x = 30 + i * 29,
-        y = -20 + 10 * cos(i * 0.7)
-      oval(
-        b,
-        x,
-        y + (i % 2 ? 17 : -17),
-        34,
-        11,
-        grad(x, y - 22, x, y + 20, '#efad50', '#9c512a', '#472322'),
-        i % 2 ? 0.65 : -0.8,
-      )
-    }
-    b.restore()
-  }
-  let pixels = b.getImageData(0, 0, W, H),
-    data = pixels.data
-  for (let i = 0; i < data.length; i += 4) {
-    let n = (Math.random() - 0.5) * 13
-    for (let j = 0; j < 3; j++) data[i + j] += n
-  }
-  b.putImageData(pixels, 0, 0)
+  let shadow = b.createLinearGradient(0, H * 0.75, 0, H)
+  shadow.addColorStop(0, '#10122500')
+  shadow.addColorStop(1, '#0c0c1bbd')
+  b.fillStyle = shadow
+  b.fillRect(0, H * 0.74, W, H * 0.26)
 }
 function candle() {
   a.drawImage(bg, 0, 0)
   a.save()
+  let k = mode === 'out' ? cl(1 - clock * 1.46) : 1
+  for (let i = 0; i < 71; i++) {
+    let x = W * (0.49 + 0.504 * sin(17 * i + 0.01 * time)),
+      y = H * (0.41 + 0.43 * cos(6 * i + time * 0.021))
+    a.globalAlpha = 0.32 + 0.27 * cos(i + time * 0.81)
+    oval(a, x, y, scale * (1 + (i % 3)), scale * (1 + (i % 3)), '#ffe6a3')
+  }
   a.translate(X, Y)
   a.scale(scale, scale)
-  let k = mode == 'out' ? cl(1 - clock * 1.65) : 1,
-    f = $('soft').checked ? 0 : sin(time * 8) * 0.04 + sin(time * 15) * 0.026
-  for (let i = 0; i < 78; i++) {
-    let x = sin(i * 67) * 760 - 220,
-      y = cos(i * 23) * 500 - 180 + 20 * sin(time * 0.4 + i)
-    a.globalAlpha = 0.38 + 0.33 * cos(i + time)
-    oval(a, x, y, 1 + (i % 3), 1 + (i % 3), '#ffd787')
-  }
+  let f = $('soft').checked ? 0 : 0.045 * sin(time * 7) + 0.026 * sin(time * 13.7) + 0.03 * cos(time * 2)
+  a.globalCompositeOperation = 'screen'
   a.globalAlpha = k
-  oval(a, 0, -50, 510, 510, glow(a, 0, -50, 510, '#ffea88ed', '#ffad3450', '#ff822214', '#ff681100'))
-  a.rotate(f + 1.15 * (1 - k))
+  lightwash(a, 0, -79, 426 + f * 250, 457, '#fff794c4', '#ffb63965', '#ff7d3627', '#ff7d3600')
+  lightwash(a, 0, -34, 129, 195, '#ffffd1', '#ffb5376c', '#ffb53700')
+  a.rotate(f + 1.226 * (1 - k))
   a.scale(k, k * (1 + f))
-  path(
-    a,
-    'M0 15C-67 3 -28 -81 4 -156C7 -82 73 -10 0 15',
-    glow(a, 0, -42, 120, '#ffffee', '#fff9ad', '#ff9a22'),
-  )
-  oval(a, 0, -32, 20, 41, '#ffffef')
+  let flame = a.createLinearGradient(0, -198, 0, 13)
+  flame.addColorStop(0, '#ffb935')
+  flame.addColorStop(0.58, '#fff693')
+  flame.addColorStop(0.89, '#fffdd4')
+  flame.addColorStop(1, '#ff954500')
+  path(a, 'M0 9 C-83 -23 -19 -123 5 -205 C2 -127 91 -40 0 9Z', flame)
+  oval(a, 0, -54, 22, 53, '#ffffed')
   a.restore()
-  if (mode == 'out') {
-    a.fillStyle = 'rgba(5,2,8,' + (1 - k) * 0.65 + ')'
+  if (mode === 'out') {
+    a.fillStyle = 'rgba(3,2,9,' + (1 - k) * 0.85 + ')'
     a.fillRect(0, 0, W, H)
+    let n = clock - 0.41
+    if (n > 0) {
+      a.save()
+      a.translate(X, Y)
+      a.scale(scale, scale)
+      a.globalAlpha = 0.26 * sin(cl(n) * pi)
+      a.filter = 'blur(3px)'
+      for (let j = 0; j < 4; j++)
+        path(
+          a,
+          'M0 0 Q ' +
+            (24 + j * 5) +
+            ' ' +
+            -99 * n +
+            ' ' +
+            118 * n +
+            ' ' +
+            -107 * n +
+            ' T ' +
+            (140 * n + j * 15) +
+            ' ' +
+            -320 * n,
+          '#d7deeb',
+          3,
+        )
+      a.restore()
+    }
   }
 }
+
 const R = new T.WebGLRenderer({ antialias: true }),
   cam = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 100),
   world = new T.Scene(),
@@ -566,7 +442,13 @@ function nightWindow(x, y, z, s = 1, rot = 0) {
     box(0, i * 0.634, 0.06, 1.16, i ? 0.072 : 0.04, 0.106, 0xffe2c0, g, 0.009)
   }
   box(0, -0.703, 0.073, 1.28, 0.08, 0.24, milk, g, 0.013)
-  let blueLight = add(g, new T.PointLight(0x97b9ff, 1.04, 3), 0, 0, 0.48)
+  let blueLight = add(
+    g,
+    new T.PointLight([1, 2, 6].includes(C) ? 0xffdd89 : 0x97b9ff, C === 0 ? 1.45 : 2.47, 4.5),
+    0,
+    0,
+    0.48,
+  )
 }
 const timber = 0x945536,
   walnut = 0x653b30,
@@ -598,6 +480,11 @@ function lamp(x, z, s = 1) {
     1.132,
     0,
   )
+  fabric(shadeTop, 'lamp')
+  for (let j = 0; j < 2; j++) {
+    box(0.012, 0.214 + 0.067 * j, 0.024, 0.33, 0.063, 0.343, j ? green : rust, g, 0.015)
+    box(0.012, 0.214 + 0.067 * j, 0.048, 0.315, 0.041, 0.314, linen, g, 0.009)
+  }
   glowMat(cyl(0, 1.27, 0, 0.105, 0.006, milk, g), 0xfff5c4)
   add(g, new T.PointLight(0xffca75, 0.72 * s * s, 3.4 * s), 0.06, 1.11, 0.08)
   shine(0.14, 1.13, 0.104, 1.33, 0.65, g)
@@ -789,7 +676,8 @@ function face(g, hair, bun = false) {
     ball(i * 0.091, 0.002, 0.21, 0.041, 0.008, 0.009, hair, g).rotation.z = i * 0.19
   }
   ball(0, -0.083, 0.219, 0.027, 0.031, 0.042, peach, g)
-  ball(0, -0.147, 0.185, 0.043, 0.007, 0.009, 0x964e43, g)
+  ball(0, -0.147, 0.185, 0.039, 0.006, 0.009, 0x964e43, g)
+  for (let i of [-1, 1]) rod(g, [i * 0.025, -0.145, 0.185], [i * 0.052, -0.135, 0.183], 0.005, 0x944333)
   for (let i = 0; i < 4; i++)
     ball(-0.149 + i * 0.097, 0.165 + 0.029 * sin(i * 2), 0.117, 0.112, 0.139, 0.123, hair, g).rotation.z =
       -0.76
@@ -799,6 +687,7 @@ function nursery() {
   seed = 623
   reachAmt = 0
   boards(0, 0, 4, 4, true)
+  floorLight()
   for (let i = 0; i < 2; i++) {
     let g = group(i ? -1.999 : 0, 0, i ? 0 : -1.999)
     g.rotation.y = i ? pi / 2 : 0
@@ -810,6 +699,9 @@ function nursery() {
   plaster(0, -1.898, 3.82, 3, 0, false, true)
   nightWindow(-0.035, 2.101, -1.88, 1.06)
   tapestry(0.458, 0.46, 0.916)
+  for (let i = 0; i < 5; i++) {
+    box(1.08, 0.958, -1.07 + i * 0.176, 0.049, 0.021, 0.141, 0xe0b882, world, 0.009)
+  }
   shade(0.37, 0.415, 2.06, 2.06, 0.82, 0.013)
   rocking(-1.343, 1.16, 0.96)
   lamp(-1.54, 0.013)
@@ -862,6 +754,7 @@ function nursery() {
   head.rotation.x = 0.24
   head.rotation.y = -0.18
   face(head, hairTone)
+  for (let j = 0; j < 3; j++) ball(0, 0.65 - 0.131 * j, 0.209, 0.019, 0.019, 0.016, walnut, top)
   for (let i of [-1, 1]) {
     let shoulder = new V(i * 0.24, 1.826, 0.113),
       mid = new V(i * 0.317, 1.435, 0.261)
@@ -967,6 +860,30 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
   cyl(0, 1.455, 0, 0.094, 0.151, peach, body)
   cyl(0, 1.416, 0, 0.122, 0.083, shirt, body)
   face(head, hair, bun)
+  for (let j = 0; j < 3; j++)
+    ball(0, 1.33 - j * 0.107, 0.171 + j * 0.006, 0.017, 0.017, 0.011, child ? walnut : timber, body)
+  cyl(0, 1.435, 0, 0.128, 0.046, child ? 0xdb7b45 : 0xd4b397, body)
+  if (child && C === 4) {
+    cyl(0, 1.425, 0, 0.151, 0.097, rust, body)
+    box(0, 1.372, -0.351, 0.146, 0.057, 0.519, rust, body).rotation.x = -0.231
+  }
+  if (C >= 7 && hair === 0xdbc8af) {
+    for (let i of [-1, 1]) {
+      mesh(
+        head,
+        (geo.frames ??= new T.TorusGeometry(0.065, 0.006, 6, 28)),
+        0x544245,
+        i * 0.089,
+        -0.056,
+        0.221,
+        1,
+        0.88,
+        1,
+      )
+      rod(head, [i * 0.144, -0.04, 0.223], [i * 0.225, -0.022, 0.031], 0.005, walnut)
+    }
+    box(0, -0.052, 0.226, 0.068, 0.01, 0.011, walnut, head)
+  }
   head.scale.setScalar(little ? 1.21 : 0.961)
   if (child && C < 5) {
     ball(0, 0.217, -0.041, 0.276, 0.15, 0.267, 0xa34532, head)
@@ -1007,7 +924,7 @@ function adorn(n, hosp) {
     shade(0.44, -1.64, 4.24, 2.38, 0.97)
     shade(-3.3, 2, 1.3, 1.26, 0.71)
     shade(2, -2.27, 1.43, 1.25, 0.65)
-    box(1.116, 0.943, -1.939, 0.597, 0.562, 0.217, 0xdab374).rotation.z = -0.19
+    box(1.116, 0.943, -1.939, 0.597, 0.562, 0.217, 0x46746d).rotation.z = -0.19
     if (C !== 6) bear(-2.996, 0.691, -1.956, 0.81, 0.51)
     if (C >= 5) {
       box(-2.28, 0.41, 1.96, 1.56, 0.813, 0.54, timber)
@@ -1086,7 +1003,28 @@ function landscape() {
     if (x < 1 || C == 4) {
       box(x, 0.531, -3.067, 0.115, 1.07, 0.124, linen)
       box(x, 0.667, -3.074, 0.698, 0.086, 0.097, cream)
-      ball(x + 0.14, 0.249, -1.611, 0.594, 0.37 + random() * 0.37, 0.52, i % 2 ? 0x6a7a48 : 0x566944)
+      for (let n = 0; n < 5; n++) {
+        mesh(
+          world,
+          (geo.bush ??= new T.DodecahedronGeometry(1, 0)),
+          [0x436152, 0x57754d, 0x718041, 0x869947, 0x96a547][n],
+          x + 0.16 + 0.262 * sin(n * 7 + i),
+          0.15 + 0.092 * n,
+          -1.713 + 0.11 * sin(n),
+          0.472,
+          0.313,
+          0.493,
+        ).rotation.y = i * n
+        ball(
+          x + 0.163 + 0.27 * sin(i + n),
+          0.493 + 0.116 * sin(n * 8),
+          -1.279,
+          0.049,
+          0.055,
+          0.054,
+          n % 2 ? linen : honey,
+        )
+      }
     }
     for (let j = 0; j < 4; j++) {
       let a = x + random() * 0.651,
@@ -1169,47 +1107,326 @@ function plant(x, y, z, s = 1) {
       g,
     ).rotation.z = -sin(i * 5) * 0.84
 }
-function tree(x, z, s) {
+// Hand-painted textiles and indirect window light.
+function fabric(o, pattern) {
+  const tex = paint(384, 384, (c, w, h) => {
+    c.fillStyle =
+      pattern === 'stars'
+        ? '#64748a'
+        : pattern === 'knit'
+          ? '#bd644b'
+          : pattern === 'stripe'
+            ? '#8caea8'
+            : '#ffc876'
+    c.fillRect(0, 0, w, h)
+    if (pattern === 'stars') {
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j < 8; j++) {
+          c.save()
+          c.translate(i * 48 + 13 + 24 * (j % 2), j * 48 + 23)
+          c.rotate(0.13 * i)
+          path(c, 'M0 -10 L2 -2 L8 0 L2 2 L0 10 L-2 2 L-8 0 L-2 -2Z', '#ffdc94')
+          c.restore()
+        }
+    } else if (pattern === 'lamp') {
+      for (let x = 0; x < w; x += 12) {
+        c.fillStyle = '#bd522155'
+        c.fillRect(x, 0, 3, h)
+      }
+      let g = c.createLinearGradient(0, 0, 0, h)
+      g.addColorStop(0, '#fff7c5a0')
+      g.addColorStop(0.58, '#fff4abf2')
+      g.addColorStop(1, '#ffd89699')
+      c.fillStyle = g
+      c.fillRect(0, 0, w, h)
+      for (let y of [12, 366]) {
+        c.fillStyle = '#be653c'
+        c.fillRect(0, y, w, 6)
+      }
+    } else {
+      for (let j = 0; j < 8; j++)
+        for (let i of [0, 1]) {
+          c.save()
+          if (i) {
+            c.translate(384, 0)
+            c.rotate(pi / 2)
+          }
+          c.fillStyle = pattern === 'stripe' ? '#fff6ca45' : '#ffedb850'
+          c.fillRect(0, j * 48, w, 11)
+          c.fillStyle = '#57302759'
+          c.fillRect(0, j * 48 + 18, w, 3)
+          c.restore()
+        }
+    }
+    noise(c, w, h, 21)
+  })
+  o.material =
+    pattern === 'lamp' ? new T.MeshBasicMaterial({ map: tex }) : new T.MeshLambertMaterial({ map: tex })
+  return o
+}
+function strand(x, y, z, w, n, sag) {
+  let last
+  for (let i = 0; i <= n; i++) {
+    const f = i / n,
+      pos = [x + w * f, y - sag * sin(f * pi), z]
+    if (last) rod(world, last, pos, 0.008, 0x6b463a)
+    last = pos
+    let [a, b, c] = pos
+    cyl(a, b - 0.039, c, 0.012, 0.073, walnut)
+    glowMat(ball(a, b - 0.089, c, 0.034, 0.051, 0.034, cream), 0xffdfa1)
+    shine(a, b - 0.094, c + 0.026, 0.418, 0.51)
+  }
+}
+function floorLight() {
+  const isNight = C === 0 || C === 5 || C === 7
+  let patch = paint(640, 480, (c, w, h) => {
+    c.filter = 'blur(10px)'
+    c.fillStyle = isNight ? '#a3bfff8a' : '#ffdb8cce'
+    c.transform(1, -0.21, 0.018, 1, 43, 132)
+    for (let x of [0, 266]) for (let y of [0, 156]) c.fillRect(x, y, 246, 139)
+    c.filter = 'none'
+    for (let i = 0; i < 230; i++) oval(c, random() * 512, random() * 300, 1.6, 1.6, '#ffecc47f')
+  })
+  let s = surface(
+    world,
+    C === 0 ? 0.35 : -1.425,
+    0.039,
+    C === 0 ? 0.34 : 0.489,
+    C === 0 ? 2.7 : 5.71,
+    C === 0 ? 1.85 : 2.96,
+    patch,
+    0,
+    C === 0 ? 0.085 : C === 5 ? 0.144 : 0.192,
+    true,
+  )
+  s.material.blending = T.AdditiveBlending
+}
+function bouquet(x, y, z, s = 1) {
+  let g = group(x, y, z)
+  g.scale.setScalar(s)
+  ball(0, 0.199, 0, 0.186, 0.235, 0.186, 0x508b8c, g)
+  cyl(0, 0.39, 0, 0.096, 0.142, 0x52878a, g)
+  cyl(0, 0.466, 0, 0.112, 0.029, honey, g)
+  for (let i = 0; i < 11; i++) {
+    let theta = i * 2.395,
+      r = 0.11 + 0.221 * random(),
+      a = r * sin(theta),
+      b = 0.693 + random() * 0.291,
+      d = r * cos(theta)
+    rod(g, [0, 0.409, 0], [a, b, d], 0.012, 0x6c7641)
+    ball(a * 0.81, b - 0.115, d * 0.78, 0.052, 0.137, 0.04, 0x748749, g).rotation.z = -sin(theta) * 0.98
+    let flower = group(a, b, d, g)
+    flower.rotation.set(0.48, theta, theta)
+    for (let j = 0; j < 5; j++) {
+      let angle = pi * j * 0.4
+      ball(
+        sin(angle) * 0.052,
+        cos(angle) * 0.052,
+        0,
+        0.044,
+        0.062,
+        0.035,
+        [0xffddbf, 0xfcba71, 0xe98867][i % 3],
+        flower,
+      ).rotation.z = -angle
+    }
+    ball(0, 0, 0.035, 0.039, 0.039, 0.028, 0xd38a32, flower)
+  }
+}
+function train(x, z) {
+  let g = group(x, 0, z)
+  g.rotation.y = -0.43
+  for (let j = 0; j < 3; j++) {
+    let m = group(j * 0.503, 0, 0, g)
+    m.rotation.y = j * 0.109
+    box(0, 0.141, 0, 0.439, 0.077, 0.236, walnut, m)
+    box(0, 0.235, 0, 0.371, 0.144, 0.218, [rust, green, honey][j], m, 0.029)
+    for (let i of [-1, 1])
+      for (let k of [-1, 1]) {
+        cyl(i * 0.135, 0.103, k * 0.132, 0.083, 0.052, 0x40333c, m).rotation.x = pi / 2
+        cyl(i * 0.135, 0.103, k * 0.165, 0.038, 0.019, linen, m).rotation.x = pi / 2
+      }
+    if (!j) {
+      box(0.08, 0.358, 0, 0.161, 0.243, 0.21, timber, m)
+      box(0.08, 0.501, 0, 0.24, 0.059, 0.289, 0x426876, m)
+      cyl(-0.127, 0.345, 0, 0.041, 0.107, blue, m)
+      cyl(-0.127, 0.413, 0, 0.067, 0.05, walnut, m)
+    } else for (let k of [-1, 1]) ball(k * 0.079, 0.3, 0, 0.071, 0.072, 0.079, k > 0 ? cream : pink, m)
+  }
+  shade(x + 0.45, z + 0.15, 2.32, 0.633, 0.67, 0.032)
+}
+function townhouse() {
+  floorLight()
+  if (C >= 7) {
+    box(-2.94, 0.435, -1.18, 0.671, 0.828, 0.69, 0x648581)
+    box(-2.94, 0.878, -1.18, 0.744, 0.064, 0.736, cream)
+    for (let j = 0; j < 3; j++) {
+      box(-2.94, 0.19 + j * 0.245, -0.817, 0.584, 0.201, 0.045, 0x95afa4)
+      box(-2.94, 0.19 + j * 0.245, -0.775, 0.222, 0.035, 0.065, walnut)
+    }
+    bouquet(-2.937, 0.927, -1.174, 0.952)
+    shade(-2.95, -1.16, 1.52, 1.41, 0.74)
+    let g = group(-2.173, 0, 1.819)
+    g.rotation.y = 1.926
+    for (let i of [-1, 1]) for (let j of [-1, 1]) cyl(i * 0.368, 0.275, j * 0.318, 0.032, 0.55, walnut, g)
+    box(0, 0.55, 0, 0.939, 0.224, 0.85, 0x548180, g, 0.098)
+    box(0, 0.951, -0.39, 0.949, 1.049, 0.233, 0x527a7a, g, 0.103)
+    fabric(box(0, 0.737, 0.025, 0.62, 0.121, 0.496, cream, g), 'stripe')
+    shade(-2.173, 1.819, 1.68, 1.57, 0.79)
+    return
+  }
+  strand(-1.78, 2.96, -2.522, 3.84, 14, 0.193)
+  for (let side of [-1, 1]) {
+    let x = 0.362 + side * 0.617
+    box(x, 1.171, -2.021, 1.199, 0.979, 0.307, 0x3b746a, world, 0.141)
+    box(x, 0.573, -1.523, 1.212, 0.25, 0.89, 0x5d8b7a, world, 0.109)
+    for (let a of [-1, 1]) ball(x + a * 0.247, 1.273, -1.862, 0.032, 0.032, 0.013, 0x264e4a)
+  }
+  let pillow = fabric(box(1.064, 1.033, -1.695, 0.612, 0.6, 0.204, milk, world, 0.086), 'knit')
+  pillow.rotation.set(-0.243, 0.13, -0.138)
+  if (C <= 2) {
+    train(0.543, 2.182)
+    let g = group(-2.452, 0, 1.47)
+    cyl(0, 0.081, 0, 0.291, 0.113, walnut, g)
+    for (let j = 0; j < 5; j++)
+      cyl(0, 0.192 + j * 0.097, 0, 0.259 - 0.033 * j, 0.09, [rust, honey, green, blue, linen][j], g)
+    ball(0, 0.704, 0, 0.084, 0.084, 0.084, honey, g)
+    shade(-2.45, 1.47, 1.17, 0.91)
+  } else {
+    for (let j = 0; j < 3; j++) {
+      let g = group(-2.294, 0, 2.237)
+      box(0, 0.156 + j * 0.231, 0.003, 1.379, 0.178, 0.041, 0xb47a51, g)
+      ball(0, 0.155 + j * 0.231, 0.045, 0.044, 0.044, 0.042, honey, g)
+    }
+  }
+  for (let i = -1; i <= 1; i++) cyl(-3.58, 1.077, -0.2 + i * 0.19, 0.062, 0.139, 0xb27049)
+  for (let j = 0; j < 11; j++)
+    ball(
+      -3.575 + 0.083 * cos(j * 3),
+      1.205,
+      -0.2 + 0.22 * sin(j * 4),
+      0.043,
+      0.124,
+      0.047,
+      0x6f994c,
+    ).rotation.z = 0.93 * cos(j * 3)
+  for (let j = 0; j < 8; j++) {
+    let x = 4.139 + j * 0.242
+    box(x, 0.351, -2.72, 0.19, 0.793, 0.091, linen)
+  }
+  box(5, 0.39, -2.711, 1.904, 0.124, 0.118, cream)
+}
+function canopy(x, z, s) {
   let g = group(x, 0, z)
   g.scale.setScalar(s)
-  cyl(0, 1, 0, 0.18, 2, oak, g)
-  shade(x, z, s * 3.7, s * 2.37, 0.84)
-  for (let i = 0; i < 6; i++)
-    rod(g, [0, 0.962, 0], [sin(i * 4) * 1.06, 2.276, cos(i * 4) * 1.073], 0.074, walnut)
-  for (let i = 0; i < 43; i++) {
-    let a = i * 2.397,
-      b = Math.acos(1 - (2 * (i + 0.5)) / 43)
-    let c = (C >= 4 ? [0xb5512d, 0xc87136, 0xe19d4c, 0x8b442f] : [0x70844c, 0x92a34e, 0xaeb256, 0x566f44])[
-      i % 4
-    ]
-    ball(
-      1.277 * sin(b) * cos(a),
-      2.372 + 0.926 * cos(b),
-      1.149 * sin(b) * sin(a),
-      0.446,
-      0.427,
-      0.438,
-      c,
-      g,
-    )
+  let spring = C === 3,
+    autumn = C >= 4
+  let colors = spring
+    ? [0xbe6671, 0xe99591, 0xffb4a7, 0xffd2b5]
+    : autumn
+      ? [0x913a2c, 0xb64d24, 0xe57932, 0xf5aa42]
+      : [0x3b5944, 0x5f7846, 0x93a74b, 0xbec35e]
+  taper(g, [0, 0, 0], [0.086, 1.91, 0.061], 0.182, 0.104, 0x724734)
+  shade(x, z, 3.66 * s, 2.072 * s, 0.74)
+  for (let i = 0; i < 10; i++) {
+    let a = i * 2.399,
+      b = i / 9,
+      dist = 1.04 * (1 - b * 0.69),
+      v = [sin(a) * dist, 1.83 + 1.18 * b, cos(a) * dist]
+    taper(g, [0.04, 0.651 + b, 0], v, 0.081, 0.031, 0x744130)
+    let radius = 0.677 + random() * 0.224
+    ball(...v, radius, 0.76 * radius, radius, colors[0], g)
+    for (let k = 0; k < 10; k++) {
+      let ang = k * 2.399 + 7 * i,
+        c = 0.07 + k * 0.063,
+        r = radius * 0.798 * Math.sqrt(1 - c * c)
+      let point = [v[0] + r * sin(ang), v[1] + radius * (c - 0.228), v[2] + r * cos(ang)]
+      let size = 0.313 + random() * 0.188
+      let level = Math.min(3, Math.max(0, Math.floor(c * 3.4 + b * 0.9 + random() * 0.92)))
+      mesh(
+        g,
+        (geo.foliage ??= new T.DodecahedronGeometry(1, 0)),
+        colors[level],
+        ...point,
+        size,
+        size * 0.866,
+        size,
+      ).rotation.y = a * c
+      for (let j = 0; j < 4; j++) {
+        let phi = ang + j * 1.57
+        let o = mesh(
+          g,
+          (geo.leaf ??= new T.OctahedronGeometry(1, 0)),
+          colors[Math.min(3, level + 1)],
+          point[0] + sin(phi) * size * 0.702,
+          point[1] + size * 0.621,
+          point[2] + cos(phi) * size * 0.708,
+          0.112,
+          0.047,
+          0.073,
+        )
+        o.rotation.set(phi, ang, c)
+      }
+    }
   }
-  for (let i = 0; i < 9; i++)
-    ball(
-      0.59 * sin(i * 7),
-      2.28 + 0.45 * cos(i * 2),
-      0.53 * cos(i * 7),
-      0.744,
-      0.86,
-      0.77,
-      (C >= 4 ? [rust, 0xe1923a, 0xc96831] : [0x718347, 0xa8a552, 0x526647])[i % 3],
-      g,
-    )
 }
+function avenue() {
+  const spring = C === 3
+  let road = paint(1536, 288, (c, w, h) => {
+    c.fillStyle = spring ? '#dab487' : '#d69a5c'
+    c.fillRect(0, 0, w, h)
+    for (let i = 0; i < 6200; i++) {
+      let x = random() * w,
+        y = random() * h,
+        r = random() * 3
+      oval(c, x, y, r, r * 0.632, i % 3 ? '#fff4b442' : '#87423435', y)
+    }
+    for (let i = 0; i < 120; i++) {
+      let x = random() * w,
+        y = random() * h
+      oval(c, x, y, 5.4, 2.51, spring ? '#ffe7ceab' : '#b54426bb', i)
+    }
+    for (let i = 0; i < 5; i++)
+      for (let j = 0; j < 37; j++) {
+        let x = i * 309 + random() * 165,
+          y = random() * 122
+        lightwash(c, x, y, 42, 25, '#35253e30', '#291c3800')
+      }
+    noise(c, w, h, 17)
+  })
+  let top = surface(world, 0, 0.048, 0.66, 14.92, 2.646, road, 0, 1, true)
+  top.material = new T.MeshLambertMaterial({ map: road })
+  top.receiveShadow = true
+  for (let x of [-5.118, C === 3 ? 0.51 : 4.286]) {
+    let g = group(x, 0, -1.086)
+    cyl(0, 1.3, 0, 0.059, 2.61, 0x263442, g)
+    cyl(0, 0.24, 0, 0.11, 0.49, 0x343844, g)
+    cyl(0, 2.5, 0, 0.173, 0.099, walnut, g)
+    glowMat(cyl(0, 2.741, 0, 0.151, 0.389, linen, g), 0xffedac)
+    for (let i of [-1, 1]) for (let j of [-1, 1]) cyl(i * 0.11, 2.737, j * 0.111, 0.014, 0.416, blue, g)
+    taper(g, [0, 2.92, 0], [0, 3.082, 0], 0.265, 0.062, 0x33414b)
+    ball(0, 3.131, 0, 0.056, 0.076, 0.056, honey, g)
+    shine(0, 2.69, 0.099, 1.28, 0.61, g)
+  }
+  if (spring) {
+    for (let i of [-1, 1]) {
+      box(4 + 1.584 * i, 0.797, -0.847, 1.286, 0.23, 0.316, timber)
+      for (let j = -3; j <= 3; j++) {
+        let x = 4 + 1.584 * i + j * 0.161
+        ball(x, 0.97, -0.83, 0.132, 0.149, 0.106, 0x6f913c)
+        ball(x, 1.068, -0.786, 0.079, 0.087, 0.079, j % 2 ? milk : honey)
+      }
+    }
+    for (let j = 0; j < 7; j++) box(4, 3.34 + j * 0.094, -0.735 - j * 0.187, 5.73, 0.077, 0.071, 0x70657a)
+  }
+}
+
 function home() {
   let hosp = C >= 7,
     n = C === 0 ? 2.6 : 4
   boards(0, 0, n * 2, 6)
   adorn(n, hosp)
+  townhouse()
   plaster(-n + 0.098, 0, 5.94, 2.877, pi / 2, true)
   plaster(0, -2.903, 2 * n - 0.13, 2.877, 0, false)
   box(0, 1.52, -3, n * 2, 0.0 + 3.1, 0.18, hosp ? 0x91a99e : 0xb99b86)
@@ -1226,7 +1443,7 @@ function home() {
     for (let i = 0; i < C + 1; i++) box(n - 1.72, 0.66 + 0.155 * i, -2.742, 0.15, 0.032, 0.04, rust)
     if (C) {
       box(5, -0.25, 0, 2, 0.48, 6, 0x87955c)
-      tree(5.21, -1.85, 0.72 + C * 0.072)
+      canopy(5.45, -1.78, 0.61 + C * 0.057)
       for (let i = 0; i < 25; i++) {
         let xx = 4.3 + 0.66 * (1 + sin(i * 18)),
           zz = 1.8 + sin(i)
@@ -1240,7 +1457,7 @@ function home() {
       box(0.35, 0.98, -2.2, 2.68, 1.37, 0.38, green, world, 0.15)
       box(0.35, 0.44, -1.69, 2.68, 0.44, 1.18, 0x5f8078, world, 0.18)
       for (let x of [-1, 1.7]) box(x, 0.69, -1.72, 0.33, 0.82, 1.25, green, world, 0.15)
-      box(-0.66, 0.98, -2, 0.55, 0.56, 0.26, rust).rotation.z = 0.24
+      box(-0.605, 1.011, -1.716, 0.54, 0.526, 0.236, rust, world, 0.075).rotation.z = 0.24
     }
     if (C >= 2) {
       for (let x of [-1.23, -0.26, 0.71]) {
@@ -1269,7 +1486,11 @@ function home() {
   box(x, h / 2, z, w, h, 2.17, hosp ? blue : oak)
   box(x, h, z, w + 0.06, 0.24, 2.18, milk)
   box(x, h + 0.17, z - 0.7, w * 0.85, 0.23, 0.65, 0xfff9de)
-  box(x, h + 0.18, z + 0.42, w + 0.08, 0.19, 1.37, hosp ? 0x9ad2c4 : pink)
+  fabric(
+    box(x, h + 0.18, z + 0.42, w + 0.08, 0.19, 1.37, hosp ? 0x9ad2c4 : pink),
+    hosp ? 'stripe' : 'stars',
+  )
+  box(x, h + 0.29, z - 0.17, w + 0.101, 0.074, 0.188, cream)
   if (!hosp && C < 3)
     for (let i of [1]) {
       box(x + i * 0.65, 1.26, z, 0.09, 0.1, 2.19, oak)
@@ -1287,12 +1508,13 @@ function home() {
 }
 function outdoors() {
   landscape()
+  avenue()
   box(0, -0.24, 0, 15, 0.45, 7, 0x87955c)
   box(0, 0, 0.66, 15, 0.09, 2.8, 0xd4aa7a)
   for (let i = -7; i <= 7; i++) {
     box(i, 0.08, -0.78, 0.94, 0.18, 0.24, milk)
     box(i, 0.08, 2.1, 0.94, 0.18, 0.24, milk)
-    if (i % 3 == 0 && (i < 2 || C == 4)) tree(i, -2.29, 0.69 + 0.137 * random())
+    if (i % 3 == 0 && (i < 2 || C == 4)) canopy(i, -2.29, 0.694 + 0.133 * random())
   }
   for (let i = 0; i < 23; i++) shade(7 * sin(i * 93), 2.82 + 0.46 * cos(i * 57), 1.36, 0.851, 0.52, 0.016)
   if (C == 3) {
@@ -1329,6 +1551,25 @@ function outdoors() {
     rod(bike, [0.58, 0.47, 0], [0.48, 1.26, 0], 0.045, blue)
     box(0.48, 1.26, 0, 0.1, 0.09, 0.61, oak, bike)
     box(0, 0.91, 0, 0.37, 0.12, 0.26, dark, bike)
+    for (let i of [-1, 1]) {
+      ball(0.48, 1.263, 0.246 * i, 0.053, 0.057, 0.088, 0x543332, bike)
+      ball(0.58 * i, 0.47, 0.034, 0.072, 0.072, 0.045, honey, bike)
+    }
+    ball(0.513, 1.317, 0.151, 0.052, 0.051, 0.056, honey, bike)
+    box(0.677, 1.076, 0, 0.293, 0.249, 0.41, timber, bike, 0.065)
+    for (let j = 0; j < 3; j++) box(0.677, 1.029 + 0.067 * j, 0, 0.31, 0.028, 0.43, lightOak, bike)
+    for (let j = 0; j < 7; j++)
+      ball(
+        0.72 + 0.068 * sin(j * 7),
+        1.223 + 0.061 * cos(j),
+        0.14 * sin(j * 2),
+        0.069,
+        0.068,
+        0.073,
+        j % 2 ? cream : honey,
+        bike,
+      )
+    shade(0, 0, 2.21, 0.533, 0.59, 0.057, bike)
   }
 }
 let audio,
@@ -2190,6 +2431,7 @@ function init(c) {
     if (o.isInstancedMesh) o.dispose()
   })
   C = c
+  if (world.background && world.background !== horizon) world.background.dispose()
   world.clear()
   stage = progress = t = u = beat = fade = 0
   next = time + 0.5
@@ -2204,7 +2446,33 @@ function init(c) {
   let street = C == 3 || C == 4,
     hosp = C >= 7,
     father = $('role').value == 'Father'
-  world.background = horizon
+  world.background =
+    C === 0
+      ? horizon
+      : paint(1250, 780, (ctx, w, h) => {
+          let shades = [
+            [],
+            ['#f7d89b', '#805c42', '#41343a', '#1a1a2d'],
+            ['#ffe0a4', '#a5704e', '#4c3742', '#201f33'],
+            ['#ffe6af', '#d7a18b', '#7d7185', '#3d485f'],
+            ['#ffdc89', '#cf7c43', '#7e4652', '#38283e'],
+            ['#937579', '#4a4760', '#242840', '#10192b'],
+            ['#f3af74', '#975057', '#583043', '#20192e'],
+            ['#e8c1a2', '#785d66', '#384257', '#151d31'],
+            ['#ffce86', '#8c5e45', '#483244', '#191b32'],
+          ][C]
+          ctx.fillStyle = shades[3]
+          ctx.fillRect(0, 0, w, h)
+          lightwash(ctx, w * 0.48, h * 0.46, 749, 618, ...shades)
+          for (let j = 0; j < 121; j++) {
+            let x = random() * w,
+              y = random() * h,
+              r = random() * 18
+            lightwash(ctx, x, y, r, r, '#ffebb719', '#ffe0ab00')
+            oval(ctx, x, y, 0.9, 0.9, '#ffeebe85')
+          }
+          noise(ctx, w, h, 6)
+        })
   world.add(
     new T.HemisphereLight(
       C === 5 ? 0xafbfdc : C === 6 ? 0xffcc9d : 0xf4ebff,
@@ -2222,9 +2490,17 @@ function init(c) {
     7,
     3,
   )
+  const rim = add(
+    world,
+    new T.DirectionalLight(C === 5 || !C ? 0xb5c9ff : 0xffdfa9, street ? 1.03 : 0.84),
+    1.8,
+    2.33,
+    -5,
+  )
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 7, bottom: -7 })
-  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.bias = -0.00014
   sun.shadow.normalBias = 0.023
   L = add(world, new T.PointLight(0xffcb80, 6, 6), 0, 2, 1)
   F = add(world, new T.PointLight(0xffad61, 0, 4), -1, 2, 1)
@@ -2901,12 +3177,12 @@ function playScene() {
     if (C == 1 && progress < 0.33) join(0, 1, 0.68)
     if (C == 6) {
       for (let i of [-1, 1]) {
-        const side = (i+1)/2
-        touch(P, side, K.body.localToWorld(new V(-i*.248,1.23,-.048)))
-        touch(K, side, P.body.localToWorld(new V(-i*.241,1.073,-.06)))
+        const side = (i + 1) / 2
+        touch(P, side, K.body.localToWorld(new V(-i * 0.248, 1.23, -0.048)))
+        touch(K, side, P.body.localToWorld(new V(-i * 0.241, 1.073, -0.06)))
       }
-      P.head.rotation.z = -.17
-      K.head.rotation.z = -.15
+      P.head.rotation.z = -0.17
+      K.head.rotation.z = -0.15
     }
   }
   if (C === 1 && stage < 0 && bow > 0.46) touch(P, 1, marble.position)
@@ -2947,6 +3223,134 @@ function playScene() {
   }
   if ((walk || kw) && Math.floor(time * 3) !== Math.floor((time - dt) * 3)) air(0.11, 480, 0.426)
 }
+// Render in linear light, then shade contact edges and scatter bright light.
+// Opposite samples cancel on slopes. All depth differences are in world units.
+const film = (() => {
+  const depth = new T.DepthTexture(1, 1, T.UnsignedIntType)
+  const target = new T.WebGLRenderTarget(1, 1, {
+    depthTexture: depth,
+    samples: low ? 0 : Math.min(4, R.capabilities.maxSamples),
+    type: gl.getExtension('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType,
+  })
+  const bloom = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const passCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const quad = new T.Mesh(new T.PlaneGeometry(2, 2))
+  quad.frustumCulled = false
+  const uniforms = {
+    frameTex: { value: target.texture },
+    zTex: { value: depth },
+    mistTex: { value: bloom.texture },
+    px: { value: new T.Vector2() },
+    span: { value: 7 },
+    mood: { value: new T.Vector3() },
+    power: { value: 1 },
+    centre: { value: new T.Vector2() },
+  }
+  const vertexShader = 'varying vec2 coord; void main(){coord=uv; gl_Position=vec4(position.xy,0.,1.);}'
+  function program(source) {
+    return new T.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms,
+      vertexShader,
+      fragmentShader:
+        `
+ varying vec2 coord;
+ uniform sampler2D frameTex,zTex,mistTex;
+ uniform vec2 px,centre;
+ uniform float span,power;
+ uniform vec3 mood;
+ ` + source,
+    })
+  }
+  const collect = program(`
+ void main(){
+ vec3 total=vec3(0.);
+ for(int i=0;i<12;i++){
+ float a=float(i)*2.399963;
+ vec3 tap=texture2D(frameTex,coord+vec2(cos(a),sin(a))*sqrt(float(i))*px*1.9).rgb;
+ total+=max(min(tap,vec3(3.))-vec3(.48),vec3(0.));
+ }
+ gl_FragColor=vec4(total/12.,1.);
+ }`)
+  const finish = program(`
+ float randomPixel(vec2 st){return fract(52.982*fract(dot(st,vec2(.06711056,.00583715))));}
+ float diff(vec2 pos,float z){return (z-texture2D(zTex,pos).r)*99.9;}
+ float shelter(vec2 offset,float z,float radius){
+ float a=diff(coord+offset,z),b=diff(coord-offset,z);
+ float a1=clamp(a/radius,-1.,1.);
+ float b1=clamp(b/radius,-1.,1.);
+ return max(0.,a1+b1-.036)*(1.-smoothstep(.24,.81,max(abs(a),abs(b))));
+ }
+ void main(){
+ float z=texture2D(zTex,coord).r;
+ float grain=randomPixel(gl_FragCoord.xy);
+ vec2 xy=coord-.5;
+ float vig=dot(xy,xy);
+ vec3 col=texture2D(frameTex,coord).rgb;
+ vec3 glow=texture2D(mistTex,coord).rgb*.18;
+ float occlusion=0.;
+ for(int i=0;i<12;i++){
+ float k=(float(i)+.54)/12.;
+ float theta=float(i)*2.4+grain*.56;
+ vec2 radial=vec2(cos(theta),sin(theta))*px/px.y;
+ float rad=.017+.21*k*k;
+ if(z<.9999)occlusion+=shelter(radial*rad/span,z,rad*.94);
+ glow+=texture2D(mistTex,coord+radial*(.004+k*k*.071)).rgb*(1.-.57*k)/10.;
+ }
+ float shadow=clamp(occlusion*.076,0.,.54);
+ col*=1.-shadow*vec3(.88,1.,1.);
+ col+=glow*vec3(.56,.40,.29);
+ float luminance=dot(col,vec3(.2126,.7152,.0722));
+ vec3 shade=vec3(.014,.019,.049);
+ if(z<.9999){
+ col*=mood*power;
+ col=mix(col,vec3(luminance),.034);
+ col+=shade*(1.-smoothstep(.01,.29,luminance))*.53;
+ col=col*(1.22+.21*col)/(1.+.64*col);
+ col*=1.-.20*smoothstep(.09,.53,vig);
+ }else{col+=glow*.25;}
+ col+=vec3(.008,.003,.0)*max(.0,1.-length(coord-centre)*2.);
+ col=pow(max(col,vec3(.0)),vec3(.455));
+ col=col*1.079-.041;
+ col+=(grain-.5)*.019;
+ gl_FragColor=vec4(col,1.);
+ }`)
+  const buf = new T.Vector2()
+  return function () {
+    R.getDrawingBufferSize(buf)
+    let w = buf.x,
+      h = buf.y
+    target.setSize(w, h)
+    bloom.setSize(Math.ceil(w / 5), Math.ceil(h / 5))
+    uniforms.px.value.set(1 / w, 1 / h)
+    uniforms.span.value = cam.top * 2
+    uniforms.mood.value.set(
+      ...[
+        [1.07, 1.02, 1.02],
+        [1.04, 1.05, 1.06],
+        [1.06, 1.04, 0.988],
+        [1.04, 1.04, 0.985],
+        [1.08, 0.988, 0.94],
+        [0.96, 1.01, 1.14],
+        [1.04, 0.97, 1.02],
+        [0.96, 1.04, 1.11],
+        [1.06, 1.02, 1.01],
+      ][C],
+    )
+    uniforms.power.value = C === 5 ? 1.11 : C === 0 ? 1.07 : 1.02
+    uniforms.centre.value.set(0.5, 0.49)
+    R.setRenderTarget(target)
+    R.render(world, cam)
+    quad.material = collect
+    R.setRenderTarget(bloom)
+    R.render(quad, passCamera)
+    quad.material = finish
+    R.setRenderTarget(null)
+    R.render(quad, passCamera)
+  }
+})()
+
 function render() {
   let birth = C == 0 || C == 8,
     street = C == 3 || C == 4,
@@ -2973,7 +3377,7 @@ function render() {
   }
   if (!C) cradleMotion()
   if (!(birth && t < 1.58)) {
-    R.render(world, cam)
+    film()
     photograph()
   }
   v.clearRect(0, 0, W, H)

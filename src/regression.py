@@ -36,7 +36,7 @@ with sync_playwright() as w:
  b=w.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader'])
  p=b.new_page(viewport={'width':940,'height':580})
  p.on('pageerror',lambda e:print(e,flush=True))
- p.set_content(Path('shell.html').read_text().replace('FONT',base64.b64encode(font.read_bytes()).decode()).replace('CODE',output.read_text()))
+ p.set_content(Path('shell.html').read_text().replace('FONT',base64.b64encode(font.read_bytes()).decode()).replace('CODE',output.read_text().replace('TITLE_WEBP',base64.b64encode(Path('title.webp').read_bytes()).decode())))
  for name in ['Mother','Father']:
   p.evaluate('runStart("'+name+'")')
   export='export' in sys.argv and name=='Mother'

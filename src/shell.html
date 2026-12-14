@@ -31,6 +31,18 @@ input[type=checkbox]{width:18px;height:18px}select{background:#302435;color:inhe
 #photos{position:absolute;left:4%;bottom:4%;display:flex;align-items:center;gap:10px;font:22px Book}
 #photos svg{width:23px}
 @media(max-height:540px){dialog{padding:16px}label{margin:8px 0}#spread img{max-height:35dvh}h2{font-size:26px}}
+main{top:47%;left:11.25%}h1{font-size:min(9.65vw,16.2vh);text-shadow:0 1px 18px #f9b95b28;letter-spacing:-.045em;color:#ffefd4}
+small{position:relative;display:flex;align-items:center;justify-content:center;gap:.3em;font-size:.52em;color:#f7d39b}
+small:before,small:after{content:"";width:.96em;height:1px;background:linear-gradient(90deg,transparent,#c69964)}
+small:after{transform:rotate(180deg)}
+#play{position:relative;font:500 clamp(20px,2.22vw,34px) Book;letter-spacing:.09em;color:#ffe6b7}
+#play:before,#play:after{width:1.17em}
+#play:hover{color:#fff9de}
+#photos,#prefs{bottom:5%;color:#ffe6c4}
+#photos{font-size:clamp(19px,1.74vw,29px)}
+#prefs{gap:.8em}
+@media(max-aspect-ratio:1/1){main{left:0;top:23.2%;width:100%}h1{font-size:min(16vw,10vh)}#prefs{gap:.3em}#photos{font-size:19px}#play{font-size:22px}}
+@media(min-aspect-ratio:2/1){main{left:15%}}
 </style>
 <canvas id=veil></canvas>
 <div id=menu><canvas id=art></canvas><main><h1><small>Their</small>Whole<br>World</h1><button id=play>Start</button></main>
