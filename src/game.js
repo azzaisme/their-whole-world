@@ -1309,7 +1309,7 @@ function cradleLife() {
   const sway = sin(t * 1.39) * 0.031 * (1 - step),
     breath = sin(t * 1.74)
   // Open the baby's fingers and lift the adult wrist at the release beat.
-  const opening = !C && stage === 1 && held ? ease(u / 0.61) : 0
+  const opening = follow(motion, 'open', !C && stage === 1 && held ? ease(u / 0.49) : 0, 23)
   const reach = reachAmt * rise * (1 - 0.23 * opening)
   const turn = mix(2.17, 2.67, step) + sway
   hero.rotation.y = turn
@@ -1317,6 +1317,8 @@ function cradleLife() {
 
   const bow =
     0.008 * breath + 0.17 * extend + 0.84 * lower - 0.64 * rise + 0.185 * reach + 0.028 * sin(rock) * rise
+  const swayByHand = motion.sway * rise
+  rig.pivot.rotation.z = 0.097 * swayByHand
   rig.pivot.rotation.x = bow
   rig.pivot.position.y = 1.14 - 0.077 * (lower - rise) - 0.026 * sin(pi * step) ** 2
   for (const { side, foot, shin, thigh, knee } of rig.feet) {
@@ -1336,7 +1338,7 @@ function cradleLife() {
   }
   rig.head.rotation.x = 0.42 - 0.36 * lower + 0.24 * rise + 0.044 * sin(t * 1.6)
   rig.head.rotation.y = -0.25 - 0.2 * extend - 0.12 * reach
-  rig.head.rotation.z = 0.071 + 0.033 * sin(t * 1.21)
+  rig.head.rotation.z = 0.071 + 0.033 * sin(t * 1.21) - 0.055 * swayByHand
   const start = hero.localToWorld(new V(0.007, 1.535 + sway + 0.009 * breath, 0.598))
   child.position.lerpVectors(start, new V(0.281, 1.572, -1.094), extend)
   child.position.y += 0.078 * sin(pi * extend) - 0.761 * lower
@@ -1346,6 +1348,7 @@ function cradleLife() {
     pi + (-0.46 + sway) * (1 - extend),
     -0.163 * (1 - lower) - 0.014 * lower,
   )
+  child.rotation.z -= 0.048 * swayByHand
   child.scale.setScalar(0.91)
   rig.contact.material.opacity = 0.45 * ease((lower - 0.78) / 0.22)
   const asleep = !born && stage >= 2 ? ease(progress * 1.4) : 0
@@ -1376,6 +1379,8 @@ function cradleLife() {
       idle.lerp(target, reach)
       idle.y += 0.062 * opening
     }
+    idle.x += (head ? 0.124 : 0.082) * swayByHand * (1 - reach)
+    idle.y -= 0.044 * Math.abs(swayByHand) * (1 - reach)
     anchor.lerp(idle, rise)
     anchor.y += 0.125 * sin(pi * rise)
     const pitch = mix(-0.23, 0.24, lower) + 0.17 * rise + 0.15 * reach
@@ -1466,6 +1471,9 @@ function cradleMotion() {
   reachAmt +=
     ((C === 0 && held && !fade && (stage < 2 || (stage === 2 && !visitName())) ? 1 : 0) - reachAmt) *
     response(held ? 4.35 : 3.35)
+  const caress = !C && visitName() === 'sway' && visit.running
+  const direction = motion.reach > 0.08 && held ? Math.max(-1, Math.min(1, motion.x)) : 0.64 * sin(rock)
+  follow(motion, 'sway', caress ? direction : 0, 10)
   const pulse = sin(time * 3.4)
   const grip = reachAmt * (1 - (!C && stage === 1 ? ease(u / 0.5) : 0))
   infant.parent.userData.blanket.scale.y = 0.176 + 0.008 * pulse
@@ -1743,6 +1751,17 @@ function landscape() {
 function response(rate) {
   return -Math.expm1(-dt * rate)
 }
+// Exact critically damped step. A reversal changes the destination but
+// preserves velocity, including when two pointer samples arrive far apart.
+function follow(state, key, target, rate) {
+  const speed = key + 'Speed'
+  const gap = (state[key] ?? 0) - target
+  const v = state[speed] || 0
+  const offset = (v + rate * gap) * dt
+  const decay = Math.exp(-rate * dt)
+  state[speed] = (v - rate * offset) * decay
+  return (state[key] = target + (gap + offset) * decay)
+}
 function bendLeg(leg, down, forward, pitch = 0, sit = 0) {
   const a = 0.365,
     b = 0.396,
@@ -1781,6 +1800,7 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
     here('foot', young ? 0.075 : 0.096, (young ? 1.22 : 0.92) + 0.046 * sin(m.phase * pi * 2))
   let turn = Math.atan2(sin(yaw - root.rotation.y), cos(yaw - root.rotation.y))
   root.rotation.y += turn * (rider || !m.ready ? 1 : response(8))
+  reach = follow(m, 'extension', reach, 18)
   const breath = sin(time * (young ? 2.95 : 1.94) + offset),
     sway = sin(m.phase * 2 * pi) * m.lift
   const bounce = (1 - cos(m.phase * 4 * pi)) * 0.5 * m.lift
@@ -1789,7 +1809,8 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   body.position.x = rider ? -0.457 * sin(m.bank) : s * (young ? 0.051 : 0.029) * sway
   head.rotation.set(
     mix(head.rotation.x, nod + 0.032 * breath, m.ready ? response(8) : 1),
-    0.064 * sin(time * 1.25 + offset) + 0.29 * T.MathUtils.clamp(turn, -1, 1) * (rider ? 0 : 1),
+    0.064 * sin(time * 1.25 + offset) +
+      follow(m, 'lookAhead', rider ? 0 : 0.29 * T.MathUtils.clamp(turn, -1, 1), 17),
     mix(head.rotation.z, lean - 0.038 * sway, response(9)),
   )
   const blink = (time + offset) % (3.87 + 0.3 * s)
@@ -2420,7 +2441,8 @@ let voice,
   music,
   musicStarted = false,
   pendingLine,
-  transitionTime = 0,
+  openingLine = false,
+  openingRest = 0,
   beatGlow = 0,
   lastClick = 0
 const heard = new Set(),
@@ -2641,26 +2663,31 @@ function sparkleWindow() {
 }
 function lullaby() {
   let n = -1
-  if (!C && stage === 2 && !visit.list?.[visit.index]) {
+  if (!C && stage === 2 && !visitName()) {
     n = Math.min(7, Math.floor(progress * 8))
-    if (n !== melodyStep && held) {
-      let i = phrase[n]
-      if (pointer && pointerSpeed > 0.02) {
-        let best = Infinity
-        bells.forEach(({ star }, j) => {
-          let pos = star.getWorldPosition(new V()).project(cam),
-            d = Math.abs(((pos.x + 1) * W) / 2 - pointer.x)
-          if (d < best) {
-            best = d
-            i = j
-          }
-        })
-      } else if (keys.ArrowLeft || keys.KeyA || axis[0] < -0.25) i = Math.max(0, i - 1)
-      else if (keys.ArrowRight || keys.KeyD || axis[0] > 0.25) i = Math.min(4, i + 1)
-      save.song[n] = i
+    let pick = phrase[n]
+    const sweeping = held && pointer && motion.reach > 0.08
+    if (sweeping) {
+      let best = Infinity
+      bells.forEach(({ star }, j) => {
+        const pos = star.getWorldPosition(new V()).project(cam)
+        const d = Math.hypot(((pos.x + 1) * W) / 2 - pointer.x, ((1 - pos.y) * H) / 2 - pointer.y)
+        if (d < best) {
+          best = d
+          pick = j
+        }
+      })
+    } else if (axisInput() < -0.25) pick = Math.max(0, pick - 1)
+    else if (axisInput() > 0.25) pick = Math.min(4, pick + 1)
+    // Sound a crossed star immediately, then remember the player's last
+    // choice in each of the eight beats for the later reprises.
+    const crossed = sweeping && pick !== save.song[n] && time - motion.noteAt > 0.16
+    if (held && (n !== melodyStep || crossed)) {
+      save.song[n] = pick
       melodyStep = n
-      bells[i].life = 1
-      piano(523.25 * 2 ** (pentatonic[i] / 12), 3.5, 0.081)
+      bells[pick].life = 1
+      motion.noteAt = time
+      piano(523.25 * 2 ** (pentatonic[pick] / 12), 3.5, 0.081)
     }
   } else if ((C === 5 && stage === 3) || (C === 8 && t >= 8.7)) {
     n = Math.floor((C === 8 ? t - 8.7 : u) / 0.861)
@@ -2959,7 +2986,7 @@ function paperArt() {
   drawPad.material.side = T.DoubleSide
   drawPad.material.color.multiplyScalar(0.775)
   drawPad.visible = false
-  crayon = group(0, 0, 0)
+  crayon = group(-0.35, 0.214, 1.04)
   cyl(0, 0, 0, 0.033, 0.39, rust, crayon)
   cyl(0, -0.067, 0, 0.034, 0.046, cream, crayon)
   crayon.rotation.z = 0.61
@@ -3043,8 +3070,29 @@ function drawFree() {
     return
   }
   let pt = [hit.uv.x * 480, (1 - hit.uv.y) * 320]
-  if (previous) chalk([previous, pt], crayons[choice], 6)
+  if (previous && motion.reach > 0.055) {
+    chalk([previous, pt], crayons[choice], 6)
+    crayon.position.copy(hit.point).add(new V(-0.11, 0.16, 0))
+  }
   previous = pt
+}
+function guideCrayon() {
+  const tip = crayon.position
+  if (!props.pencil) {
+    props.pencil = tip.clone()
+    props.pencilLast = tip.clone()
+    props.penLift = 0
+  }
+  const last = props.pencilLast,
+    grip = props.pencil
+  if (tip.distanceTo(last) > 0.16) props.penLift = 1
+  last.copy(tip)
+  // Keep the hand on the paper during strokes and lift across gaps.
+  const gap = tip.distanceTo(grip)
+  grip.lerp(tip, Math.min(response(30), (dt * 2.35) / Math.max(gap, 0.001)))
+  props.penLift = Math.max(0, props.penLift - dt * 3.7)
+  tip.copy(grip)
+  tip.y += 0.108 * sin(pi * props.penLift) ** 2
 }
 function decorate() {
   if (C === 1) {
@@ -3340,7 +3388,62 @@ function cameraBeat(birth, street, fixed) {
   cam.position.copy(lens.at).add(new V(15 * sin(dir), lens.up, 15 * cos(dir)))
   cam.lookAt(lens.at)
 }
-// The same three silhouettes must read without sound, colour or animation.
+// A drag is relative to the original press, so a thumb can start beside
+// the object. A held button alone still carries every action to completion.
+const motion = { origin: null, x: 0, y: 0, recent: 0, reach: 0, pull: 0, sway: 0 }
+function startMotion() {
+  motion.noteAt = -1
+  motion.origin = pointer
+  motion.x = motion.y = motion.recent = motion.reach = 0
+  pointerSpeed = 0
+}
+function trackMotion() {
+  motion.recent = Math.max(0, motion.recent - dt)
+  if (!held) return
+  const span = Math.max(48, Math.min(125, Math.min(W, H) * 0.154))
+  let x = motion.x,
+    y = motion.y
+  const stick = axisInput()
+  if (pointer && motion.origin) {
+    x = (pointer.x - motion.origin.x) / span
+    y = (pointer.y - motion.origin.y) / span
+  } else if (Math.abs(stick) > 0.12) x += stick * dt * 1.6
+  x = Math.max(-2, Math.min(2, x))
+  y = Math.max(-2, Math.min(2, y))
+  if (Math.hypot(x - motion.x, y - motion.y) > 0.008) motion.recent = 0.78
+  motion.x = x
+  motion.y = y
+  motion.reach = Math.max(motion.reach, Math.hypot(motion.x, motion.y))
+}
+// A vertical sweep lifts a keepsake or sets it down. Measure each stroke
+// from where the hand is when the parent reaches the object or the box.
+function packStroke(action, seconds) {
+  if (motion.pack !== action) {
+    startMotion()
+    motion.pack = action
+    motion.packRate = 0
+  }
+  const direction = action === 'lift' ? -1 : 1
+  const input = axis[1] + Number(!!(keys.ArrowDown || keys.KeyS)) - Number(!!(keys.ArrowUp || keys.KeyW))
+  if (Math.abs(input) > 0.12) motion.y += dt * input * 1.6
+  const drag = cl(direction * motion.y)
+  // Cap the pace so the knees, shoulder and hand can follow a quick flick.
+  motion.packRate = mix(
+    motion.packRate,
+    Math.max(1 / seconds, Math.min(0.86, (drag - progress) * 5)),
+    response(9),
+  )
+  progress = cl(progress + motion.packRate * dt)
+}
+function dragAction() {
+  if (motion.pack) return motion.pack
+  const name = visitName()
+  if (name === 'sway' || (!C && stage === 2 && !name)) return 'sweep'
+  if (name === 'train' && visit.age >= 3.72 && visit.age < 11.32) return 'push'
+  if (C === 1 && stage === -2) return 'pull'
+  if (C === 2 && stage === 5) return 'sketch'
+}
+// Different silhouettes keep the cues legible with colour or motion disabled.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const coarse = matchMedia('(pointer: coarse)')
 const cue = { kind: '', age: 0, last: null, lift: null }
@@ -3360,6 +3463,7 @@ function visitName() {
 }
 // Track the whole gesture, including walks that lead straight into a hold.
 function heldFraction() {
+  if (visitName() === 'sway' || visitName() === 'train') return cl(visit.age / 12)
   if ([1, 3, 4].includes(C) && (stage === 0 || stage === 1))
     return stage === 0 ? progress * 0.13 : 0.13 + 0.87 * progress
   if (C === 6 && (stage < 2 || stage >= 10)) return (stage >= 10 ? 0.5 : 0) + 0.5 * progress
@@ -3387,10 +3491,10 @@ function updateCue() {
   if (mode === 'game' && !fade && C < 8 && $('hints').checked && t > (C ? 1.75 : 6)) {
     const toggle = $('toggle').checked
     const lifting = buttonDown && !toggle && !held && hint
-    const tapped = held && visitName() && visit.running && holdTime > 0.42 && !toggle
-    const finished = buttonDown && !toggle && !sustaining && (cue.kind === 'hold' || cue.kind === 'release')
+    const tapped = held && !sustaining && visitName() && visit.running && holdTime > 0.42 && !toggle
+    const finished = buttonDown && !toggle && !sustaining && ['drag', 'hold', 'release'].includes(cue.kind)
     if (release || lifting || tapped || finished) kind = 'release'
-    else if (sustaining && held) kind = 'hold'
+    else if (sustaining && held) kind = dragAction() ? 'drag' : 'hold'
     else if (hint && !held && !speaking && !pendingLine) kind = 'touch'
   }
   if (kind !== cue.kind) {
@@ -3403,6 +3507,7 @@ function updateCue() {
 }
 function cueAnchor() {
   const name = visitName()
+  if (!C && stage === 2 && !name && bells.length) return bells[2].star.parent.getWorldPosition(new V())
   if (!C) return infant.localToWorld(new V(0, 0.32, 0))
   if (name === 'measure') return new V(2.28, 1.08, -2.69)
   if (name === 'garden') return new V(4.54, 0.34, 1.76)
@@ -3449,6 +3554,61 @@ function drawCue() {
     stroke(width + 2.6, ink)
     stroke(width, color)
   }
+  if (kind === 'drag') {
+    const action = dragAction()
+    const oneWay = action === 'pull' || action === 'push' || action === 'lift' || action === 'lower'
+    const sketch = action === 'sketch'
+    const angle =
+      action === 'lift'
+        ? pi / 2
+        : action === 'lower'
+          ? -pi / 2
+          : action === 'push'
+            ? 0.52
+            : action === 'pull'
+              ? -0.13
+              : 0
+    const distance = Math.min(
+      coarse.matches ? 54 : 45,
+      Math.max(22, (x - 12) / size),
+      Math.max(22, (W - x - 12) / size),
+    )
+    const phase = still ? 0.58 : (age / (oneWay ? 1.65 : 2.68)) % 1
+    const along = oneWay ? -ease(phase / 0.76) : sin(phase * 2 * pi)
+    const curve = (q) => (sketch ? 10 * sin(q * pi) : oneWay ? 0 : -9 * q * q)
+    // Step back as soon as the player starts moving. The actual hand,
+    // wheels or crayon take over from the demonstration.
+    v.globalAlpha = motion.reach > 0.12 ? 1 - 0.56 * ease(motion.recent / 0.35) : 1
+    v.rotate(angle)
+    v.beginPath()
+    for (let j = -16; j <= (oneWay ? 0 : 16); j++) v.lineTo((distance * j) / 16, curve(j / 16))
+    stroke(5, ink)
+    stroke(2.45, gold)
+    for (const dir of oneWay ? [-1] : [-1, 1]) {
+      v.beginPath()
+      const end = distance * dir,
+        h = curve(dir)
+      v.moveTo(end - 8 * dir, h - 7)
+      v.lineTo(end, h)
+      v.lineTo(end - 8 * dir, h + 7)
+      stroke(6, ink)
+      stroke(3, ivory)
+    }
+    if (oneWay && !still) v.globalAlpha *= ease(phase / 0.12) * ease((1 - phase) / 0.18)
+    v.translate(distance * along * 0.85, curve(along * 0.85))
+    v.rotate(-angle)
+    ring(7.5, 3, gold)
+    v.rotate(-0.38)
+    v.scale(0.9, 0.9)
+    v.lineWidth = 3.6
+    v.lineJoin = 'round'
+    v.strokeStyle = ink
+    v.stroke(pointing)
+    v.fillStyle = ivory
+    v.fill(pointing)
+    v.restore()
+    return
+  }
   if (kind === 'touch') {
     // A stationary pearl keeps a receding signal easy to find.
     const q = still ? 0.44 : (age / 1.38) % 1
@@ -3484,7 +3644,7 @@ function drawCue() {
   const phase = still ? 0.5 : (age / (lift ? 1.21 : 1.38)) % 1
   const travel = lift ? radius + 9 + 23 * phase : kind === 'hold' ? radius - 2 : 12 + 28 * (1 - ease(phase))
   const side = x > W - 80 ? -1 : 1
-  v.globalAlpha = 1
+  v.globalAlpha = still || kind === 'hold' ? 1 : ease(phase / 0.11) * ease((1 - phase) / 0.14)
   v.translate(side * travel * 0.71, travel * 0.71)
   v.scale(side * 0.84, 0.84)
   v.rotate(-0.5)
@@ -3672,6 +3832,10 @@ function init(c) {
   cue.kind = ''
   cue.last = cue.lift = null
   openness = discovered = 0
+  startMotion()
+  motion.sway = motion.pull = motion.open = 0
+  motion.swaySpeed = motion.pullSpeed = motion.openSpeed = 0
+  motion.pack = null
   cue.age = holdTime = warmth = 0
   buttonDown = sustaining = false
   holdWarm = recover = restTime = waiting = guideAge = 0
@@ -3858,6 +4022,7 @@ function init(c) {
     blocks = [rust, green, honey].map((c, i) => box(-0.37 + i * 0.47, 0.21, 1.42, 0.38, 0.38, 0.38, c))
     if (C >= 5) blocks.forEach((b, i) => b.position.set(-2.55 + i * 0.4, 0.2, -0.1))
     if (C == 6) {
+      props.slots = [new V(0.021, 0.682, 0.974), new V(0.129, 0.863, 0.554)]
       box(0.18, 0.3, 0.77, 1, 0.6, 0.87, 0xbe8651)
       box(0.18, 0.61, 0.77, 0.91, 0.04, 0.78, oak)
       for (let i of [-1, 1]) box(0.18 + i * 0.62, 0.72, 0.77, 0.36, 0.04, 0.87, honey).rotation.z = i * 0.6
@@ -4199,7 +4364,11 @@ function interlude() {
     visit.wait = 0
     visit.wasHeld = false
     visit.revealed = false
-    visit.steer = 0
+    visit.steer = visit.steerSpeed = 0
+    visit.lastSide = visit.swings = 0
+    visit.railSpeed = 1
+    visit.driving = false
+    visit.lastWheel = 0
     if (name === 'brew') here('kettle', 0.061)
     if (name === 'arrive') here('hinge', 0.08)
     if (name === 'steady') here('cloth', 0.11)
@@ -4219,6 +4388,14 @@ function interlude() {
   const pressed = held && !visit.wasHeld
   if (name === 'peek' && visit.wasHeld && !held && visit.age > 1.5) visit.revealed = true
   visit.wasHeld = held
+  if (visit.running && held && (name === 'sway' || name === 'train')) {
+    sustaining = true
+    if (name === 'sway' && Math.abs(motion.x) > 0.43 && Math.sign(motion.x) !== visit.lastSide) {
+      visit.lastSide = Math.sign(motion.x)
+      visit.swings++
+    }
+    if (visit.age >= duration - 0.95) release = true
+  }
   if (visit.running) {
     // Movement shapes the action. A short touch commits the gesture, and
     // moving with it can quicken the response without any timing penalty.
@@ -4226,7 +4403,31 @@ function interlude() {
       dt *
       (visit.revealed && visit.age < duration * 0.54
         ? 3.5
-        : 1 + (held && !automatic ? 0.23 * cl(pointerSpeed + Math.abs(axisInput())) : 0))
+        : name === 'sway'
+          ? 1 + Math.min(0.95, visit.swings * 0.22)
+          : 1 + (held && !automatic ? 0.23 * cl(pointerSpeed + Math.abs(axisInput())) : 0))
+    if (name === 'train' && before >= duration * 0.304 && before < duration * 0.808) {
+      // Drive the story clock along the rail. Keep arm, axle and sound
+      // positions in sync when a player pulls the train backwards.
+      const along = cl(-motion.x - 0.38 * motion.y)
+      if (!visit.driving && motion.reach > 0.1) {
+        visit.driving = true
+        motion.recent = 1.2
+      }
+      const manual = held && motion.reach > 0.1 && (motion.recent > 0 || along > 0.98)
+      const goal = duration * (0.304 + 0.504 * (along > 0.98 ? 1 : along))
+      // Two short integration steps at 60 Hz also handle slower displays.
+      const count = Math.ceil(dt * 120)
+      let pos = before
+      for (let i = 0; i < count; i++) {
+        const h = dt / count
+        const velocity = manual ? T.MathUtils.clamp((goal - pos) * 10, -7.4, 6.6) : 1
+        visit.railSpeed = mix(visit.railSpeed, velocity, -Math.expm1(-24 * h))
+        pos += h * visit.railSpeed
+      }
+      visit.age = Math.max(duration * 0.304, pos)
+      if (manual && along > 0.98 && goal - visit.age < 0.025) visit.age = duration * 0.808
+    }
   }
   const age = visit.age,
     r = cl(age / duration),
@@ -4276,7 +4477,7 @@ function interlude() {
     if (name === 'sway' || name === 'settle') {
       if (visit.running) {
         if (cross(1) || cross(6) || cross(11)) here('creak', 0.046, 1 + 0.2 * sin(time))
-        if (name === 'sway') rock += dt * (0.38 + axis)
+        if (name === 'sway') rock += dt * 0.61
         if (name === 'settle') progress = q
       }
     }
@@ -4386,7 +4587,7 @@ function interlude() {
         const rail = through(0.304, 0.808)
         const travel = back ? 1 - rail : rail
         m.position.x = 0.543 - 2.19 * travel
-        visit.steer = mix(visit.steer, !back && held ? axis - 0.5 : 0, response(6))
+        follow(visit, 'steer', !back && held ? axis - 0.5 : 0, 12)
         m.position.z = 2.366 + (0.054 + 0.17 * visit.steer) * sin(pi * travel)
         m.rotation.y = 0.082 * sin(2 * pi * travel)
         for (const axle of m.userData.axles) axle.rotation.z = (2.19 * travel) / 0.083
@@ -4404,8 +4605,10 @@ function interlude() {
         ky = -0.809
         if (ready > 0.75 && travel > 0.84) pt = m.position.clone().add(new V(0.096, 0.511, 0))
         if (ready > 0.75 && travel < 0.066) kt = m.position.clone().add(new V(1.089, 0.301, -0.063))
-        if (r > 0.304 && r < 0.808 && Math.floor(age * 5) !== Math.floor((age - dt) * 5))
+        if (Math.abs(rail - visit.lastWheel) > 0.055) {
           here('wheel', 0.146, 1 + 0.07 * sin(time * 8))
+          visit.lastWheel = rail
+        }
         if (cross(4)) chime(back ? 587 : 440, 0.82, 0.04)
         break
       }
@@ -4661,6 +4864,7 @@ function interlude() {
       case 'pick':
       case 'carry':
       case 'lastLook': {
+        if (name === 'pick' && r >= 0.67) props.taken = true
         if (!save.keepsake) save.keepsake = save.colors?.[0] === 1 ? 'block' : 'bear'
         const m = save.keepsake === 'bear' ? toy : blocks[1]
         if (!visit.from) visit.from = m.position.clone()
@@ -4974,6 +5178,7 @@ function advance(n) {
 // Advance story actions independently from rendering and camera motion.
 function playScene() {
   sustaining = false
+  trackMotion()
   stepStory()
   updateLight()
   growView()
@@ -5117,33 +5322,48 @@ function stepStory() {
         if (approach(-1.38, 1.24, 1.94, 1.04)) {
           bow = 0.61
           progress = cl(progress + dt / 0.93)
-          marble.position.x = -0.96 - 0.114 * progress
+          marble.position.x = -0.96 - 0.114 * ease(progress)
+          marble.rotation.z = (0.114 / 0.193) * ease(progress)
           if (progress === 1) change(-2)
         }
       } else if (stage === -2) {
-        release = h
-        bow = 0.61
+        sustaining = h
+        const pull = cl(-motion.x)
+        if (h) follow(motion, 'pull', pull, 19)
+        release = h && (motion.pull > 0.76 || u > 2.4)
+        marble.position.set(-1.074 - 0.158 * motion.pull, 0.22, 1.09 + 0.096 * motion.pull)
+        marble.rotation.z = 0.114 / 0.193 + 0.94 * motion.pull
+        bow = 0.61 + 0.085 * motion.pull
         yaw = 1.94
         reach = 0.85
         if (!h) {
           change(-1)
-          here('rollBall', 0.21)
+          here('rollBall', 0.17 + 0.09 * motion.pull, 0.94 + 0.26 * motion.pull)
         }
       } else {
-        let q = ease(u / 1.62),
-          back = ease((u - 2.5) / 1.63)
-        yaw = 1.98
-        bow = 0.36 * (1 - q)
+        const push = motion.pull,
+          arrival = 1.82 - 0.62 * push,
+          turn = arrival + 0.79
+        // A short shove, then a long deceleration as the rug takes the speed.
+        const roll = (x) => {
+          const q = cl(x)
+          return q * q * (6 + q * (-8 + 3 * q))
+        }
+        const q = roll(u / arrival),
+          back = roll((u - turn) / 1.63)
+        yaw = 1.94 + 0.04 * q
+        bow = (0.61 + 0.085 * push) * (1 - ease(u / 1.18)) + 0.36 * back
         kr = q * 1.15
         lean = 0.23 * sin(u * 5) * q
         marble.position.set(
-          mix(-1.074, -0.074, q) - 1.22 * back,
-          0.22 + 0.071 * Math.abs(sin(q * 6.28)) + 0.18 * sin(back * pi),
-          1.09 - 0.42 * q + 1.19 * back,
+          mix(-1.074 - 0.158 * push, -0.074, q) - 1.22 * back,
+          0.22 + (0.012 + 0.031 * push) * sin(q * 2 * pi) ** 2 * (1 - q) + 0.052 * sin(back * pi) ** 2,
+          1.09 + 0.096 * push * (1 - q) - 0.42 * q + 1.19 * back,
         )
-        marble.rotation.z = -6 * q + back * 7
-        if (u >= 2.54 && u - dt < 2.54) here('rollBall', 0.18, 1.08)
-        if (u > 4.5) advance(0)
+        marble.rotation.z = (0.114 + 0.158 * push - (1 + 0.158 * push) * q + 1.22 * back) / 0.193
+        marble.rotation.x = (0.096 * push - (0.42 + 0.096 * push) * q + 1.19 * back) / 0.193
+        if (u >= turn && u - dt < turn) here('rollBall', 0.18, 1.08)
+        if (u > turn + 2) advance(0)
       }
     } else if (!stage) {
       ky = -1.13
@@ -5285,6 +5505,7 @@ function stepStory() {
           charge(23.4)
           drawTogether(progress)
           drawFree()
+          guideCrayon()
           if (Math.floor(progress * 19) !== Math.floor((progress - dt / 23.4) * 19))
             here('crayon', 0.144, 1 + 0.11 * sin(time))
           release = progress === 1
@@ -5495,32 +5716,54 @@ function stepStory() {
     if (stage < 2) {
       let m = stage === 0 ? toy : blocks[1]
       focus = m
-      let startX = stage === 0 ? -2.57 : -1.92
-      if (approach(startX + 0.371, 0.433, -2.42)) {
-        bow = 0.735 - 0.49 * ease(progress)
-        charge(3.7)
-        m.position.y = mix(stage ? 0.2 : 0, 0.875, ease(progress))
-        if (progress === 1) change(stage + 10)
+      const startX = stage === 0 ? -2.57 : -1.92
+      const preparing = progress > 0 || props.pickup > 0
+      if (preparing) {
+        yaw = -2.55
+        hint = !h
+        sustaining = h
+      }
+      if (preparing || approach(startX + 0.371, 0.433, -2.55)) {
+        props.pickup = cl((props.pickup || 0) + (h ? dt : 0) / 0.62)
+        if (h && props.pickup === 1) packStroke('lift', 3.7)
+        const rise = ease(progress)
+        bow = ease(props.pickup) * (0.735 - 0.49 * rise)
+        m.position.y = mix(stage ? 0.2 : 0.008, 0.875, rise)
+        if (progress === 1) {
+          motion.pack = null
+          props.pickup = 0
+          props.turn = props.carry = props.turnRate = 0
+          props.lifted = m.position.clone()
+          change(stage + 10)
+        }
       }
     } else if (stage >= 10) {
-      let j = stage - 10,
+      const j = stage - 10,
         m = j ? blocks[1] : toy
       focus = m
       hint = !h
-      yaw = 1.41
-      reach = 1.37
-      if (h) {
-        sustaining = true
-        walk = +move(P, -0.47, 0.679, 0.85)
-        m.position.set(p.x + 0.404, 0.87, p.z + 0.091)
-        if (!walk) {
-          charge(3.45)
-          m.position.y = mix(0.87, j ? 0.778 : 0.613, ease(progress))
-          m.position.x = mix(-0.066, j ? 0.403 : -0.028, ease(progress))
-          if (progress === 1) {
-            here(j ? 'cloth' : 'paper', 0.14)
-            advance(j + 1)
-          }
+      sustaining = h
+      props.turnRate = mix(props.turnRate, h ? 1 : 0, response(14))
+      props.turn = cl(props.turn + (props.turnRate * dt) / 1.22)
+      const turn = ease(props.turn)
+      yaw = mix(-2.55, 1.41 - 2 * pi, turn)
+      bow = 0.245 * (1 - turn) + (j ? 0.44 : 0.24) * ease(progress)
+      // Slow the last step beside the box and keep a held object in the
+      // palms during a pause instead of moving on without its owner.
+      props.carry = mix(props.carry, h && turn === 1 ? 1 : 0, response(9))
+      if (h && turn === 1 && progress < 1) {
+        const standZ = props.slots[j].z - 0.086
+        const remaining = Math.hypot(p.x + 0.47, p.z - standZ)
+        walk = +move(P, -0.47, standZ, Math.min(1.12 * props.carry, 0.115 + remaining * 3.4))
+        if (!walk) packStroke('lower', 3.45)
+        if (progress === 1) here(j ? 'cloth' : 'paper', 0.14)
+      }
+      if (progress === 1) {
+        release = h
+        if (!h) {
+          m.position.copy(props.slots[j])
+          motion.pack = null
+          advance(j + 1)
         }
       }
     } else if (stage === 2) {
@@ -5620,7 +5863,15 @@ function stepStory() {
     }
   }
   if (C === 3 && stage < 4) carryLunch(1)
-  if (C === 1 && stage < 0 && bow > 0.46) touch(P, 1, marble.position)
+  if (C === 1 && stage < 0 && bow > 0.46)
+    touch(P, 1, marble.position.clone().add(new V(-0.09, 0.122, 0.047)))
+  if (
+    C === 1 &&
+    stage === -1 &&
+    u > 1.82 - 0.62 * motion.pull - 0.35 &&
+    u < 1.82 - 0.62 * motion.pull + 1.04
+  )
+    touch(K, 0, marble.position.clone().add(new V(0.085, 0.09, -0.04)))
   if (C === 1 && stage === 4) {
     for (let i = 0; i < 2; i++) touch(P, i, K.body.localToWorld(new V(i ? 0.24 : -0.24, 1.2, 0)))
   }
@@ -5633,25 +5884,45 @@ function stepStory() {
   if (C === 2 && stage === 3 && u < 2) touch(K, 0, blocks[2].position)
   if (C === 2 && stage === 5 && crayon.visible) {
     let tip = crayon.position
-    const crouch = ease((tip.x + 0.39) / 0.76)
-    props.lastBend = crouch
+    const crouch = follow(props, 'lastBend', ease((tip.x + 0.39) / 0.76), 15)
     childBend(crouch, 0.34 + 0.51 * crouch)
-    if (tip.x < 0.03) touch(P, 1, tip)
-    else touch(K, 0, tip)
+    if (tip.x < 0.122) touch(P, 1, tip.clone().add(new V(-0.026, 0.021, 0)))
+    if (tip.x > -0.06) touch(K, 0, tip.clone().add(new V(0.02, -0.018, 0)))
   }
   if (C === 4) {
     if (stage < 2 && reach) touch(P, 1, new V(k.x - 0.181, 0.96, k.z))
     pedalPose(kv)
   }
-  if (C === 6 && stage >= 2 && stage <= 4) {
+  // The child takes their keepsake during "pick", never on the parent's
+  // final frame of packing. Before that beat both objects stay in the box.
+  if (C === 6 && stage >= 2 && stage <= 4 && props.taken) {
     const m = save.keepsake === 'bear' ? toy : blocks[1]
     m.position.copy(K.body.localToWorld(new V(-0.312, save.keepsake === 'bear' ? 0.772 : 1.061, 0.283)))
     touch(K, 0, m.position.clone().add(new V(0, m === toy ? 0.19 : 0, 0)))
     m.visible = K.root.visible
   }
   if (C === 6) {
-    if ((stage < 2 || stage >= 10) && h && focus.position.distanceTo(p) < 1.6)
-      touch(P, 1, focus.position.clone().add(new V(0, focus === toy ? 0.24 : 0, 0)))
+    if (stage >= 10) {
+      const j = stage - 10,
+        m = j ? blocks[1] : toy,
+        turn = ease(props.turn)
+      const radius = mix(0.66, 0.47, turn)
+      const palm = P.root.localToWorld(
+        new V(0, 0.875 + 0.07 * sin(turn * pi) + 0.54 * P.body.position.y, radius),
+      )
+      m.position.copy(props.lifted).lerp(palm, ease(props.turn / 0.29))
+      m.position.lerp(props.slots[j], ease(progress))
+    }
+    if (stage >= 10 || (stage < 2 && props.pickup > 0)) {
+      const m = stage % 10 ? blocks[1] : toy
+      const center = m.position.clone().add(new V(0, m === toy ? 0.246 : 0.052, 0))
+      for (let i = 0; i < 2; i++) {
+        const side = new V((i ? 1 : -1) * (m === toy ? 0.151 : 0.199), 0, 0).applyQuaternion(
+          P.root.quaternion,
+        )
+        touch(P, i, center.clone().add(side))
+      }
+    }
     for (let [obj, x, z] of doorParts) {
       let dx = x - 3.685,
         dz = z + 2.73,
@@ -5968,9 +6239,11 @@ function start() {
     if (mode === 'out') here('breath', 0.3)
   })
   heard.clear()
-  transitionTime = $('narrate').checked && !save.chapter ? 3.85 : 1.48
+  openingLine = $('narrate').checked && !save.chapter
+  openingRest = 0
   mode = 'out'
-  say('out', true)
+  hush()
+  if (save.chapter) say('out', true)
   clock = 0
   menu.style.opacity = 0
 }
@@ -5990,6 +6263,8 @@ function down() {
   if (mode !== 'game' || panel.open || album.open || fade || C === 8) return
   buttonDown = true
   if (!held) {
+    motion.pack = null
+    startMotion()
     if (visit.stage === stage && visit.start && !visit.running && visit.list?.[visit.index])
       visit.tapped = true
     if (selectObject()) {
@@ -6120,11 +6395,15 @@ function frame(now) {
   clock += dt
   if (mode === 'menu' || mode === 'out') {
     candle()
-    if (mode === 'out' && clock > 1.72 && !save.chapter && transitionTime > 2) say('dark')
+    // Let the flame die first. Count the quiet beat from the real end of
+    // George's line, even when decoding or audio startup takes longer.
+    if (mode === 'out' && openingLine && clock >= 0.78) {
+      if (!heard.has('letGo')) say('letGo')
+      else if (!speaking && !pendingLine) openingRest += dt
+    }
     if (
       mode === 'out' &&
-      clock > transitionTime &&
-      ((!speaking && !pendingLine) || clock > transitionTime + 3)
+      (clock > 9 || (openingLine ? openingRest >= 0.62 : clock > 1.48 && !speaking && !pendingLine))
     ) {
       menu.hidden = true
       mode = 'game'

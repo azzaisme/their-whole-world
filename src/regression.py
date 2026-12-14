@@ -91,12 +91,46 @@ window.continuity=()=>{
  start()
  return lightRig.sky.parent===world&&lightRig.sun.parent===world&&C===0&&mode==='game'&&hero===current&&save.parentRole===role&&save.generation>0&&cradleAge>9&&menu.hidden
 }
+window.packingCheck=rate=>{
+ init(6);mode='game';dt=1/rate
+ visit={stage:0,age:0,index:2,list:actList()}
+ let last,pausedOnce=false,pauseTime=0,seconds=0,peakSpeed=0,maxGap=0
+ while(stage!==2 && seconds<40){
+  time+=dt;seconds+=dt
+  if(stage===10 && props.turn>.4 && !pausedOnce){
+   up();pointer=null;pausedOnce=true;pauseTime=.8
+  }
+  if(release)up()
+  else if(pauseTime>0)pauseTime-=dt
+  else if(!held){pointer={x:210,y:300};down()}
+  if(held&&motion.pack)pointer={x:210,y:motion.pack==='lift'?170:430}
+  const m=stage%10?blocks[1]:toy
+  playScene()
+  if(last?.object===m)peakSpeed=Math.max(peakSpeed,last.position.distanceTo(m.position)*rate)
+  last={object:m,position:m.position.clone()}
+  if(stage>=10){
+    const local=P.root.worldToLocal(m.position.clone())
+    if(local.z<.35)throw Error('Keepsake passed through parent')
+    for(let i=0;i<2;i++){
+      const palm=P.arms[i].userData.fore.localToWorld(new V(0,-.294,0))
+      const side=new V((i?1:-1)*(m===toy?.151:.199),m===toy?.246:.052,0)
+      maxGap=Math.max(maxGap,palm.distanceTo(side.applyQuaternion(P.root.quaternion).add(m.position)))
+    }
+  }
+ }
+ if(stage!==2 || !pausedOnce || peakSpeed>2 || maxGap>.08 ||
+    toy.position.distanceTo(props.slots[0])>.001 || blocks[1].position.distanceTo(props.slots[1])>.001)
+    throw Error(JSON.stringify({rate,stage,peakSpeed,maxGap}))
+ return {seconds,peakSpeed,maxGap}
+}
 window.runStart=(r)=>{
  $('role').value=r;mode='menu';start();menu.hidden=true;mode='game';init(0)
  released.clear();duration=0;paused=0;history=[];records=[];lastId='';stuck=0
 }
 window.run=(stop,wait=1)=>{
  let seen=new Set(),physical=false
+ const drags=new Set()
+ let swayLeft=false, swayRight=false, trainLeft=false,trainReverse=false
  const cues=stop==='cues'
  if(cues){$('narrate').checked=false;hush();buttonDown=false}
  while(mode==='game'&&duration<2200&&stuck<1350){
@@ -111,6 +145,17 @@ window.run=(stop,wait=1)=>{
      const label=id+'/'+(visitName()||'')+'/'+cue.kind
      if(!seen.has(label) && !(pt.x>8 && pt.y>8 && pt.x<W-8 && pt.y<H-8))throw Error('Offscreen '+label+' '+JSON.stringify(pt))
      seen.add(label)
+     if(cue.kind==='drag'){
+       const action=dragAction()
+       if(!physical||!motion.origin||!action)throw Error('Unexpected drag '+label)
+       drags.add(action)
+       const q=cue.age
+       const x=action==='push'?(q<1.8?-.76:q<2.65?-.18:-1.2):action==='pull'?-Math.min(1,q*2):.92*Math.sin(q*3)
+       const span=Math.min(125,Math.min(W,H)*.154)
+       const vertical=action==='lift'||action==='lower'
+       const y=vertical?(action==='lift'?-1:1)*Math.min(1,q*1.4):action==='push'?x*.2:0
+       pointer={x:motion.origin.x+(vertical?0:span*x), y:motion.origin.y+y*span}
+     }
      if(cue.kind==='release'){up();pointer=null;physical=false}
      if(!physical&&cue.kind==='hold'){pointer=pt;down();physical=true}
      if(!physical&&cue.kind==='touch'){pointer=pt;down();physical=true}
@@ -124,6 +169,14 @@ window.run=(stop,wait=1)=>{
  if(t>entrances[C]+2 && pieces[C] && !musicStarted && !fade)throw Error('Missing music in chapter '+C)
  if(recover>0)released.add("safe"+C)
  const action=visitName()
+ if(cues){
+  if(action==='sway'){swayLeft ||= motion.sway<-.45;swayRight ||= motion.sway>.45}
+  if(C===1 && stage===-2 && release && motion.pull<.7)throw Error('Lost ball pull')
+  if(action==='train' && visit.running){
+   trainLeft ||= props.train.position.x<-.68
+   trainReverse ||= trainLeft && props.train.position.x>.02
+  }
+ }
  if(visit.running && (action==='train'||action==='pushBack')){
   for(let car=0;car<3;car++){
    const center=props.train.localToWorld(new V(.503*car,0,0))
@@ -167,6 +220,8 @@ window.run=(stop,wait=1)=>{
  if(shot>=0){records.push(shot);if(!cues&&stop!=='skip')render();else shot=-1}
  if(fade){fade+=dt;if(fade>2.05){init(C+1)}}
  }
+ if(cues&&(!trainReverse||!swayLeft||!swayRight||drags.size!==6))
+  throw Error(JSON.stringify({trainLeft,trainReverse,swayLeft,swayRight,drags:[...drags],history}))
  return {mode,cues:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
 }
 """
@@ -211,6 +266,9 @@ with sync_playwright() as w:
   result=p.evaluate("run('cues')")
   print(result,flush=True)
   assert result['mode']=='loop' and len(result['cues'])>35
-  assert {'touch','hold','release'}=={label.split('/')[-1] for label in result['cues']}
+  assert {'touch','hold','drag','release'}=={label.split('/')[-1] for label in result['cues']}
+  packing=[p.evaluate('packingCheck',hz) for hz in (30,60,120)]
+  print('Packing',packing,flush=True)
+  assert max(m['seconds'] for m in packing)-min(m['seconds'] for m in packing)<.25
  b.close()
 temp.cleanup()
