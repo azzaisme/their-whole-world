@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.170.0"
+  }
+}

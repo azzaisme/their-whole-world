@@ -1,0 +1,43 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1, user-scalable=no"><title>Their Whole World</title>
+<style>
+@font-face{font-family:Book;src:url(data:font/woff2;base64,FONT)}
+*{box-sizing:border-box}body{margin:0;background:black;color:#ffe7bd;overflow:hidden;user-select:none;touch-action:none;font:18px system-ui}
+canvas,#veil,#menu{position:fixed;inset:0;width:100%;height:100%}
+#menu{background:#140f18;transition:opacity 1.4s;opacity:0}
+main{position:absolute;left:10%;top:46%;transform:translateY(-50%);text-align:center}
+h1{font:normal min(9.5vw,16vh)/.87 Book,serif;letter-spacing:-.05em;margin:0 0 .42em;color:#fff0cf;text-shadow:0 0 40px #ffb44630}
+small{display:block;font-size:.57em;letter-spacing:.01em;margin-bottom:.2em}
+button{background:none;border:none;color:inherit;cursor:pointer;font:inherit;transition:.35s}
+button:hover{color:white;text-shadow:0 0 14px #ffb352;transform:scale(1.06)}
+#play{font:small-caps 600 clamp(22px,2.6vw,42px) Book;letter-spacing:.09em;display:flex;align-items:center;margin:auto;gap:.65em}
+#play:before,#play:after{content:'';width:1.6em;height:1px;background:linear-gradient(90deg,transparent,#edbb78)}
+#play:after{transform:rotate(180deg)}
+#prefs{position:absolute;bottom:4%;right:4%;font-size:27px;display:flex;gap:.6em}svg{width:26px;vertical-align:middle}
+dialog{background:#251b20;color:#ffe4bc;border:1px solid #bf9665;border-radius:20px;padding:28px;width:min(380px,95vw);font-size:16px}dialog::backdrop{background:#080613ab}label{display:flex;justify-content:space-between;margin:18px 0;gap:10px}input{accent-color:#fbc471}dialog button{border-bottom:1px solid #956;margin-right:15px}p{line-height:1.55;color:#d9c3ac;font-size:14px}
+@media(max-aspect-ratio:1/1){main{top:22%;left:0;width:100%}h1{font-size:min(14vw,10vh)}}
+dialog{background:radial-gradient(ellipse at top,#423039,#1d1b2a 85%);border-color:#c1986870;border-radius:12px;color:#ffeac4;box-shadow:0 20px 80px #100814a8;max-height:92dvh;overflow:auto;touch-action:pan-y}dialog *{touch-action:pan-y}dialog::backdrop{background:#0b0814b0;backdrop-filter:blur(7px)}
+dialog button,dialog a{border:0;color:inherit;font-size:15px;text-decoration:none;margin:0;padding:.62em}
+dialog button:focus-visible,dialog a:focus-visible,button:focus-visible{outline:1px solid #ffd484;outline-offset:2px}
+h2{font:normal 36px/.98 Book,serif;text-align:center;margin:0 0 18px}
+#bar,#tools,#strip{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.38rem}
+#back,#again{background:#f2ce97;color:#302132;border-radius:40px;padding:9px 23px}
+#confirm{border-top:1px solid #bc916d59;padding-top:10px}dialog p{color:#e4cfb4;font-size:13px}
+input[type=checkbox]{width:18px;height:18px}select{background:#302435;color:inherit;border:1px solid #ac8c68;border-radius:5px;padding:4px 8px}
+#pause{position:fixed;right:14px;top:14px;padding:12px;opacity:.34;color:#ffeec9}#pause:hover{opacity:1}#pause svg{width:19px}
+#album{width:min(760px,94vw);text-align:center;padding:clamp(14px,3vw,34px)}
+#spread img{max-width:100%;max-height:48dvh;border:8px solid #ffeacc;border-bottom-width:16px;box-shadow:0 9px 27px #0d0b186e;cursor:pointer}
+#strip{margin:14px auto}#strip button{background-size:cover;background-position:center;width:min(7.5vw,61px);aspect-ratio:1.4;opacity:.62;border:1px solid #b69a76;border-radius:2px}
+#strip button.selected{opacity:1;outline:2px solid #ffd086;outline-offset:2px}
+#photos{position:absolute;left:4%;bottom:4%;display:flex;align-items:center;gap:10px;font:22px Book}
+#photos svg{width:23px}
+@media(max-height:540px){dialog{padding:16px}label{margin:8px 0}#spread img{max-height:35dvh}h2{font-size:26px}}
+</style>
+<canvas id=veil></canvas>
+<div id=menu><canvas id=art></canvas><main><h1><small>Their</small>Whole<br>World</h1><button id=play>Start</button></main>
+<button id=photos><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M3 17l5-6 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>Family album</button><div id=prefs><button id=sound aria-label="Toggle sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id=waves d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button><button id=gear aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg></button></div></div>
+<button id=pause aria-label="Pause" hidden><svg viewBox="0 0 16 18" fill="currentColor"><rect x="2" width="3" height="18" rx="1"/><rect x="11" width="3" height="18" rx="1"/></svg></button>
+<dialog id=panel><h2>Settings</h2><label>Volume<input id=vol type=range value=65></label><label>Toggle hold<input type=checkbox id=toggle></label><label>Reduce flicker<input type=checkbox id=soft></label><label>Reduce camera motion<input type=checkbox id=still></label><label>Child grows up to be a<select id=role><option>Mother</option><option>Father</option></select></label><p>Hold anywhere or hold Space to connect. Let go when the ring expands with arrows. Move across the nursery stars to shape your lullaby. Use WASD or arrows to walk. Choose blocks by touch or with Q and E. Draw by dragging on the paper.</p>
+<div id=bar><button id=back>Resume</button><button id=collection>Family album</button><button id=leave>Title</button><button id=restart>Start over</button></div>
+<div hidden id=confirm>Return to the first chapter? Your photos will stay.<br><button id=again>Start over</button><button id=cancel>Cancel</button></div></dialog>
+<dialog id=album><h2 id=caption></h2><div id=spread></div><div id=strip></div><div id=tools><a id=picture download>Save photograph</a><button id=booklet>Save album</button><button id=revisit>Play from here</button><button id=closeAlbum>Back</button></div></dialog>
+<script>CODE</script></html>
