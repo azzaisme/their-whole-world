@@ -1,12 +1,12 @@
 # Their Whole World · Credits
 
-Created by Azza. [ElevenLabs](https://elevenlabs.io/) generated all 71 audio recordings. The game includes the finished performances and plays them locally.
+Created by Azza. [ElevenLabs](https://elevenlabs.io/) generated all 69 audio recordings. The game includes the finished performances and plays them locally.
 
 | Path | Use and attribution | Rights and changes |
 |---|---|---|
 | src/game.js, src/shell.html | Characters, sets, rigs, lights, mist, shaders, animation, interface, interactive music arrangement and Web Audio mixing | Project work. No external environment or character models. |
 | src/title.webp, src/still-life.js, nursery.png, family-album.jpg | Candle backdrop, reference render and example photographs | Rendered from the game. |
-| src/candle.json and the matching 40 keys in src/sounds.json | Original candle dialogue performed with ElevenLabs George, Eleven v3 for the first release and Eleven Multilingual v2 for the remaining lines | Levelled and encoded as MP3. Captions use the same script. |
+| src/candle.json and the matching 38 keys in src/sounds.json | Original candle dialogue performed with ElevenLabs Adam Stone, Eleven v3 for the first release and Eleven Multilingual v2 for the remaining lines | Levelled and encoded as MP3. Captions use the same script. |
 | src/sounds.json, cradle, playroom, avenue, home, theme | Five instrumental pieces generated with Eleven Music | Levelled and faded for scene changes, with brightness and volume following the hold. The closing piece follows the player's own tune. |
 | src/sounds.json, low, mid, high, bells | Isolated keys generated with ElevenLabs Sound Effects | Trimmed, tuned by measured pitch and transposed live for the score, gestures and lullaby. Crossfaded tails of two keys supply the sustained ensemble. |
 | src/sounds.json, remaining 22 keys | ElevenLabs Sound Effects for the family, candle wick, newborn, toys, weather, household, steps, heartbeat and bicycle | Edited, looped where needed, levelled and compressed. |
@@ -16,4 +16,4 @@ Created by Azza. [ElevenLabs](https://elevenlabs.io/) generated all 71 audio rec
 
 ## Credit text for a game page
 
-Their Whole World by Azza. Candle voice by George via ElevenLabs. Music, instruments, ambience and effects generated with ElevenLabs. Made with Three.js and Cormorant Garamond.
+Their Whole World by Azza. Candle voice by Adam Stone via ElevenLabs. Music, instruments, ambience and effects generated with ElevenLabs. Made with Three.js and Cormorant Garamond.

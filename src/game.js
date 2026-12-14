@@ -6338,18 +6338,22 @@ function stepStory() {
       // Leave the transfer quiet. If a player reaches in before the
       // sentence ends, respond immediately and allow time for both lines.
       const teach = !save.generation && $('hints').checked && $('narrate').checked
-      const toggle = $('toggle').checked
       if (teach && cradleAge >= 15.85 && !props.introduced) {
         props.introduced = true
-        say(toggle ? 'switchOn' : 'guide')
+        say('guide')
       }
       hint = cradleAge > 16.6 && !h
-      const explaining = teach && ['guide','switchOn'].includes(speaking?.lineId || pendingLine)
-      if (teach && !explaining && h && cradleAge > 16 && !props.explained && progress < 0.32) {
+      const explaining = teach && (speaking?.lineId || pendingLine) === 'guide'
+      if (teach && !explaining && h && cradleAge > 16 && !props.explained && progress >= 0.24 && progress < 0.32) {
         props.explained = true
-        say(toggle ? 'switchOff' : 'spread')
+        say('spread')
+        // Leave a breath between the grip softening and the first release.
+        // Keep progress moving, with the usual timing when narration is off.
+        if (clips.spread && (pendingLine === 'spread' || speaking?.lineId === 'spread')) {
+          props.holdSeconds = Math.max(4.2, (clips.spread.duration + 0.6) / (1 - progress))
+        }
       }
-      if (h && cradleAge > 16 && charge(explaining ? 18 : 4.2)) {
+      if (h && cradleAge > 16 && charge(explaining ? 18 : (props.holdSeconds || 4.2))) {
         remember(0)
         change(1)
         if (!heard.has('letGo')) say('letGo', true)
