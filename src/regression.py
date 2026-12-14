@@ -48,18 +48,25 @@ window.lightCheck=()=>{
  $('hints').checked=false
  dt=1/60;t=cradleAge=17;hush()
  down()
- let last=0
+ cameraBeat(true,false,false)
+ const startSize=lens.size
+ let last=0,previousSize=startSize
  for(let i=0;i<260;i++){
   playScene()
+  cameraBeat(true,false,false)
+  if(lens.size<previousSize-1e-6)throw Error('Camera narrowed during first grip')
+  previousSize=lens.size
   if(cue.kind||warmth<last||sky.color.r<=top.r||sky.groundColor.g<=bottom.g||sun.intensity<=strength)
     throw Error('Invalid lighting during hold')
   last=warmth
  }
  up()
- for(let i=0;i<180;i++)playScene()
+ for(let i=0;i<180;i++){playScene();cameraBeat(true,false,false)}
+ if(!reducedMotion.matches && !(previousSize>startSize*1.25 && lens.size>startSize && lens.size<previousSize))
+   throw Error('Camera lost the wider nursery framing')
  if(last<.95||warmth>.005||sky.color.r-top.r>.005)throw Error('Invalid release')
  $('hints').checked=true
- return {peak:last,rest:warmth}
+ return {peak:last,rest:warmth,startSize,peakSize:previousSize,restSize:lens.size}
 }
 window.continuity=()=>{
  const current=hero

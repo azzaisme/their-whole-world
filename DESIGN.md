@@ -15,6 +15,12 @@ The player remains the parent. One gesture changes meaning as the child grows. S
 
 The same reveal, camera marks and first notes return around the grown child holding a newborn. A second pool of light widens the scene to include the older parent. The title appears beside the family. Continue keeps the room in place, passes control to the new parent and begins another generation.
 
+### A wider view
+
+The first grip opens the frame from the two hands to the floating nursery. At home the camera reveals more of the garden. On the way to school it leaves room ahead for the gate. Each chapter retains part of the widest view reached, with a longer pause for first steps and riding away. The angle stays fixed. Portrait mode limits how small the family gets, drawing holds the paper steady, and reduced motion disables the extra movement.
+
+The candle remembers playing the station in a toy railway. The quiet house brings that memory back. Its last observation about the little hand echoes the first grip. The hospital and the first moments of the new nursery stay silent.
+
 ### Wordless guidance
 
 Four arcs contract toward a fixed bright point on the object or hand. A tap starts a short action. For sustained actions even a brief tap shows the single glowing ring, which stays steady during contact. The sky light, reflected light and sunlight build together across the scene, then ease back after release. Two outward ripples and a high piano note signal when to open the hand. The hospital stays quiet. Photos exclude the cues. Players can disable the shapes independently of lighting, voice and captions.

@@ -2418,6 +2418,7 @@ import bank from './sounds.json'
 let voice,
   duck,
   speaking,
+  speechLevel,
   room,
   pendingLine,
   transitionTime = 0,
@@ -2460,7 +2461,11 @@ function here(id, gain = 0.18, rate = 1, loop = false) {
 function hush() {
   pendingLine = null
   if (speaking) {
-    speaking.stop()
+    // Ease out an aside when a new gesture takes over, even mid-word.
+    const now = audio.currentTime
+    speechLevel.gain.cancelScheduledValues(now)
+    speechLevel.gain.setTargetAtTime(0, now, 0.012)
+    speaking.stop(now + 0.06)
     speaking = null
   }
   $('words').textContent = ''
@@ -2479,7 +2484,8 @@ function say(id, force = false) {
     if (mode === 'game' && (C === 7 || (held && C !== 8))) return
     const src = audio.createBufferSource()
     src.buffer = buffer
-    src.connect(voice)
+    speechLevel = audio.createGain()
+    src.connect(speechLevel).connect(voice)
     speaking = src
     duck.gain.setTargetAtTime(0.32, audio.currentTime, 0.075)
     if ($('subtitles').checked) $('words').textContent = script[id]
@@ -3150,7 +3156,45 @@ function cycle(dir) {
 let lens = null,
   flashback = [],
   hour = 0
-// Frame the invitation first, then move closer as the player connects.
+// Each chapter keeps some of the space the player has opened. A quick
+// tap should play its gesture without sending the camera out and back.
+let openness = 0,
+  discovered = 0
+function growView() {
+  if (C === 8 || (!C && cradleAge < 16)) return
+  const bonding = sustaining || release
+  if (bonding && held) discovered = Math.max(discovered, warmth)
+  // Leave space for the first solo steps, school walk and bicycle ride.
+  const solo = (C === 1 || C === 3 || C === 4) && stage === 2
+  const keep = (solo ? 0.32 + 0.43 * (1 - ease((u - 2) / 5)) : 0.32) * discovered
+  const target = keep + (1 - keep) * warmth * (bonding ? 1 : 0.46 * ease((holdTime - 0.2) / 1.8))
+  openness = mix(openness, target, response(target > openness ? 2.2 : 0.64))
+}
+
+// The lens stays isometric. Widen toward a composed view of this place,
+// with a smaller change when only a phone's width is available.
+function openView(goal, size, birth, street) {
+  if (C === 8 || reducedMotion.matches || !openness) return size
+  // Keep the sheet of paper registered to the pointer during a stroke.
+  if (C === 2 && (stage === 4 || stage === 5) && !visitName()) return size
+  const span = [7.38, 8.75, 9.24, 9.85, 9.92, 8.4, 8.92, 6.65][C]
+  const aspect = W / H
+  const wide = span * Math.max(1, 0.94 / aspect)
+  const limit = mix(1.37, 1.68, ease((aspect - 0.6) / 0.9))
+  const room = Math.max(0, Math.min(wide, size * limit) - size)
+  const gain = room * openness
+  // Recenter as space opens. Limit any shift to the newly exposed margin
+  // so the original subjects and their gesture targets stay in frame.
+  const center = street
+    ? new V(goal.x + (C === 3 ? 1.6 : 1.05), 0.84, 0.21)
+    : birth
+      ? new V(0, 0.84, 0)
+      : new V(C === 7 ? 0 : 0.64, 0.73, 0)
+  const shift = center.sub(goal).multiplyScalar(openness)
+  goal.add(shift.clampLength(0, gain * 0.45 * Math.min(1, aspect)))
+  return size + gain
+}
+
 function cameraBeat(birth, street, fixed) {
   let x = 0,
     z = 0,
@@ -3215,7 +3259,7 @@ function cameraBeat(birth, street, fixed) {
     if (C === 3 && stage === 4) pull = 0.461
     if (C === 4 && stage === 2) pull = 0.715
   }
-  if (!birth && (held || hint)) tight *= held ? 0.956 : 1 - 0.054 * ease((guideAge - 3) / 5)
+  if (!birth && hint && !(C === 2 && stage === 5)) tight *= 1 - 0.054 * ease((guideAge - 3) / 5)
   if (C === 6 && stage === 5) {
     tx = p.x
     tz = p.z
@@ -3256,6 +3300,7 @@ function cameraBeat(birth, street, fixed) {
     goal.x += slide
     goal.z -= slide
   }
+  if (!fixed) size = openView(goal, size, birth, street)
   const shift = C === 8 ? ease((t - 16) / 5) : 0
   const pan = portrait ? 0 : shift * size * 0.29
   goal.x -= pan * 0.707
@@ -3606,6 +3651,7 @@ function init(c) {
   props = {}
   visit = {}
   cue.kind = ''
+  openness = discovered = 0
   cue.age = cue.echo = holdTime = warmth = 0
   buttonDown = sustaining = false
   holdWarm = recover = restTime = waiting = guideAge = 0
@@ -4715,6 +4761,7 @@ function playScene() {
   sustaining = false
   stepStory()
   updateLight()
+  growView()
   updateCue()
 }
 function stepStory() {
@@ -4990,10 +5037,8 @@ function stepStory() {
       })
       for (let n of [1.96, 2.28, 2.49, 4.43, 5.81, 7.19])
         if (u > n && u - dt <= n) here('clack', 0.37, 0.77 + 0.26 * sin(n))
-      if (u > 2.32 && u - dt <= 2.32) {
-        say('tower')
-        here('giggle', 0.076)
-      }
+      if (u > 2.32 && u - dt <= 2.32) here('giggle', 0.076)
+      if (u > 3.47 && u - dt <= 3.47) say('tower')
       if (u > 9.8) advance(4)
     } else {
       drawPad.visible = true
@@ -5324,7 +5369,7 @@ function stepStory() {
     }
   } else if (C === 8) {
     if (t > 15.6) remember(7)
-    if (t > 16.8) say('last')
+    if (t > 17.2) say('last')
     if (t > 23) finishStory()
     return
   }
@@ -5862,8 +5907,12 @@ function frame(now) {
   clock += dt
   if (mode === 'menu' || mode === 'out') {
     candle()
-    if (mode === 'out' && clock > 1.44 && !save.chapter && transitionTime > 2) say('dark')
-    if (mode === 'out' && clock > transitionTime) {
+    if (mode === 'out' && clock > 1.72 && !save.chapter && transitionTime > 2) say('dark')
+    if (
+      mode === 'out' &&
+      clock > transitionTime &&
+      ((!speaking && !pendingLine) || clock > transitionTime + 3)
+    ) {
       menu.hidden = true
       mode = 'game'
       init(save.chapter)

@@ -12,10 +12,10 @@ Allow about 15–25 minutes. A scripted run responding promptly to cues takes ar
 
 ## Controls
 
-The opening plays on its own until the baby settles. Touch the bright point as four arcs close in. A single glowing circle means keep holding. The whole room warms as you hold. When two ripples spread apart, let go.
+The opening plays on its own until the baby settles. Touch the bright point as four arcs close in. A single glowing circle means keep holding. As you hold, the room warms and the view opens up. Some of that space stays in view when you let go. When two ripples spread apart, let go.
 
 * Touch the scene, click, press Space or Enter, or use the bottom face button on a controller. A short tap is enough for some gestures. With Toggle hold, press again to release. An early release is safe.
-* Visual hints can be switched off independently of the lighting. Reduced motion keeps the same three shapes still. Reduce flicker also softens the light change.
+* Visual hints can be switched off independently of the lighting. Reduce motion keeps the same three shapes still and disables widening on contact. Reduce flicker also softens the light change.
 * Move with WASD, arrows or the left stick. Holding from a distance can bring the parent into reach. Some short gestures play through after a touch.
 * Move across the hanging stars to shape the lullaby. Try hiding and revealing your face, rolling the ball, guiding the train or ringing the bell. Tap a block or crayon, or use Q and E. Drag on the paper to draw together.
 * Press Esc, P, controller Start or tap the upper right corner for settings and the family album. Use M to mute. Photographs can be downloaded separately or together. After completing the story you can revisit moments from the title menu album.
@@ -34,3 +34,13 @@ The build writes index.html in the repository root. Run **python3 jam.py** from 
 With the Python Playwright package and Chromium on PATH, run **python3 regression.py** from src. The simulated clock checks both hospital routes, early releases, joint positions, pedal contact, the seated pose, audio decoding, a subtitle cue, eight album moments and continuation into another generation. The nursery check samples two-handed support, clearance above the rail and the resting position at 60 Hz. It also checks that global light rises during a hold and settles after release with visual hints disabled. Add **cues** for an extra run driven by the three shapes with narration off, or **export** to render an example album. Run **python3 bake.py** to regenerate the candle still life before rebuilding.
 
 [View an example album with story spoilers](family-album.jpg)
+
+## Recording the candle
+
+The release contains 27 pre-recorded Kokoro lines. The public game needs no API key. The optional ElevenLabs tool runs locally from **src** with Node 22.9 or later and the development dependencies installed by **npm ci**.
+
+Set **ELEVENLABS_API_KEY** in your environment or the ignored **src/.env** file. Use **npx -y @elevenlabs/cli@latest onboard check --env-path .env** to check setup. Never commit a key or include it in HTML. The default voice is George with Eleven Multilingual v2. **ELEVENLABS_VOICE_ID** and **ELEVENLABS_MODEL_ID** override those defaults.
+
+* **npm run voice -- night** renders one line to **src/.narration/**. Use any ID in **candle.json**.
+* **npm run voice -- --all** renders the script and stages a complete **.narration/sounds.json**, preserving the score and effects. Both commands use ElevenLabs credits for uncached takes. Matching takes are reused.
+* Review the takes, timing, usage rights and credits before replacing **src/sounds.json** with the staged bank. Keep **candle.json** in sync with the audio and update the narration credit in **shell.html** and **CREDITS.md**. Rebuild and run the regression checks before publishing.
