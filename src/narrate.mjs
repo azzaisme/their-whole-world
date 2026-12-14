@@ -20,12 +20,13 @@ if (!process.env.ELEVENLABS_API_KEY) {
   process.exit(1)
 }
 const eleven = new ElevenLabsClient()
-const voiceId = process.env.ELEVENLABS_VOICE_ID || 'JBFqnCBsd6RMkjVDRZzb'
+const voiceId = process.env.ELEVENLABS_VOICE_ID || 'auq43ws1oslv0tO4BDa7'
 const modelId = process.env.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2'
 const bank = JSON.parse(await readFile('sounds.json', 'utf8'))
 const folder = '.narration'
 await mkdir(folder, { recursive: true })
 const reflective = new Set([
+  'guide', 'spread', 'sweep',
   'wick', 'littleHand', 'teaCold', 'stillThere', 'stayed', 'humming', 'passedOn',
   'night',
   'stars',
