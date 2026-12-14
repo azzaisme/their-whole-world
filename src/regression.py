@@ -12,30 +12,73 @@ window.audioCheck=async()=>{
  hush();$('subtitles').checked=false;mode='game'
  return Object.keys(clips).length
 }
+window.transferCheck=()=>{
+ const info={samples:0,maxLength:0,maxSlip:0}
+ let previous=null
+ for(let frame=0;frame<=720;frame++){
+  time=t=cradleAge=9+frame/60;dt=1/60;held=t>16.8
+  cradleMotion()
+  const child=infant.parent
+  if(Math.abs(child.scale.x-.91)>.0001)throw Error('Newborn changed size')
+  if(t>14.44&&child.position.distanceTo(new V(.281,.811,-1.094))>.001)throw Error('Mattress drift')
+  if(Math.abs(child.position.z+.576)<.31&&child.position.y<1.43)throw Error('Baby crossed rail')
+  for(const {palm,side,upper,sleeve} of hero.userData.sleeves){
+   if(t<14.62){
+    const p=palm.localToWorld(new V(0,0,.084))
+    const anchor=child.localToWorld(new V(side<0?-.401:.153,side<0?-.044:-.127,-.117))
+    info.maxSlip=Math.max(info.maxSlip,p.distanceTo(anchor))
+   }
+   for(const link of [upper,sleeve]){
+    info.maxLength=Math.max(info.maxLength,link.scale.y)
+    for(let j=-5;j<=5;j++){
+     const pt=link.localToWorld(new V(0,j*.1,0))
+     if(Math.abs(pt.z+.576)<.12&&pt.y<1.31)throw Error('Sleeve crossing rail '+t)
+    }
+   }
+  }
+  if(previous&&previous.distanceTo(child.position)>.025)throw Error('Jump in transfer')
+  previous=child.position.clone()
+  info.samples++
+ }
+ if(info.maxSlip>.001||info.maxLength>.445)throw Error(JSON.stringify(info))
+ return info
+}
 window.continuity=()=>{
  const current=hero
  start()
- return C===0&&mode==='game'&&hero===current&&save.parentRole===role&&save.generation>0&&cradleAge>10&&menu.hidden
+ return C===0&&mode==='game'&&hero===current&&save.parentRole===role&&save.generation>0&&cradleAge>9&&menu.hidden
 }
 window.runStart=(r)=>{
  $('role').value=r;mode='menu';start();menu.hidden=true;mode='game';init(0)
  released.clear();duration=0;paused=0;history=[];records=[];lastId='';stuck=0
 }
 window.run=(stop,wait=1)=>{
- let seen=new Set()
+ let seen=new Set(),physical=false
+ const prompts=stop==='prompts'
+ if(prompts){$('narrate').checked=false;hush();inputKind='key';buttonDown=false}
  while(mode==='game'&&duration<2200&&stuck<1350){
  let id=C+'/'+stage
  if(id!==lastId){lastId=id;history.push(id);stuck=0}
  if(id===stop&&u>=wait){render();return [id,t,u]}
  stuck++;duration+=.1;dt=.1;time+=dt
- if([1,4].includes(C)&&stage===1&&progress>.35&&!released.has(C)){
+ if(prompts){
+   showGuide()
+   if(guide.classList.contains('show')){
+     const verb=guide.firstElementChild.textContent
+     seen.add(verb+' '+guide.lastElementChild.textContent)
+     if(verb==='Release Space'){up();physical=false}
+     if(!physical&&verb==='Hold Space'){down();physical=true}
+     if(!physical&&verb==='Space'){down();up()}
+   }
+ }else if([1,4].includes(C)&&stage===1&&progress>.35&&!released.has(C)){
     released.add(C);if($('toggle').checked)down();else up()
  } else if(release&&held){if($('toggle').checked)down();else up()}
  else if(hint&&!held){pointer=null;down()}
  playScene()
  if(recover>0)released.add("safe"+C)
  if(C&&C<8){
-  for(const actor of [P,K]){
+  for(const actor of [P,K,...(partner?[partner]:[])]){
+   if(actor.arms.some(arm=>arm.scale.y>1.11))throw Error('Arm stretch '+id)
    for(const joint of [...actor.arms,...actor.legs,actor.head,actor.body]){
     if(!Number.isFinite(joint.position.lengthSq()+joint.quaternion.lengthSq()))throw Error("Invalid pose "+id)
    }
@@ -52,10 +95,10 @@ window.run=(stop,wait=1)=>{
   if(C===5&&stage>=2&&P.motion.sit<.99)throw Error("Lost seated pose")
  }
  cameraBeat(!C||C===8,C===3||C===4,false);if(!C||C===8)cradleMotion()
- if(shot>=0){records.push(shot);if(stop!=='skip')render();else shot=-1}
+ if(shot>=0){records.push(shot);if(!prompts&&stop!=='skip')render();else shot=-1}
  if(fade){fade+=dt;if(fade>2.05){init(C+1)}}
  }
- return {mode,released:[...released],history,duration,records,stuck,progress,held,hint,release}
+ return {mode,prompts:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
 }
 """
 temp=tempfile.TemporaryDirectory(dir='.')
@@ -73,7 +116,10 @@ with sync_playwright() as w:
  p.set_content(Path('shell.html').read_text().replace('FONT',base64.b64encode(font.read_bytes()).decode()).replace('CODE',output.read_text().replace('TITLE_WEBP',base64.b64encode(Path('title.webp').read_bytes()).decode())))
  for name in ['Mother','Father']:
   p.evaluate('runStart("'+name+'")')
-  if name=='Mother':print('Decoded clips',p.evaluate('audioCheck()'),flush=True)
+  if name=='Mother':
+   print('Decoded clips',p.evaluate('audioCheck()'),flush=True)
+   print('Transfer',p.evaluate('transferCheck()'),flush=True)
+   p.evaluate("runStart('Mother')")
   export='export' in sys.argv and name=='Mother'
   result=p.evaluate("run('album')" if export else "run('skip')")
   print(name,result,flush=True)
@@ -88,5 +134,10 @@ with sync_playwright() as w:
 
   assert 'safe1' in result['released'] and 'safe4' in result['released']
   p.evaluate('toggle.checked=true;narrate.checked=false;soft.checked=true;still.checked=true')
+ if 'prompts' in sys.argv:
+  p.evaluate("toggle.checked=false;runStart('Mother')")
+  result=p.evaluate("run('prompts')")
+  print(result,flush=True)
+  assert result['mode']=='loop' and len(result['prompts'])>35
  b.close()
 temp.cleanup()

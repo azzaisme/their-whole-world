@@ -12,6 +12,8 @@ Allow about 15–25 minutes. A scripted run responding promptly to cues takes ar
 
 ## Controls
 
+The opening plays on its own until the baby settles. When the ring appears, hold anywhere to offer your finger. Keep holding as the ring fills, then release. Short prompts adapt to touch, mouse, keyboard and controller. Turn off **Show action hints** in Settings for wordless guidance.
+
 * Hold a touch, mouse button, Space, Enter or the bottom face button on a controller. Watch for an expanding ring to let go. With reduced flicker, a larger double ring means release. An early release is safe.
 * Move with WASD, arrows or the left stick. Holding from a distance can bring the parent into reach. Some short gestures play through after a touch.
 * Move across the hanging stars to shape the lullaby. Try hiding and revealing your face, rolling the ball, guiding the train or ringing the bell. Tap a block or crayon, or use Q and E. Drag on the paper to draw together.
@@ -28,6 +30,6 @@ Use Node.js 22 with npm and Python 3. Run these commands from the repository roo
 
 The build writes index.html in the repository root. Run **python3 jam.py** from src to update the upload archive. Edit game.js for the scenes, animation, camera, sound and chapter logic. The menus are in shell.html. See [the design notes](DESIGN.md) and [asset credits](CREDITS.md).
 
-With the Python Playwright package and Chromium on PATH, run **python3 regression.py** from src. The simulated clock checks both hospital routes, early releases, joint positions, pedal contact, the seated pose, audio decoding, a subtitle cue, eight album moments and continuation into another generation. Add **export** to render an example album. Run **python3 bake.py** to regenerate the candle still life before rebuilding.
+With the Python Playwright package and Chromium on PATH, run **python3 regression.py** from src. The simulated clock checks both hospital routes, early releases, joint positions, pedal contact, the seated pose, audio decoding, a subtitle cue, eight album moments and continuation into another generation. The nursery check samples two-handed support, clearance above the rail and the resting position at 60 Hz. Add **prompts** for an extra silent run driven by the on-screen keyboard hints, or **export** to render an example album. Run **python3 bake.py** to regenerate the candle still life before rebuilding.
 
 [View an example album with story spoilers](family-album.jpg)
