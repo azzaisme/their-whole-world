@@ -2,20 +2,14 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 import subprocess,sys,base64,tempfile,shutil
 import json, re
-# Keep the candle's memories concrete. Contractions split at apostrophes.
+# The recording script allows conversational pronouns. Stage directions
+# belong in the recording notes and must never appear in subtitles.
 dialogue = json.loads(Path('candle.json').read_text())
-pronouns = set("""
-i me my mine myself we us our ours ourselves you your yours yourself yourselves
-he him his himself she her hers herself it its itself they them their theirs themselves
-this that these those who whom whose which what whoever whomever whatever whichever
-someone somebody something anyone anybody anything everyone everybody everything
-nobody nothing none oneself
-""".split())
+assert len(dialogue) == 38
 lengths = []
 for key, line in dialogue.items():
- words = set(re.findall(r"[a-z]+", line.lower()))
- assert not words & pronouns, (key, words & pronouns)
- lengths.extend(len(sentence.split()) for sentence in re.split(r"[.!?…]+", line) if sentence.strip())
+ assert line.strip() and not re.search(r"[\[\]]",line),key
+ lengths.extend(len(sentence.split()) for sentence in re.split(r"[.!?]+", line) if sentence.strip())
 assert min(lengths) == 1 and max(lengths) >= 16, "Check the rhythm of the candle dialogue"
 src=Path('game.js').read_text().replace("from './","from '../").replace('requestAnimationFrame(frame)','void 0')
 src+="""
@@ -492,6 +486,8 @@ with sync_playwright() as w:
    print('Decoded clips',p.evaluate('audioCheck()'),flush=True)
    print('Full volume',p.evaluate('levelCheck()'),flush=True)
    print('Transfer',p.evaluate('transferCheck()'),flush=True)
+   # Synchronous physics steps cannot wait for the audio clock.
+   p.evaluate("document.getElementById('narrate').checked=false")
    p.evaluate("runStart('Mother')")
    print('Light',p.evaluate('lightCheck()'),flush=True)
    p.evaluate("runStart('Mother')")

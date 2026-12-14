@@ -35,6 +35,8 @@ The build writes index.html in the repository root. Run **python3 jam.py** from 
 
 With the Python Playwright package and Chromium on PATH, run **python3 regression.py** from src. The tests cover both hospital routes, early releases, the window stars, train clearance, the drawing and lunchbox handoffs, pedal contact, the seated pose, saddle support, both handlebar grips, high-five contact duration, all 69 audio decodes and peaks, chapter music, subtitles, eight album moments and continuation into another generation. The nursery check samples two-handed support, elbow speed and height, sleeve clearance above the rail and the resting position at 60 Hz. The cue replay checks mobile guide clearance, and the nursery test checks that the newborn releases the grip. Both walks check palm separation while the characters are holding hands. It also checks that global light rises during a hold and settles after release with visual hints disabled. Add **cues** for an extra run driven by gesture hints with narration off, plus a packing and grip test at 30, 60 and 120 Hz, or **export** to render an example album. Run **python3 bake.py** to regenerate the candle still life before rebuilding.
 
+Run **python3 narration.py** from src to replay both routes in Chromium. Speech runs at normal speed while quiet intervals advance in simulation steps. This checks all 38 recordings across both keepsake choices, early contact, captions, pause and album interruptions, the quiet hospital and the ending.
+
 [View an example album with story spoilers](family-album.jpg)
 
 ## Recording the candle

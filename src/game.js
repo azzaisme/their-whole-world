@@ -111,6 +111,29 @@ function base() {
   b.fillStyle = shadow
   b.fillRect(0, H * 0.74, W, H * 0.26)
 }
+// Take a short envelope from the narrator alone. The inner flame responds
+// first, then the same pulse travels up to the tip. Both use the audio
+// clock so pauses and slow frames cannot shift the rhythm.
+function wickVoice(buffer) {
+  const samples = buffer.getChannelData(0)
+  const hop = Math.round(buffer.sampleRate / 100)
+  const levels = new Float32Array(Math.ceil(samples.length / hop) + 1)
+  let level = 0
+  for (let i = 1; i < levels.length; i++) {
+    let energy = 0
+    const end = Math.min(samples.length, i * hop)
+    for (let j = (i - 1) * hop; j < end; j++) energy += samples[j] ** 2
+    const rms = Math.sqrt(energy / hop)
+    const target = cl(Math.log1p(Math.max(0, rms - .006) * 23) / 1.55)
+    level = mix(level, target, target > level ? .31 : .13)
+    levels[i] = level
+  }
+  return seconds => {
+    const frame = Math.max(0, seconds * buffer.sampleRate / hop)
+    const i = Math.floor(frame)
+    return mix(levels[i] || 0, levels[i + 1] || 0, frame - i)
+  }
+}
 function candle() {
   const quiet = $('still').checked || reducedMotion.matches
   const move = quiet ? 0 : story.push
@@ -130,22 +153,55 @@ function candle() {
   }
   a.translate(X, Y)
   a.scale(scale, scale)
-  let f = $('soft').checked ? 0 : 0.045 * sin(time * 7) + 0.026 * sin(time * 13.7) + 0.03 * cos(time * 2)
+  const soft = $('soft').checked
+  const voiced = !quiet && mode !== 'out' && speaking?.wick && (voice.gain.value > 0 || $('subtitles').checked)
+  const elapsed = voiced ? audio.currentTime - speaking.voiceStart : 0
+  const open = voiced ? speaking.wick(elapsed + .022) : 0
+  const lift = voiced ? speaking.wick(elapsed - .046) : 0
+  const accent = open - lift
+  const f = soft || quiet ? 0 : .045 * sin(time * 7) + .026 * sin(time * 13.7) + .03 * cos(time * 2)
+  const warmth = soft ? 0 : .6 * open + .4 * lift
   a.globalCompositeOperation = 'screen'
   a.globalAlpha = k
-  lightwash(a, 0, -79, 426 + f * 250, 457, '#fff794c4', '#ffb63965', '#ff7d3627', '#ff7d3600')
-  lightwash(a, 0, -34, 129, 195, '#ffffd1', '#ffb5376c', '#ffb53700')
-  // The base stays on the wick. The tip bends in the draft.
-  a.transform(1,0,-f*0.87,1,0,0)
+  lightwash(a, 0, -79 - 10 * warmth, 426 + f * 250 + 24 * warmth, 457 + 25 * warmth, '#fff794c4', '#ffb63965', '#ff7d3627', '#ff7d3600')
+  lightwash(a, 0, -34 - 16 * warmth, 129 + 22 * warmth, 195 + 30 * warmth, '#ffffd1', '#ffb5376c', '#ffb53700')
+  // Keep the root fixed. A vowel rounds the belly before the tip unfurls.
+  const bend = -18 * lift + 23 * accent
+  const tip = -205 - 45 * lift + 17 * accent
+  const width = 1 + .19 * open + .17 * accent
+  a.transform(1,0,-f*.87,1,0,0)
   a.rotate(f + 1.226 * (1 - k))
   a.scale(k, k * (1 + f))
-  let flame = a.createLinearGradient(0, -198, 0, 13)
+  let flame = a.createLinearGradient(0, tip + 7, 0, 13)
   flame.addColorStop(0, '#ffb935')
-  flame.addColorStop(0.58, '#fff693')
-  flame.addColorStop(0.89, '#fffdd4')
+  flame.addColorStop(.58, '#fff693')
+  flame.addColorStop(.89, '#fffdd4')
   flame.addColorStop(1, '#ff954500')
-  path(a, 'M0 9 C-83 -23 -19 -123 5 -205 C2 -127 91 -40 0 9Z', flame)
-  oval(a, 0, -54, 22, 53, '#ffffed')
+  a.fillStyle = flame
+  a.beginPath()
+  a.moveTo(0,9)
+  a.bezierCurveTo(-83 * width,-23,-19 + bend * .45,-123 - 34 * lift,5 + bend,tip)
+  a.bezierCurveTo(2 + bend * 1.25,-127 - 26 * lift,91 * width,-40,0,9)
+  a.fill()
+  oval(a, -3 * open, -54 - 13 * open, 22 + 4 * open, 53 + 15 * open, '#ffffed')
+  if (open > .015) {
+    // A warm hollow opens inside the white core, then closes on consonants.
+    a.globalCompositeOperation = 'source-over'
+    a.globalAlpha = k * .76 * ease(open * 1.7)
+    a.translate(-4,-59 - 5 * open)
+    const span = 15 - 5 * lift
+    const height = 1 + 11 * open
+    lightwash(a,0,3,span * 1.6,height * 1.8,'#ffbd48bb','#ffde7600')
+    const inner = a.createLinearGradient(0,-height,0,height + 4)
+    inner.addColorStop(0,'#db762b')
+    inner.addColorStop(1,'#ffcd54')
+    a.fillStyle = inner
+    a.beginPath()
+    a.moveTo(-span,-2)
+    a.bezierCurveTo(-span * .45,6 - height,span * .45,6 - height,span,-2)
+    a.bezierCurveTo(span * .74,6 + height,-span * .74,6 + height,-span,-2)
+    a.fill()
+  }
   a.restore()
   if (mode === 'out') {
     a.fillStyle = 'rgba(3,2,9,' + (1 - k) * 0.85 + ')'
@@ -1815,8 +1871,9 @@ function cradleMotion() {
   const pulse = sin(time * 3.4)
   // Keep the hand open through the release. A new sweep should never
   // reset the grip, even if the player lifts before the fingers uncurl.
+  const softening = props.explained ? .53 : 0
   const squeeze = !C && cradleAge > 16 && held && !fade
-    ? stage === 0 ? 1 : stage === 1 ? 1 - ease(u / 0.46) : 0
+    ? stage === 0 ? 1 - softening * ease((progress - .4) / .6) : stage === 1 ? (1 - softening) * (1 - ease(u / 0.46)) : 0
     : 0
   const grip = follow(motion, 'squeeze', squeeze, squeeze > 0.95 ? 7 : 15)
   infant.parent.userData.blanket.scale.y = 0.176 + 0.008 * pulse
@@ -2350,7 +2407,11 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   const glanceDown = follow(m, 'lowerEyes', (o === P && C < 4) || (C === 7 && held) ? 1 : 0, 7)
   const uneasy =
     C === 5 && o === K ? 1 - ease((stage - 1) * 0.55) : C === 7 ? 0.58 + 0.32 * sin(t * 0.71) : 0
-  const worry = follow(m, 'concern', cl(uneasy * (1 - 0.54 * relief) + (goodbye ? 0.38 : 0)), 5)
+  // The child copies the parent's expression a beat later.
+  const mimic = C === 2 && visitName() === 'mess' ? visit.age - (o === K ? .65 : 0) : -1
+  const frown = ease(mimic / .85) * (1 - ease((mimic - 4.7) / 1.4))
+  head.rotation.z += (o === K ? -.12 : .12) * frown
+  const worry = follow(m, 'concern', cl(uneasy * (1 - 0.54 * relief) + (goodbye ? 0.38 : 0) + .90 * frown), 5)
   const close = C === 5 && stage === 3 ? 0.96 : blink
   const smile = follow(m, 'smile', cl(0.27 + 0.37 * m.raise + 0.29 * relief + 0.08 * breath - worry), 6)
   expression(head, close, smile, worry, glanceAt, glanceDown)
@@ -3181,7 +3242,7 @@ function here(id, gain = 0.18, rate = 1, loop = false, at = soundPoint(id)) {
 function hush() {
   pendingLine = null
   if (speaking) {
-    // Ease out an aside when a new gesture takes over, even mid-word.
+    // Explicit skip, mute, restart or exit.
     const now = audio.currentTime
     speechLevel.gain.cancelScheduledValues(now)
     speechLevel.gain.setTargetAtTime(0, now, 0.012)
@@ -3199,17 +3260,19 @@ function say(id, force = false) {
   loads[id].then((buffer) => {
     if (pendingLine !== id) return
     pendingLine = null
-    if (!buffer || !$('narrate').checked || panel.open || album.open || document.hidden) return
+    if (!buffer || !$('narrate').checked) return
     if (mode === 'game' && C === 7) return
     const src = audio.createBufferSource()
     src.buffer = buffer
     speechLevel = audio.createGain()
     // Retain the recorded pauses, easing the opening breath and tail into the room.
+    if (mode === 'story' || mode === 'menu') src.wick = wickVoice(buffer)
     const startAt = audio.currentTime
+    src.voiceStart = startAt
     const length = buffer.duration
     speechLevel.gain.setValueAtTime(0,startAt)
     speechLevel.gain.linearRampToValueAtTime(1,startAt + Math.min(0.018,length*0.1))
-    speechLevel.gain.setValueAtTime(1,startAt + length*0.93)
+    speechLevel.gain.setValueAtTime(1,startAt + length - Math.min(.012,length*.07))
     speechLevel.gain.linearRampToValueAtTime(0,startAt + length)
     src.connect(speechLevel).connect(voice)
     speaking = src
@@ -3366,7 +3429,7 @@ setTimeout(() => {
 }, 4600)
 for (const dialog of [panel, $('album')]) {
   dialog.addEventListener('close', () => {
-    if (!panel.open && !album.open && audio?.state === 'suspended') audio.resume().catch(() => {})
+    if (!panel.open && !album.open && !document.hidden) audio?.resume().catch(() => {})
     if (!panel.open && !album.open && mode === 'menu') quietMenu()
   })
 }
@@ -3432,6 +3495,7 @@ function lullaby() {
     // Sound a crossed star immediately, then remember the player's last
     // choice in each of the eight beats for the later reprises.
     const crossed = sweeping && pick !== save.song[n] && time - motion.noteAt > 0.16
+    if (held && n >= 2) say('stars')
     if (held && (n !== melodyStep || crossed)) {
       save.song[n] = pick
       melodyStep = n
@@ -3614,6 +3678,7 @@ function photograph() {
   } catch {}
 }
 function showAlbum(i = moments.findLastIndex(Boolean)) {
+  if (!album.open) audio?.suspend().catch(() => {})
   held = false
   keys = {}
   page = i
@@ -3744,7 +3809,7 @@ function pause() {
   $('confirm').hidden = true
   $('restart').hidden = false
   buttonDown = false
-  if (mode === 'game' || mode === 'story') audio?.suspend().catch(() => {})
+  audio?.suspend().catch(() => {})
   panel.showModal()
 }
 $('leave').onclick = () => {
@@ -5007,8 +5072,22 @@ function propSet() {
       }),
     )
   }
+  // The train's candle station stays in the same spot after moving day.
+  if (C === 2 || C === 6) {
+    const station = movable(group(2.42, 0, 2.37))
+    box(0,.06,0,.62,.12,.54,walnut,station,.04)
+    cyl(0,.15,0,.21,.06,honey,station)
+    cyl(0,.31,0,.132,.28,milk,station)
+    cyl(0,.47,0,.012,.052,walnut,station)
+    const flame = glowMat(ball(0,.54,0,.048,.09,.048,honey,station),0xffedab)
+    lantern(flame,null,[shine(0,.54,0,.84,.68,station)],.3)
+    for (const side of [-1,1]) cyl(side*.192,.445,0,.016,.56,walnut,station)
+    cyl(0,.73,0,.225,.045,walnut,station)
+    cyl(0,.78,0,.106,.066,honey,station)
+    shade(2.42,2.37,.92,.8)
+  }
   if (C === 6) {
-    props.mark = group(2.28, 1.44, -2.71)
+    props.mark = group(2.28, 1.805, -2.71)
     props.frame = group(-1.68, 0.954, 2)
     box(0, 0, 0, 0.48, 0.344, 0.047, oak, props.frame)
     if (moments[0]) {
@@ -5155,84 +5234,87 @@ function approachSpot(o, x, z, speed) {
   return +move(o, x, z, Math.min(speed, 0.18 + 2 * d))
 }
 function actList() {
-  // [gesture, seconds, candle line after the action]. A response starts
+  // [gesture, seconds, optional line, cue time in action seconds]. A response starts
   // with a short hold then plays out, so long presses are never mandatory.
   return {
     '0/2': [
-      ['listen', 8, 'night'],
-      ['sway', 14, 'stars'],
+      // An immediate release can leave most of the line still playing.
+      // Leave room for the next observation before the sway starts.
+      ['listen', $('narrate').checked
+        ? Math.max(8, (clips.letGo?.duration || 0) + 1.35 + (clips.night?.duration || 0)) : 8],
+      ['sway', 14],
     ],
     '0/3': [
-      ['settle', 12, 'sleep'],
+      ['settle', 12, 'sleep', 8.7],
       ['sleeping', 7],
     ],
     '1/-3': [
-      ['crawl', 12, 'crawl'],
+      ['crawl', 12, 'crawl', 2.4],
       ['peek', 8],
       ['peekBack', 8],
     ],
     '1/0': [
-      ['roll', 10, 'ball'],
+      ['roll', 10, 'ball', 7.3],
       ['returnBall', 9],
       ['stand', 10],
     ],
-    '1/3': [['beckon', 9, 'steps']],
+    '1/3': [['beckon', 9]],
     '1/4': [
-      ['nestle', 10, 'hug'],
+      ['nestle', 10, 'hug', 0.55],
       ['measure', 16],
     ],
     '2/0': [
       ['train', 14],
-      ['pushBack', 11, 'wood'],
+      ['pushBack', 11, 'wood', 4.0],
     ],
     '2/4': [
-      ['mess', 9, 'copy'],
+      ['mess', 9, 'copy', 1.25],
       ['garden', 15],
       ['petals', 12],
     ],
     '2/6': [
-      ['pin', 12, 'art'],
-      ['admire', 8],
+      ['pin', 12],
+      ['admire', 8, 'art', 0.35],
     ],
     '3/0': [
-      ['pack', 12, 'school'],
+      ['pack', 12, 'school', 3.2],
       ['strap', 9],
       ['daisy', 14],
       ['gift', 10],
     ],
-    '3/2': [['courage', 10, 'gate']],
-    '3/4': [['morning', 10, 'run']],
+    '3/2': [['courage', 10, 'gate', 8.55]],
+    '3/4': [['morning', 10]],
     '4/0': [
       ['check', 12],
-      ['chime', 8, 'bell'],
+      ['chime', 8, 'bell', 2.15],
       ['practice', 14],
     ],
-    '4/2': [['steady', 2.1, 'seat']],
+    '4/2': [['steady', 2.1, 'seat', 0.28]],
     '4/3': [
-      ['returnRide', 18, 'ride'],
+      ['returnRide', 18, 'ride', 6.5],
       ['highFive', 10],
     ],
     '5/-1': [
-      ['rain', 10, 'sofa'],
+      ['rain', 10],
       ['arrive', 13],
     ],
     '5/0': [
-      ['brew', 14],
+      ['brew', 14, 'sofa', 5.8],
       ['share', 13],
     ],
     '5/2': [['shoulder', 14]],
     '6/0': [
-      ['album', 15, 'boxes'],
+      ['album', 15, 'boxes', 4.1],
       ['wrap', 11],
     ],
     '6/2': [
-      ['pick', 13, 'bear'],
+      ['pick', 13, 'bear', 7.6],
       ['carry', 12],
-      ['lastLook', 10, 'door'],
+      ['lastLook', 10],
     ],
     '6/5': [
-      ['empty', 10, 'tidy'],
-      ['marks', 11],
+      ['empty', 10, 'tidy', 2.55],
+      ['marks', 11, 'door', 2.6],
       ['picture', 12],
       ['chair', 11],
     ],
@@ -5246,7 +5328,7 @@ function interlude() {
   if (visit.stage !== stage) visit = { stage, list: actList(), index: 0, age: 0 }
   const item = visit.list?.[visit.index]
   if (!item) return false
-  const [name, duration, line] = item
+  const [name, duration, line, cueAt] = item
   const automatic = [
     'crawl',
     'peekBack',
@@ -5305,7 +5387,7 @@ function interlude() {
     visit.quiet = speaking || pendingLine ? 0 : (visit.quiet || 0) + dt
     if (name === 'listen' && visit.running && visit.age >= 1.6 && visit.quiet >= 1.15 && !heard.has('night')) say('night')
   }
-  if (!C && name === 'sway' && !save.generation && $('hints').checked && visit.running && held && visit.age < 4 && visit.quiet >= 0.55) {
+  if (!C && name === 'sway' && !save.generation && $('hints').checked && visit.running && visit.age < 6 && visit.quiet >= 0.55) {
     if (!speaking && !pendingLine && !heard.has('sweep')) say('sweep')
   }
   if (name === 'peek' && visit.wasHeld && !held && visit.age > 1.5) visit.revealed = true
@@ -5357,6 +5439,8 @@ function interlude() {
     arc = sin(pi * q)
   const through = (a, b) => ease((r - a) / (b - a))
   const cross = (n) => age >= n && before < n
+  // Retry only inside the matching action. Never queue a stale observation.
+  if (line && age >= cueAt && !(line === 'bear' && save.keepsake === 'block')) say(line)
   let [a, b] = visit.start
   let pw = 0,
     kw = 0,
@@ -5845,7 +5929,7 @@ function interlude() {
         else walkTo(x, z, 0.77)
         if (visit.running || !pw) yaw = pw ? facing(p, new V(x, 0, z)) : name === 'picture' ? -1.92 : 2.7
         nod = name === 'chair' ? 0.43 : 0.08
-        if (name === 'marks' && !pw) pt = new V(2.28, 1.48, -2.74)
+        if (name === 'marks' && !pw) pt = new V(2.28, 1.805, -2.74)
         if (name === 'picture' && !pw) pt = props.board.localToWorld(new V(0.092, -0.084, 0.104))
         ghost = 0.62 * arc
         break
@@ -5983,7 +6067,6 @@ function interlude() {
   if (r >= 1) {
     held = false
     previous = null
-    if (line && !(line === 'bear' && save.keepsake === 'block')) say(line)
     visit.index++
     visit.age = 0
     visit.start = null
@@ -6359,10 +6442,16 @@ function stepStory() {
       const teach = !save.generation && $('hints').checked && $('narrate').checked
       if (teach && cradleAge >= 15.85 && !props.introduced) {
         props.introduced = true
-        say('guide')
+        say(h ? 'finger' : 'guide')
       }
       hint = cradleAge > 16.6 && !h
-      const explaining = teach && (speaking?.lineId || pendingLine) === 'guide'
+      // A hand already in place needs acknowledgement rather than an invitation.
+      if (!teach && h && cradleAge > 16 && progress < .1 && !props.introduced && $('narrate').checked) {
+        props.introduced = true
+        say('finger')
+      }
+      const talking = speaking?.lineId || pendingLine
+      const explaining = teach && (talking === 'guide' || talking === 'finger')
       if (teach && !explaining && h && cradleAge > 16 && !props.explained && progress >= 0.24 && progress < 0.65) {
         props.explained = true
         say('spread')
@@ -6372,10 +6461,10 @@ function stepStory() {
           props.holdSeconds = (clips.spread.duration + 0.6) / (1 - progress)
         }
       }
-      if (h && cradleAge > 16 && charge(explaining ? 18 : (props.holdSeconds || 4.2))) {
+      if (h && cradleAge > 16 && charge(explaining ? 18 : (props.holdSeconds || 4.2)) && !speaking && !pendingLine) {
         remember(0)
         change(1)
-        if (!heard.has('letGo')) say('letGo', true)
+        say('letGo')
       }
     } else if (stage === 1) {
       release = h
@@ -6479,6 +6568,7 @@ function stepStory() {
       kr = 1.26
       lean = 0.17 * sin(u * 5)
       kw = +move(K, 2.82, 0.41, 0.47)
+      if (u >= 1.2) say('steps')
       if (u > 2.9) {
         ky = -1.27
         kv = 1
@@ -6560,7 +6650,7 @@ function stepStory() {
       for (let n of [1.96, 2.28, 2.49, 4.43, 5.81, 7.19])
         if (u > n && u - dt <= n) here('clack', 0.205, 0.77 + 0.26 * sin(n))
       if (u > 2.32 && u - dt <= 2.32) here('giggle', 0.076)
-      if (u > 3.47 && u - dt <= 3.47) say('tower')
+      if (u >= .15) say('tower')
       if (u > 9.8) advance(4)
     } else {
       drawPad.visible = true
@@ -6673,6 +6763,7 @@ function stepStory() {
       yaw = 1.4
       if (u > 1.21) {
         kw = +move(K, 3.96, -0.58, 1.64)
+        if (!kw) say('run')
         if (p.x < 0.55) walk = +move(P, 0.55, 0.86, 0.86)
         if (!kw) {
           ky = -1.18
@@ -6918,7 +7009,7 @@ function stepStory() {
   } else if (C === 8) {
     if (t > 15.6) remember(7)
     if (t > 17.2) say('last')
-    if (t > 23) finishStory()
+    if (t > 23 && !speaking && !pendingLine) finishStory()
     return
   }
   pose(P, yaw, walk, reach, wave, sit, 0, C == 1 ? 0.343 : C == 7 ? 0.19 : 0.076)
@@ -7408,6 +7499,7 @@ function candleBeat() {
     if (!story.fire && clips.crackle) story.fire = here('crackle',0.87,1,true)
     story.push = ease(clock/11.5)
     if (speaking || pendingLine) return
+    if (save.chapter) return extinguish()
     story.rest += dt
     const voiced = $('narrate').checked && (+$('vol').value * +$('speech').value > 0 || $('subtitles').checked)
     if (!voiced || audio.state !== 'running') {
@@ -7430,7 +7522,7 @@ function candleBeat() {
     const audible = $('narrate').checked && (+$('vol').value * +$('speech').value > 0 || $('subtitles').checked)
     const last = save.chapter ? 'out' : 'dark'
     const finished = !audible || heard.has(last) && !speaking && !pendingLine
-    if (finished || clock > 7) story.rest += dt
+    if (finished || (clock > 7 && !speaking && !pendingLine)) story.rest += dt
     if (clock > 1.58 && story.rest > 0.12 && menu.style.opacity !== '0') menu.style.opacity = 0
     if (clock > 2.95 && story.rest > 1.52) {
       menu.hidden = true
@@ -7457,14 +7549,14 @@ function start() {
   }
   stopPrologue()
   heard.clear()
-  hush()
+  // The prologue already waits for the title greeting to finish.
   mode = 'story'
   clock = 0
   menu.classList.add('listening')
   menu.querySelector('main').inert = true
   play.blur()
   $('skip').hidden = false
-  if (save.chapter) extinguish()
+  if (save.chapter && !speaking && !pendingLine) extinguish()
 }
 play.onclick = start
 art.onclick = () => {
@@ -7569,10 +7661,8 @@ onblur = () => {
 }
 document.onvisibilitychange = () => {
   if (document.hidden && mode === 'game') pause()
-  if (mode === 'story' || mode === 'out') {
-    if (document.hidden) audio?.suspend().catch(()=>{})
-    else if (!panel.open && !album.open) audio?.resume().catch(()=>{})
-  }
+  if (document.hidden) audio?.suspend().catch(()=>{})
+  else if (!panel.open && !album.open) audio?.resume().catch(()=>{})
 }
 let buttonA = false,
   buttonStart = false
@@ -7622,10 +7712,7 @@ function frame(now) {
       lag = 0
     }
   }
-  if (panel.open || album.open || document.hidden) {
-    if (speaking && mode !== 'story' && mode !== 'out') hush()
-    return
-  }
+  if (panel.open || album.open || document.hidden) return
   time += dt
   clock += dt
   if (mode === 'menu' || mode === 'story' || mode === 'out') {
