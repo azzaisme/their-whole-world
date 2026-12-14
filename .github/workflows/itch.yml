@@ -1,0 +1,70 @@
+# Verifies the standalone release and pushes it to itch.io with butler.
+# Runs on every push to the default branch, and by hand from the Actions tab (Run workflow).
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   ITCH_KEY  an itch.io API key (itch.io > Settings > API keys)
+#   ITCH_URL  the game's page, as https://<user>.itch.io/<game> or <user>/<game>
+#             (add :<channel> to push to a channel other than html5)
+name: Deploy to itch.io
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: itch-deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Pushes to other branches do nothing; a hand-started run deploys the branch it was started on.
+    if: github.event_name == 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Verify the HTML5 archive and stage the tested game
+        run: |
+          set -euo pipefail
+          archive=their-whole-world-itch.zip
+          test "$(unzip -Z1 "$archive")" = index.html
+          unzip -p "$archive" index.html | cmp index.html -
+          test -s index.html
+          mkdir dist
+          cp index.html dist/
+          sha256sum dist/index.html
+
+      - name: Check the build fits itch.io's browser limits
+        run: |
+          files=$(find dist -type f | wc -l)
+          mb=$(du -sm dist | cut -f1)
+          echo "dist: $files files, $mb MB"
+          test -f dist/index.html
+          test "$files" -le 1000 || { echo "::error::itch.io allows at most 1000 files in an HTML game"; exit 1; }
+          test "$mb" -le 500 || { echo "::error::itch.io allows at most 500 MB in an HTML game"; exit 1; }
+
+      - name: Install butler
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default \
+            || curl -fsSL -o butler.zip https://broth.itch.ovh/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler
+          chmod +x butler/butler
+          butler/butler -V
+
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.ITCH_KEY }}
+          ITCH_URL: ${{ secrets.ITCH_URL }}
+        run: |
+          test -n "$BUTLER_API_KEY" || { echo "::error::The ITCH_KEY secret is not set"; exit 1; }
+          test -n "$ITCH_URL" || { echo "::error::The ITCH_URL secret is not set"; exit 1; }
+          # https://user.itch.io/game -> user/game, then the html5 channel unless one is named.
+          target="${ITCH_URL#http://}"; target="${target#https://}"; target="${target%/}"
+          if [[ "$target" == *.itch.io/* ]]; then target="${target%%.itch.io/*}/${target#*.itch.io/}"; fi
+          [[ "$target" == *:* ]] || target="$target:html5"
+          butler/butler push dist "$target" --userversion "$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}"
