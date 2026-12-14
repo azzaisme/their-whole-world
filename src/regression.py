@@ -91,6 +91,111 @@ window.continuity=()=>{
  start()
  return lightRig.sky.parent===world&&lightRig.sun.parent===world&&C===0&&mode==='game'&&hero===current&&save.parentRole===role&&save.generation>0&&cradleAge>9&&menu.hidden
 }
+// Measure final hand meshes after pose blending, independently of the IK targets.
+window.contactCheck=()=>{
+ const palm=(o,i)=>o.arms[i].userData.fore.localToWorld(new V(0,-.294,0))
+ const stats={passes:0,penFrames:0,bedFrames:0,penGap:0,bedGap:0,turn:0}
+ $('toggle').checked=false;$('hints').checked=true;$('narrate').checked=false
+ for(const chapter of [0,1,2,5,7,7]){
+  $('role').value=stats.bedFrames?'Father':'Mother'
+  mode='game';init(chapter);dt=1/30
+  let prev,pausedOnce=false,lastPalm
+  for(let frame=0;frame<5000&&!fade;frame++){
+   if(chapter===0&&hint){down();up()}
+   else if(chapter===5){
+    if(cue.kind==='touch')break
+    if(t>2.2)throw Error('Rain cue missing')
+   }else if(release&&held)up()
+   else if(hint&&!held)down()
+   time+=dt;playScene();cameraBeat(!C,false,false)
+   if(!C){
+    cradleMotion()
+    if(props.tapEcho>0&&warmth>0)break
+    if(t>19)throw Error('Tap had no response')
+   }
+   if(C===1){
+    const action=visitName()
+    if((action==='roll'||action==='returnBall')&&prev?.action===action&&
+       !prev.moving&&prev.pt.distanceTo(marble.position)>.0006){
+      const actor=action==='roll'?P:K
+      const gap=Math.min(...[0,1].map(i=>palm(actor,i).distanceTo(marble.position)))-.193
+      if(Math.abs(gap)>.07)throw Error('Ball contact '+gap)
+      stats.passes++;prev.moving=true
+    }
+    prev={pt:marble.position.clone(),action,moving:prev?.action===action&&prev.moving}
+    if(stats.passes===2)break
+   }
+   if(C===2){
+    const hand=palm(P,0)
+    if(visitName()==='petals'&&lastPalm)stats.turn=Math.max(stats.turn,lastPalm.distanceTo(hand))
+    lastPalm=hand
+    if(stage===5&&crayon.visible){
+      const pt=crayon.worldToLocal(palm(P,1))
+      const gap=Math.hypot(Math.max(0,Math.hypot(pt.x,pt.z)-.034),Math.max(0,Math.abs(pt.y)-.195))
+      stats.penGap=Math.max(stats.penGap,gap);stats.penFrames++
+    }
+    if(stage===6)break
+   }
+   if(C===7&&stage===1){
+    stats.bedFrames++
+    stats.bedGap=Math.max(stats.bedGap,palm(K,1).distanceTo(palm(partner,0)))
+    if(!pausedOnce&&u>2){
+      up();const before=u
+      for(let j=0;j<90;j++){time+=dt;playScene()}
+      if(u!==before||joined||!hint||fade)throw Error('Early release was ignored')
+      pausedOnce=true
+    }
+   }
+   shot=-1
+  }
+  if(chapter===7&&(!pausedOnce||!fade))throw Error('Hospital failed to resume')
+ }
+ if(stats.passes!==2||stats.penFrames<650||stats.penGap>.11||stats.bedFrames<1500||
+    stats.bedGap>.08||stats.turn>.25)throw Error(JSON.stringify(stats))
+ return stats
+}
+window.sceneCheck=()=>{
+  let steps=0
+  for(const chapter of [1,2,5,6,7]){
+    init(chapter)
+    mode='game'
+    if(chapter===5)stage=0
+    visit={stage,index:100,age:0,list:actList()}
+    held=false
+    dt=1/60
+    if(chapter===6 && blocks[1].position.distanceTo(blocks[2].position)<.4)
+      throw Error('Packing blocks overlap')
+    function walk(x,z,dir,n,limit){
+      P.pos.set(x,0,z)
+      keys={}
+      for(const ch of dir)keys['Key'+ch]=true
+      for(let i=0;i<n;i++){
+        const before=P.pos.clone()
+        time+=dt
+        playScene()
+        if(P.pos.distanceTo(before)>(chapter>=6?1.28:1.87)*dt+.00001)
+          throw Error('Movement jump in chapter '+chapter)
+        steps++
+      }
+      keys={}
+      if(!limit(P.pos)||P.pos.distanceTo(new V(x,0,z))<.05)
+        throw Error('Blocked path check failed in '+chapter+' at '+P.pos.toArray())
+    }
+    if(chapter===1)walk(-1.88,1,'AS',50,p=>p.z<1.9)
+    if(chapter===2)walk(.55,1,'AS',55,p=>p.z<2.1)
+    if(chapter===5||chapter===6){
+      walk(-2.55,1,'AS',50,p=>p.z<1.5)
+      walk(-.8,1.9,'AW',50,p=>p.x> -1.5)
+    }
+    if(chapter===7){
+      walk(-2.17,.53,'AS',65,p=>p.z<1.25)
+      walk(1.55,1.5,'DW',60,p=>p.z>=1)
+      walk(2.61,1.5,'DW',60,p=>p.x>2.6 && p.z<.5)
+      walk(-1,.5,'DS',65,p=>p.x<-.2)
+    }
+  }
+  return steps
+}
 window.packingCheck=rate=>{
  init(6);mode='game';dt=1/rate
  visit={stage:0,age:0,index:2,list:actList()}
@@ -270,5 +375,7 @@ with sync_playwright() as w:
   packing=[p.evaluate('packingCheck',hz) for hz in (30,60,120)]
   print('Packing',packing,flush=True)
   assert max(m['seconds'] for m in packing)-min(m['seconds'] for m in packing)<.25
+ print('Movement steps',p.evaluate('sceneCheck()'),flush=True)
+ print('Contact',p.evaluate('contactCheck()'),flush=True)
  b.close()
 temp.cleanup()
