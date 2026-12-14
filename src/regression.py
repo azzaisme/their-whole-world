@@ -23,7 +23,7 @@ window.audioCheck=async()=>{
  return Object.keys(clips).length
 }
 window.transferCheck=()=>{
- const info={samples:0,maxLength:0,maxSlip:0}
+ const info={samples:0,maxLength:0,maxSlip:0,clothClearance:Infinity}, point=new V()
  let previous=null
  for(let frame=0;frame<=720;frame++){
   time=t=cradleAge=9+frame/60;dt=1/60;held=t>16.8
@@ -32,7 +32,15 @@ window.transferCheck=()=>{
   if(Math.abs(child.scale.x-.91)>.0001)throw Error('Newborn changed size')
   if(t>14.44&&child.position.distanceTo(new V(.281,.811,-1.094))>.001)throw Error('Mattress drift')
   if(Math.abs(child.position.z+.576)<.31&&child.position.y<1.43)throw Error('Baby crossed rail')
-  for(const {palm,side,upper,sleeve} of hero.userData.sleeves){
+  for(const {palm,side,upper,sleeve,cloth} of hero.userData.sleeves){
+   cloth.updateWorldMatrix(true,false)
+   const pos=cloth.geometry.attributes.position
+   for(let i=0;i<pos.count;i++){
+    point.fromBufferAttribute(pos,i).applyMatrix4(cloth.matrixWorld)
+    const gap=Math.max(Math.abs(point.x-.34)-1.09,Math.abs(point.z+.576)-.045,Math.abs(point.y-1.174)-.044)
+    if(!(gap>.002))throw Error('Sweater touching crib rail at '+t)
+    info.clothClearance=Math.min(info.clothClearance,gap)
+   }
    if(t<14.62){
     const p=palm.localToWorld(new V(0,0,.084))
     const anchor=child.localToWorld(new V(side<0?-.401:.153,side<0?-.044:-.127,-.117))
@@ -76,9 +84,16 @@ window.lightCheck=()=>{
     throw Error('Invalid lighting during hold')
   last=warmth
  }
+ if(stage!==1||motion.squeeze<.65)throw Error('Missing nursery grip')
  if(reachAmt<.98)throw Error('No reach during hold')
  up()
- for(let i=0;i<180;i++){playScene();cradleMotion();cameraBeat(true,false,false)}
+ let grip=motion.squeeze
+ for(let i=0;i<180;i++){
+   playScene();cradleMotion();cameraBeat(true,false,false)
+   if(motion.squeeze>grip+.0001)throw Error('Newborn closed hand again after release')
+   grip=motion.squeeze
+ }
+ if(grip>.001)throw Error('Incomplete release')
  if(reachAmt>.01)throw Error('Hand did not withdraw')
  if(!reducedMotion.matches && !(previousSize>startSize*1.25 && lens.size>startSize && lens.size<previousSize))
    throw Error('Camera lost the wider nursery framing')
@@ -88,7 +103,10 @@ window.lightCheck=()=>{
 }
 window.continuity=()=>{
  const current=hero
+ const past=JSON.stringify([save.colors,save.song,save.keepsake,save.sketch])
  start()
+ const legacy=save.inherited
+ if(past!==JSON.stringify([legacy.colors,legacy.song,legacy.keepsake,legacy.sketch]))throw Error('Lost inherited keepsake')
  return lightRig.sky.parent===world&&lightRig.sun.parent===world&&C===0&&mode==='game'&&hero===current&&save.parentRole===role&&save.generation>0&&cradleAge>9&&menu.hidden
 }
 // Measure final hand meshes after pose blending, independently of the IK targets.
@@ -99,6 +117,11 @@ window.contactCheck=()=>{
  for(const chapter of [0,1,2,5,7,7]){
   $('role').value=stats.bedFrames?'Father':'Mother'
   mode='game';init(chapter);dt=1/30
+  if(chapter===7){
+   const visitors=[P,K,partner].filter(person=>person.legs[0].visible)
+   if(visitors.length!==2||visitors.some(person=>!person.head.userData.bedsideMan))
+    throw Error('Unexpected bedside casting on '+role+' route')
+  }
   let prev,pausedOnce=false,lastPalm
   for(let frame=0;frame<5000&&!fade;frame++){
    if(chapter===0&&hint){down();up()}
@@ -137,6 +160,8 @@ window.contactCheck=()=>{
     if(stage===6)break
    }
    if(C===7&&stage===1){
+    const patient=role==='Father'?partner:K
+    if(Math.abs(patient.head.rotation.x)>.76)throw Error('Patient head over-rotated')
     stats.bedFrames++
     stats.bedGap=Math.max(stats.bedGap,palm(K,1).distanceTo(palm(partner,0)))
     if(!pausedOnce&&u>2){
@@ -188,7 +213,8 @@ window.sceneCheck=()=>{
       walk(-.8,1.9,'AW',50,p=>p.x> -1.5)
     }
     if(chapter===7){
-      walk(-2.17,.53,'AS',65,p=>p.z<1.25)
+      walk(-2.17,.53,'AS',65,p=>Math.abs(p.z-1.29)<.01)
+      walk(-.44,2.06,'AW',65,p=>Math.abs(p.x+.62)<.01)
       walk(1.55,1.5,'DW',60,p=>p.z>=1)
       walk(2.61,1.5,'DW',60,p=>p.x>2.6 && p.z<.5)
       walk(-1,.5,'DS',65,p=>p.x<-.2)
@@ -233,7 +259,8 @@ window.runStart=(r)=>{
  released.clear();duration=0;paused=0;history=[];records=[];lastId='';stuck=0
 }
 window.run=(stop,wait=1)=>{
- let seen=new Set(),physical=false
+ const cycling={bar:0,saddle:0,pedal:0,highFive:10,contacts:0,samples:0}
+ let seen=new Set(),physical=false,walkGap=0,walkSamples=0
  const drags=new Set()
  let swayLeft=false, swayRight=false, trainLeft=false,trainReverse=false
  const cues=stop==='cues'
@@ -247,6 +274,15 @@ window.run=(stop,wait=1)=>{
    if(cue.kind){
      cam.updateMatrixWorld()
      const pt=cuePoint()
+     cue.touch=true
+     const guide=guidePlacement(cue.kind,pt.x,pt.y,.84)
+     if(guide.raised){
+       const margin=guide.size*88
+       if(guide.x<margin||guide.x>W-margin||guide.y<margin||guide.y>H-margin)
+         throw Error('Clipped touch guide '+id)
+       if(Math.hypot(guide.x-pointer.x,guide.y-pointer.y)<83)
+         throw Error('Finger over guide '+id)
+     }
      const label=id+'/'+(visitName()||'')+'/'+cue.kind
      if(!seen.has(label) && !(pt.x>8 && pt.y>8 && pt.x<W-8 && pt.y<H-8))throw Error('Offscreen '+label+' '+JSON.stringify(pt))
      seen.add(label)
@@ -255,7 +291,7 @@ window.run=(stop,wait=1)=>{
        if(!physical||!motion.origin||!action)throw Error('Unexpected drag '+label)
        drags.add(action)
        const q=cue.age
-       const x=action==='push'?(q<1.8?-.76:q<2.65?-.18:-1.2):action==='pull'?-Math.min(1,q*2):.92*Math.sin(q*3)
+       const x=action==='pedal'?Math.min(1,q*1.2):action==='push'?(q<1.8?-.76:q<2.65?-.18:-1.2):action==='pull'?-Math.min(1,q*2):.92*Math.sin(q*3)
        const span=Math.min(125,Math.min(W,H)*.154)
        const vertical=action==='lift'||action==='lower'
        const y=vertical?(action==='lift'?-1:1)*Math.min(1,q*1.4):action==='push'?x*.2:0
@@ -310,12 +346,36 @@ window.run=(stop,wait=1)=>{
     if(!Number.isFinite(joint.position.lengthSq()+joint.quaternion.lengthSq()))throw Error("Invalid pose "+id)
    }
   }
-  if(C===4&&!recover){
+  if((C===1||C===3)&&stage===1&&joined&&!release&&!recover){
+   const left=P.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
+   const right=K.arms[0].userData.fore.localToWorld(new V(0,-.294,0))
+   walkGap=Math.max(walkGap,left.distanceTo(right))
+   walkSamples++
+   if(!(walkGap<.08))throw Error('Shared stride contact '+C+' '+progress+' '+walkGap)
+  }
+  if(C===4){
+   const palm=(o,i)=>o.arms[i].userData.fore.localToWorld(new V(0,-.294,0))
+   if(stage===1&&!release&&progress>.02&&progress<1){
+    cycling.saddle=Math.max(cycling.saddle,palm(P,1).distanceTo(saddlePoint()))
+    cycling.samples++
+   }
+   if(action==='highFive' && visit.age>=2 && visit.age<=6){
+    const gap=palm(P,0).distanceTo(palm(K,0))
+    cycling.highFive=Math.min(gap,cycling.highFive)
+    if(gap<.105)cycling.contacts++
+   }
+   if(stage===1 || (stage===2 && !action && u<7.75)){
+    for(const i of [0,1]){
+     const handle=bike.localToWorld(new V(.391,1.26,i?-.211:.211))
+     cycling.bar=Math.max(cycling.bar,palm(K,i).distanceTo(handle))
+    }
+   }
    const [back,front]=bike.userData.wheels
    if(back.rotation.z!==front.rotation.z||Math.abs(back.rotation.z+ride/.432)>1e-5)throw Error("Wheel drift")
    for(let i=0;i<2;i++){
     const sole=K.legs[i].userData.shoe.localToWorld(new V(0,-.083,.034))
     const pedal=bike.userData.pedals[i].getWorldPosition(new V())
+    cycling.pedal=Math.max(cycling.pedal,sole.distanceTo(pedal))
     if(sole.distanceTo(pedal)>.065)throw Error("Pedal gap "+sole.distanceTo(pedal))
    }
   }
@@ -325,9 +385,12 @@ window.run=(stop,wait=1)=>{
  if(shot>=0){records.push(shot);if(!cues&&stop!=='skip')render();else shot=-1}
  if(fade){fade+=dt;if(fade>2.05){init(C+1)}}
  }
- if(cues&&(!trainReverse||!swayLeft||!swayRight||drags.size!==6))
+ if(cues&&(!trainReverse||!swayLeft||!swayRight||['sweep','pull','push','lift','sketch','pedal','lower'].some(action=>!drags.has(action))))
   throw Error(JSON.stringify({trainLeft,trainReverse,swayLeft,swayRight,drags:[...drags],history}))
- return {mode,cues:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
+ if(walkSamples<200)throw Error('Incomplete shared stride check')
+ if(cycling.samples<85||cycling.saddle>.047||cycling.bar>.028||cycling.highFive>.092||
+    cycling.contacts<1||cycling.contacts>7)throw Error('Bike contact '+JSON.stringify(cycling))
+ return {mode,cycling,walkGap,walkSamples,cues:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
 }
 """
 temp=tempfile.TemporaryDirectory(dir='.')
