@@ -2904,7 +2904,6 @@ function pause() {
   $('confirm').hidden = true
   $('restart').hidden = false
   buttonDown = false
-  guide.classList.remove('show')
   panel.showModal()
 }
 $('leave').onclick = () => {
@@ -2932,7 +2931,6 @@ $('cancel').onclick = () => {
 }
 $('pause').onclick = pause
 function menuControls() {
-  if (mode !== 'game') guide.classList.remove('show')
   const hide = mode !== 'game' || t < (C ? 2 : 8) || fade > 0 || C === 8
   if ($('pause').hidden !== hide) $('pause').hidden = hide
 }
@@ -3114,7 +3112,10 @@ function selectObject() {
       const v = m.position.clone().project(cam)
       return Math.hypot(pointer.x - ((1 + v.x) * W) / 2, pointer.y - ((1 - v.y) * H) / 2)
     })
-    if (Math.min(...d) < Math.max(24, H * 0.055)) {
+    // On narrow screens the finger-sized crayon targets can cover the paper.
+    const paper = drawPad.getWorldPosition(new V()).project(cam)
+    const center = Math.hypot(pointer.x - ((1 + paper.x) * W) / 2, pointer.y - ((1 - paper.y) * H) / 2)
+    if (Math.min(...d) < Math.min(center, Math.max(24, H * 0.055))) {
       choice = d.indexOf(Math.min(...d))
       props.picked = true
       return true
@@ -3240,6 +3241,21 @@ function cameraBeat(birth, street, fixed) {
       size,
       ...[p, k].map((o) => ((Math.abs(o.x - goal.x - o.z + goal.z) * 1.42 + 1.86) * H) / W),
     )
+  // A wall keepsake can sit beyond both actors. Frame it before the
+  // invitation appears, leaving space for the pulse on portrait screens.
+  if (!fixed && (visitName() === 'measure' || visitName() === 'picture')) {
+    const diagonal = (o) => (o.x - o.z) * Math.SQRT1_2
+    const points = [p, cueAnchor()]
+    if (K.root.visible) points.push(k)
+    const left = Math.min(...points.map(diagonal)) - 1.22
+    const right = Math.max(...points.map(diagonal)) + 1.22
+    size = Math.max(size, ((right - left) * H) / W)
+    const half = (size * W) / H / 2
+    const center = diagonal(goal)
+    const slide = (Math.max(right - half, Math.min(left + half, center)) - center) * Math.SQRT1_2
+    goal.x += slide
+    goal.z -= slide
+  }
   const shift = C === 8 ? ease((t - 16) / 5) : 0
   const pan = portrait ? 0 : shift * size * 0.29
   goal.x -= pan * 0.707
@@ -3259,220 +3275,137 @@ function cameraBeat(birth, street, fixed) {
   cam.position.copy(lens.at).add(new V(15 * sin(dir), lens.up, 15 * cos(dir)))
   cam.lookAt(lens.at)
 }
-// Prompts follow the same interactive states as the gesture rings. The candle
-// never gives instructions, and automatic scenes need no acknowledgement.
-let inputKind = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse',
-  buttonDown = false
-const guide = $('guide')
-const gestures = {
-  sway: 'Rock together',
-  settle: 'Settle the baby',
-  peek: 'Play peekaboo',
-  roll: 'Roll the ball',
-  stand: 'Help them stand',
-  measure: 'Mark their height',
-  train: 'Push the toy train',
-  garden: 'Walk into the garden',
-  petals: 'Come back inside',
-  pin: 'Hang up the drawing',
-  pack: 'Pick up lunch',
-  strap: 'Hand over lunch',
-  daisy: 'Pick a daisy',
-  gift: 'Share the flower',
-  courage: 'Give their hand a squeeze',
-  check: 'Check the bicycle',
-  chime: 'Ring the bell',
-  practice: 'Steady the bicycle',
-  highFive: 'Give a high five',
-  brew: 'Make tea',
-  share: 'Bring over a cup',
-  album: 'Look at the photograph',
-  wrap: 'Pack the photograph',
-  carry: 'Walk to the door',
-  marks: 'Visit the height marks',
-  picture: 'Look at the drawing',
-  chair: 'Return to the sofa',
-  breath: 'Come closer',
+// The same three silhouettes must read without sound, colour or animation.
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const coarse = matchMedia('(pointer: coarse)')
+const cue = { kind: '', age: 0, echo: 0 }
+let buttonDown = false,
+  sustaining = false,
+  holdTime = 0,
+  warmth = 0,
+  lightRig
+function visitName() {
+  return visit.stage === stage ? visit.list?.[visit.index]?.[0] : null
 }
-function showGuide() {
-  let key = '',
-    message = ''
-  const item = visit.stage === stage ? visit.list?.[visit.index] : null
-  const toggle = $('toggle').checked,
-    touch = inputKind === 'touch',
-    keyboard = inputKind === 'key',
-    pad = inputKind === 'pad'
-  const press = pad ? 'A' : keyboard ? 'Space' : touch ? 'Tap' : 'Click'
-  const lift = toggle ? press + ' again' : pad ? 'Release A' : keyboard ? 'Release Space' : 'Let go'
-  const hold = toggle
-    ? press
-    : pad
-      ? 'Hold A'
-      : keyboard
-        ? 'Hold Space'
-        : touch
-          ? 'Touch & hold'
-          : 'Click & hold'
-  const id = C + '/' + stage
-  const releasing = release || (hint && buttonDown && !toggle && !held)
-  if (
-    mode === 'game' &&
-    !panel.open &&
-    !album.open &&
-    !fade &&
-    C < 8 &&
-    $('hints').checked &&
-    !speaking &&
-    !pendingLine &&
-    t > 1.55
-  ) {
-    if (releasing) {
-      key = lift
-      message = release
-        ? {
-            '0/1': 'Open your hand',
-            '1/-2': 'Roll the ball',
-            '1/1': 'Let them take a step',
-            '2/5': 'Finish the drawing',
-            '3/1': 'Let go at the gate',
-            '4/1': 'Let them ride',
-            '6/3': 'Say goodbye',
-            '7/1': 'Relax your hand',
-          }[id] || 'Let go'
-        : 'Ready for the next touch'
-    } else if (hint && !held && guideAge > 0.24) {
-      key = item ? press : hold
-      message = item
-        ? gestures[item[0]]
-        : {
-            '0/0': 'Offer your finger',
-            '0/2': 'Play a lullaby',
-            '1/-3': 'Reach for the ball',
-            '1/0': 'Offer both hands',
-            '1/1': 'Support their steps',
-            '1/3': 'Open your arms',
-            '2/0': 'Stack a block',
-            '2/1': 'Add another block',
-            '2/2': 'Finish the tower',
-            '2/4': 'Move to the paper',
-            '2/5': 'Draw together',
-            '3/0': 'Take their hand',
-            '3/1': 'Walk together',
-            '3/2': 'Wave back',
-            '4/0': 'Hold the saddle',
-            '4/1': 'Help them balance',
-            '4/2': 'Wave back',
-            '5/0': 'Sit beside them',
-            '5/2': 'Take their hand',
-            '6/0': 'Pick up the bear',
-            '6/10': 'Pack the bear',
-            '6/1': 'Pick up the block',
-            '6/11': 'Pack the block',
-            '6/2': 'Return the hug',
-            '6/5': 'Take one last look',
-            '7/0': 'Take their hand',
-          }[id]
-      if (!item && !C && !stage && !keyboard && !pad) {
-        key = toggle ? press + ' anywhere' : touch ? 'Touch & hold' : 'Click & hold'
-        message = guideAge > 5 ? 'Anywhere on the scene' : 'Offer your finger'
-      }
-      if (!item && id === '2/5' && !toggle && !pad && !keyboard) {
-        key = 'Hold & drag'
-        message = 'Draw on the paper'
-      }
-    } else if (held && !item && !release && progress > 0.025 && progress < 0.98) {
-      if (id === '0/0' && !toggle) {
-        key = 'Keep holding'
-        message = 'Watch the ring fill'
-      }
-      if ((id === '0/2' || id === '2/5') && progress < 0.33) {
-        key =
-          id === '0/2'
-            ? keyboard
-              ? '←  →'
-              : pad
-                ? 'Stick'
-                : 'Move'
-            : keyboard || pad
-              ? 'Q  E'
-              : touch
-                ? 'Tap'
-                : 'Click'
-        message = id === '0/2' ? 'Choose notes among the stars' : 'Choose a crayon'
-        if (pad && id === '2/5') message = ''
-      }
-    }
-  }
-  if (message) {
-    if (guide.firstElementChild.textContent !== key) guide.firstElementChild.textContent = key
-    if (guide.lastElementChild.textContent !== message) guide.lastElementChild.textContent = message
-    guide.dataset.release = String(releasing)
-  }
-  guide.classList.toggle('show', !!message)
-  guide.setAttribute('aria-hidden', String(!message))
+// Track the whole gesture, including walks that lead straight into a hold.
+function heldFraction() {
+  if ([1, 3, 4].includes(C) && (stage === 0 || stage === 1))
+    return stage === 0 ? progress * 0.13 : 0.13 + 0.87 * progress
+  if (C === 6 && (stage < 2 || stage >= 10)) return (stage >= 10 ? 0.5 : 0) + 0.5 * progress
+  if (C === 7 && stage === 1) return cl(u / 24)
+  return progress
 }
-function guiding() {
-  showGuide()
-  if (mode !== 'game' || fade || C === 8 || t < (!C ? 6 : 1.75)) return
-  let m = focus
-  if (!m || (C === 6 && m === K && !m.root.visible)) return
-  let worldPt =
-    m === hand
-      ? hand.localToWorld(new V(0, 0, 0.21))
-      : m.root
-        ? m.pos.clone().add(new V(0, m.s * 1.08, 0))
-        : m.getWorldPosition(new V())
-  if (m === toy) worldPt.y += 0.34
-  let pt = worldPt.project(cam),
-    x = ((pt.x + 1) * W) / 2,
-    y = ((1 - pt.y) * H) / 2
-  let unit = Math.min(1.26, Math.max(0.82, H / 755))
-  if (
-    held &&
-    !release &&
-    !visit.list?.[visit.index] &&
-    progress > 0 &&
-    progress < 1 &&
-    C !== 7 &&
-    $('hints').checked
-  ) {
-    v.save()
-    v.translate(x, y)
-    v.scale(unit, unit)
-    v.lineWidth = 3
-    v.lineCap = 'round'
-    v.beginPath()
-    v.arc(0, 0, 25, 0, pi * 2)
-    v.strokeStyle = '#21142165'
-    v.stroke()
-    v.beginPath()
-    v.arc(0, 0, 25, -pi / 2, -pi / 2 + 2 * pi * progress)
-    v.strokeStyle = '#ffdf9f'
-    v.stroke()
-    v.restore()
+function updateLight() {
+  // Time provides immediate feedback even on the way to a distant object.
+  // The final rise follows the action, including long walks and lullabies.
+  const on = held && !fade && C < 8
+  holdTime = on ? holdTime + dt : 0
+  const fraction = sustaining ? heldFraction() : cl(holdTime / 9)
+  const target = on ? (release ? 1 : 0.34 * (1 - Math.exp(-holdTime * 2.8)) + 0.66 * fraction) : 0
+  const gentle = $('soft').checked
+  if (!on || target > warmth) warmth = mix(warmth, target, response(gentle ? 1.65 : on ? 6 : 2.25))
+  // Restore from authored colours each tick. Never accumulate exposure.
+  const { sky, sun, top, bottom, strength, amber, bounce } = lightRig
+  const amount = warmth * (gentle ? 0.46 : 1)
+  sky.color.copy(amber).multiplyScalar(amount).add(top)
+  sky.groundColor.copy(bounce).multiplyScalar(amount).add(bottom)
+  sun.intensity = strength * (1 + 0.24 * amount)
+}
+function updateCue() {
+  cue.echo = Math.max(0, cue.echo - dt)
+  let kind = ''
+  if (mode === 'game' && !fade && C < 8 && $('hints').checked && t > (C ? 1.75 : 6)) {
+    if (release || (hint && buttonDown && !held && !$('toggle').checked)) kind = 'release'
+    else if (sustaining && held) kind = 'hold'
+    else if (hint && !held && !speaking && !pendingLine) kind = cue.echo ? 'hold' : 'touch'
   }
-  if ((hint && !speaking && !pendingLine) || release) {
-    let q = $('soft').checked ? 0.54 : release ? (time * 0.84) % 1 : 1 - ((time * 0.54) % 1),
-      fadeIn = sin(q * pi)
-    v.save()
-    v.translate(x, y)
-    v.scale(unit, unit)
-    v.lineWidth = 1.86
-    v.shadowBlur = 8
-    v.shadowColor = '#ffb86c'
-    v.strokeStyle = '#fff3c1'
-    v.globalAlpha = (0.48 + 0.33 * ease(guideAge / 5)) * (0.36 + 0.64 * fadeIn)
-    let r = $('soft').checked ? (release ? 37 : 19) : 12 + 27 * q
-    if (release && $('soft').checked) {
-      v.beginPath()
-      v.arc(0, 0, r - 7, 0, pi * 2)
-      v.stroke()
-    }
+  if (kind !== cue.kind) {
+    cue.age = 0
+    cue.kind = kind
+    if (kind === 'release' && C !== 7 && !speaking) piano(783.99, 1.2, 0.04)
+  }
+  cue.age += dt
+}
+function cueAnchor() {
+  const name = visitName()
+  if (!C) return infant.localToWorld(new V(0, 0.32, 0))
+  if (name === 'measure') return new V(2.28, 1.08, -2.69)
+  if (name === 'garden') return new V(4.54, 0.34, 1.76)
+  if (name === 'picture' && props.picture) return props.picture.getWorldPosition(new V())
+  if (name === 'chair' || (C === 5 && !stage && !name)) return new V(0, 0.75, -1.28)
+  if (C === 4 && stage < 2)
+    return bike.localToWorld(name === 'chime' ? new V(0.48, 1.26, 0.2) : new V(-0.18, 0.965, 0))
+  if (joined) return joined.clone()
+  const m = focus || K
+  if (m.root) return m.pos.clone().add(new V(0, m.s * 1.08, 0))
+  const p = m.getWorldPosition(new V())
+  if (m === toy || m === props.train) p.y += 0.34
+  return p
+}
+function cuePoint() {
+  const pt = cueAnchor().project(cam)
+  return { x: ((pt.x + 1) * W) / 2, y: ((1 - pt.y) * H) / 2 }
+}
+function drawCue() {
+  const { kind, age } = cue
+  if (!kind) return
+  const { x, y } = cuePoint()
+  const still = $('soft').checked || $('still').checked || reducedMotion.matches
+  const size = Math.max(0.84, Math.min(1.26, Math.min(W, H) / 710))
+  const radius = coarse.matches ? 38 : 25
+  const ink = '#422330df',
+    gold = '#ffcf76',
+    ivory = '#fff8d9'
+  v.save()
+  v.translate(x, y)
+  v.scale(size, size)
+  v.lineCap = 'round'
+  function stroke(width, color) {
+    v.lineWidth = width
+    v.strokeStyle = color
+    v.stroke()
+  }
+  function ring(r, width, color) {
     v.beginPath()
     v.arc(0, 0, r, 0, pi * 2)
-    v.stroke()
-    v.restore()
+    stroke(width + 2.6, ink)
+    stroke(width, color)
   }
+  if (kind === 'touch') {
+    // A stationary pearl keeps a receding signal easy to find.
+    const q = still ? 0.44 : (age / 1.38) % 1
+    const r = 42 - 30 * ease(q)
+    oval(v, 0, 0, 21, 21, glow(v, 0, 0, 21, '#fffacd', '#ffb3437a', '#ff903200'))
+    oval(v, 0, 0, 6.4, 6.4, ink)
+    oval(v, 0, 0, 4.7, 4.7, ivory)
+    v.globalAlpha = still ? 1 : ease(q / 0.13) * ease((1 - q) / 0.21)
+    v.beginPath()
+    for (let i = 0; i < 4; i++) {
+      const a = pi * 0.5 * i
+      v.moveTo(r * cos(a - 0.49), r * sin(a - 0.49))
+      v.arc(0, 0, r, a - 0.49, a + 0.49)
+    }
+    stroke(5, ink)
+    stroke(2.7, ivory)
+  } else if (kind === 'hold') {
+    // Keep the rim constant. The light change belongs to the room.
+    v.shadowColor = '#ffa428'
+    v.shadowBlur = 15
+    ring(radius, 4, gold)
+    v.shadowBlur = 0
+    stroke(1.65, ivory)
+  } else {
+    const q = still ? 0.56 : (age / 1.21) % 1
+    const r = radius - 8 + q * 30
+    v.globalAlpha = still ? 1 : Math.min(1, (1 - q) / 0.28, q / 0.1)
+    ring(r, 2.5, ivory)
+    ring(r + 8 + q * 6, 1.65, gold)
+  }
+  v.restore()
+}
+function guiding() {
+  if (mode !== 'game' || fade || C === 8) return
+  drawCue()
   if (ghost > 0) {
     let count = flashback.length
     flashback.forEach((img, i) => {
@@ -3618,6 +3551,7 @@ function prepareNursery() {
   init(8)
   const cache = {
     world,
+    lightRig,
     P,
     K,
     L,
@@ -3634,8 +3568,24 @@ function prepareNursery() {
     heir,
   }
   prepared = () => {
-    ;({ world, P, K, L, F, grand, hero, infant, hand, elbow, forearm, handspark, scenery, bells, heir } =
-      cache)
+    ;({
+      world,
+      lightRig,
+      P,
+      K,
+      L,
+      F,
+      grand,
+      hero,
+      infant,
+      hand,
+      elbow,
+      forearm,
+      handspark,
+      scenery,
+      bells,
+      heir,
+    } = cache)
     C = 8
     reachAmt = 0
   }
@@ -3655,6 +3605,9 @@ function init(c) {
   pointer = null
   props = {}
   visit = {}
+  cue.kind = ''
+  cue.age = cue.echo = holdTime = warmth = 0
+  buttonDown = sustaining = false
   holdWarm = recover = restTime = waiting = guideAge = 0
   pressedLast = false
   joined = null
@@ -3741,13 +3694,12 @@ function init(c) {
           cloudBank(ctx, w, h, 0.14)
           noise(ctx, w, h, 6)
         })
-  world.add(
-    new T.HemisphereLight(
-      C === 5 ? 0xafbfdc : C === 6 ? 0xffcc9d : 0xf4ebff,
-      0xc4abd4,
-      street ? 1.75 : C === 5 ? 0.74 : C === 1 || C === 2 ? 1.57 : 1.23,
-    ),
+  const sky = new T.HemisphereLight(
+    C === 5 ? 0xafbfdc : C === 6 ? 0xffcc9d : 0xf4ebff,
+    0xc4abd4,
+    street ? 1.75 : C === 5 ? 0.74 : C === 1 || C === 2 ? 1.57 : 1.23,
   )
+  world.add(sky)
   let sun = add(
     world,
     new T.DirectionalLight(
@@ -3765,6 +3717,15 @@ function init(c) {
     2.33,
     -5,
   )
+  lightRig = {
+    sky,
+    sun,
+    top: sky.color.clone(),
+    bottom: sky.groundColor.clone(),
+    strength: sun.intensity,
+    amber: new T.Color(1.02, 0.62, 0.24),
+    bounce: new T.Color(0.82, 0.4, 0.15),
+  }
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 7, bottom: -7 })
   sun.shadow.mapSize.set(2048, 2048)
@@ -4668,6 +4629,7 @@ function pedalPose(kv) {
   }
 }
 function step() {
+  hint = false
   u = 0
   stage++
   progress = 0
@@ -4750,6 +4712,12 @@ function advance(n) {
 }
 // Advance story actions independently from rendering and camera motion.
 function playScene() {
+  sustaining = false
+  stepStory()
+  updateLight()
+  updateCue()
+}
+function stepStory() {
   guideAge = hint || release ? guideAge + dt : 0
   t += dt
   u += dt
@@ -4809,6 +4777,7 @@ function playScene() {
   function approach(x, z, face, amount = 1.3) {
     hint = !h
     if (h) {
+      sustaining = true
       walk = +move(P, x, z)
       yaw = walk ? Math.atan2(x - p.x, z - p.z) : face
       if (!walk) {
@@ -4819,6 +4788,7 @@ function playScene() {
     return false
   }
   function charge(seconds) {
+    sustaining = true
     progress = cl(progress + dt / seconds)
     return progress >= 1
   }
@@ -4956,6 +4926,7 @@ function playScene() {
       kr = 1.18
       hint = !h
       if (h || u > 7) {
+        sustaining = h
         reach = 1.1
         bow = 0.38
         yaw = 1.72
@@ -5278,6 +5249,7 @@ function playScene() {
       yaw = 1.41
       reach = 1.37
       if (h) {
+        sustaining = true
         walk = +move(P, -0.47, 0.679, 0.85)
         m.position.set(p.x + 0.404, 0.87, p.z + 0.091)
         if (!walk) {
@@ -5346,6 +5318,7 @@ function playScene() {
       lean = 0.21
       nod *= 1 - 0.71 * ease(u / 24)
       connected = true
+      sustaining = h && u <= 24
       if (u > 24) release = h
       if (u > 28.6) end()
     }
@@ -5487,6 +5460,7 @@ const film = (() => {
     span: { value: 7 },
     mood: { value: new T.Vector3() },
     power: { value: 1 },
+    warmth: { value: 0 },
     centre: { value: new T.Vector2() },
   }
   const vertexShader = 'varying vec2 coord; void main(){coord=uv; gl_Position=vec4(position.xy,0.,1.);}'
@@ -5502,7 +5476,7 @@ const film = (() => {
  uniform sampler2D frameTex,zTex,mistTex,clouds;
  uniform float wind;
  uniform vec2 px,centre;
- uniform float span,power;
+ uniform float span,power,warmth;
  uniform vec3 mood;
  ` + source,
     })
@@ -5566,6 +5540,7 @@ const film = (() => {
  float b=texture2D(clouds,p*1.47+vec2(wind*.013,wind*.009)+.18*a).r;
  float mist=bank*smoothstep(.22,.84,a*.62+b*.38);
  col=mix(col,vec3(.23,.336,.429),mist*.39)+glow*.25;
+ col+=warmth*bank*(.19+mist)*vec3(.063,.031,.011);
  }
  col+=vec3(.008,.003,.0)*max(.0,1.-length(coord-centre)*2.);
  col=pow(max(col,vec3(.0)),vec3(.455));
@@ -5582,6 +5557,7 @@ const film = (() => {
     bloom.setSize(Math.ceil(w / 5), Math.ceil(h / 5))
     uniforms.px.value.set(1 / w, 1 / h)
     uniforms.wind.value = breezeTime
+    uniforms.warmth.value = warmth * ($('soft').checked ? 0.46 : 1)
     uniforms.span.value = cam.top * 2
     uniforms.mood.value.set(
       ...[
@@ -5749,13 +5725,9 @@ $('restart').onclick = () => {
   $('confirm').hidden = false
   $('restart').hidden = true
 }
-document.addEventListener(
-  'pointerdown',
-  (e) => (inputKind = e.pointerType === 'touch' ? 'touch' : 'mouse'),
-  true,
-)
 function down() {
   if (mode !== 'game' || panel.open || album.open || fade || C === 8) return
+  cue.echo = 0
   buttonDown = true
   if (!held) {
     if (visit.stage === stage && visit.start && !visit.running && visit.list?.[visit.index])
@@ -5769,6 +5741,8 @@ function down() {
   held = $('toggle').checked ? !held : true
 }
 function up() {
+  // Give even a tap shorter than one frame a sample of the hold signal.
+  if (held && !release && !visitName() && (hint || sustaining) && !$('toggle').checked) cue.echo = 0.95
   buttonDown = false
   if (!$('toggle').checked) held = false
   previous = null
@@ -5800,7 +5774,6 @@ window.onpointercancel = () => {
   pointer = null
 }
 onkeydown = (e) => {
-  inputKind = 'key'
   if (e.repeat) return
   if (album.open) {
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') browse(e.code === 'ArrowLeft' ? -1 : 1)
@@ -5856,7 +5829,6 @@ function poll() {
     else pause()
   }
   if (press && !buttonA) {
-    inputKind = 'pad'
     if (album.open) browse(1)
     else if (panel.open) panel.close()
     else if (mode === 'menu' || mode === 'loop') start()

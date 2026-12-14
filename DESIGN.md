@@ -15,6 +15,10 @@ The player remains the parent. One gesture changes meaning as the child grows. S
 
 The same reveal, camera marks and first notes return around the grown child holding a newborn. A second pool of light widens the scene to include the older parent. The title appears beside the family. Continue keeps the room in place, passes control to the new parent and begins another generation.
 
-Players can switch the contextual control prompts off independently of the voice and captions. Prompts appear during invitations and releases, and a filling ring signals sustained contact.
+### Wordless guidance
+
+Four arcs contract toward a fixed bright point on the object or hand. A tap starts a short action. For sustained actions even a brief tap shows the single glowing ring, which stays steady during contact. The sky light, reflected light and sunlight build together across the scene, then ease back after release. Two outward ripples and a high piano note signal when to open the hand. The hospital stays quiet. Photos exclude the cues. Players can disable the shapes independently of lighting, voice and captions.
+
+[Franconeri and Simons](https://link.springer.com/article/10.3758/BF03194829) found that looming stimuli captured attention more reliably than receding ones in their experiments. The stationary bright center gives players a second way to spot the shrinking invitation. Following [Xbox Accessibility Guideline 103](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/103), each action has a distinct shape that remains legible with motion and sound off. Test comprehension with new players.
 
 For a blind playtest, observe the first hold, the two releases, the teenager's invitation and the final handover without prompting. Afterwards ask what changed about the light, which family routines players remembered, how they understood the hospital and who they thought they were playing after Continue. Repeat with sound disabled.

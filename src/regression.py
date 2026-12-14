@@ -43,10 +43,28 @@ window.transferCheck=()=>{
  if(info.maxSlip>.001||info.maxLength>.445)throw Error(JSON.stringify(info))
  return info
 }
+window.lightCheck=()=>{
+ const {sky,sun,top,bottom,strength}=lightRig
+ $('hints').checked=false
+ dt=1/60;t=cradleAge=17;hush()
+ down()
+ let last=0
+ for(let i=0;i<260;i++){
+  playScene()
+  if(cue.kind||warmth<last||sky.color.r<=top.r||sky.groundColor.g<=bottom.g||sun.intensity<=strength)
+    throw Error('Invalid lighting during hold')
+  last=warmth
+ }
+ up()
+ for(let i=0;i<180;i++)playScene()
+ if(last<.95||warmth>.005||sky.color.r-top.r>.005)throw Error('Invalid release')
+ $('hints').checked=true
+ return {peak:last,rest:warmth}
+}
 window.continuity=()=>{
  const current=hero
  start()
- return C===0&&mode==='game'&&hero===current&&save.parentRole===role&&save.generation>0&&cradleAge>9&&menu.hidden
+ return lightRig.sky.parent===world&&lightRig.sun.parent===world&&C===0&&mode==='game'&&hero===current&&save.parentRole===role&&save.generation>0&&cradleAge>9&&menu.hidden
 }
 window.runStart=(r)=>{
  $('role').value=r;mode='menu';start();menu.hidden=true;mode='game';init(0)
@@ -54,22 +72,24 @@ window.runStart=(r)=>{
 }
 window.run=(stop,wait=1)=>{
  let seen=new Set(),physical=false
- const prompts=stop==='prompts'
- if(prompts){$('narrate').checked=false;hush();inputKind='key';buttonDown=false}
+ const cues=stop==='cues'
+ if(cues){$('narrate').checked=false;hush();buttonDown=false}
  while(mode==='game'&&duration<2200&&stuck<1350){
  let id=C+'/'+stage
  if(id!==lastId){lastId=id;history.push(id);stuck=0}
  if(id===stop&&u>=wait){render();return [id,t,u]}
  stuck++;duration+=.1;dt=.1;time+=dt
- if(prompts){
-   showGuide()
-   if(guide.classList.contains('show')){
-     const verb=guide.firstElementChild.textContent
-     seen.add(verb+' '+guide.lastElementChild.textContent)
-     if(verb==='Release Space'){up();physical=false}
-     if(!physical&&verb==='Hold Space'){down();physical=true}
-     if(!physical&&verb==='Space'){down();up()}
-   }
+ if(cues){
+   if(cue.kind){
+     cam.updateMatrixWorld()
+     const pt=cuePoint()
+     const label=id+'/'+(visitName()||'')+'/'+cue.kind
+     if(!seen.has(label) && !(pt.x>8 && pt.y>8 && pt.x<W-8 && pt.y<H-8))throw Error('Offscreen '+label+' '+JSON.stringify(pt))
+     seen.add(label)
+     if(cue.kind==='release'){up();pointer=null;physical=false}
+     if(!physical&&cue.kind==='hold'){pointer=pt;down();physical=true}
+     if(!physical&&cue.kind==='touch'){pointer=pt;down();up();pointer=null}
+   }else if(physical){up();pointer=null;physical=false}
  }else if([1,4].includes(C)&&stage===1&&progress>.35&&!released.has(C)){
     released.add(C);if($('toggle').checked)down();else up()
  } else if(release&&held){if($('toggle').checked)down();else up()}
@@ -94,11 +114,11 @@ window.run=(stop,wait=1)=>{
   }
   if(C===5&&stage>=2&&P.motion.sit<.99)throw Error("Lost seated pose")
  }
- cameraBeat(!C||C===8,C===3||C===4,false);if(!C||C===8)cradleMotion()
- if(shot>=0){records.push(shot);if(!prompts&&stop!=='skip')render();else shot=-1}
+ cameraBeat(!C||C===8,C===3||C===4,$('still').checked);if(!C||C===8)cradleMotion()
+ if(shot>=0){records.push(shot);if(!cues&&stop!=='skip')render();else shot=-1}
  if(fade){fade+=dt;if(fade>2.05){init(C+1)}}
  }
- return {mode,prompts:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
+ return {mode,cues:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
 }
 """
 temp=tempfile.TemporaryDirectory(dir='.')
@@ -120,6 +140,8 @@ with sync_playwright() as w:
    print('Decoded clips',p.evaluate('audioCheck()'),flush=True)
    print('Transfer',p.evaluate('transferCheck()'),flush=True)
    p.evaluate("runStart('Mother')")
+   print('Light',p.evaluate('lightCheck()'),flush=True)
+   p.evaluate("runStart('Mother')")
   export='export' in sys.argv and name=='Mother'
   result=p.evaluate("run('album')" if export else "run('skip')")
   print(name,result,flush=True)
@@ -134,10 +156,12 @@ with sync_playwright() as w:
 
   assert 'safe1' in result['released'] and 'safe4' in result['released']
   p.evaluate('toggle.checked=true;narrate.checked=false;soft.checked=true;still.checked=true')
- if 'prompts' in sys.argv:
-  p.evaluate("toggle.checked=false;runStart('Mother')")
-  result=p.evaluate("run('prompts')")
+ if 'cues' in sys.argv:
+  p.set_viewport_size({'width':375,'height':812})
+  p.evaluate("toggle.checked=false;still.checked=false;soft.checked=false;runStart('Mother')")
+  result=p.evaluate("run('cues')")
   print(result,flush=True)
-  assert result['mode']=='loop' and len(result['prompts'])>35
+  assert result['mode']=='loop' and len(result['cues'])>35
+  assert {'touch','hold','release'}=={label.split('/')[-1] for label in result['cues']}
  b.close()
 temp.cleanup()
