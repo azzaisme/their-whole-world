@@ -23,7 +23,9 @@ The candle remembers playing the station in a toy railway. The quiet house bring
 
 ### Sound
 
-As the candle goes out, George says “And sometimes, you just have to let go...” The first nursery waits for the end of the line and a short silence.
+On a fresh start the candle remembers a parent who stayed after a sleeping child opened their hand. A crackling wick plays under George’s voice. Pauses follow the ends of the recordings. The player can blow out the candle at the last ring or let it fade on its own. “Oh, charming.” and “Now, where was I?” lead into darkness, a heartbeat and a newborn’s small voice.
+
+The first nursery keeps the transfer quiet. When the baby settles, the candle explains the rings, with separate lines for toggle controls. “And sometimes, you just have to let go...” begins at the first release cue. The later swaying gesture introduces dragging. Spoken help follows the visual hints setting.
 
 The piano in the nursery gives way to the family’s own eight-note song. The player chooses notes on the five stars. That melody returns an octave lower during the rainy evening, then at its original pitch in the final nursery. The closing music waits for it to finish.
 

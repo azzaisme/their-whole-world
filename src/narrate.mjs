@@ -26,6 +26,7 @@ const bank = JSON.parse(await readFile('sounds.json', 'utf8'))
 const folder = '.narration'
 await mkdir(folder, { recursive: true })
 const reflective = new Set([
+  'wick', 'littleHand', 'teaCold', 'stillThere', 'stayed', 'humming', 'passedOn',
   'night',
   'stars',
   'sleep',
@@ -43,14 +44,14 @@ const reflective = new Set([
 const ids = selection === '--all' ? Object.keys(lines) : [selection]
 for (const id of ids) {
   const quiet = reflective.has(id)
-  const opening = id === 'letGo'
+  const releaseLine = id === 'letGo'
   const options = {
-    text: opening
+    text: releaseLine
       ? '[sad] And sometimes, [short pause] you just have to let go... [long pause]'
       : lines[id],
-    modelId: opening ? 'eleven_v3' : modelId,
+    modelId: releaseLine ? 'eleven_v3' : modelId,
     outputFormat: 'mp3_44100_128',
-    voiceSettings: opening
+    voiceSettings: releaseLine
       ? { stability: 0.5, similarityBoost: 0.78, speed: 0.85 }
       : { stability: quiet ? 0.51 : 0.42, similarityBoost: 0.78, speed: quiet ? 0.94 : 1.02 },
   }
