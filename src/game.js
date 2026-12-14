@@ -297,10 +297,262 @@ function noise(c, w, h, power) {
   }
   c.putImageData(img, 0, 0)
 }
+// Layered mist painted at startup, behind the floating sets.
+function cloudBank(c, w, h, strength) {
+  const old = seed
+  seed = 934
+  let tile = document.createElement('canvas')
+  tile.width = 640
+  tile.height = 400
+  let ctx = tile.getContext('2d')
+  ctx.globalCompositeOperation = 'lighter'
+  for (let n = 6; n < 400; n *= 2) {
+    let layer = document.createElement('canvas')
+    layer.width = n
+    layer.height = Math.ceil(0.64 * n)
+    let l = layer.getContext('2d')
+    for (let j = 0; j < layer.height; j++)
+      for (let i = 0; i < n; i++) {
+        l.fillStyle = 'rgba(161,195,215,' + random() ** 2 * 0.86 * (6 / n) ** 0.55 + ')'
+        l.fillRect(i, j, 1, 1)
+      }
+    ctx.drawImage(layer, 0, 0, 640, 400)
+  }
+  ctx.globalCompositeOperation = 'destination-in'
+  lightwash(ctx, 318, 245, 300, 105, '#fff', '#ffffffd9', '#ffffff00')
+  c.save()
+  c.globalAlpha = strength
+  c.drawImage(tile, 0, 0, w, h)
+  c.restore()
+  seed = old
+}
+// Each triangle keeps its own normal and a small pigment variation.
+function facets(parent) {
+  const coords = [],
+    colors = []
+  function tri(a, b, c, color, vary = 0.19) {
+    const tone = new T.Color(color).multiplyScalar(1 + (random() - 0.5) * vary)
+    coords.push(...a, ...b, ...c)
+    for (let j = 0; j < 3; j++) colors.push(tone.r, tone.g, tone.b)
+  }
+  function quad(a, b, c, d, color, vary) {
+    if (random() < 0.5) {
+      tri(a, b, c, color, vary)
+      tri(a, c, d, color, vary)
+    } else {
+      tri(a, b, d, color, vary)
+      tri(b, c, d, color, vary)
+    }
+  }
+  function finish() {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+    geo.computeVertexNormals()
+    const obj = add(
+      parent,
+      new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })),
+    )
+    obj.userData.facet = true
+    obj.receiveShadow = obj.castShadow = true
+  }
+  return { tri, quad, finish }
+}
+function island(w, d, outside = false) {
+  const keep = seed
+  seed = 2137 + w
+  const { quad, finish } = facets(world),
+    deep = w === 4 ? 1.75 : 2.45
+  const n = 40,
+    ring = []
+  for (let j = 0; j < 6; j++) {
+    let row = [],
+      radius = [1, 0.97, 0.86, 0.65, 0.39, 0][j],
+      drop = [0.055, 0.21, 0.44, 0.67, 0.84, 1][j]
+    for (let i = 0; i < n; i++) {
+      let a = ((i + 0.24 * random()) * 2 * pi) / n,
+        corner = (k) => Math.sign(k) * Math.abs(k) ** (0.42 + 0.07 * j)
+      let r = radius * (0.91 + random() * 0.14)
+      row.push([
+        (w === 8 && C < 7 ? 1 : 0) + (w === 8 && C < 7 ? 10 : w) * 0.5 * r * corner(cos(a)),
+        -deep * (drop + (j === 5 ? 0 : random() * 0.13)),
+        d * 0.5 * r * corner(sin(a)),
+      ])
+    }
+    ring.push(row)
+    if (j)
+      for (let i = 0; i < n; i++) {
+        let k = (i + 1) % n
+        const palette = [0x514843, 0x695747, 0x443e40, 0x59473b, 0x484346, 0x79634e]
+        quad(
+          ring[j - 1][i],
+          ring[j - 1][k],
+          row[k],
+          row[i],
+          palette[Math.floor(random() * palette.length)],
+          0.65,
+        )
+      }
+  }
+  finish()
+  for (let i = 0; i < 20; i++) {
+    let [x, y, z] = ring[2][i * 2]
+    if ((x < 0 && z < 0) || i % 3 === 0) continue
+    const s = deep * (0.18 + random() * 0.225)
+    for (let j = 0; j < 4; j++) {
+      const a = x + (random() - 0.56) * 0.23,
+        b = y - s * 0.26,
+        e = z + (random() - 0.56) * 0.23
+      rod(world, [x, y, z], [a, b, e], (0.031 - 0.007 * j) * deep * 0.58, 0x493124)
+      if (j === 2) rod(world, [x, y, z], [a + 0.16, b - 0.1, e - 0.11], 0.009, 0x593829)
+      x = a
+      y = b
+      z = e
+    }
+  }
+  if (!outside) {
+    for (let axis of [0, 1]) {
+      let g = group(0, 0, 0),
+        span = axis ? d : w,
+        depth = axis ? w : d
+      g.rotation.y = axis ? pi / 2 : 0
+      for (let i of [-0.37, 0, 0.37]) {
+        let x = span * i
+        box(x, -0.232, 0, 0.174, 0.18, depth + 0.47, 0x71452c, g, 0.012)
+        for (let j = 0; j < 3; j++)
+          box(x, -0.29 + 0.047 * j, depth * 0.5 + 0.236, 0.144, 0.009, 0.005, 0x462a20, g, 0)
+      }
+      if (w === 4) continue
+      let count = Math.round(span * 4)
+      for (let i = 0; i < count; i++) {
+        let x = -span / 2 + ((i + 0.5) * span) / count,
+          len = 0.14 + random() * 0.106
+        box(
+          x,
+          -0.068,
+          depth / 2 + len * 0.5 - 0.119,
+          span / count - 0.005,
+          0.132,
+          len,
+          [0x955b38, 0x865434, 0x9a6742, 0x80442b][i % 4],
+          g,
+          0.006,
+        )
+      }
+    }
+  }
+  seed = keep
+}
+function clayWall(g, w, h, left, color, edgeDrop) {
+  const old = seed
+  seed = left ? 654 : 79
+  const { quad, finish } = facets(g),
+    rows = [],
+    cols = Math.ceil(w * 2.8),
+    n = 7
+  for (let j = 0; j <= n; j++) {
+    const row = []
+    for (let i = 0; i <= cols; i++) {
+      let u = i / cols,
+        outer = left ? 1 - u : u
+      let top =
+        h -
+        edgeDrop * outer ** 4 -
+        (w < 5 ? 0.52 : 0.23) * (1 - outer) ** 3 +
+        0.106 * sin(pi * u) +
+        0.165 * (random() - 0.5)
+      let x =
+        w * (u - 0.5) + (i && i < cols ? (random() - 0.5) * 0.26 : outer ? (random() - 0.5) * 0.077 : 0)
+      let y = (top * j) / n + (j && j < n ? (random() - 0.5) * 0.27 : 0)
+      row.push([x, y, 0.082 - random() * 0.031])
+    }
+    rows.push(row)
+  }
+  const back = (p) => [p[0], p[1], -0.109]
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < cols; i++) {
+      const a = rows[j][i],
+        b = rows[j][i + 1],
+        c = rows[j + 1][i + 1],
+        d = rows[j + 1][i]
+      quad(a, b, c, d, color, 0.125)
+      if (j === n - 1) quad(c, d, back(d), back(c), 0x786556)
+      if (!i) quad(a, d, back(d), back(a), 0x715d52)
+      if (i === cols - 1) quad(b, c, back(c), back(b), 0x715d52)
+    }
+  finish()
+  box(0, 0.076, 0.103, w, 0.15, 0.078, 0x764529, g, 0.008)
+  box(0, 0.154, 0.109, w, 0.025, 0.085, 0xa56b43, g, 0.005)
+  seed = old
+}
+function woven(x, z, s) {
+  const tex = paint(864, 576, (c, w, h) => {
+    c.fillStyle = '#dfad73'
+    c.fillRect(0, 0, w, h)
+    for (let i = 0; i < 6; i++) {
+      const p = 9 + i * 10
+      c.strokeStyle = ['#703c2a', '#c37a43', '#704034', '#49605b', '#ffe3a1', '#983f2d'][i]
+      c.lineWidth = 9
+      c.strokeRect(p, p, w - p * 2, h - p * 2)
+    }
+    for (let j = -11; j <= 11; j++)
+      for (let i = -18; i <= 18; i++) {
+        const r = Math.abs(i) + Math.abs(j)
+        let color = [
+          '#88543b',
+          '#f4c47d',
+          '#526260',
+          '#f4c47d',
+          '#b46038',
+          '#a94f2b',
+          '#f6cf88',
+          '#9b512d',
+          '#ac5834',
+          '#f3c880',
+          '#66736a',
+        ][r]
+        const a = Math.abs(Math.abs(i) - 15) + Math.abs(j)
+        if (a <= 5) color = ['#ead29a', '#89402e', '#a15232', '#5d6761', '#f1d393', '#a44c2b'][a]
+        if (color) {
+          c.fillStyle = color
+          c.fillRect(422 + i * 19, 278 + j * 19, 20, 20)
+        }
+      }
+    for (let i = 0; i < w; i += 4) {
+      c.fillStyle = '#532e2130'
+      c.fillRect(i, 0, 1, h)
+    }
+    for (let j = 0; j < h; j += 3) {
+      c.fillStyle = '#fffbd72e'
+      c.fillRect(0, j, w, 1)
+    }
+    noise(c, w, h, 43)
+  })
+  shade(x, z, s * 3, s * 2.1, 0.75)
+  const rug = surface(world, x, 0.024, z, s * 2.29, s * 1.526, tex, 0, 1, true)
+  rug.material = new T.MeshLambertMaterial({ map: tex })
+  rug.receiveShadow = true
+  for (let i of [-1, 1])
+    for (let j = -25; j <= 25; j++) {
+      box(
+        x + i * s * 1.18,
+        0.017,
+        z + j * s * 0.029,
+        s * 0.104,
+        0.012,
+        s * 0.015,
+        0xe3bd84,
+        world,
+        0,
+      ).rotation.y = 0.12 * sin(j * 14)
+    }
+}
+
 const horizon = paint(1536, 960, (c, w, h) => {
-  c.fillStyle = '#171a30'
+  c.fillStyle = '#121d26'
   c.fillRect(0, 0, w, h)
-  lightwash(c, 765, 476, 850, 810, '#ae7443', '#654839', '#302a32', '#1c1e31', '#17192c')
+  lightwash(c, 765, 476, 850, 810, '#726454', '#394957', '#23333f', '#172531', '#111b25')
+  cloudBank(c, w, h, 0.48)
   for (let i = 0; i < 200; i++)
     oval(
       c,
@@ -389,30 +641,43 @@ function boards(x, z, w, d, nursery = false) {
     c.fillRect(0, 0, W, H)
     noise(c, W, H, 11)
   })
+  if (nursery) {
+    // Individual boards follow the chipped rim, sharing one grain texture.
+    const verts = [],
+      uv = []
+    for (let j = 0; j < 16; j++) {
+      const end = 2.018 + 0.069 * sin(j * 4.38) - 0.036 * Math.max(0, j - 12) ** 2
+      const edge = 1.875 - 0.25 * j
+      const mid = -2 + (end + 2) / 2
+      box(mid, -0.074, -edge, end + 2, 0.147, 0.247, 0x895135, world, 0.005)
+      const z0 = -edge - 0.123,
+        z1 = -edge + 0.123
+      for (let [a, b] of [
+        [-2, z0],
+        [-2, z1],
+        [end, z1],
+        [-2, z0],
+        [end, z1],
+        [end, z0],
+      ]) {
+        verts.push(a, 0.001, b)
+        uv.push((a + 2) * 0.244, 1 - j / 16 - (b === z1 ? 1 / 16 : 0))
+      }
+    }
+    const geom = new T.BufferGeometry()
+    geom.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
+    geom.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    geom.computeVertexNormals()
+    let top = add(world, new T.Mesh(geom, new T.MeshLambertMaterial({ map: tex })))
+    top.receiveShadow = top.userData.facet = true
+    island(w, d)
+    return
+  }
   let floor = surface(world, x, 0.001, z, w, d, tex, 0, 1, true)
   floor.material = new T.MeshLambertMaterial({ map: tex })
   floor.receiveShadow = true
-  box(x, -0.12, z, w, 0.23, d, 0x302b40, world, 0.015)
-}
-function tapestry(x, z, size) {
-  let textile = paint(768, 768, (c, W, H) => {
-    c.translate(384, 384)
-    oval(c, 0, 0, 380, 380, '#915536')
-    for (let i = 1; i < 380; i += 8) {
-      c.strokeStyle = ['#d79a54', '#efbc76', '#e8af69', '#f6c981', '#cc904e'][Math.floor(i / 48) % 5]
-      c.lineWidth = 7.6
-      c.beginPath()
-      c.arc(0, 0, i, 0, 2 * pi)
-      c.stroke()
-      for (let j = 0; j < 6.28; j += 8 / i)
-        oval(c, i * cos(j), i * sin(j), 4, 1.55, random() < 0.4 ? '#78432b66' : '#fff4b981', j + 0.62)
-    }
-    noise(c, W, H, 21)
-  })
-  shade(x, z, size * 2.51, size * 2.51, 0.78)
-  let rug = surface(world, x, 0.024, z, size * 2, size * 2, textile, 0, 1, true)
-  rug.material = new T.MeshLambertMaterial({ map: textile, alphaTest: 0.48 })
-  rug.receiveShadow = true
+  box(x, -0.074, z, w, 0.138, d, 0x613a28, world, 0.009)
+  if (w <= 8) island(w, d)
 }
 function nightWindow(x, y, z, s = 1, rot = 0) {
   let g = group(x, y, z)
@@ -438,10 +703,10 @@ function nightWindow(x, y, z, s = 1, rot = 0) {
   })
   surface(g, 0, 0, 0.026, 1.07, 1.25, sky)
   for (let i of [-1, 0, 1]) {
-    box(i * 0.554, 0, 0.059, i ? 0.07 : 0.04, 1.32, 0.105, 0xf4dbc1, g, 0.009)
-    box(0, i * 0.634, 0.06, 1.16, i ? 0.072 : 0.04, 0.106, 0xffe2c0, g, 0.009)
+    box(i * 0.554, 0, 0.059, i ? 0.07 : 0.04, 1.32, 0.105, 0x925930, g, 0.009)
+    box(0, i * 0.634, 0.06, 1.16, i ? 0.072 : 0.04, 0.106, 0x965833, g, 0.009)
   }
-  box(0, -0.703, 0.073, 1.28, 0.08, 0.24, milk, g, 0.013)
+  box(0, -0.703, 0.073, 1.28, 0.08, 0.24, timber, g, 0.013)
   let blueLight = add(
     g,
     new T.PointLight([1, 2, 6].includes(C) ? 0xffdd89 : 0x97b9ff, C === 0 ? 1.45 : 2.47, 4.5),
@@ -467,28 +732,37 @@ function lamp(x, z, s = 1) {
   box(0, 0.578, 0, 0.55, 0.17, 0.51, timber, g, 0.015)
   box(0, 0.697, 0, 0.67, 0.06, 0.61, 0xbc8052, g, 0.012)
   ball(0.03, 0.575, 0.27, 0.039, 0.039, 0.036, honey, g)
-  cyl(0, 0.767, 0, 0.107, 0.08, timber, g)
-  ball(0, 0.86, 0, 0.128, 0.141, 0.128, honey, g)
-  cyl(0, 0.98, 0, 0.057, 0.19, walnut, g)
-  let shadeTop = add(
+  for (let y of [0.77, 1.178]) box(0, y, 0, 0.339, 0.054, 0.339, 0x613b25, g, 0.014)
+  for (let i of [-1, 1])
+    for (let j of [-1, 1]) box(i * 0.134, 0.973, j * 0.134, 0.027, 0.39, 0.027, 0x5b3924, g, 0.003)
+  glowMat(box(0, 0.974, 0, 0.244, 0.329, 0.244, linen, g, 0.006), 0xffdd81)
+  const roof = add(
     g,
-    new T.Mesh(
-      new T.CylinderGeometry(0.114, 0.198, 0.272, 28),
-      new T.MeshBasicMaterial({ color: 0xffdf92 }),
-    ),
+    new T.Mesh((geo.lanternRoof ??= new T.ConeGeometry(0.28, 0.17, 4)), mats[walnut]),
     0,
-    1.132,
+    1.286,
     0,
   )
-  fabric(shadeTop, 'lamp')
+  roof.rotation.y = pi / 4
+  mesh(
+    g,
+    (geo.hook ??= new T.TorusGeometry(0.049, 0.012, 7, 16)),
+    walnut,
+    0,
+    1.391,
+    0,
+    1,
+    1,
+    1,
+  ).rotation.y = 0.66
   for (let j = 0; j < 2; j++) {
     box(0.012, 0.214 + 0.067 * j, 0.024, 0.33, 0.063, 0.343, j ? green : rust, g, 0.015)
     box(0.012, 0.214 + 0.067 * j, 0.048, 0.315, 0.041, 0.314, linen, g, 0.009)
   }
-  glowMat(cyl(0, 1.27, 0, 0.105, 0.006, milk, g), 0xfff5c4)
-  add(g, new T.PointLight(0xffca75, 0.72 * s * s, 3.4 * s), 0.06, 1.11, 0.08)
-  shine(0.14, 1.13, 0.104, 1.33, 0.65, g)
-  shine(0.157, 1.13, 0.169, 0.76, 0.57, g)
+
+  add(g, new T.PointLight(0xffca63, 1.64 * s * s, 3.4 * s), 0.06, 1.11, 0.08)
+  shine(0.14, 1.02, 0.104, 1.35, 0.53, g)
+  shine(0.157, 1.02, 0.169, 0.76, 0.45, g)
 }
 function bear(x, y, z, s, rot = 0.25, parent = world) {
   let g = group(x, y, z, parent)
@@ -564,56 +838,6 @@ function crib() {
         j * 0.09
   }
 }
-function plaster(x, z, w, h, rot, corner, first = false) {
-  let tex = paint(768, 480, (c, W, H) => {
-    let band = c.createLinearGradient(0, 0, 0, H)
-    for (let [a, k] of [
-      [0, '#26234e26'],
-      [0.4, '#34264500'],
-      [0.8, '#2919341c'],
-      [1, '#1a133b89'],
-    ])
-      band.addColorStop(a, k)
-    c.fillStyle = band
-    c.fillRect(0, 0, W, H)
-    let edge = c.createLinearGradient(corner ? W : 0, 0, corner ? 0 : W, 0)
-    for (let [a, k] of [
-      [0, '#1c123955'],
-      [0.14, '#48253a18'],
-      [0.54, '#20133800'],
-      [1, '#19174245'],
-    ])
-      edge.addColorStop(a, k)
-    c.fillStyle = edge
-    c.fillRect(0, 0, W, H)
-    if (first && corner) {
-      c.save()
-      c.filter = 'blur(8px)'
-      c.strokeStyle = '#241a3485'
-      c.lineWidth = 16
-      for (let i = 0; i < 6; i++) {
-        c.beginPath()
-        c.moveTo(54 + 17 * i, 495)
-        c.lineTo(79 + 18 * i, 288)
-        c.stroke()
-      }
-      c.beginPath()
-      c.moveTo(76, 300)
-      c.lineTo(169, 286)
-      c.stroke()
-      c.restore()
-      lightwash(c, 391, 301, 283, 198, '#ffcb7182', '#ffae4524', '#ffb65900')
-      lightwash(c, 400, 221, 87, 63, '#ffdd8273', '#ffb75b00')
-    } else if (first) {
-      lightwash(c, 389, 164, 250, 224, '#bdbef44c', '#a2b4f400')
-      lightwash(c, 365, 362, 361, 122, '#321827bd', '#2d182d00')
-    } else {
-      lightwash(c, corner ? 360 : 205, 245, 225, 223, corner ? '#b6cbff44' : '#f9ad4d5c', '#efc68900')
-    }
-  })
-  surface(world, x, h / 2 + 0.093, z, w, h, tex, rot)
-}
-
 function airlight() {
   let size = Math.min(H, W),
     fx = W / 2,
@@ -691,14 +915,10 @@ function nursery() {
   for (let i = 0; i < 2; i++) {
     let g = group(i ? -1.999 : 0, 0, i ? 0 : -1.999)
     g.rotation.y = i ? pi / 2 : 0
-    box(0, 1.56, 0, 4.152, 3.12, 0.169, 0x6e6187, g, 0.006)
-    box(0, 1.546, 0.086, 3.99, 3.09, 0.016, i ? 0xb89c93 : 0xc7a08c, g, 0.002)
-    box(0, 0.073, 0.12, 3.98, 0.143, 0.069, 0xe3c5a4, g, 0.009)
+    clayWall(g, 4.045, 3.08, !!i, i ? 0xceaa80 : 0xe3bc8e, 1.07)
   }
-  plaster(-1.898, 0, 3.82, 3, pi / 2, true, true)
-  plaster(0, -1.898, 3.82, 3, 0, false, true)
   nightWindow(-0.035, 2.101, -1.88, 1.06)
-  tapestry(0.458, 0.46, 0.916)
+  woven(0.458, 0.46, 0.916)
   for (let i = 0; i < 5; i++) {
     box(1.08, 0.958, -1.07 + i * 0.176, 0.049, 0.021, 0.141, 0xe0b882, world, 0.009)
   }
@@ -712,13 +932,31 @@ function nursery() {
   for (let [x, z, r, c, h] of [
     [1.394, -0.276, 0.16, timber, 0.12],
     [1.66, -0.387, -0.41, oat, 0.12],
-    [1.493, -0.27, 0.36, linen, 0.334],
+    [1.493, -0.27, 0.36, green, 0.334],
     [1.47, 0.013, 0.27, oat, 0.106],
-    [0.16, 1.611, -0.56, timber, 0.062],
+    [0.16, 1.611, -0.56, rust, 0.062],
   ]) {
     box(x, h, z, 0.211, h < 0.1 ? 0.11 : 0.214, 0.207, c, world, 0.018).rotation.y = r
     shade(x, z, 0.53, 0.51, 0.72)
   }
+  const house = group(1.387, 0, 0.68)
+  house.rotation.y = 0.31
+  for (let i of [-1, 1])
+    box(0.156 * i, 0.089, 0, 0.149, 0.17, 0.163, i < 0 ? 0x567773 : 0xc98849, house, 0.009)
+  box(0, 0.212, 0, 0.47, 0.08, 0.16, 0xe0ad6b, house, 0.008)
+  box(0.054, 0.332, 0, 0.183, 0.17, 0.156, 0x60867d, house, 0.007)
+  mesh(
+    house,
+    (geo.blockRoof ??= new T.ConeGeometry(0.178, 0.137, 4)),
+    0xa33e2c,
+    0.054,
+    0.485,
+    0,
+    1,
+    1,
+    1,
+  ).rotation.y = 0.785
+  shade(1.387, 0.68, 0.82, 0.55)
   let toy = group(-0.138, 0, 1.57)
   toy.rotation.y = -0.64
   box(0, 0.164, 0, 0.36, 0.17, 0.159, oat, toy)
@@ -948,7 +1186,7 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
 function adorn(n, hosp) {
   shade(-n + 0.8, -1.51, 2.59, 3.45, 0.83)
   if (!hosp) {
-    tapestry(0.094, 0.61, 1.721)
+    woven(0.094, 0.61, 1.721)
     lamp(-1.75, -1.979, 0.998)
     shade(0.44, -1.64, 4.24, 2.38, 0.97)
     shade(-3.3, 2, 1.3, 1.26, 0.71)
@@ -973,8 +1211,8 @@ function adorn(n, hosp) {
     }
     for (let i of [-1, 1])
       for (let j of [0, 1]) {
-        box(n - 0.93 + i * 0.266, 0.624 + j * 1.101, -2.64, 0.48, 0.984, 0.045, 0x487369, world, 0.013)
-        box(n - 0.93 + i * 0.266, 0.624 + j * 1.101, -2.615, 0.399, 0.88, 0.025, 0x345d55, world, 0.012)
+        box(n - 0.93 + i * 0.266, 0.624 + j * 1.101, -2.64, 0.48, 0.984, 0.045, 0xa76941, world, 0.013)
+        box(n - 0.93 + i * 0.266, 0.624 + j * 1.101, -2.615, 0.399, 0.88, 0.025, 0x80442b, world, 0.012)
       }
     for (let i = 0; i < 8; i++)
       box(
@@ -1544,18 +1782,14 @@ function home() {
   boards(0, 0, n * 2, 6)
   adorn(n, hosp)
   townhouse()
-  plaster(-n + 0.098, 0, 5.94, 2.877, pi / 2, true)
-  plaster(0, -2.903, 2 * n - 0.13, 2.877, 0, false)
-  box(0, 1.52, -3, n * 2, 0.0 + 3.1, 0.18, hosp ? 0x91a99e : 0xb99b86)
-  box(-n, 1.52, 0, 0.18, 3.1, 6, 0x7f8881)
-  for (let y of [0.13, 3.05]) {
-    box(0, y, -2.9, n * 2, 0.16, 0.17, milk)
-    box(-n + 0.1, y, 0, 0.17, 0.16, 6, milk)
-  }
 
+  const left = group(-n, 0, 0)
+  left.rotation.y = pi / 2
+  clayWall(left, 6.06, 3.28, true, hosp ? 0xa4b2a5 : 0xcdaa83, 0.67)
+  clayWall(group(0, 0, -3), n * 2 + 0.04, 3.26, false, hosp ? 0xacc0ac : 0xd1af87, 0.44)
   if (!hosp) {
     box(n - 0.93, 1.28, -2.85, 1.46, 2.56, 0.15, oak)
-    box(n - 0.93, 1.17, -2.73, 1.23, 2.34, 0.15, green)
+    box(n - 0.93, 1.17, -2.73, 1.23, 2.34, 0.15, 0x653922)
     ball(n - 1.34, 1.04, -2.59, 0.084, 0.084, 0.084, honey)
     for (let i = 0; i < C + 1; i++) box(n - 1.72, 0.66 + 0.155 * i, -2.742, 0.15, 0.032, 0.04, rust)
     if (C) {
@@ -1626,6 +1860,7 @@ function home() {
 function outdoors() {
   landscape()
   avenue()
+  island(15, 7, true)
   box(0, -0.24, 0, 15, 0.45, 7, 0x87955c)
   box(0, 0, 0.66, 15, 0.09, 2.8, 0xd4aa7a)
   for (let i = -7; i <= 7; i++) {
@@ -2247,7 +2482,7 @@ let lens = null,
 function cameraBeat(birth, street, fixed) {
   let x = 0,
     z = 0,
-    y = 1.19,
+    y = 0.92,
     height = 9.84,
     tx = 0,
     tz = 0,
@@ -2259,8 +2494,8 @@ function cameraBeat(birth, street, fixed) {
   if (!C) {
     x = 0
     z = 0
-    y = 1.416
-    height = 6.86
+    y = 0.84
+    height = 7.08
     pull = ease((t - 8.4) / 4.31)
     tight = 4.33
     tx = -0.086
@@ -2322,11 +2557,11 @@ function cameraBeat(birth, street, fixed) {
     wide = C === 0 ? 0.92 : street && fixed ? 1.4 : 1.19
   size = Math.max(size, (mix(height * wide, tight * 0.96, pull) * H) / W)
   let goal = new V(mix(x, tx, pull), mix(y, ty, pull), mix(z, tz, pull))
-  if (!lens) lens = { at: goal.clone(), size, up: !C ? 7.85 : 10.25 }
+  if (!lens) lens = { at: goal.clone(), size, up: !C ? 6.94 : 10.25 }
   let rate = 1 - Math.exp(-dt * (street ? 3.85 : 2.35))
   lens.at.lerp(goal, rate)
   lens.size = mix(lens.size, size, rate)
-  lens.up = mix(lens.up, !fixed && C === 2 && stage >= 4 ? 26 : !C ? 7.85 : birth ? 8.22 : 10.25, rate)
+  lens.up = mix(lens.up, !fixed && C === 2 && stage >= 4 ? 26 : !C ? 6.94 : birth ? 8.22 : 10.25, rate)
   let dir = !C ? pi / 4 : C === 7 ? 0.267 : C === 6 ? 0.428 : angle
   cam.top = lens.size / 2
   cam.bottom = -cam.top
@@ -2552,6 +2787,7 @@ function init(c) {
       if (o.material.map && ![halo, penumbra].includes(o.material.map)) o.material.map.dispose()
       o.material.dispose()
     }
+    if (o.userData.facet) o.geometry.dispose()
     if (o.shadow) o.shadow.dispose()
     if (o.isInstancedMesh) o.dispose()
   })
@@ -2596,6 +2832,7 @@ function init(c) {
             lightwash(ctx, x, y, r, r, '#ffebb719', '#ffe0ab00')
             oval(ctx, x, y, 0.9, 0.9, '#ffeebe85')
           }
+          cloudBank(ctx, w, h, 0.34)
           noise(ctx, w, h, 6)
         })
   world.add(
