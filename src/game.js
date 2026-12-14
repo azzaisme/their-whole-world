@@ -3104,7 +3104,6 @@ function unlock() {
     duck = audio.createGain()
     voice = audio.createGain()
     bindSound()
-    voice.connect(audio.destination)
     volume()
     for (const id of Object.keys(bank)) {
       const bytes = Uint8Array.from(atob(bank[id]), (c) => c.charCodeAt(0))
@@ -3374,7 +3373,7 @@ for (const dialog of [panel, $('album')]) {
 
 function volume() {
   if (voice) {
-    voice.gain.value = ($('vol').value * $('speech').value) / 6000
+    voice.gain.value = ($('vol').value * $('speech').value) / 10000
     if (!$('narrate').checked) hush()
     if (!$('subtitles').checked) $('words').textContent = ''
   }
@@ -4638,6 +4637,18 @@ function score() {
     piano(f(n), 3.9, held ? 0.072 : 0.049)
   if (held && C >= 1 && C <= 4 && j % 2) piano(f(r + [0, 7, 12, 7][j >> 1]), 1.94, 0.033)
 }
+function mixOutput(context) {
+  // Leave ordinary samples untouched. Round only the loudest overlaps,
+  // including peaks from music, narration and the returning room echo.
+  const output = context.createWaveShaper()
+  output.curve = Float32Array.from({length: 8193}, (_, i) => {
+    const x = i / 4096 - 1, a = Math.abs(x)
+    return a <= 0.58 ? x : Math.sign(x) * (0.58 + 0.18 * Math.tanh((a - 0.58) / 0.18))
+  })
+  output.oversample = '4x'
+  output.connect(context.destination)
+  return output
+}
 function bindSound() {
   if (!audio) return
   const delay = audio.createDelay(0.63),
@@ -4647,9 +4658,11 @@ function bindSound() {
   wet.gain.value = 0.167
   filter.frequency.value = 1622
   master.connect(duck)
-  duck.connect(audio.destination)
+  const output = mixOutput(audio)
+  voice.connect(output)
+  duck.connect(output)
   duck.connect(delay).connect(filter).connect(wet)
-  wet.connect(audio.destination)
+  wet.connect(output)
   wet.connect(delay)
 }
 // Stage the next nursery while entering the hospital. Keep its scene and
@@ -5286,7 +5299,13 @@ function interlude() {
   focus = K
   const before = visit.age
   const pressed = held && !visit.wasHeld
-  if (!C && name === 'sway' && !save.generation && $('hints').checked && visit.running && held && visit.age < 2.5) {
+  // Tell the night memory during the quiet listen, leaving the next
+  // gesture free for the rocking line even on a fast playthrough.
+  if (!C && (name === 'listen' || name === 'sway')) {
+    visit.quiet = speaking || pendingLine ? 0 : (visit.quiet || 0) + dt
+    if (name === 'listen' && visit.running && visit.age >= 1.6 && visit.quiet >= 1.15 && !heard.has('night')) say('night')
+  }
+  if (!C && name === 'sway' && !save.generation && $('hints').checked && visit.running && held && visit.age < 4 && visit.quiet >= 0.55) {
     if (!speaking && !pendingLine && !heard.has('sweep')) say('sweep')
   }
   if (name === 'peek' && visit.wasHeld && !held && visit.age > 1.5) visit.revealed = true
@@ -6344,13 +6363,13 @@ function stepStory() {
       }
       hint = cradleAge > 16.6 && !h
       const explaining = teach && (speaking?.lineId || pendingLine) === 'guide'
-      if (teach && !explaining && h && cradleAge > 16 && !props.explained && progress >= 0.24 && progress < 0.32) {
+      if (teach && !explaining && h && cradleAge > 16 && !props.explained && progress >= 0.24 && progress < 0.65) {
         props.explained = true
         say('spread')
         // Leave a breath between the grip softening and the first release.
         // Keep progress moving, with the usual timing when narration is off.
         if (clips.spread && (pendingLine === 'spread' || speaking?.lineId === 'spread')) {
-          props.holdSeconds = Math.max(4.2, (clips.spread.duration + 0.6) / (1 - progress))
+          props.holdSeconds = (clips.spread.duration + 0.6) / (1 - progress)
         }
       }
       if (h && cradleAge > 16 && charge(explaining ? 18 : (props.holdSeconds || 4.2))) {

@@ -48,7 +48,7 @@ for (const id of ids) {
   const releaseLine = id === 'letGo'
   const options = {
     text: releaseLine
-      ? '[sad] And sometimes, [short pause] you just have to let go... [long pause]'
+      ? `[sad] ${lines[id].replace('…', ', [short pause]')} [long pause]`
       : lines[id],
     modelId: releaseLine ? 'eleven_v3' : modelId,
     outputFormat: 'mp3_44100_128',
