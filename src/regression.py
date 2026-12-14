@@ -1,30 +1,46 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import subprocess,sys,base64,tempfile,shutil
-src=Path('game.js').read_text().replace('requestAnimationFrame(frame)','void 0')
+src=Path('game.js').read_text().replace("from './","from '../").replace('requestAnimationFrame(frame)','void 0')
 src+="""
-let history=[],duration=0,paused=0,records=[],lastId,stuck=0
+let released=new Set(),history=[],duration=0,paused=0,records=[],lastId,stuck=0
+window.audioCheck=async()=>{
+ await Promise.all(Object.values(loads))
+ if(!Object.keys(script).every(k=>clips[k]?.duration>.5))throw Error('Missing narration')
+ $('subtitles').checked=true;mode='menu';say('tower',true);await Promise.resolve()
+ if(!speaking||$('words').textContent!==script.tower)throw Error('Subtitle mismatch')
+ hush();$('subtitles').checked=false;mode='game'
+ return Object.keys(clips).length
+}
+window.continuity=()=>{
+ const current=hero
+ start()
+ return C===0&&mode==='game'&&hero===current&&save.parentRole===role&&save.generation>0&&cradleAge>10&&menu.hidden
+}
 window.runStart=(r)=>{
  $('role').value=r;mode='menu';start();menu.hidden=true;mode='game';init(0)
- duration=0;paused=0;history=[];records=[];lastId='';stuck=0
+ released.clear();duration=0;paused=0;history=[];records=[];lastId='';stuck=0
 }
 window.run=(stop,wait=1)=>{
  let seen=new Set()
- while(mode==='game'&&duration<800&&stuck<500){
+ while(mode==='game'&&duration<2200&&stuck<1350){
  let id=C+'/'+stage
  if(id!==lastId){lastId=id;history.push(id);stuck=0}
  if(id===stop&&u>=wait){render();return [id,t,u]}
  stuck++;duration+=.1;dt=.1;time+=dt
- if(release&&held){if($('toggle').checked)down();else up()}
+ if([1,4].includes(C)&&stage===1&&progress>.35&&!released.has(C)){
+    released.add(C);if($('toggle').checked)down();else up()
+ } else if(release&&held){if($('toggle').checked)down();else up()}
  else if(hint&&!held){pointer=null;down()}
  playScene()
- if(C){
+ if(recover>0)released.add("safe"+C)
+ if(C&&C<8){
   for(const actor of [P,K]){
    for(const joint of [...actor.arms,...actor.legs,actor.head,actor.body]){
     if(!Number.isFinite(joint.position.lengthSq()+joint.quaternion.lengthSq()))throw Error("Invalid pose "+id)
    }
   }
-  if(C===4){
+  if(C===4&&!recover){
    const [back,front]=bike.userData.wheels
    if(back.rotation.z!==front.rotation.z||Math.abs(back.rotation.z+ride/.432)>1e-5)throw Error("Wheel drift")
    for(let i=0;i<2;i++){
@@ -35,11 +51,11 @@ window.run=(stop,wait=1)=>{
   }
   if(C===5&&stage>=2&&P.motion.sit<.99)throw Error("Lost seated pose")
  }
- cameraBeat(!C||C===8,C===3||C===4,false);if(!C)cradleMotion()
+ cameraBeat(!C||C===8,C===3||C===4,false);if(!C||C===8)cradleMotion()
  if(shot>=0){records.push(shot);if(stop!=='skip')render();else shot=-1}
- if(fade){fade+=dt;if(fade>2.05){if(C===8){mode='loop';init(0)}else init(C+1)}}
+ if(fade){fade+=dt;if(fade>2.05){init(C+1)}}
  }
- return {mode,history,duration,records,stuck,progress,held,hint,release}
+ return {mode,released:[...released],history,duration,records,stuck,progress,held,hint,release}
 }
 """
 temp=tempfile.TemporaryDirectory(dir='.')
@@ -52,10 +68,12 @@ subprocess.run(['node_modules/.bin/esbuild',str(entry),'--bundle','--outfile='+s
 with sync_playwright() as w:
  b=w.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader'])
  p=b.new_page(viewport={'width':940,'height':580})
+ p.on('console',lambda m:print(m.text[:150],flush=True) if m.type=='error' else None)
  p.on('pageerror',lambda e:print(e,flush=True))
  p.set_content(Path('shell.html').read_text().replace('FONT',base64.b64encode(font.read_bytes()).decode()).replace('CODE',output.read_text().replace('TITLE_WEBP',base64.b64encode(Path('title.webp').read_bytes()).decode())))
  for name in ['Mother','Father']:
   p.evaluate('runStart("'+name+'")')
+  if name=='Mother':print('Decoded clips',p.evaluate('audioCheck()'),flush=True)
   export='export' in sys.argv and name=='Mother'
   result=p.evaluate("run('album')" if export else "run('skip')")
   print(name,result,flush=True)
@@ -66,6 +84,9 @@ with sync_playwright() as w:
     p.click('#booklet')
    f.value.save_as('family.jpg')
    p.click('#closeAlbum')
-  p.evaluate('toggle.checked=true')
+  assert p.evaluate('continuity()')
+
+  assert 'safe1' in result['released'] and 'safe4' in result['released']
+  p.evaluate('toggle.checked=true;narrate.checked=false;soft.checked=true;still.checked=true')
  b.close()
 temp.cleanup()

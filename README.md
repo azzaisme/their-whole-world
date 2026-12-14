@@ -1,43 +1,33 @@
 # Their Whole World
 
-![Their Whole World — the nursery](nursery.png)
+A floating home, eight chapters and a very opinionated candle. Raise a child from their first grip on your finger to the day they have a child of their own.
 
-[View the family album from a playthrough](family-album.jpg) · Contains story spoilers.
-
-A short, wordless, single-player 3D story about being there as your child grows up. Open **index.html** in a recent browser with WebGL 2 enabled. A mouse, touchscreen or keyboard is enough. The file includes all code, sounds and graphics. No account, installation or network connection is required.
+![The nursery in the opening light](nursery.png)
 
 ## Play
 
-Start at the candle. The first moments of darkness are intentional. Watch the hands, the child's gaze and the rings.
+Download **index.html** and open it in a current WebGL 2 browser. The art, font, voice, music and effects are embedded. The game needs no account, downloads during play or installation. For hosting, **their-whole-world-itch.zip** contains the same page at the archive root. Use a resizable HTML embed with fullscreen available.
 
-* Hold a mouse button, touch the scene, or hold Space or Enter to approach and interact. A shrinking ring invites a hold. A ring with outward arrows asks you to release. A new invitation sometimes requires a fresh press. You can release early and try again.
-* Use WASD or the arrow keys to move during free movement. During guided actions the parent walks to the right place automatically.
-* Move across the nursery stars or use left and right while holding to vary the notes. The melody comes back later.
-* Choose the next block with the mouse or touchscreen, or cycle with Q and E before holding. After the child builds, hold to draw together. Drag on the paper to add marks, and release to keep the picture.
-* Release at the school gate. When the child turns around, hold to wave back. On the bicycle ride, release once the child is steady, then wave as they return.
-* Use Escape, P or the pause icon for controls, audio, toggle hold, reduced camera and scenery motion, reduced flicker and the story variant. Select the variant before entering the hospital. M toggles sound. Basic gamepad support uses left stick, the bottom face button and Start.
-* There are no scores or failures. Walk, wait and linger at your own pace.
+Allow about 15–25 minutes. A scripted run responding promptly to cues takes around 15½ minutes of simulated time. Actual play time depends on the player and device. The browser saves chapter checkpoints, choices, settings and photographs locally where storage is available. Stay on the same browser and site to resume. Export favourite pictures before starting another generation, as new photos replace the same album slots.
 
-## Photographs and checkpoints
+## Controls
 
-The album is available at the title and from pause. Click a thumbnail or use left and right to browse. Save an individual photo or export the album as a JPG. Once you finish, open the album from the title to play from an unlocked chapter. Playing again replaces photographs as you revisit those moments.
+* Hold a touch, mouse button, Space, Enter or the bottom face button on a controller. Watch for an expanding ring to let go. With reduced flicker, a larger double ring means release. An early release is safe.
+* Move with WASD, arrows or the left stick. Holding from a distance can bring the parent into reach. Some short gestures play through after a touch.
+* Move across the hanging stars to shape the lullaby. Try hiding and revealing your face, rolling the ball, guiding the train or ringing the bell. Tap a block or crayon, or use Q and E. Drag on the paper to draw together.
+* Press Esc, P, controller Start or tap the upper right corner for settings and the family album. Use M to mute. Photographs can be downloaded separately or together. After completing the story you can revisit moments from the title menu album.
+* Choose Mother or Father before entering the hospital. The candle speaks by default once the browser permits audio. Settings include optional subtitles, separate voice volume, a narration switch, toggle hold, reduced motion and reduced flicker. The story can be played silently.
 
-Chapter checkpoints, settings, drawings, photographs and melodies use local browser storage when available. These are specific to the browser and address. Some browsers restrict saving when opening an HTML file from disk. Keep the exported photographs separately.
+## Source
 
-## Source and checks
-
-Use Node.js 22 or newer with npm and Python 3. From the repository root run these commands.
+Use Node.js 22 with npm and Python 3. Run these commands from the repository root.
 
     cd src
     npm ci
     python3 build.py
 
-The build places the standalone game in index.html. Edit src/game.js and src/shell.html. The bundled HTML includes licenses for Three.js and Cormorant Garamond. The game generates the scenery and sound. The candle title uses a still life rendered from the same 3D models, with flame and particles animated live. The WebP is included for offline startup. To regenerate it, install Python Playwright and Chromium, then run python3 bake.py before building.
+The build writes index.html in the repository root. Run **python3 jam.py** from src to update the upload archive. Edit game.js for the scenes, animation, camera, sound and chapter logic. The menus are in shell.html. See [the design notes](DESIGN.md) and [asset credits](CREDITS.md).
 
-For the optional scripted regression check, install the Python Playwright package and Chromium. Run the following command from src.
+With the Python Playwright package and Chromium on PATH, run **python3 regression.py** from src. The simulated clock checks both hospital routes, early releases, joint positions, pedal contact, the seated pose, audio decoding, a subtitle cue, eight album moments and continuation into another generation. Add **export** to render an example album. Run **python3 bake.py** to regenerate the candle still life before rebuilding.
 
-    python3 regression.py
-
-This drives both hospital variants through the story and checks all eight photo triggers using a simulated clock. Add the argument export to render an example album to family.jpg. The checks do not measure human play time or replace testing on physical devices.
-
-This edition is condensed. An automated pass that responds immediately takes around four minutes of game time. Performance depends on the browser and graphics hardware.
+[View an example album with story spoilers](family-album.jpg)

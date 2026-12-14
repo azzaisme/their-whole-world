@@ -31,7 +31,7 @@ function persist() {
     localStorage.world3 = JSON.stringify(save)
   } catch {}
 }
-for (let id of ['vol', 'toggle', 'soft', 'still', 'role']) {
+for (let id of ['vol', 'toggle', 'soft', 'still', 'role', 'narrate', 'subtitles', 'speech']) {
   let el = $(id),
     key = el.type == 'checkbox' ? 'checked' : 'value'
   el[key] = save[id] ?? el[key]
@@ -42,6 +42,12 @@ for (let id of ['vol', 'toggle', 'soft', 'still', 'role']) {
   }
 }
 function title() {
+  menu.style.opacity = 0
+  menu.classList.remove('legacy')
+  room?.stop()
+  room = null
+  hush()
+  prepared = null
   play.innerText = save.done ? 'Continue your journey' : save.chapter ? 'Resume' : 'Start'
   menu.hidden = false
   requestAnimationFrame(() => (menu.style.opacity = 1))
@@ -167,8 +173,8 @@ function candle() {
 
 const R = new T.WebGLRenderer({ antialias: true }),
   cam = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 100),
-  world = new T.Scene(),
   V = T.Vector3
+let world = new T.Scene()
 const gl = R.getContext(),
   ext = gl.getExtension('WEBGL_debug_renderer_info'),
   low = ext && /swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
@@ -255,7 +261,6 @@ let C,
   L,
   F,
   bike,
-  props,
   partner,
   baby,
   blocks,
@@ -265,7 +270,7 @@ let C,
   progress,
   fade,
   ready,
-  angle = 0.704
+  angle = pi / 4
 
 function paint(w, h, draw) {
   let paper = document.createElement('canvas')
@@ -1004,10 +1009,10 @@ function airlight() {
     v.globalAlpha = (0.51 + 0.39 * sin(i * 45 + lightTime * 0.716)) * (C ? 0.4 : 0.61)
     oval(v, x, y, r, r, '#ffd998')
   }
-  let pt = (C === 0 ? hand : K.head).getWorldPosition(new V()).project(cam)
+  let pt = (C === 0 || C === 8 ? hand : K.head).getWorldPosition(new V()).project(cam)
   let px = ((pt.x + 1) * W) / 2,
     py = ((1 - pt.y) * H) / 2
-  v.globalAlpha = C == 0 ? 0.48 : 0.16
+  v.globalAlpha = C == 0 || C === 8 ? 0.48 : 0.16
   lightwash(v, px, py, size * 0.183, size * 0.183, '#ffce7459', '#ffb45229', '#ffae3e00')
   v.restore()
 }
@@ -1118,6 +1123,7 @@ function nursery() {
     for (let j of [-1, 1]) cyl(0.115 * i, 0.084, 0.106 * j, 0.074, 0.06, walnut, toy).rotation.x = pi / 2
   shade(-0.14, 1.57, 0.8, 0.52)
   let g = (hero = group(-0.617, 0, 0.226))
+  hero.userData.sleeves = []
   g.rotation.y = 2.257
   shade(-0.321, 0.066, 1.86, 0.72, 0.38, 0.031)
   shade(-0.574, 0.23, 1.36, 0.81, 0.72, 0.029)
@@ -1159,7 +1165,8 @@ function nursery() {
   head.rotation.x = 0.24
   head.rotation.y = -0.18
   hero.userData.head = head
-  face(head, hairTone)
+  face(head, heir ? 0x633432 : hairTone, heir && crownedRole() === 'Mother')
+  if (heir) cyl(0, 0.842, 0, 0.151, 0.047, honey, top)
 
   for (let i of [-1, 1]) {
     let shoulder = new V(i * 0.24, 1.826, 0.113),
@@ -1185,34 +1192,143 @@ function nursery() {
       sleeve.position.lerpVectors(mid, palm.position, 0.5)
       sleeve.quaternion.setFromUnitVectors(new V(0, 1, 0), palm.position.clone().sub(mid).normalize())
     }
+    hero.userData.sleeves.push({ palm, mid, sleeve, side: i, rest: palm.position.clone() })
   }
   let kid = group(0.254, 0.858, -1.163)
+  kid.userData.eyes = []
+  kid.userData.moving = true
   ball(-0.464, 0.065, 0, 0.185, 0.174, 0.176, skin, kid)
   ball(-0.53, 0.054, 0, 0.167, 0.181, 0.181, cream, kid)
   for (let i of [-1, 1]) {
-    ball(-0.418, 0.232, 0.061 * i, 0.016, 0.01, 0.014, dark, kid)
+    kid.userData.eyes.push(ball(-0.418, 0.232, 0.061 * i, 0.016, 0.01, 0.014, dark, kid))
     ball(-0.369, 0.201, 0.09 * i, 0.026, 0.013, 0.024, pink, kid)
   }
   ball(-0.382, 0.217, 0, 0.016, 0.021, 0.014, peach, kid)
   kid.userData.blanket = ball(0.046, 0, 0, 0.437, 0.176, 0.207, 0xfdeacb, kid)
-  box(0.5, -0.031, 0, 0.923, 0.302, 0.877, 0xead3af, kid, 0.13)
+  box(0.754, 0.827, -1.163, 0.923, 0.302, 0.877, 0xead3af, world, 0.13)
   infant = group(-0.158, 0.109, 0.024, kid)
   cyl(0, 0.117, 0, 0.052, 0.227, cream, infant)
   ball(0, 0.254, 0, 0.048, 0.057, 0.036, peach, infant)
   for (let j = -2; j <= 2; j++)
     ball(j * 0.021, 0.303, 0, 0.01, 0.041, 0.012, skin, infant).rotation.z = -j * 0.261
   handspark = shine(0, 0.311, 0, 0.61, 0.82, infant)
-  bridge = add(
-    world,
-    new T.Line(
-      new T.BufferGeometry().setFromPoints(Array.from({ length: 26 }, () => new V())),
-      new T.LineBasicMaterial({ color: 0xfff0a8, transparent: true }),
-    ),
-  )
-  beam = Array.from({ length: 13 }, () => shine(0, 0, 0, 0.174, 0.47))
 }
+let grand,
+  delivery,
+  cradleAge = 0,
+  heir = false,
+  prepared = null
+function crownedRole() {
+  return C === 0 && save.generation && !nextBirth ? save.parentRole : role
+}
+let nextBirth = false
+function bookend(c) {
+  nextBirth = c === 8
+  heir = c === 8 || !!save.generation
+  C = 0
+  nursery()
+  sparkleWindow()
+  P = K = { pos: new V(), head: hand }
+  sparks()
+  C = c
+  grand = null
+  if (c === 8) {
+    grand = actor(0.98, 0.45, 0.91, false, 0xdbc8af, green)
+    grand.root.visible = false
+  }
+  batchRoom()
+}
+function cradleLife() {
+  const born = C === 8,
+    age = born ? 0 : cradleAge
+  const q = ease((age - 11) / 5)
+  const sway = sin(t * 1.39) * (0.037 + 0.043 * (held ? 1 : 0))
+  const child = infant.parent
+  const start = hero.localToWorld(new V(0, 1.57 + sway * 0.55, 0.616))
+  child.position.lerpVectors(start, new V(0.254, 0.858, -1.163), q)
+  child.position.y += sin(pi * q) * 0.21
+  child.rotation.set(0.06 * (1 - q), (-0.83 + sway) * (1 - q), (-0.24 + sway) * (1 - q))
+  child.scale.setScalar(0.76 + 0.24 * q)
+  const asleep = !born && stage >= 2 ? ease(progress * 1.4) : 0
+  for (const e of child.userData.eyes) e.scale.y = 0.01 * (1 - 0.88 * asleep)
+  const reach = born ? 0 : reachAmt * q
+  const target = infant.localToWorld(new V(0, 0.337, 0))
+  for (const { palm, mid, sleeve, side, rest } of hero.userData.sleeves) {
+    const a = new V(side * 0.221, 1.406 + sway * 0.48, 0.459)
+    const b = side > 0 ? new V(0.275, 1.52 + 0.017 * sin(t * 2), 0.778) : rest
+    palm.position.lerpVectors(a, b, q)
+    if (side > 0)
+      palm.position.lerp(palm.parent.worldToLocal(target.clone()).add(new V(0, 0.091, -0.176)), reach)
+    palm.rotation.x = mix(-0.03, 0.449, q)
+    sleeve.position.lerpVectors(mid, palm.position, 0.5)
+    sleeve.scale.y = palm.position.distanceTo(mid)
+    sleeve.quaternion.setFromUnitVectors(new V(0, 1, 0), palm.position.clone().sub(mid).normalize())
+  }
+  handspark.material.opacity = 0.15 + 0.25 * reach
+  L.position.copy(target).add(new V(0.024, 0.25, 0.18))
+  L.intensity = 0.49 + reach * 0.45 + 0.08 * beatGlow + 0.06 * sin(rock)
+  if (grand) {
+    const warm = ease((t - 10) / 6)
+    grand.root.visible = warm > 0
+    pose(grand, -1.46, 0, 0.47 * warm, 0, 0, 0.1, 0.19)
+    settle(grand)
+    F.position.set(0.34, 1.86, 0.87)
+    F.intensity = warm * 0.89
+    grand.root.traverse((o) => {
+      if (!o.material || (o.material.transparent && !o.userData.reveal)) return
+      if (!o.userData.reveal) {
+        o.userData.reveal = true
+        o.material = o.material.clone()
+        o.material.transparent = true
+      }
+      o.material.opacity = warm
+      o.material.transparent = warm < 1
+    })
+  }
+}
+function finishStory() {
+  if (mode !== 'game') return
+  save.completed = save.done = true
+  save.chapter = 0
+  persist()
+  mode = 'loop'
+  held = false
+  menu.classList.add('legacy')
+  menu.hidden = false
+  play.textContent = 'Continue your journey'
+  requestAnimationFrame(() => (menu.style.opacity = 1))
+}
+function continueStory() {
+  mode = 'game'
+  C = 0
+  held = false
+  stage = progress = beat = u = 0
+  next = time + 0.55
+  visit = {}
+  beatGlow = 0
+  save.parentRole = role
+  save.measured = false
+  save.generation = (save.generation || 0) + 1
+  save.done = false
+  save.chapter = 0
+  save.song = []
+  save.sketch = null
+  save.colors = []
+  save.keepsake = null
+  marked = false
+  shot = -1
+  cradleAge = 10.95
+  melodyStep = -1
+  heard.clear()
+  hush()
+  menu.hidden = true
+  menu.classList.remove('legacy')
+  persist()
+}
+
 function cradleMotion() {
-  reachAmt += ((held || stage ? 1 : 0) - reachAmt) * response(2.55)
+  const time = t
+  reachAmt += ((C === 0 && (held || stage) ? 1 : 0) - reachAmt) * response(2.55)
   hero.rotation.y = 2.257 + 0.012 * sin(time * 1.72) + 0.035 * sin(rock)
   infant.rotation.z = -0.2 + 0.45 * reachAmt + 0.19 * sin(time * 2.24) * (1 - reachAmt)
   infant.rotation.x = 0.18 + 0.206 * reachAmt
@@ -1228,34 +1344,8 @@ function cradleMotion() {
   }
   let tip = infant.localToWorld(new V(0, 0.337, 0))
   hand.parent.parent.rotation.x = reachAmt * 0.213 + 0.074 * sin(rock)
-  let dest = hand.parent.worldToLocal(tip.clone())
-  hand.position.lerpVectors(
-    new V(0.275, 1.52 + 0.017 * sin(time * 2), 0.778),
-    dest.add(new V(0, 0.103, -0.176)),
-    reachAmt,
-  )
-  hand.position.y += 0.102 * sin(pi * reachAmt)
-  hand.rotation.x = 0.449 + 0.12 * sin(pi * reachAmt)
-  for (let j = 0; j < 4; j++)
-    hand.children[2 + j].rotation.x = 0.25 + 0.18 * reachAmt + 0.04 * sin(time * 2 + j)
-  forearm.position.lerpVectors(elbow, hand.position, 0.5)
-  forearm.scale.y = hand.position.distanceTo(elbow)
-  forearm.quaternion.setFromUnitVectors(new V(0, 1, 0), hand.position.clone().sub(elbow).normalize())
-  let start = hand.localToWorld(new V(0, -0.019, 0.207)),
-    attr = bridge.geometry.attributes.position
-  for (let i = 0; i <= 25; i++) {
-    let q = i / 25,
-      p = start.clone().lerp(tip, q)
-    p.y += sin(q * pi) * (0.113 + 0.06 * sin(time * 2 + q * 7)) * (1 - reachAmt)
-    attr.setXYZ(i, p.x, p.y, p.z)
-    if (i % 2 == 0) beam[i / 2].position.copy(p)
-  }
-  attr.needsUpdate = true
-  bridge.frustumCulled = false
-  L.position.copy(tip).add(new V(0.024, 0.245, 0.18))
-  L.intensity = 0.49 + reachAmt * 0.55 + 0.18 * sin(rock)
+  cradleLife()
 }
-
 function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : green, bun = false) {
   let root = group(x, 0, z),
     body = group(0, 0, 0, root),
@@ -1265,10 +1355,12 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
     eyes = []
   let little = child && s < 0.8,
     school = C == 3 || C == 4
+  const inherited = shirt === green && !!save.generation
   if (shirt == green) {
     shirt = C >= 7 ? 0xab9588 : oat
     bun = false
-    if (C < 5) hair = hairTone
+    if (C < 5) hair = inherited ? 0x633432 : hairTone
+    if (inherited) bun = save.parentRole === 'Mother'
   } else if (shirt == honey) shirt = 0xd89851
   body.scale.setScalar(s)
   shade(0, 0.047, 1.22 * s, 0.68 * s, 0.67, school ? 0.056 : 0.034, root)
@@ -1281,7 +1373,7 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
   face(head, hair, bun)
   for (let j = 0; j < 3; j++)
     ball(0, 1.33 - j * 0.107, 0.171 + j * 0.006, 0.017, 0.017, 0.011, child ? walnut : timber, body)
-  cyl(0, 1.435, 0, 0.128, 0.046, child ? 0xdb7b45 : 0xd4b397, body)
+  cyl(0, 1.435, 0, 0.128, 0.046, child ? 0xdb7b45 : inherited ? honey : 0xd4b397, body)
   let scarf
   if (child && C === 4) {
     cyl(0, 1.425, 0, 0.151, 0.097, rust, body)
@@ -1362,7 +1454,7 @@ function adorn(n, hosp) {
     if (C !== 6) bear(-2.996, 0.691, -1.956, 0.81, 0.51)
     if (C >= 5) {
       box(-2.28, 0.41, 1.96, 1.56, 0.813, 0.54, timber)
-      for (let j = 0; j < 10; j++) {
+      for (let j = 0; j < 3; j++) {
         let h = 0.273 + random() * 0.23
         box(
           -2.825 + 0.119 * j,
@@ -1786,7 +1878,7 @@ function bouquet(x, y, z, s = 1) {
   }
 }
 function train(x, z) {
-  let g = group(x, 0, z)
+  let g = (props.train = movable(group(x, 0, z)))
   g.rotation.y = -0.43
   for (let j = 0; j < 3; j++) {
     let m = group(j * 0.503, 0, 0, g)
@@ -1838,12 +1930,12 @@ function townhouse() {
   pillow.rotation.set(-0.243, 0.13, -0.138)
   if (C <= 2) {
     train(0.543, 2.182)
-    let g = group(-2.452, 0, 1.47)
+    let g = group(-2.172, 0, 0.08)
     cyl(0, 0.081, 0, 0.291, 0.113, walnut, g)
     for (let j = 0; j < 5; j++)
       cyl(0, 0.192 + j * 0.097, 0, 0.259 - 0.033 * j, 0.09, [rust, honey, green, blue, linen][j], g)
     ball(0, 0.704, 0, 0.084, 0.084, 0.084, honey, g)
-    shade(-2.45, 1.47, 1.17, 0.91)
+    shade(-2.17, 0.08, 1.17, 0.91)
   } else {
     for (let j = 0; j < 3; j++) {
       let g = group(-2.294, 0, 2.237)
@@ -1999,10 +2091,11 @@ function home() {
     box(n - 0.93, 1.28, -2.85, 1.46, 2.56, 0.15, oak)
     box(n - 0.93, 1.17, -2.73, 1.23, 2.34, 0.15, 0x653922)
     ball(n - 1.34, 1.04, -2.59, 0.084, 0.084, 0.084, honey)
-    for (let i = 0; i < C + 1; i++) box(n - 1.72, 0.66 + 0.155 * i, -2.742, 0.15, 0.032, 0.04, rust)
+    for (let i = 0; i < (C === 1 ? 0 : C); i++)
+      box(n - 1.72, 1.08 + 0.145 * i, -2.742, 0.15, 0.032, 0.04, rust)
     if (C) {
       box(5, -0.25, 0, 2, 0.48, 6, 0x87955c)
-      canopy(5.45, -1.78, 0.61 + C * 0.057)
+      canopy(5.58, -2.28, 0.61 + C * 0.057)
       for (let i = 0; i < 25; i++) {
         let xx = 4.3 + 0.66 * (1 + sin(i * 18)),
           zz = 1.8 + sin(i)
@@ -2026,7 +2119,7 @@ function home() {
         box(x, 2.19, -2.68, 0.21, 0.21, 0.04, x > 0 ? green : rust)
       }
     }
-    plant(-n + 0.6, 0, 2.06, 1.2)
+    plant(-n + 0.56, 0, 2.736, 0.78)
   } else {
     plant(-3.48, 0, 2.4)
     box(-1, 1.84, -2.82, 3, 0.21, 0.18, milk)
@@ -2063,7 +2156,7 @@ function home() {
       cyl(x, 2.44, z, 0.01, 1, milk)
       ball(x, 1.99 + 0.16 * sin(i), z, 0.124, 0.124, 0.124, [rust, green, honey][i % 3])
     }
-  } else if (!hosp) plant(2.13, 0, -2.23)
+  } else if (!hosp) plant(3.64, 0, -1.57, 0.76)
 }
 function outdoors() {
   landscape()
@@ -2146,7 +2239,166 @@ let audio,
   next,
   dt,
   old = 0
+import script from './candle.json'
+import bank from './sounds.json'
+let voice,
+  duck,
+  speaking,
+  room,
+  pendingLine,
+  transitionTime = 0,
+  beatGlow = 0,
+  lastClick = 0
+const heard = new Set(),
+  clips = {},
+  loads = {}
+function unlock() {
+  if (!audio) {
+    audio = new AudioContext()
+    master = audio.createGain()
+    duck = audio.createGain()
+    voice = audio.createGain()
+    bindSound()
+    voice.connect(audio.destination)
+    volume()
+    for (const id of Object.keys(bank)) {
+      const bytes = Uint8Array.from(atob(bank[id]), (c) => c.charCodeAt(0))
+      loads[id] = audio
+        .decodeAudioData(bytes.buffer)
+        .then((buffer) => (clips[id] = buffer))
+        .catch(() => null)
+    }
+  }
+  audio.resume().catch(() => {})
+}
+function here(id, gain = 0.18, rate = 1, loop = false) {
+  if (!clips[id] || !audio) return
+  const o = audio.createBufferSource(),
+    env = audio.createGain()
+  o.buffer = clips[id]
+  o.loop = loop
+  o.playbackRate.value = rate
+  env.gain.value = gain
+  o.connect(env).connect(master)
+  o.start()
+  return o
+}
+function hush() {
+  pendingLine = null
+  if (speaking) {
+    speaking.stop()
+    speaking = null
+  }
+  $('words').textContent = ''
+  if (duck) duck.gain.setTargetAtTime(1, audio.currentTime, 0.16)
+}
+function say(id, force = false) {
+  if (!audio || !$('narrate').checked || (!force && heard.has(id))) return
+  if (!force && (speaking || pendingLine)) return
+  if (force) hush()
+  heard.add(id)
+  pendingLine = id
+  loads[id].then((buffer) => {
+    if (pendingLine !== id) return
+    pendingLine = null
+    if (!buffer || !$('narrate').checked || panel.open || album.open || document.hidden) return
+    if (mode === 'game' && (C === 7 || (held && C !== 8))) return
+    const src = audio.createBufferSource()
+    src.buffer = buffer
+    src.connect(voice)
+    speaking = src
+    duck.gain.setTargetAtTime(0.32, audio.currentTime, 0.075)
+    if ($('subtitles').checked) $('words').textContent = script[id]
+    src.onended = () => {
+      if (speaking === src) {
+        speaking = null
+        $('words').textContent = ''
+        duck.gain.setTargetAtTime(1, audio.currentTime, 0.22)
+      }
+    }
+    src.start()
+  })
+}
+function ambience() {
+  room?.stop()
+  room = null
+  if (mode === 'game' && C !== 8 && C !== 0)
+    room = here(C === 5 ? 'rain' : 'room', C === 5 ? 0.124 : 0.044, 1, true)
+}
+function pulseBeat() {
+  if (!held || C >= 7 || fade) return
+  beatGlow = 1
+  note(57, 0.31, 0.057)
+  note(83, 0.18, 0.024)
+  try {
+    const motor = navigator.getGamepads?.()?.[0]?.vibrationActuator
+    motor
+      ?.playEffect('dual-rumble', { duration: 94, weakMagnitude: 0.09, strongMagnitude: 0.11 })
+      .catch(() => {})
+  } catch {}
+}
+function acoustic(f, d, amp) {
+  const options = [
+    ['C3', 130.813],
+    ['A3', 220],
+    ['C4', 261.626],
+    ['A4', 440],
+    ['C5', 523.25],
+    ['A5', 880],
+  ]
+  const [key, base] = options.reduce((a, b) =>
+    Math.abs(Math.log(f / a[1])) < Math.abs(Math.log(f / b[1])) ? a : b,
+  )
+  if (!clips[key]) return false
+  const src = audio.createBufferSource(),
+    env = audio.createGain(),
+    now = audio.currentTime
+  src.buffer = clips[key]
+  src.playbackRate.value = f / base
+  env.gain.value = amp * 4.6
+  env.gain.setTargetAtTime(0.0001, now + d * 0.37, d * 0.16)
+  src.connect(env).connect(master)
+  src.start()
+  src.stop(now + d + 0.1)
+  return true
+}
+function quietMenu() {
+  if (mode !== 'menu' || panel.open || album.open) return
+  unlock()
+  if (!save.done && !heard.has('idle')) say('idle')
+}
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (mode === 'menu' && e.target !== play && e.target !== art) unlock()
+  },
+  { once: true },
+)
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Tab') quietMenu()
+})
+// Some browsers grant sound on return visits before the first click.
+setTimeout(() => {
+  if (
+    mode === 'menu' &&
+    !save.done &&
+    !panel.open &&
+    navigator.getAutoplayPolicy?.('audiocontext') === 'allowed'
+  )
+    quietMenu()
+}, 4600)
+for (const dialog of [panel, $('album')]) {
+  dialog.addEventListener('close', () => {
+    if (!panel.open && !album.open && mode === 'menu') quietMenu()
+  })
+}
+
 function volume() {
+  if (voice) {
+    voice.gain.value = ($('vol').value * $('speech').value) / 6000
+    if (!$('narrate').checked) hush()
+    if (!$('subtitles').checked) $('words').textContent = ''
+  }
   if (master) master.gain.value = $('vol').value / 100
   $('waves').style.opacity = +$('vol').value ? 1 : 0
 }
@@ -2177,14 +2429,14 @@ function air(d, frequency, g) {
   src.start()
 }
 const captions = [
-  'A World Begins',
-  'First Steps',
-  'The Little Things',
-  'Beyond the Door',
-  'Finding Balance',
-  'Still Here',
-  'A World of Their Own',
-  'Another World Begins',
+  'A little light',
+  'Back to you',
+  'Our masterpiece',
+  'The long way round',
+  'Two wheels',
+  'On the sofa',
+  'One last box',
+  'In good hands',
 ]
 // Let the nursery's five notes follow this particular family into the last room.
 let bells = [],
@@ -2202,7 +2454,7 @@ function sparkleWindow() {
 }
 function lullaby() {
   let n = -1
-  if (!C && stage === 2) {
+  if (!C && stage === 2 && !visit.list?.[visit.index]) {
     n = Math.min(7, Math.floor(progress * 8))
     if (n !== melodyStep && held) {
       let i = phrase[n]
@@ -2223,8 +2475,8 @@ function lullaby() {
       bells[i].life = 1
       piano(523.25 * 2 ** (pentatonic[i] / 12), 3.5, 0.081)
     }
-  } else if ((C === 5 && stage === 3) || (C === 8 && t >= 7)) {
-    n = Math.floor((C === 8 ? t - 7 : u) / 0.861)
+  } else if ((C === 5 && stage === 3) || (C === 8 && t >= 8.7)) {
+    n = Math.floor((C === 8 ? t - 8.7 : u) / 0.861)
     if (n !== melodyStep && n < 8) {
       let key = save.song?.[n] ?? phrase[n]
       melodyStep = n
@@ -2251,12 +2503,15 @@ function batchRoom() {
     marble,
     toy,
     hero,
+    grand?.root,
+    infant?.parent,
     infant,
     crayon,
     drawPad,
     ...(blocks || []),
     ...weather.map((row) => row[0]),
     ...doorParts.map((row) => row[0]),
+    ...Object.values(props).flat(),
   ])
   let bins = new Map()
   world.updateMatrixWorld(true)
@@ -2464,6 +2719,7 @@ function browse(sign) {
 }
 $('spread').onclick = () => browse(1)
 function pause() {
+  if (mode === 'loop') return
   if (panel.open || album.open || mode === 'out') return
   held = false
   keys = {}
@@ -2483,6 +2739,10 @@ $('leave').onclick = () => {
 $('again').onclick = () => {
   save.chapter = 0
   save.done = false
+  save.measured = false
+  save.parentRole = null
+  save.generation = 0
+  save.keepsake = null
   save.colors = null
   save.sketch = null
   persist()
@@ -2571,7 +2831,10 @@ function drawTogether(q) {
       a = path[j],
       b = path[j + 1],
       end = [mix(a[0], b[0], f - j), mix(a[1], b[1], f - j)]
-    chalk([...path.slice(0, j + 1), end], crayons[i === 5 ? 2 : i === 4 ? 1 : (save.colors?.[i % 3] ?? 0)])
+    chalk(
+      [...path.slice(0, j + 1), end],
+      crayons[props.picked ? choice : i === 5 ? 2 : i === 4 ? 1 : (save.colors?.[i % 3] ?? 0)],
+    )
     if (i === Math.floor(p))
       crayon.position.set((end[0] / 480 - 0.5) * 1.81 - 0.1, 0.23, 0.427 + (end[1] / 320) * 1.207)
   }
@@ -2669,7 +2932,18 @@ function seasons() {
   }
 }
 function selectObject() {
-  if (C === 2 && stage < 3 && progress === 0) {
+  if (C === 2 && stage === 5 && pointer) {
+    const d = props.palette.map((m) => {
+      const v = m.position.clone().project(cam)
+      return Math.hypot(pointer.x - ((1 + v.x) * W) / 2, pointer.y - ((1 - v.y) * H) / 2)
+    })
+    if (Math.min(...d) < Math.max(24, H * 0.055)) {
+      choice = d.indexOf(Math.min(...d))
+      props.picked = true
+      return true
+    }
+  }
+  if (C === 2 && stage < 3 && progress === 0 && !visit.list?.[visit.index]) {
     let i = stage,
       d = Infinity
     for (let j = stage; j < 3; j++) {
@@ -2688,9 +2962,12 @@ function selectObject() {
   }
 }
 function cycle(dir) {
-  if (C === 2 && stage < 3 && progress === 0) {
+  if (C === 2 && stage < 3 && progress === 0 && !visit.list?.[visit.index]) {
     choice = (choice + dir + 3 - stage) % (3 - stage)
-  } else if (C === 2 && stage === 5) choice = (choice + dir + 3) % 3
+  } else if (C === 2 && stage === 5) {
+    choice = (choice + dir + 3) % 3
+    props.picked = true
+  }
 }
 let lens = null,
   flashback = [],
@@ -2708,7 +2985,7 @@ function cameraBeat(birth, street, fixed) {
   let p = P.pos,
     k = K.pos
   let pull = ease((t - 1.61) / 3.72)
-  if (!C) {
+  if (birth) {
     x = 0
     z = 0
     y = 0.84
@@ -2718,12 +2995,7 @@ function cameraBeat(birth, street, fixed) {
     tx = -0.086
     tz = -0.546
     ty = 1.24
-  } else if (C === 8) {
-    height = 9.27
-    pull = ease((t - 7.2) / 7.48)
-    tight = 4.64
-    tx = 0.083
-    tz = 0.29
+    if (C === 8) pull *= 1 - ease((t - 10) / 5)
   } else {
     let spread = Math.hypot(p.x - k.x, p.z - k.z)
     tx = (p.x + k.x) / 2
@@ -2765,21 +3037,43 @@ function cameraBeat(birth, street, fixed) {
     if (C === 3 && stage === 4) pull = 0.461
     if (C === 4 && stage === 2) pull = 0.715
   }
+  if (!birth && (held || hint)) tight *= held ? 0.956 : 1 - 0.054 * ease((guideAge - 3) / 5)
+  if (C === 6 && stage === 5) {
+    tx = p.x
+    tz = p.z
+    pull = 0.62
+    tight = 6.1
+  }
+  if (C === 2 && visit.list?.[visit.index]) {
+    tx = (p.x + k.x) / 2
+    tz = (p.z + k.z) / 2
+    tight = 6.37
+  }
   if (fixed) pull = 0
   if (C === 2 && (stage === 4 || stage === 5) && !fixed) ty = 0.604
   if (C && C !== 8 && !street && stage !== 6) {
     tight = Math.max(tight, Math.hypot(p.x - tx, p.z - tz) * 1.68 + 1.93)
   }
   let size = mix(height, tight, pull),
-    wide = C === 0 ? 0.92 : street && fixed ? 1.4 : 1.19
+    wide = birth ? 0.92 : street && fixed ? 1.4 : 1.19
   size = Math.max(size, (mix(height * wide, tight * 0.96, pull) * H) / W)
   let goal = new V(mix(x, tx, pull), mix(y, ty, pull), mix(z, tz, pull))
-  if (!lens) lens = { at: goal.clone(), size, up: !C ? 6.94 : 10.25 }
-  let rate = 1 - Math.exp(-dt * (street ? 3.85 : 2.35))
+  if (!birth && !fixed)
+    size = Math.max(
+      size,
+      ...[p, k].map((o) => ((Math.abs(o.x - goal.x - o.z + goal.z) * 1.42 + 1.86) * H) / W),
+    )
+  const shift = C === 8 ? ease((t - 16) / 5) : 0
+  const pan = portrait ? 0 : shift * size * 0.29
+  goal.x -= pan * 0.707
+  goal.z += pan * 0.707
+  goal.y += portrait ? shift * 1.31 : 0
+  if (portrait && shift) size += shift * 2.65
+  if (!lens) lens = { at: goal.clone(), size, up: 10.5 }
+  const rate = response(street ? 3.85 : 2.35)
   lens.at.lerp(goal, rate)
   lens.size = mix(lens.size, size, rate)
-  lens.up = mix(lens.up, !fixed && C === 2 && stage >= 4 ? 26 : !C ? 6.94 : birth ? 8.22 : 10.25, rate)
-  let dir = !C ? pi / 4 : C === 7 ? 0.267 : C === 6 ? 0.428 : angle
+  const dir = pi / 4
   cam.top = lens.size / 2
   cam.bottom = -cam.top
   cam.right = (cam.top * W) / H
@@ -2791,7 +3085,7 @@ function cameraBeat(birth, street, fixed) {
 function guiding() {
   if (mode !== 'game' || fade || C === 8 || t < (!C ? 6 : 1.75)) return
   let m = focus
-  if (C === 6 && m === K && !m.root.visible) return
+  if (!m || (C === 6 && m === K && !m.root.visible)) return
   let worldPt =
     m === hand
       ? hand.localToWorld(new V(0, 0, 0.21))
@@ -2803,7 +3097,7 @@ function guiding() {
     x = ((pt.x + 1) * W) / 2,
     y = ((1 - pt.y) * H) / 2
   let unit = Math.min(1.26, Math.max(0.82, H / 755))
-  if (hint || release) {
+  if ((hint && !speaking && !pendingLine) || release) {
     let q = $('soft').checked ? 0.54 : release ? (time * 0.84) % 1 : 1 - ((time * 0.54) % 1),
       fadeIn = sin(q * pi)
     v.save()
@@ -2813,34 +3107,17 @@ function guiding() {
     v.shadowBlur = 8
     v.shadowColor = '#ffb86c'
     v.strokeStyle = '#fff3c1'
-    v.globalAlpha = 0.81 * fadeIn
-    let r = 12 + 27 * q
+    v.globalAlpha = (0.48 + 0.33 * ease(guideAge / 5)) * fadeIn
+    let r = $('soft').checked ? (release ? 37 : 19) : 12 + 27 * q
+    if (release && $('soft').checked) {
+      v.beginPath()
+      v.arc(0, 0, r - 7, 0, pi * 2)
+      v.stroke()
+    }
     v.beginPath()
     v.arc(0, 0, r, 0, pi * 2)
     v.stroke()
-    if (release) {
-      for (let i = 0; i < 4; i++) {
-        v.rotate(pi / 2)
-        path(v, 'M-5 -36L0 -42L5 -36', '#fff7df', 2)
-      }
-    } else {
-      oval(v, 0, 0, 3.26, 3.26, '#fff6cf')
-    }
     v.restore()
-  } else if (held && progress > 0 && progress < 1 && !(C === 2 && stage === 5)) {
-    v.save()
-    v.beginPath()
-    v.lineWidth = 2 * unit
-    v.lineCap = 'round'
-    v.strokeStyle = '#ffefbeab'
-    v.arc(x, y, 21 * unit, -pi / 2, pi * 2 * progress - pi / 2)
-    v.stroke()
-    v.restore()
-  }
-  if (C === 3 && (stage === 3 || stage === 4)) {
-    let q = stage === 3 ? ease((u - 3.23) / 1.38) : 1 - ease(u / 1.42)
-    v.fillStyle = 'rgba(255,219,165,' + q + ')'
-    v.fillRect(0, 0, W, H)
   }
   if (ghost > 0) {
     let count = flashback.length
@@ -2864,6 +3141,7 @@ function guiding() {
   }
 }
 function piano(f, d, amp) {
+  if (acoustic(f, d, amp)) return
   if (!audio) return
   let n = audio.currentTime
   for (let [r, g, decay] of [
@@ -2885,8 +3163,15 @@ function piano(f, d, amp) {
   }
 }
 function score() {
+  beatGlow *= Math.exp(-dt * 4)
+  if (C === 7 || mode === 'loop') return
   if (time < next || fade || ((C === 0 || C === 8) && t < 5)) return
-  let tempo = [0.93, 0.56, 0.437, 0.526, 0.42, 1.064, 0.873, 0.94, 0.985][C]
+  if (hint && guideAge > 3 && guideAge < 4.1 && !speaking && !held && C < 6) {
+    piano(659.26, 1.8, 0.042)
+    if (guideAge > 3.5) piano(783.99, 1.9, 0.03)
+  }
+  let tempo = [0.93, 0.56, 0.437, 0.526, 0.42, 1.064, 0.873, 0.94, 0.93][C]
+  if (beat % 2 === 0) pulseBeat()
   let k = beat++ % 32,
     j = k % 8,
     r = [0, -5, -3, -7][k >> 3],
@@ -2926,7 +3211,7 @@ function score() {
     0,
     null,
   ][k]
-  if (C === 8 && t >= 14.2) {
+  if (C === 8 && t >= 16.2) {
     piano(f(0), 6, 0.101)
     piano(f(-12), 7, 0.069)
     piano(f(4), 5, 0.057)
@@ -2939,7 +3224,7 @@ function score() {
     note(f(r - 5), 5, 0.038)
     air(tempo * 7.9, C === 5 ? 3400 : C === 4 ? 1070 : 592, C === 5 ? 0.108 : 0.053)
   }
-  if (n != null && !((!C && stage === 2) || (C === 5 && (stage === 3 || j % 2)) || (C === 8 && t > 7)))
+  if (n != null && !((!C && stage === 2) || (C === 5 && (stage === 3 || j % 2)) || (C === 8 && t > 8.7)))
     piano(f(n), 3.9, 0.076)
   if (C >= 1 && C <= 4 && j % 2) piano(f(r + [0, 7, 12, 7][j >> 1]), 1.94, 0.041)
   if (C === 6 && j === 2) note(f(r - 12), 4.77, 0.055, 'triangle')
@@ -2967,16 +3252,58 @@ function bindSound() {
   delay.delayTime.value = 0.279
   wet.gain.value = 0.167
   filter.frequency.value = 1622
-  master.connect(delay).connect(filter).connect(wet)
+  master.connect(duck)
+  duck.connect(audio.destination)
+  duck.connect(delay).connect(filter).connect(wet)
   wet.connect(audio.destination)
   wet.connect(delay)
 }
+// Stage the next nursery while entering the hospital. Keep its scene and
+// animation bindings together, so the blackout only has to switch references.
+function prepareNursery() {
+  init(8)
+  const cache = {
+    world,
+    P,
+    K,
+    L,
+    F,
+    grand,
+    hero,
+    infant,
+    hand,
+    elbow,
+    forearm,
+    handspark,
+    scenery,
+    bells,
+    heir,
+  }
+  prepared = () => {
+    ;({ world, P, K, L, F, grand, hero, infant, hand, elbow, forearm, handspark, scenery, bells, heir } =
+      cache)
+    C = 8
+    reachAmt = 0
+  }
+  world = new T.Scene()
+}
 function init(c) {
+  if (c === 7 && !prepared) prepareNursery()
+  hush()
+  cradleAge = 0
+  beatGlow = 0
+  const finalRoom = c === 8
+  if (finalRoom) c = 0
   bells = []
   melodyStep = -1
-  if (!c && mode !== 'loop') save.song = []
+  if (!c && !finalRoom && mode !== 'loop') save.song = []
   lens = null
   pointer = null
+  props = {}
+  visit = {}
+  holdWarm = recover = restTime = waiting = guideAge = 0
+  pressedLast = false
+  joined = null
   scenery = []
   weather = []
   doorParts = []
@@ -3017,10 +3344,16 @@ function init(c) {
   held = false
   ready = false
   baby = bike = partner = null
-  if (C < 8) {
+  if (!finalRoom && C < 8) {
     if (mode !== 'loop') save.done = false
     save.chapter = C
     persist()
+  }
+  if (finalRoom && prepared) {
+    prepared()
+    prepared = null
+    ambience()
+    return
   }
   let street = C == 3 || C == 4,
     hosp = C >= 7,
@@ -3085,13 +3418,11 @@ function init(c) {
   L = add(world, new T.PointLight(0xffcb80, 6, 6), 0, 2, 1)
   F = add(world, new T.PointLight(0xffad61, 0, 4), -1, 2, 1)
   if (!C) {
-    nursery()
-    sparkleWindow()
-    P = K = { pos: new V(), head: hand }
-    sparks()
-    batchRoom()
+    bookend(finalRoom ? 8 : 0)
+    ambience()
     return
   }
+  ambience()
   street ? outdoors() : home()
   if (C === 1) stage = -3
   if (C === 5) stage = -1
@@ -3140,7 +3471,6 @@ function init(c) {
       patient.body.rotation.x = -0.22
       box(0.88, 1.19, 0.33, 1.8, 0.38, 0.92, 0x98cdc0)
     }
-    if (C === 8) cradle(K)
   }
   if (C == 2 || C == 5 || C == 6) {
     blocks = [rust, green, honey].map((c, i) => box(-0.37 + i * 0.47, 0.21, 1.42, 0.38, 0.38, 0.38, c))
@@ -3152,22 +3482,807 @@ function init(c) {
     }
   }
   decorate()
+  propSet()
   sparks()
   batchRoom()
+}
+// A small sequence of one-off invitations for each room. The child acts
+// independently between invitations. Only the scenes with a hold need input.
+let visit = {},
+  props = {},
+  joined = null,
+  holdWarm = 0,
+  restTime = 0,
+  recover = 0,
+  waiting = 0,
+  pressedLast = false,
+  guideAge = 0
+function movable(o) {
+  o.userData.moving = true
+  return o
+}
+function propSet() {
+  if (C === 1) {
+    props.newMark = box(2.28, 1.08, -2.72, 0.16, 0.027, 0.047, rust)
+    props.newMark.visible = !!save.measured
+  }
+  if (C === 1 || C === 2 || C === 5 || C === 6) {
+    const fridge = group(-3.49, 0, 1.885)
+    fridge.rotation.y = pi / 2
+    box(0, 1.022, 0, 1.09, 2.035, 0.73, 0x9eae9c, fridge, 0.091)
+    box(0, 1.458, 0.387, 1.048, 1.066, 0.104, 0xc8d3bc, fridge)
+    box(0, 0.498, 0.387, 1.048, 0.82, 0.104, 0xb4c5b3, fridge)
+    for (const y of [0.51, 1.46]) box(-0.422, y, 0.477, 0.054, 0.476, 0.055, walnut, fridge)
+    for (const i of [-1, 1])
+      ball(i * 0.226, 1.758, 0.477, 0.053, 0.053, 0.038, i < 0 ? rust : honey, fridge)
+    props.fridge = fridge
+    if (save.sketch && C > 2) pinPicture(new T.TextureLoader().load(save.sketch))
+  }
+  if (C === 2) {
+    props.palette = [rust, green, honey].map((c, i) => {
+      const g = group(-0.46 + i * 0.4, 0.101, 1.845)
+      g.rotation.z = pi / 2
+      cyl(0, 0, 0, 0.058, 0.305, c, g)
+      cyl(0, -0.079, 0, 0.06, 0.043, linen, g)
+      g.visible = false
+      return g
+    })
+  }
+  if (C === 3) {
+    const lunch = (props.lunch = group(-5.13, 0.164, 1.47))
+    box(0, 0, 0, 0.482, 0.24, 0.32, 0x588176, lunch)
+    box(0, 0.13, 0, 0.494, 0.066, 0.342, cream, lunch)
+    box(0, 0.196, 0, 0.195, 0.069, 0.073, honey, lunch)
+    props.flower = group(-2.52, 0, 1.798)
+    cyl(0, 0.2, 0, 0.017, 0.4, green, props.flower)
+    for (let j = 0; j < 6; j++)
+      ball(0.082 * sin(j * 1.047), 0.43 + 0.082 * cos(j * 1.047), 0, 0.061, 0.061, 0.04, milk, props.flower)
+    ball(0, 0.43, 0.036, 0.066, 0.066, 0.048, honey, props.flower)
+  }
+  if (C === 5) {
+    const pot = (props.pot = group(-1.89, 0.829, 1.95))
+    ball(0, 0.16, 0, 0.218, 0.171, 0.2, 0x527b70, pot)
+    cyl(0, 0.328, 0, 0.112, 0.055, walnut, pot)
+    rod(pot, [0.145, 0.147, 0], [0.32, 0.31, 0], 0.044, 0x527b70)
+    for (let i = 0; i < 2; i++) {
+      let cup = (props['cup' + i] = group(-2.32 - i * 0.29, 0.927, 2.18))
+      cyl(0, 0, 0, 0.112, 0.208, i ? linen : honey, cup)
+      cyl(0, 0.107, 0, 0.099, 0.009, walnut, cup)
+      ball(0.105, 0, 0, 0.064, 0.062, 0.024, i ? linen : honey, cup)
+    }
+    const steam = Array.from({ length: 5 }, () => shine(0, 0, 0, 0.174, 0.3, pot))
+    scenery.push((t) =>
+      steam.forEach((s, i) => {
+        const q = (i * 0.2 + t * 0.39) % 1
+        s.position.set(0.316 + 0.049 * sin(t * 2 + i), 0.35 + 0.53 * q, 0)
+        s.material.opacity = 0.36 * sin(pi * q)
+      }),
+    )
+  }
+  if (C === 6) {
+    props.mark = group(2.28, 1.44, -2.71)
+    props.frame = group(-1.68, 0.954, 2)
+    box(0, 0, 0, 0.48, 0.344, 0.047, oak, props.frame)
+    if (moments[0]) {
+      const tex = new T.TextureLoader().load(moments[0])
+      tex.colorSpace = T.SRGBColorSpace
+      surface(props.frame, 0, 0, 0.03, 0.42, 0.28, tex)
+    }
+  }
+}
+function pinPicture(tex) {
+  tex.colorSpace = T.SRGBColorSpace
+  props.picture = surface(props.fridge, 0, 1.51, 0.451, 0.689, 0.459, tex)
+}
+function facing(a, b) {
+  return Math.atan2(b.x - a.x, b.z - a.z)
+}
+function approachSpot(o, x, z, speed) {
+  const d = Math.hypot(x - o.pos.x, z - o.pos.z)
+  return +move(o, x, z, Math.min(speed, 0.18 + 2 * d))
+}
+function actList() {
+  // [gesture, seconds, candle line after the action]. A response starts
+  // with a short hold then plays out, so long presses are never mandatory.
+  return {
+    '0/2': [
+      ['listen', 8, 'night'],
+      ['sway', 14, 'stars'],
+    ],
+    '0/3': [
+      ['settle', 12, 'sleep'],
+      ['sleeping', 7],
+    ],
+    '1/-3': [
+      ['crawl', 12, 'crawl'],
+      ['peek', 8],
+      ['peekBack', 8],
+    ],
+    '1/0': [
+      ['roll', 10, 'ball'],
+      ['returnBall', 9],
+      ['stand', 10],
+    ],
+    '1/3': [['beckon', 9, 'steps']],
+    '1/4': [
+      ['nestle', 10, 'hug'],
+      ['measure', 16],
+    ],
+    '2/0': [
+      ['train', 14],
+      ['pushBack', 11, 'wood'],
+    ],
+    '2/4': [
+      ['mess', 9, 'copy'],
+      ['garden', 15],
+      ['petals', 12],
+    ],
+    '2/6': [
+      ['pin', 12, 'art'],
+      ['admire', 8],
+    ],
+    '3/0': [
+      ['pack', 12, 'school'],
+      ['strap', 9],
+      ['daisy', 14],
+      ['gift', 10],
+    ],
+    '3/2': [['courage', 10, 'gate']],
+    '3/4': [['morning', 10, 'run']],
+    '4/0': [
+      ['check', 12],
+      ['chime', 8, 'bell'],
+      ['practice', 14],
+    ],
+    '4/2': [['steady', 9, 'seat']],
+    '4/3': [
+      ['returnRide', 18, 'ride'],
+      ['highFive', 10],
+    ],
+    '5/-1': [
+      ['rain', 10, 'sofa'],
+      ['arrive', 13],
+    ],
+    '5/0': [
+      ['brew', 14],
+      ['share', 13],
+    ],
+    '5/2': [['shoulder', 14]],
+    '6/0': [
+      ['album', 15, 'boxes'],
+      ['wrap', 11],
+    ],
+    '6/2': [
+      ['pick', 13, 'bear'],
+      ['carry', 12],
+      ['lastLook', 10, 'door'],
+    ],
+    '6/5': [
+      ['empty', 10, 'tidy'],
+      ['marks', 11],
+      ['picture', 12],
+      ['chair', 11],
+    ],
+    '7/0': [
+      ['enter', 12],
+      ['breath', 10],
+    ],
+  }[C + '/' + stage]
+}
+function interlude() {
+  if (visit.stage !== stage) visit = { stage, list: actList(), index: 0, age: 0 }
+  const item = visit.list?.[visit.index]
+  if (!item) return false
+  const [name, duration, line] = item
+  const automatic = [
+    'crawl',
+    'peekBack',
+    'returnBall',
+    'pushBack',
+    'admire',
+    'morning',
+    'steady',
+    'returnRide',
+    'rain',
+    'arrive',
+    'shoulder',
+    'pick',
+    'lastLook',
+    'empty',
+    'enter',
+    'listen',
+    'sleeping',
+    'mess',
+    'beckon',
+    'nestle',
+  ].includes(name)
+  const p = P.pos,
+    k = K.pos
+  if (!visit.start) {
+    visit.start = [p.clone(), k.clone()]
+    visit.running = automatic
+    visit.wait = 0
+    visit.wasHeld = false
+    visit.revealed = false
+    visit.steer = 0
+    if (name === 'brew') here('kettle', 0.061)
+    if (name === 'arrive') here('hinge', 0.08)
+    if (name === 'steady') here('cloth', 0.11)
+    if (name === 'nestle') remember(1)
+    if (name === 'pin') remember(2)
+    if (name === 'empty') K.root.visible = false
+  }
+  visit.wait += dt
+  if (held && visit.wait > 0.67) visit.running = true
+  hint = !visit.running && visit.wait > 0.65
+  release = false
+  focus = K
+  const before = visit.age
+  const pressed = held && !visit.wasHeld
+  if (name === 'peek' && visit.wasHeld && !held && visit.age > 1.5) visit.revealed = true
+  visit.wasHeld = held
+  if (visit.running) {
+    // Movement shapes the action. A short touch commits the gesture, and
+    // moving with it can quicken the response without any timing penalty.
+    visit.age +=
+      dt *
+      (visit.revealed && visit.age < duration * 0.54
+        ? 3.5
+        : 1 + (held && !automatic ? 0.23 * cl(pointerSpeed + Math.abs(axisInput())) : 0))
+  }
+  const age = visit.age,
+    r = cl(age / duration),
+    q = ease(r),
+    arc = sin(pi * q)
+  const through = (a, b) => ease((r - a) / (b - a))
+  const cross = (n) => age >= n && before < n
+  let [a, b] = visit.start
+  let pw = 0,
+    kw = 0,
+    reach = 0,
+    kr = 0,
+    ky = 0,
+    yaw = 0,
+    tilt = 0,
+    lean = 0,
+    ps = 0,
+    ks = 0,
+    kn = 0,
+    nod = 0.22,
+    pWave = 0,
+    kWave = 0,
+    grip = false
+  let pt = null,
+    kt = null,
+    pc = null,
+    kc = null
+  function walkTo(x, z, v = 0.78) {
+    if (visit.running) pw = approachSpot(P, x, z, v)
+  }
+  function childTo(x, z, v = 0.74) {
+    if (visit.running) kw = approachSpot(K, x, z, v)
+  }
+  function faceEach() {
+    yaw = facing(p, k)
+    ky = facing(k, p)
+  }
+  function prop(m) {
+    focus = m
+    return m.getWorldPosition(new V())
+  }
+  const axis = cl(0.5 + (pointer ? pointer.x / W - 0.5 : axisInput() * 0.41))
+  if (!C) {
+    focus = hand
+    rock += dt * (1.16 + pointerSpeed * 0.34)
+    if (name === 'sway' || name === 'settle') {
+      if (visit.running) {
+        reachAmt = mix(reachAmt, 1, response(3))
+        if (cross(1) || cross(6) || cross(11)) here('creak', 0.046, 1 + 0.2 * sin(time))
+        if (name === 'sway') rock += dt * (0.38 + axis)
+        if (name === 'settle') progress = q
+      }
+    }
+  } else {
+    faceEach()
+    switch (name) {
+      case 'crawl': {
+        const path = through(0, 0.72)
+        k.x = 0.14 + 0.78 * sin(pi * path)
+        k.z = 0.37 + 1.27 * sin(pi * path)
+        kw = +(r < 0.72)
+        ky = r < 0.36 ? 0.55 : -2.61
+        ks = 1 - through(0.68, 1)
+        kr = ks * 1.26
+        kn = -0.66 * ks
+        reach = 0.98 * through(0.56, 0.91)
+        break
+      }
+      case 'peek':
+      case 'peekBack': {
+        const child = name === 'peekBack'
+        const cover = through(0.02, 0.24) * (1 - through(0.54, 0.68))
+        const o = child ? K : P
+        if (child) {
+          kn = cover * 0.31
+          kWave = +(r > 0.73)
+        } else {
+          nod += cover * 0.29
+          kr = 0.94 * q
+        }
+        if (cover > 0.01) {
+          const hands = [-1, 1].map((i) => o.body.localToWorld(new V(i * 0.108, 1.16 + 0.48 * cover, 0.28)))
+          if (child) kc = hands
+          else pc = hands
+        }
+        if (cross(duration * 0.69)) here('giggle', 0.082)
+        k.y = 0.085 * sin(pi * cl((r - 0.69) * 5)) ** 2
+        break
+      }
+      case 'roll':
+      case 'returnBall': {
+        const back = name === 'returnBall',
+          m = marble
+        focus = m
+        if (!visit.from) visit.from = m.position.clone()
+        if (!back && r < 0.36) visit.aim = axis
+        const to = back ? new V(-1.24, 0.22, 1.38) : new V(0.26 + (visit.aim ?? 0.5) * 0.74, 0.22, 1.03)
+        const roll = through(0.29, 0.83)
+        m.position.lerpVectors(visit.from, to, roll)
+        m.position.y += 0.085 * Math.abs(sin(roll * pi * 3))
+        m.rotation.z = (back ? 1 : -1) * roll * 11
+        if (!back) {
+          tilt = 0.73 * (1 - roll)
+          if (roll < 0.32) pt = m.position
+          childTo(to.x + 0.23, 0.81, 0.43)
+        } else {
+          if (roll < 0.29) kt = m.position
+          childTo(0.14, 0.37, 0.39)
+        }
+        if (cross(3.1)) here('clack', 0.22, 0.58)
+        break
+      }
+      case 'stand':
+        walkTo(-0.57, 0.79)
+        ks = (1 - through(0.42, 0.84)) * 0.92
+        kr = 1.34
+        tilt = 0.49 + 0.2 * ks
+        grip = r > 0.32
+        k.y = -0.18 * ks
+        break
+      case 'beckon':
+        reach = 1.35 * (0.6 + 0.4 * sin(age * 2))
+        tilt = 0.38
+        kr = 1.13
+        kWave = +(r < 0.38)
+        lean = 0.14 * sin(age * 2)
+        break
+      case 'nestle':
+        tilt = 0.42
+        kr = 1.22
+        lean = 0.18
+        reach = 1.18
+        pc = [-1, 1].map((i) => K.body.localToWorld(new V(i * 0.23, 1.2, 0)))
+        break
+      case 'measure':
+        childTo(2.3, -2.19, 0.65)
+        walkTo(2.01, -1.52, 0.61)
+        if (r > 0.5) {
+          ky = 0.75
+          yaw = 2.63
+          pt = new V(2.28, 1.08, -2.69)
+        }
+        if (cross(11)) {
+          props.newMark.visible = true
+          here('cloth', 0.19)
+          save.measured = true
+          persist()
+        }
+        if (r > 0.75) kWave = 1
+        break
+      case 'train':
+      case 'pushBack': {
+        const back = name === 'pushBack',
+          m = props.train
+        focus = m
+        const rail = through(0.28, 0.91)
+        m.position.x = 0.543 - 2.72 * (back ? 1 - rail : rail)
+        visit.steer = mix(visit.steer, !back && held ? axis - 0.5 : 0, response(6))
+        m.position.z = 2.182 + (-0.28 + 0.68 * visit.steer) * sin(pi * rail)
+        m.rotation.y = 0.18 * visit.steer * sin(pi * rail)
+        if (!back) {
+          walkTo(m.position.x - 0.38, 1.78)
+          childTo(m.position.x + 0.84, 1.57)
+        } else {
+          childTo(m.position.x + 0.81, 1.61)
+          walkTo(m.position.x - 0.45, 1.69)
+        }
+        const engine = m.position.clone().add(new V(0, 0.41, 0))
+        if (back) kt = engine
+        else pt = engine
+        tilt = 0.58
+        kn = 0.52
+        yaw = 0.72
+        ky = -0.78
+        if (r > 0.27 && r < 0.92 && Math.floor(age * 5) !== Math.floor((age - dt) * 5)) here('wheel', 0.24)
+        if (cross(4)) note(back ? 587 : 440, 0.82, 0.04)
+        break
+      }
+      case 'mess':
+        if (cross(1)) here('laugh', 0.071)
+        tilt = 0.42 * arc
+        nod += 0.38 * arc
+        pc = [P.body.localToWorld(new V(-0.11, 1.72, 0.26)), K.head.getWorldPosition(new V())]
+        kWave = 1
+        kn = -0.24
+        break
+      case 'garden':
+      case 'petals': {
+        const out = name === 'garden'
+        const x = out ? 4.36 : 1.12,
+          z = out ? 1.49 : 0.88
+        childTo(x, z, 0.72)
+        walkTo(out ? 3.72 : -1.11, out ? 1.14 : 1.05, 0.68)
+        if (kw) ky = facing(k, new V(x, 0, z))
+        if (pw) yaw = facing(p, new V(out ? 3.72 : -1.11, 0, out ? 1.14 : 1.05))
+        if (!kw && out) {
+          kt = new V(4.54, 0.34, 1.76)
+          kn = 0.58
+          lean = 0.18 * sin(time)
+        }
+        if (!out) {
+          kr = 0.89
+          reach = 0.85
+          grip = r < 0.26
+        }
+        break
+      }
+      case 'pin':
+      case 'admire': {
+        let m = drawPad
+        const lift = through(0, 0.26),
+          stick = through(0.68, 0.98)
+        if (name === 'pin') {
+          focus = m
+          walkTo(-2.41, 1.79, 0.43)
+          childTo(-1.84, 2.14, 0.6)
+          m.rotation.order = 'YXZ'
+          m.rotation.x = (-pi / 2) * (1 - lift)
+          m.rotation.y = (pi / 2) * lift
+          m.scale.set(1.81 - 1.121 * lift, 1.207 - 0.748 * lift, 1)
+          m.position.set(
+            mix(0, p.x - 0.38, lift),
+            0.053 + 1.22 * lift + 0.237 * stick,
+            mix(1.03, p.z, lift),
+          )
+          m.position.lerp(new V(-3.039, 1.51, 1.885), stick)
+          pc = [-1, 1].map((i) => m.position.clone().add(new V(0, 0, i * 0.242)))
+        }
+        yaw = ky = -1.86
+        nod = 0
+        kn = -0.29
+        if (name === 'admire') {
+          kWave = 1
+          pWave = 1
+        }
+        break
+      }
+      case 'pack':
+      case 'strap':
+      case 'daisy':
+      case 'gift': {
+        const food = name === 'pack' || name === 'strap',
+          m = food ? props.lunch : props.flower
+        const give = name === 'strap' || name === 'gift'
+        if (!visit.from) visit.from = m.position.clone()
+        focus = give ? K : m
+        walkTo(food ? -4.72 : -2.85, food ? 0.91 : 1.36)
+        childTo(food ? -4 : -2.18, food ? 0.44 : 1.04)
+        const d = give ? K.body.localToWorld(new V(0, 1, 0.32)) : new V(p.x + 0.18, 1.01, p.z + 0.21)
+        const f = through(0.32, 0.88)
+        m.position.lerpVectors(visit.from, d, f)
+        m.position.y += 0.14 * sin(f * pi)
+        if (give && r > 0.86) m.scale.setScalar(Math.max(0.001, 1 - through(0.86, 1)))
+        pt = m.position
+        tilt = 0.47 * (1 - f)
+        kr = give ? 1.2 : 0.45
+        kn = 0.23
+        if (give) kt = m.position
+        if (cross(duration * 0.63)) here('cloth', 0.18)
+        if (name === 'gift') {
+          visit.schoolX = k.x
+          props.schoolX = k.x
+          props.schoolZ = k.z
+        }
+        break
+      }
+      case 'courage':
+        kr = 1.03
+        grip = visit.running
+        kn = 0.18 + 0.15 * sin(age * 1.4)
+        tilt = 0.19
+        ky = mix(-1, 1.98, through(0.62, 0.94))
+        break
+      case 'morning':
+        ky = 1.57
+        yaw = 1.5
+        reach = 1.21 * (1 - q)
+        kWave = +(r < 0.56)
+        break
+      case 'check':
+      case 'chime':
+      case 'practice':
+      case 'steady':
+      case 'returnRide':
+      case 'highFive': {
+        const back = name === 'returnRide' || name === 'highFive'
+        const bell = name === 'chime'
+        const steady = name === 'steady'
+        if (name === 'check' || bell) focus = bike
+        ks = 1
+        kr = 1.34
+        ky = back ? -1.57 : 1.57
+        k.y = 0.457
+        if (!back && !steady) walkTo(bell ? -3.34 : -4.86, 0.92, 0.72)
+        if (bell) {
+          if ((pressed && age > 0) || cross(2) || cross(3.6) || cross(6)) {
+            note(1568, 1.35, 0.07)
+            note(2352, 0.82, 0.041)
+          }
+          pt = new V(-3.49, 1.31, 0.84)
+        } else if (back) {
+          if (name === 'returnRide') {
+            const arc = pi * through(0.05, 0.29),
+              path = through(0.29, 0.96)
+            k.x = b.x - 0.51 * sin(arc) + (a.x - b.x - 0.61) * path
+            k.z = b.z - 0.51 * (1 - cos(arc))
+            cycleYaw = pi + arc
+            ky = pi / 2 - cycleYaw
+            ride = 18.73 + 0.51 * arc + (a.x - b.x - 0.61) * path
+            if (cross(7)) here('laugh', 0.06)
+          } else {
+            ky = pi / 2
+            reach = 1.32
+            kWave = 1
+            grip = r > 0.25 && r < 0.8
+          }
+        } else {
+          tilt = 0.31
+          pt = new V(k.x - 0.181, 0.965, k.z)
+          kn = -0.1
+          K.head.rotation.y = -0.61 * (1 - q)
+        }
+        yaw = facing(p, k)
+        bike.position.set(k.x, 0, k.z)
+        bike.rotation.order = 'YXZ'
+        bike.rotation.y = -cycleYaw
+        K.motion.bank =
+          bike.rotation.x =
+          K.body.rotation.z =
+            (name === 'practice' ? 0.14 : 0.034) * sin(time * 2.5) * (1 - q)
+        bike.userData.wheels.forEach((w) => (w.rotation.z = -ride / 0.432))
+        bike.userData.crank.rotation.z = -ride * 2.82
+        bike.userData.pedals.forEach((m) => (m.rotation.z = ride * 2.82))
+        break
+      }
+      case 'rain':
+      case 'arrive':
+        childTo(name === 'rain' ? 2.66 : 1.48, name === 'rain' ? -1.46 : -1.22, 0.31)
+        kn = 0.51 + 0.15 * sin(time * 1.31)
+        lean = 0.17
+        ky = -1.04
+        kt = K.head.getWorldPosition(new V()).add(new V(-0.15, -0.084, 0.09))
+        break
+      case 'brew':
+      case 'share': {
+        const brew = name === 'brew',
+          m = props.cup0
+        k.y = 0.25
+        ks = 1
+        ky = 0.35
+        kn = 0.54
+        focus = brew ? props.pot : m
+        walkTo(brew ? -1.25 : 0.11, brew ? 1.36 : -0.94, 0.54)
+        if (brew) {
+          yaw = -0.84
+          tilt = 0.29
+          props.pot.rotation.z = -0.49 * sin(q * pi)
+          pt = props.pot.position
+        } else {
+          if (!visit.from) visit.from = m.position.clone()
+          m.position.lerpVectors(visit.from, new V(p.x + 0.22, 1.04, p.z + 0.15), through(0, 0.19))
+          m.position.lerp(new V(0.84, 1.19, -0.91), through(0.61, 0.87))
+          pt = m.position
+          kt = m.position
+          kn = 0.49 - 0.3 * q
+        }
+        break
+      }
+      case 'shoulder':
+        p.y = 0.252
+        k.y = 0.25
+        ps = ks = 1
+        ky = 0.35
+        yaw = 0.25
+        lean = 0.34 * q
+        kn = 0.49 - 0.17 * q
+        K.body.rotation.z = 0.12 * q
+        kt = P.body.localToWorld(new V(0.33, 1.1, 0.13))
+        props.cup0.position.set(0.8, 1.16, -0.91)
+        break
+      case 'album':
+      case 'wrap': {
+        const m = props.frame
+        focus = m
+        walkTo(name === 'album' ? -1.3 : -0.55, name === 'album' ? 1.38 : 0.99, 0.46)
+        childTo(0.71, 1.21, 0.47)
+        if (!visit.from) visit.from = m.position.clone()
+        m.position.lerpVectors(visit.from, new V(p.x + 0.23, 1.23, p.z + 0.24), through(0.12, 0.48))
+        if (name === 'wrap') {
+          m.position.lerp(new V(0.07, 0.664, 0.88), through(0.47, 0.9))
+          m.rotation.x = (-q * pi) / 2
+        }
+        pt = m.position
+        kt = m.position
+        kn = 0.33
+        break
+      }
+      case 'pick':
+      case 'carry':
+      case 'lastLook': {
+        if (!save.keepsake) save.keepsake = save.colors?.[0] === 1 ? 'block' : 'bear'
+        const m = save.keepsake === 'bear' ? toy : blocks[1]
+        if (!visit.from) visit.from = m.position.clone()
+        childTo(name === 'pick' ? 0.67 : 2.91, name === 'pick' ? 0.781 : -1.81, 0.53)
+        walkTo(name === 'pick' ? -0.46 : 2.56, name === 'pick' ? 1.06 : -1.405, 0.51)
+        m.position.lerpVectors(
+          visit.from,
+          new V(k.x + 0.24, save.keepsake === 'bear' ? 0.83 : 1.13, k.z + 0.13),
+          name === 'pick' ? through(0.39, 0.67) : 1,
+        )
+        kt = m.position.clone()
+        if (m === toy) kt.y += 0.19
+        kn = 0.24
+        tilt = 0.15
+        if (name === 'lastLook') {
+          kr = 1.17
+          reach = 0.88
+          lean = 0.16
+          grip = r > 0.66
+        }
+        break
+      }
+      case 'empty':
+      case 'marks':
+      case 'picture':
+      case 'chair': {
+        K.root.visible = false
+        let [x, z] = {
+          empty: [2.56, -1.405],
+          marks: [2.11, -1.87],
+          picture: [-2.47, 1.33],
+          chair: [0.23, -0.87],
+        }[name]
+        focus = name === 'picture' ? props.fridge : name === 'marks' ? props.mark : props.frame
+        if (name === 'empty') hint = false
+        if (!visit.running) {
+          const side = axisInput(),
+            along =
+              axis[1] + Number(!!(keys.KeyS || keys.ArrowDown)) - Number(!!(keys.KeyW || keys.ArrowUp))
+          if (Math.hypot(side, along) > 0.14) {
+            yaw = pi / 4 + Math.atan2(side, along)
+            pw = 1
+            p.x = T.MathUtils.clamp(p.x + dt * 1.29 * sin(yaw), -2.73, 3.1)
+            p.z = T.MathUtils.clamp(p.z + dt * 1.29 * cos(yaw), -1.87, 2.43)
+          }
+        }
+        walkTo(x, z, 0.77)
+        if (visit.running || !pw) yaw = pw ? facing(p, new V(x, 0, z)) : name === 'picture' ? -1.92 : 2.7
+        nod = name === 'chair' ? 0.43 : 0.08
+        if (name === 'marks') pt = new V(2.28, 1.48, -2.74)
+        if (name === 'picture') pt = new V(-3.04, 1.51, 1.885)
+        ghost = 0.62 * arc
+        break
+      }
+      case 'enter':
+      case 'breath': {
+        const father = role === 'Father',
+          strain = sin(pi * r) ** 2
+        if (name === 'enter') walkTo(k.x - 1.22, k.z + 0.66, 0.28)
+        yaw = 1.92
+        ky = -0.69
+        ks = father ? 0 : 1
+        kr = 0.77 + 0.44 * q
+        kn = 0.31 * strain
+        pose(partner, father ? 0.13 : -1.51, 0, 0.84, 0, father ? 1 : 0, 0, 0.27 * strain)
+        settle(partner)
+        break
+      }
+    }
+    pose(P, yaw, pw, reach, pWave, ps, 0, nod)
+    pose(K, ky, kw, kr, kWave, ks, lean, kn)
+    if (name === 'crawl') {
+      const crawl = 1 - through(0.72, 0.99)
+      K.body.rotation.x = 1.12 * crawl
+      K.body.position.y = -0.017 * crawl
+      K.body.position.z = -0.34 * crawl
+      K.head.rotation.x = -0.84 * crawl
+      for (let j = 0; j < 2; j++) {
+        const d = crawl * (j ? 1 : -1) * sin(age * 5)
+        K.legs[j].rotation.x = -0.94 * crawl + 0.23 * d
+        K.legs[j].userData.knee.rotation.x = 1.44 * crawl - 0.17 * d
+        K.arms[j].rotation.x = -1.19 * crawl - 0.29 * d
+      }
+    }
+    if (!visit.running) {
+      const invite = (0.5 + 0.5 * sin(time * 2.6)) ** 3 * (0.5 + 0.5 * cos(visit.wait * 0.76)) ** 2
+      K.head.rotation.y += 0.36 * sin(visit.wait * 1.2) * invite
+      K.head.rotation.z += 0.14 * invite
+      if (K.root.visible && C < 6 && C !== 4 && C !== 5) K.arms[0].rotation.x -= 0.65 * invite
+    }
+    crouch(tilt)
+    if (grip) join(1, 0, C === 1 ? 0.67 : 0.53)
+    if (pt) touch(P, 1, pt)
+    if (kt) touch(K, 0, kt)
+    if (pc) pc.forEach((v, i) => touch(P, i, v))
+    if (kc) kc.forEach((v, i) => touch(K, i, v))
+    if (C === 4) pedalPose(kWave)
+    settle(P)
+    settle(K)
+  }
+  if (r >= 1) {
+    held = false
+    previous = null
+    if (line && !(line === 'bear' && save.keepsake === 'block')) say(line)
+    visit.index++
+    visit.age = 0
+    visit.start = null
+    visit.from = null
+    u = 0
+    if (name === 'carry') persist()
+    if (name === 'sleeping') progress = 1
+  }
+  return true
+}
+function axisInput() {
+  return axis[0] + Number(!!(keys.ArrowRight || keys.KeyD)) - Number(!!(keys.ArrowLeft || keys.KeyA))
+}
+
+function crouch(bow) {
+  bow = P.motion.bow = mix(P.motion.bow, bow + (C >= 6 ? 0.084 : 0), response(10))
+  P.body.position.z = 0
+  P.body.rotation.x = bow
+  if (bow) {
+    P.body.position.z = -0.82 * sin(bow) * P.s
+    P.body.position.y += 0.82 * (1 - cos(bow)) * P.s
+    P.legs.forEach((l) => (l.rotation.x -= bow))
+  }
+}
+function pedalPose(kv) {
+  for (let i = 0; i < 2; i++) {
+    if (!kv || !i) touch(K, i, bike.localToWorld(new V(0.48, 1.26, i ? -0.231 : 0.231)))
+    const ankle = K.body.worldToLocal(bike.userData.pedals[i].getWorldPosition(new V()))
+    bendLeg(K.legs[i], 0.82 - ankle.y - 0.083, ankle.z - 0.034, 0.12 * sin(ride * 2.82 + i * pi))
+  }
 }
 function step() {
   u = 0
   stage++
   progress = 0
-  note(523, 1.6, 0.05)
+  if (C !== 7) note(523, 1.6, 0.05)
+  else here('cloth', 0.075)
 }
 function end() {
   if (!fade) {
+    if (C === 7 && room) {
+      room.stop()
+      room = null
+    }
     fade = 0.001
     held = false
   }
 }
 function move(o, x, z, speed = 1.53) {
+  if (o === P && C >= 6) speed *= 0.76
   let a = x - o.pos.x,
     b = z - o.pos.z,
     d = Math.hypot(a, b),
@@ -3206,6 +4321,7 @@ function join(i, j, ratio = 0.53) {
   let pt = P.arms[i].getWorldPosition(new V()).lerp(K.arms[j].getWorldPosition(new V()), ratio)
   pt.y -= 0.155
   pt.z += 0.14
+  joined = pt.clone()
   touch(P, i, pt)
   touch(K, j, pt)
 }
@@ -3221,6 +4337,7 @@ let hint,
 function change(n) {
   step()
   stage = n
+  guideAge = 0
 }
 function advance(n) {
   change(n)
@@ -3229,6 +4346,7 @@ function advance(n) {
 }
 // Advance story actions independently from rendering and camera motion.
 function playScene() {
+  guideAge = hint || release ? guideAge + dt : 0
   t += dt
   u += dt
   lullaby()
@@ -3255,6 +4373,11 @@ function playScene() {
     bow = 0,
     kn = 0,
     connected = false
+  waiting = held && release ? waiting + dt : 0
+  if (waiting > 5) {
+    h = held = false
+    waiting = 0
+  }
   hint = false
   release = false
   focus = K
@@ -3262,12 +4385,15 @@ function playScene() {
     b = +(keys.KeyS || keys.ArrowDown || false) - +(keys.KeyW || keys.ArrowUp || false) + axis[1]
   function free() {
     if (Math.hypot(a, b) > 0.15) {
-      yaw = (C === 6 ? 0.428 : C === 7 ? 0.267 : angle) + Math.atan2(a, b)
+      yaw = angle + Math.atan2(a, b)
       walk = 1
       let street = C === 3 || C === 4,
         range = street ? 6.6 : 3.13
-      let nx = Math.max(-range, Math.min(range, p.x + dt * 1.87 * sin(yaw))),
-        nz = Math.max(street ? -0.31 : -0.77, Math.min(street ? 1.79 : 2.47, p.z + dt * 1.87 * cos(yaw)))
+      let nx = Math.max(-range, Math.min(range, p.x + dt * (C >= 6 ? 1.28 : 1.87) * sin(yaw))),
+        nz = Math.max(
+          street ? -0.31 : -0.77,
+          Math.min(street ? 1.79 : 2.47, p.z + dt * (C >= 6 ? 1.28 : 1.87) * cos(yaw)),
+        )
       if (C === 6 || C === 5) {
         if (nx < -1.32 && nz > 1.42 && nz < 2.49) nx = Math.max(nx, -1.32)
       }
@@ -3292,21 +4418,52 @@ function playScene() {
     progress = cl(progress + dt / seconds)
     return progress >= 1
   }
+  joined = null
+  if (fade) return
+  if (C < 8 && interlude()) return
+  if (C === 4 && stage === 3 && visit.index >= 2) {
+    if (u > 1.4) end()
+    return
+  }
+  if (C === 1 && stage === 4 && visit.index >= 2) {
+    if (u > 1.5) end()
+    return
+  }
+  if (C === 2 && stage === 6 && visit.index >= 2) {
+    if (u > 2.1) end()
+    return
+  }
+  if (C === 1 || C === 4) {
+    if (stage === 1 && progress > 0.01 && progress < 0.995 && !h && pressedLast) {
+      recover = 3.4
+      here('cloth', 0.14)
+    }
+    if (recover > 0) {
+      recover = Math.max(0, recover - dt)
+      h = false
+    }
+    pressedLast = h
+  }
+
   if (!C) {
+    cradleAge += dt
     focus = hand
     if (!stage) {
-      hint = t > 6 && !h
-      if (h && t > 5 && charge(3.1)) {
+      hint = cradleAge > 16 && !h
+      if (h && cradleAge > 15 && charge(4.2)) {
         remember(0)
         change(1)
       }
     } else if (stage === 1) {
       release = h
-      if (!h) change(2)
+      if (!h) {
+        say('finger')
+        change(2)
+      }
     } else if (stage === 2) {
       hint = !h
-      rock += dt * (1.64 + Math.min(2, pointerSpeed))
-      if (h && charge(8.42 / (1 + Math.min(0.36, pointerSpeed * 0.19 + Math.abs(a) * 0.25)))) {
+      rock += dt * (1.22 + Math.min(1.6, pointerSpeed))
+      if (h && charge(25.6 / (1 + Math.min(0.36, pointerSpeed * 0.19 + Math.abs(a) * 0.25)))) {
         persist()
         change(3)
       }
@@ -3361,7 +4518,7 @@ function playScene() {
     } else if (stage === 1) {
       let moving = h && progress < 1
       if (moving) {
-        charge(5.8)
+        charge(10.2)
         kw = walk = 1
       }
       k.x = 0.14 + 1.66 * progress
@@ -3387,12 +4544,12 @@ function playScene() {
         ky = -1.27
         kv = 1
       }
-      if (u > 4.3) advance(3)
+      if (u > 7.9) advance(3)
     } else if (stage === 3) {
       ky = -1.34
       kr = 1.18
       hint = !h
-      if (h) {
+      if (h || u > 7) {
         reach = 1.1
         bow = 0.38
         yaw = 1.72
@@ -3417,7 +4574,7 @@ function playScene() {
       if (approach(-0.68, 0.87, 1.89)) {
         bow = 0.55 * (1 - progress) + 0.21
         if (!m.userData.from) m.userData.from = m.position.clone()
-        charge(1.76)
+        charge(3.49)
         let q = ease(progress)
         m.position.lerpVectors(m.userData.from, new V(0.075, 0.22 + stage * 0.38, 0.653), q)
         m.position.y += 0.63 * sin(q * pi)
@@ -3426,6 +4583,7 @@ function playScene() {
           save.colors[stage] = [rust, green, honey].indexOf(m.material.color.getHex())
           if (save.colors[stage] < 0)
             save.colors[stage] = [rust, green, honey].findIndex((c) => m.material === mats[c])
+          here('clack', 0.4, 0.8 + 0.15 * stage)
           note(196 + stage * 65, 0.21, 0.24, 'triangle')
           choice = 0
           advance(stage + 1)
@@ -3454,8 +4612,12 @@ function playScene() {
         m.rotation.z = ((q - r) * pi) / 2
       })
       for (let n of [1.96, 2.28, 2.49, 4.43, 5.81, 7.19])
-        if (u > n && u - dt <= n) note(156 + 36 * n, 0.18, 0.15, 'triangle')
-      if (u > 8.6) advance(4)
+        if (u > n && u - dt <= n) here('clack', 0.37, 0.77 + 0.26 * sin(n))
+      if (u > 2.32 && u - dt <= 2.32) {
+        say('tower')
+        here('giggle', 0.076)
+      }
+      if (u > 9.8) advance(4)
     } else {
       drawPad.visible = true
       focus = drawPad
@@ -3476,17 +4638,23 @@ function playScene() {
         yaw = 1.54
         bow = 0.71
         crayon.visible = true
+        props.palette.forEach((m, i) => {
+          m.visible = true
+          m.position.y = choice === i ? 0.186 : 0.101
+        })
+        crayon.children[0].material = mats[[rust, green, honey][choice]]
         if (h) {
           reach = 1.27
-          charge(7.25)
+          charge(23.4)
           drawTogether(progress)
           drawFree()
-          if (Math.floor(progress * 19) !== Math.floor((progress - dt / 7.25) * 19)) air(0.182, 2060, 0.081)
+          if (Math.floor(progress * 19) !== Math.floor((progress - dt / 23.4) * 19)) air(0.182, 2060, 0.081)
           release = progress === 1
         } else if (progress === 1) {
           freshSketch = save.sketch = ink.image.toDataURL('image/jpeg', 0.83)
           persist()
           crayon.visible = false
+          props.palette.forEach((m) => (m.visible = false))
           change(6)
         }
       } else {
@@ -3510,10 +4678,11 @@ function playScene() {
       yaw = 1.39
       ky = 1.47
       if (h && progress < 1) {
-        charge(8.64)
+        charge(13.3)
         walk = kw = 1
       }
-      k.x = -4 + 5.27 * progress
+      k.x = mix(props.schoolX ?? -4, 1.27, progress)
+      k.z = mix(props.schoolZ ?? 0.44, 0.44, progress)
       p.x = k.x - 0.71
       if (progress >= 1) {
         release = h
@@ -3556,7 +4725,7 @@ function playScene() {
           kv = wave = 1
         }
       }
-      if (u > 9.4) end()
+      if (u > 14) end()
     }
   } else if (C === 4) {
     yaw = ky = 1.57
@@ -3572,7 +4741,7 @@ function playScene() {
       bow = 0.225
       reach = 1.13
       if (h && progress < 1) {
-        charge(7.84)
+        charge(14.6)
         walk = 1
       }
       ride = progress * 6.61
@@ -3627,6 +4796,10 @@ function playScene() {
         if (u > 3.43) end()
       }
     }
+    if (Math.abs(ride - lastClick) > 0.169) {
+      here('wheel', 0.127, 0.91 + 0.12 * sin(ride))
+      lastClick = ride
+    }
     bike.position.set(k.x, 0, k.z)
     bike.rotation.order = 'YXZ'
     bike.rotation.y = -cycleYaw
@@ -3649,7 +4822,7 @@ function playScene() {
           ky = 0.35
           ks = ease((u - 4.6) / 0.97)
           k.y = 0.25 * ks
-          if (u > 5.8) advance(0)
+          if (u > 8.8) advance(0)
         }
       }
     } else {
@@ -3661,20 +4834,20 @@ function playScene() {
         sit = stage === 1 ? ease(u / 0.78) : 1
         p.y = 0.252 * sit
         yaw = 0.25
-        if (stage === 1 && u > 3.2) advance(2)
+        if (stage === 1 && u > 6.2) advance(2)
         if (stage >= 2) {
           if (stage === 2) {
             hint = !h
-            if (h && charge(3.13)) change(3)
+            if ((h && charge(5.9)) || u > 13) change(3)
           }
-          lean = stage === 2 ? 0.5 * ease(progress) : 0.5
+          lean = stage === 2 ? 0.34 + 0.16 * ease(progress) : 0.5
           nod = 0.46 - lean * 0.68
           K.body.rotation.z = lean * 0.35
           reach = 0.21
           connected = h || stage >= 3
           if (stage === 3) {
             if (u > 0.92) remember(5)
-            if (u > 8.91) end()
+            if (u > 13.7) end()
           }
         }
       }
@@ -3687,7 +4860,7 @@ function playScene() {
       let startX = stage === 0 ? -2.57 : -1.92
       if (approach(startX + 0.371, 0.433, -2.42)) {
         bow = 0.49
-        charge(1.22)
+        charge(3.7)
         m.position.y = mix(stage ? 0.2 : 0, 0.875, ease(progress))
         if (progress === 1) change(stage + 10)
       }
@@ -3702,7 +4875,7 @@ function playScene() {
         walk = +move(P, -0.47, 0.679, 0.85)
         m.position.set(p.x + 0.404, 0.87, p.z + 0.091)
         if (!walk) {
-          charge(1.219)
+          charge(3.45)
           m.position.y = mix(0.87, j ? 0.778 : 0.613, ease(progress))
           m.position.x = mix(-0.066, j ? 0.403 : -0.028, ease(progress))
           if (progress === 1) {
@@ -3734,17 +4907,18 @@ function playScene() {
       K.root.visible = k.z > -2.69
       yaw = 2.57
       wave = 1
-      if (u > 5.7) advance(5)
+      if (u < dt * 1.1) here('hinge', 0.064)
+      if (u > 7.8) advance(5)
     } else {
       K.root.visible = false
-      focus = toy
+      focus = props.frame
       if (stage === 5) {
         if (approach(-0.44, 0.693, 1.46, 0.22) && charge(1.65)) change(6)
       } else {
         yaw = 1.45
         free()
         ghost = ease(u / 1.25) * (1 - ease((u - 7) / 2))
-        if (u > 11.5) end()
+        if (u > 16.5) end()
       }
     }
   } else if (C === 7) {
@@ -3752,7 +4926,11 @@ function playScene() {
     ky = -0.67
     kr = 1.32
     ks = father ? 0 : 1
-    nod = 0.296 + 0.174 * sin(t * 2.6)
+    const strain = (0.5 + 0.5 * sin(t * 0.71)) ** 3 * (1 - ease((u - 16) / 11))
+    let patient = father ? partner : K
+    patient.body.rotation.x = -0.22 + 0.21 * strain + 0.026 * sin(time * 3.2)
+    patient.body.scale.y = patient.s * (1 + 0.019 * sin(time * (2.1 + strain)))
+    nod = 0.21 + 0.32 * strain + 0.05 * sin(time * 2.7)
     pose(partner, father ? 0.13 : -1.51, 0, 0.86, 0, father ? 1 : 0, 0, nod)
     if (!father) touch(partner, 0, new V(1.686, 1.463, -0.21))
     if (!stage && approach(k.x - (father ? 0.734 : 0.963), k.z + 0.23, 1.79)) change(1)
@@ -3760,36 +4938,33 @@ function playScene() {
       yaw = 1.79
       reach = 0.23
       lean = 0.21
-      nod *= 1 - ease(u / 10)
+      nod *= 1 - 0.71 * ease(u / 24)
       connected = true
-      if (u > 11.3) end()
+      if (u > 24) release = h
+      if (u > 28.6) end()
     }
   } else if (C === 8) {
-    yaw = 1.46
-    reach = t < 8 ? 1.28 : 0.38
-    kr = 1.46
-    const sway = sin(time * 1.55)
-    K.body.rotation.z = 0.048 * sway
-    baby.position.y = 1.167 + 0.021 * sin(time * 3.1)
-    baby.position.x = 0.032 * sin(time * 1.55 - 0.36)
-    baby.rotation.z = 1.12 + 0.078 * sin(time * 2)
-    if (t > 15) remember(7)
-    if (t > 21) end()
+    if (t > 15.6) remember(7)
+    if (t > 16.8) say('last')
+    if (t > 23) finishStory()
+    return
   }
   pose(P, yaw, walk, reach, wave, sit, 0, C == 1 ? 0.343 : C == 7 ? 0.19 : 0.076)
-  bow = P.motion.bow = mix(P.motion.bow, bow, response(10))
-  P.body.position.z = 0
-  P.body.rotation.x = bow
-  if (bow) {
-    P.body.position.z = -0.82 * sin(bow) * P.s
-    P.body.position.y += 0.82 * (1 - cos(bow)) * P.s
-    P.legs.forEach((l) => (l.rotation.x -= bow))
-  }
+  crouch(bow)
   pose(K, ky, kw, kr, kv, ks, lean, C == 8 ? 0.39 : nod + kn)
   if (C === 7 && stage) {
-    P.head.rotation.x = -0.157
+    if (u > 2 && u < 22 && Math.floor(u / 5) !== Math.floor((u - dt) / 5)) here('cloth', 0.045, 0.83)
+    const effort = (0.5 + 0.5 * sin(t * 0.71)) ** 3 * (1 - ease((u - 16) / 11))
+    P.head.rotation.x = -0.157 + 0.071 * effort
+    P.body.rotation.x += 0.042 * effort
+    K.head.rotation.z = 0.113 * effort
     K.head.rotation.x = nod + 0.13
-    touch(K, 1, new V(0.49, 1.41, 0.235))
+    const comfort = K.arms[1].getWorldPosition(new V()).lerp(partner.arms[0].getWorldPosition(new V()), 0.5)
+    comfort.y -= 0.07
+    comfort.z += 0.12
+    touch(K, 1, comfort)
+    touch(partner, 0, comfort)
+    if (!held && u > 24) connected = false
   }
   if (connected) {
     join(1, 0, C == 1 ? 0.67 : 0.53)
@@ -3817,11 +4992,13 @@ function playScene() {
   }
   if (C === 4) {
     if (stage < 2 && reach) touch(P, 1, new V(k.x - 0.181, 0.96, k.z))
-    for (let i = 0; i < 2; i++) {
-      if (!kv || !i) touch(K, i, bike.localToWorld(new V(0.48, 1.26, i ? -0.231 : 0.231)))
-      const ankle = K.body.worldToLocal(bike.userData.pedals[i].getWorldPosition(new V()))
-      bendLeg(K.legs[i], 0.82 - ankle.y - 0.083, ankle.z - 0.034, 0.12 * sin(ride * 2.82 + i * pi))
-    }
+    pedalPose(kv)
+  }
+  if (C === 6 && stage >= 2 && stage <= 4) {
+    const m = save.keepsake === 'bear' ? toy : blocks[1]
+    m.position.set(k.x + 0.24, save.keepsake === 'bear' ? 0.83 : 1.13, k.z + 0.13)
+    if (!connected) touch(K, 0, m.position.clone().add(new V(0, m === toy ? 0.19 : 0, 0)))
+    m.visible = K.root.visible
   }
   if (C === 6) {
     if ((stage < 2 || stage >= 10) && h)
@@ -3835,9 +5012,36 @@ function playScene() {
       obj.position.z = -2.73 - dx * sin(r) + dz * cos(r)
     }
   }
-  if (C === 8) {
-    for (let i = 0; i < 2; i++) touch(K, i, baby.localToWorld(new V(0, i ? -0.18 : 0.142, 0.053)))
-    if (t < 8) touch(P, 1, K.arms[0].getWorldPosition(new V()))
+  if (C === 2 && stage === 3 && u > 2.39 && u < 3.55) {
+    for (let j = 0; j < 2; j++)
+      touch(
+        K,
+        j,
+        K.body.localToWorld(new V((j ? 1 : -1) * (0.043 + 0.189 * Math.abs(sin(u * 10))), 1.26, 0.37)),
+      )
+  }
+  if (C === 4 && stage === 1) K.head.rotation.y = -0.85 * (1 - ease(progress * 1.6))
+  if (C === 5 && stage >= 0) {
+    props.cup0.position.set(0.87, 1.13, -0.97)
+    touch(K, 1, props.cup0.position)
+  }
+  if (C === 7) {
+    for (let eye of (role === 'Father' ? partner : K).eyes)
+      eye.scale.y *= 1 - 0.83 * (0.5 + 0.5 * sin(t * 0.71)) ** 3
+  }
+  if (recover > 0) {
+    const wobble = 1 - ease((recover - 2.8) / 0.6)
+    const sitDown = wobble * ease(recover / 0.83)
+    K.head.rotation.z += 0.29 * sin(recover * 6) * sitDown
+    if (C === 1) {
+      K.body.position.y -= 0.214 * sitDown
+      K.legs.forEach((l) => (l.rotation.x -= 1.24 * sitDown))
+    } else {
+      bike.rotation.x = K.body.rotation.z = 0.23 * sitDown
+      K.legs[0].rotation.x = -0.32
+      K.legs[0].userData.knee.rotation.x = 0.36
+    }
+    hint = recover < 0.48 && !held
   }
   settle(P)
   settle(K)
@@ -3927,6 +5131,12 @@ const film = (() => {
  float luminance=dot(col,vec3(.2126,.7152,.0722));
  vec3 shade=vec3(.014,.019,.049);
  if(z<.9999){
+ float blur=smoothstep(.30,.55,abs(coord.y-.5))*.53;
+ if(blur>.01){
+ vec2 delta=px*1.74;
+ vec3 edge=(texture2D(frameTex,coord+delta).rgb+texture2D(frameTex,coord-delta).rgb+texture2D(frameTex,coord+vec2(delta.x,-delta.y)).rgb+texture2D(frameTex,coord+vec2(-delta.x,delta.y)).rgb)*.25;
+ col=mix(col,edge,blur);
+ }
  col*=mood*power;
  col=mix(col,vec3(luminance),.034);
  col+=shade*(1.-smoothstep(.01,.29,luminance))*.53;
@@ -3967,9 +5177,9 @@ const film = (() => {
         [1.04, 0.97, 1.02],
         [0.96, 1.04, 1.11],
         [1.06, 1.02, 1.01],
-      ][C],
+      ][C === 8 ? 0 : C],
     )
-    uniforms.power.value = C === 5 ? 1.11 : C === 0 ? 1.07 : 1.02
+    uniforms.power.value = C === 5 ? 1.11 : C === 0 || C === 8 ? 1.07 : 1.02
     uniforms.centre.value.set(0.5, 0.49)
     R.setRenderTarget(target)
     R.render(world, cam)
@@ -4001,13 +5211,20 @@ function render() {
         ? 1.34 + ease((u - 1) / 5) * (stage === 3 ? 1.86 : 0)
         : 2.12
   F.intensity = C == 8 ? transfer * 1.82 : 0
+  if (!birth) {
+    holdWarm = mix(holdWarm, joined || held ? 1 : 0, response(5))
+    const mid = joined || P.arms[1].userData.fore.localToWorld(new V(0, -0.29, 0))
+    F.position.copy(mid).add(new V(0.11, 0.128, 0.14))
+    F.intensity = holdWarm * (0.27 + 0.137 * beatGlow)
+  }
   if (C === 7 && stage) {
     let mid = K.arms[0].getWorldPosition(new V()).lerp(P.arms[1].getWorldPosition(new V()), 0.5)
-    L.position.lerp(mid.add(new V(0, 0.41, 0.53)), ease(u / 2.23))
-    L.intensity = 2.06 + sin(u * 1.83) * 0.28
+    L.position.lerp(mid.add(new V(0.11, 0.66, 0.94)), ease(u / 2.23))
+    L.intensity = 0.88 + sin(u * 1.83) * 0.067
+    F.intensity *= 0.46
   }
   for (const update of scenery) update(breezeTime, lightTime)
-  if (!C) cradleMotion()
+  if (birth) cradleMotion()
   if (!(birth && t < 1.58)) {
     film()
     photograph()
@@ -4017,8 +5234,8 @@ function render() {
   v.fillStyle = glow(v, W / 2, H / 2, r, '#180a1000', '#180a1000', '#100d2138')
   v.fillRect(0, 0, W, H)
   airlight()
-  if (C === 8 && t > 7.1) {
-    let haloPoint = baby.getWorldPosition(new V()).project(cam)
+  if (C === 8 && t > 10) {
+    let haloPoint = grand.head.getWorldPosition(new V()).project(cam)
     v.save()
     v.globalCompositeOperation = 'screen'
     v.globalAlpha = ease((t - 7.1) / 5.6) * 0.46
@@ -4035,7 +5252,7 @@ function render() {
     v.restore()
   }
   // A brief dissolve hides the cut to the second school morning.
-  if (C === 3 && (stage === 3 || stage === 4)) {
+  if (C === 3 && (stage === 3 || (stage === 4 && (visit.stage !== 4 || visit.index === 0)))) {
     v.fillStyle = 'rgba(255,225,184,' + (stage === 3 ? ease((u - 4.04) / 0.6) : 1 - ease(u / 0.86)) + ')'
     v.fillRect(0, 0, W, H)
   }
@@ -4075,29 +5292,30 @@ function render() {
     v.fillStyle = 'rgba(0,0,0,' + cl(fade / 1.85) + ')'
     v.fillRect(0, 0, W, H)
     if (fade > 2.05) {
-      if (C == 8) {
-        save.completed = true
-        save.done = true
-        save.chapter = 0
-        persist()
-        mode = 'loop'
-        init(0)
-      } else init(C + 1)
+      init(C + 1)
     }
   }
 }
 function start() {
-  if (mode != 'menu') return
-  if (!audio) {
-    audio = new AudioContext()
-    master = audio.createGain()
-    master.connect(audio.destination)
-    bindSound()
+  if (mode === 'loop') {
+    continueStory()
+    return
   }
+  if (mode != 'menu') return
+  unlock()
   audio.resume()
   volume()
+  if (save.done) {
+    init(8)
+    t = 23
+    continueStory()
+    return
+  }
   air(1, 980, 0.55)
+  heard.clear()
+  transitionTime = $('narrate').checked && !save.chapter ? 3.85 : 1.48
   mode = 'out'
+  say('out', true)
   clock = 0
   menu.style.opacity = 0
 }
@@ -4114,8 +5332,11 @@ $('restart').onclick = () => {
   $('restart').hidden = true
 }
 function down() {
-  if (mode !== 'game' || panel.open || album.open || fade) return
-  if (!held) selectObject()
+  if (mode !== 'game' || panel.open || album.open || fade || C === 8) return
+  if (!held) {
+    if (selectObject()) return
+    if (speaking || pendingLine) hush()
+  }
   held = $('toggle').checked ? !held : true
 }
 function up() {
@@ -4165,7 +5386,7 @@ onkeydown = (e) => {
   if (e.code === 'Space' || e.code === 'Enter') {
     if (mode === 'menu' && document.activeElement.tagName === 'BUTTON' && e.code === 'Enter') return
     e.preventDefault()
-    mode === 'menu' ? start() : down()
+    mode === 'menu' || mode === 'loop' ? start() : down()
   }
 }
 onkeyup = (e) => {
@@ -4204,7 +5425,7 @@ function poll() {
   if (press && !buttonA) {
     if (album.open) browse(1)
     else if (panel.open) panel.close()
-    else if (mode === 'menu') start()
+    else if (mode === 'menu' || mode === 'loop') start()
     else down()
   }
   if (!press && buttonA) up()
@@ -4227,23 +5448,25 @@ function frame(now) {
       lag = 0
     }
   }
-  if (panel.open || album.open || document.hidden) return
+  if (panel.open || album.open || document.hidden) {
+    if (speaking) hush()
+    return
+  }
   time += dt
   clock += dt
   if (mode === 'menu' || mode === 'out') {
     candle()
-    if (mode === 'out' && clock > 1.45) {
+    if (mode === 'out' && clock > 1.44 && !save.chapter && transitionTime > 2) say('dark')
+    if (mode === 'out' && clock > transitionTime) {
       menu.hidden = true
       mode = 'game'
       init(save.chapter)
     }
   } else if (mode === 'loop') {
     t += dt
+    if (!$('still').checked) breezeTime += dt
+    if (!$('soft').checked) lightTime += dt
     render()
-    if (t > 6.57) {
-      mode = 'menu'
-      title()
-    }
   } else {
     let delta = dt,
       steps = Math.ceil(delta / 0.05)

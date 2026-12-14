@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess,base64,shutil,tempfile
 with tempfile.TemporaryDirectory(dir='.') as d:
  src=Path(d)/'scene.js';out=Path(d)/'out.js'
- src.write_text(Path('game.js').read_text().replace('requestAnimationFrame(frame)','void 0')+'\n'+Path('still-life.js').read_text())
+ src.write_text(Path('game.js').read_text().replace("from './","from '../").replace('requestAnimationFrame(frame)','void 0')+'\n'+Path('still-life.js').read_text())
  subprocess.run(['node_modules/.bin/esbuild',str(src),'--bundle','--outfile='+str(out)],check=True)
  with sync_playwright() as w:
   b=w.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader'])
