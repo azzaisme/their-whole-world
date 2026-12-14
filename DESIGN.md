@@ -6,7 +6,7 @@ The player remains the parent. One gesture changes meaning as the child grows. S
 |---|---|
 | Birth | Find the newborn in the light. The parent steps up to the crib and supports the baby until the mattress takes the weight. Offer a finger, rock gently, shape a tune and settle the baby. |
 | First steps | Play peekaboo and ball, stand with two hands, then one. Let go, welcome the child back and mark their height. |
-| Play | Push a train together. Build a tower and watch it tumble. The child imitates the parent. Choose colours, share a drawing and put it on the fridge. |
+| Play | Push a train together. Build a tower and watch it tumble. The child imitates the parent. Choose colours, share a drawing and pin it to the corkboard. |
 | School | Prepare for the walk, stop for a flower and offer a hand at the gate. On another morning the child runs ahead. |
 | Cycling | Help steady the seat. Let the rider find their balance and come back. Early releases allow recovery. |
 | Teen years | Rain, tea and a familiar shoulder. Give the teenager time to come close without asking for an explanation. |
@@ -21,9 +21,15 @@ The first grip opens the frame from the two hands to the floating nursery. At ho
 
 The candle remembers playing the station in a toy railway. The quiet house brings that memory back. Its last observation about the little hand echoes the first grip. The hospital and the first moments of the new nursery stay silent.
 
+### Sound
+
+The piano in the nursery gives way to the family’s own eight-note song. The player chooses notes on the five stars. That melody returns an octave lower during the rainy evening, then at its original pitch in the final nursery. The closing music waits for it to finish.
+
+The toddler and play chapters share a playful theme. A second arrangement accompanies the two trips outdoors. A slower piece connects the rainy evening with packing up. Between pieces the sampled piano responds to touch, leaving space for footsteps, the room and the candle. The music and effects dip together under each line of dialogue.
+
 ### Wordless guidance
 
-Four arcs contract toward a fixed bright point on the object or hand. A tap starts a short action. For sustained actions even a brief tap shows the single glowing ring, which stays steady during contact. The sky light, reflected light and sunlight build together across the scene, then ease back after release. Two outward ripples and a high piano note signal when to open the hand. The hospital stays quiet. Photos exclude the cues. Players can disable the shapes independently of lighting, voice and captions.
+Four arcs contract toward a fixed bright point on the object or hand. A tap starts a short action. The pointing hand moves in to press and rests on a single steady gold ring during a hold. An open palm lifts away for release. The sky light, reflected light and sunlight build together across the scene, then ease back after release. Two outward ripples and a high piano note signal when to open the hand. The hospital stays quiet. Photos exclude the cues. Players can disable the shapes independently of lighting, voice and captions.
 
 [Franconeri and Simons](https://link.springer.com/article/10.3758/BF03194829) found that looming stimuli captured attention more reliably than receding ones in their experiments. The stationary bright center gives players a second way to spot the shrinking invitation. Following [Xbox Accessibility Guideline 103](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/103), each action has a distinct shape that remains legible with motion and sound off. Test comprehension with new players.
 

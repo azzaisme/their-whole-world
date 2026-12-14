@@ -12,12 +12,12 @@ Allow about 15–25 minutes. A scripted run responding promptly to cues takes ar
 
 ## Controls
 
-The opening plays on its own until the baby settles. Touch the bright point as four arcs close in. A single glowing circle means keep holding. As you hold, the room warms and the view opens up. Some of that space stays in view when you let go. When two ripples spread apart, let go.
+The opening plays on its own until the baby settles. Follow the pointing hand as four arcs close in. Keep holding while the finger rests on a single gold ring. As you hold, the room warms and the view opens up. Some of that space stays in view when you let go. Lift when the hand opens and two rings spread out.
 
 * Touch the scene, click, press Space or Enter, or use the bottom face button on a controller. A short tap is enough for some gestures. With Toggle hold, press again to release. An early release is safe.
 * Visual hints can be switched off independently of the lighting. Reduce motion keeps the same three shapes still and disables widening on contact. Reduce flicker also softens the light change.
 * Move with WASD, arrows or the left stick. Holding from a distance can bring the parent into reach. Some short gestures play through after a touch.
-* Move across the hanging stars to shape the lullaby. Try hiding and revealing your face, rolling the ball, guiding the train or ringing the bell. Tap a block or crayon, or use Q and E. Drag on the paper to draw together.
+* Move across the five window stars to shape the lullaby. Try hiding and revealing your face, rolling the ball, guiding the train or ringing the bell. Tap a block or crayon, or use Q and E. Drag on the paper to draw together.
 * Press Esc, P, controller Start or tap the upper right corner for settings and the family album. Use M to mute. Photographs can be downloaded separately or together. After completing the story you can revisit moments from the title menu album.
 * Choose Mother or Father before entering the hospital. The candle speaks by default once the browser permits audio. Settings include optional subtitles, separate voice volume, a narration switch, toggle hold, reduced motion and reduced flicker. The story can be played silently.
 
@@ -31,13 +31,15 @@ Use Node.js 22 with npm and Python 3. Run these commands from the repository roo
 
 The build writes index.html in the repository root. Run **python3 jam.py** from src to update the upload archive. Edit game.js for the scenes, animation, camera, sound and chapter logic. The menus are in shell.html. See [the design notes](DESIGN.md) and [asset credits](CREDITS.md).
 
-With the Python Playwright package and Chromium on PATH, run **python3 regression.py** from src. The simulated clock checks both hospital routes, early releases, joint positions, pedal contact, the seated pose, audio decoding, a subtitle cue, eight album moments and continuation into another generation. The nursery check samples two-handed support, clearance above the rail and the resting position at 60 Hz. It also checks that global light rises during a hold and settles after release with visual hints disabled. Add **cues** for an extra run driven by the three shapes with narration off, or **export** to render an example album. Run **python3 bake.py** to regenerate the candle still life before rebuilding.
+With the Python Playwright package and Chromium on PATH, run **python3 regression.py** from src. The tests cover both hospital routes, early releases, the window stars, train clearance, the drawing and lunchbox handoffs, pedal contact, the seated pose, all 56 audio decodes and peaks, chapter music, subtitles, eight album moments and continuation into another generation. The nursery check samples two-handed support, clearance above the rail and the resting position at 60 Hz. It also checks that global light rises during a hold and settles after release with visual hints disabled. Add **cues** for an extra run driven by the three shapes with narration off, or **export** to render an example album. Run **python3 bake.py** to regenerate the candle still life before rebuilding.
 
 [View an example album with story spoilers](family-album.jpg)
 
 ## Recording the candle
 
-The release contains 27 pre-recorded Kokoro lines. The public game needs no API key. The optional ElevenLabs tool runs locally from **src** with Node 22.9 or later and the development dependencies installed by **npm ci**.
+All audio is pre-recorded with ElevenLabs. The game mixes 27 lines from George, five instrumental pieces from Eleven Music, four pitched samples and 20 effects and ambiences. The playable build needs no key or network access. Building, testing and playing spend no credits.
+
+The optional ElevenLabs narration tool runs locally from **src** with Node 22.9 or later and the development dependencies installed by **npm ci**.
 
 Set **ELEVENLABS_API_KEY** in your environment or the ignored **src/.env** file. Use **npx -y @elevenlabs/cli@latest onboard check --env-path .env** to check setup. Never commit a key or include it in HTML. The default voice is George with Eleven Multilingual v2. **ELEVENLABS_VOICE_ID** and **ELEVENLABS_MODEL_ID** override those defaults.
 

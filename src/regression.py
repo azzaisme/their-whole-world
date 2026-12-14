@@ -6,6 +6,16 @@ src+="""
 let released=new Set(),history=[],duration=0,paused=0,records=[],lastId,stuck=0
 window.audioCheck=async()=>{
  await Promise.all(Object.values(loads))
+ if(!Object.keys(bank).every(k=>clips[k]?.duration>.1))throw Error('Undecodable audio')
+ for(const [id,buffer] of Object.entries(clips)){
+  const data=buffer.getChannelData(0)
+  let peak=0
+  for(const sample of data)peak=Math.max(peak,Math.abs(sample))
+  if(!(peak>.01 && peak<1))throw Error('Silent or clipping asset '+id)
+ }
+ for(const key of pieces.filter(Boolean))if(!(clips[key]?.duration>12))throw Error('Missing score '+key)
+ for(const key of ['rain','room','park'])if(!(clips[key]?.duration>8))throw Error('Missing ambience '+key)
+ for(const key of [...keysByPitch.map(k=>k[0]),'bells'])if(!clips[key])throw Error('Missing instrument '+key)
  if(!Object.keys(script).every(k=>clips[k]?.duration>.5))throw Error('Missing narration')
  $('subtitles').checked=true;mode='menu';say('tower',true);await Promise.resolve()
  if(!speaking||$('words').textContent!==script.tower)throw Error('Subtitle mismatch')
@@ -50,9 +60,15 @@ window.lightCheck=()=>{
  down()
  cameraBeat(true,false,false)
  const startSize=lens.size
+ if(bells.length!==5)throw Error('Missing window star')
+ for(const {star} of bells){
+  // Offset from the divider at the front face of the window in this view.
+  const x=Math.abs(star.position.x+.068), y=Math.abs(star.position.y-.047)
+  if(x<.06||x>.487||y<.06||y>.57)throw Error('Star on window frame')
+ }
  let last=0,previousSize=startSize
  for(let i=0;i<260;i++){
-  playScene()
+  playScene();cradleMotion()
   cameraBeat(true,false,false)
   if(lens.size<previousSize-1e-6)throw Error('Camera narrowed during first grip')
   previousSize=lens.size
@@ -60,8 +76,10 @@ window.lightCheck=()=>{
     throw Error('Invalid lighting during hold')
   last=warmth
  }
+ if(reachAmt<.98)throw Error('No reach during hold')
  up()
- for(let i=0;i<180;i++){playScene();cameraBeat(true,false,false)}
+ for(let i=0;i<180;i++){playScene();cradleMotion();cameraBeat(true,false,false)}
+ if(reachAmt>.01)throw Error('Hand did not withdraw')
  if(!reducedMotion.matches && !(previousSize>startSize*1.25 && lens.size>startSize && lens.size<previousSize))
    throw Error('Camera lost the wider nursery framing')
  if(last<.95||warmth>.005||sky.color.r-top.r>.005)throw Error('Invalid release')
@@ -95,14 +113,38 @@ window.run=(stop,wait=1)=>{
      seen.add(label)
      if(cue.kind==='release'){up();pointer=null;physical=false}
      if(!physical&&cue.kind==='hold'){pointer=pt;down();physical=true}
-     if(!physical&&cue.kind==='touch'){pointer=pt;down();up();pointer=null}
+     if(!physical&&cue.kind==='touch'){pointer=pt;down();physical=true}
    }else if(physical){up();pointer=null;physical=false}
  }else if([1,4].includes(C)&&stage===1&&progress>.35&&!released.has(C)){
     released.add(C);if($('toggle').checked)down();else up()
  } else if(release&&held){if($('toggle').checked)down();else up()}
  else if(hint&&!held){pointer=null;down()}
  playScene()
+ if(C===7 && (music || room || speaking))throw Error('Unexpected soundtrack in hospital')
+ if(t>entrances[C]+2 && pieces[C] && !musicStarted && !fade)throw Error('Missing music in chapter '+C)
  if(recover>0)released.add("safe"+C)
+ const action=visitName()
+ if(visit.running && (action==='train'||action==='pushBack')){
+  for(let car=0;car<3;car++){
+   const center=props.train.localToWorld(new V(.503*car,0,0))
+   if(blocks.some(block=>Math.abs(center.z-block.position.z)<.39))throw Error('Train lane obstructed')
+  }
+ }
+ if(visit.running && action==='pin'){
+  if(visit.age>5.5 && Math.abs(K.body.rotation.x)+Math.abs(K.body.position.z)>.01)
+   throw Error('Walking in drawing pose')
+  if(P.root.worldToLocal(drawPad.position.clone()).z<.34)throw Error('Paper crossed torso')
+  if(visit.age>4 && visit.age<11.4){
+   for(const arm of P.arms){
+    const palm=arm.userData.fore.localToWorld(new V(0,-.294,0))
+    if(Math.abs(drawPad.worldToLocal(palm).z)>.14)throw Error('Lost grip on drawing')
+   }
+  }
+  if(visit.age>11 && drawPad.position.distanceTo(props.board.localToWorld(new V(0,0,.079)))>.01)
+   throw Error('Drawing missed corkboard')
+ }
+ if(visit.running && action==='pack' && visit.age>4 && P.root.worldToLocal(props.lunch.position.clone()).z<.41)
+  throw Error('Lunchbox crossed torso')
  if(C&&C<8){
   for(const actor of [P,K,...(partner?[partner]:[])]){
    if(actor.arms.some(arm=>arm.scale.y>1.11))throw Error('Arm stretch '+id)
