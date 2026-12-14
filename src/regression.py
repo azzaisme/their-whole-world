@@ -23,8 +23,9 @@ window.audioCheck=async()=>{
  return Object.keys(clips).length
 }
 window.transferCheck=()=>{
- const info={samples:0,maxLength:0,maxSlip:0,clothClearance:Infinity}, point=new V()
+ const info={samples:0,maxLength:0,maxSlip:0,clothClearance:Infinity,elbowSpeed:0,elbowDrop:Infinity,headClearance:Infinity}, point=new V()
  let previous=null
+ const elbows=new Map()
  for(let frame=0;frame<=720;frame++){
   time=t=cradleAge=9+frame/60;dt=1/60;held=t>16.8
   cradleMotion()
@@ -32,7 +33,18 @@ window.transferCheck=()=>{
   if(Math.abs(child.scale.x-.91)>.0001)throw Error('Newborn changed size')
   if(t>14.44&&child.position.distanceTo(new V(.281,.811,-1.094))>.001)throw Error('Mattress drift')
   if(Math.abs(child.position.z+.576)<.31&&child.position.y<1.43)throw Error('Baby crossed rail')
-  for(const {palm,side,upper,sleeve,cloth} of hero.userData.sleeves){
+  for(const {palm,side,upper,sleeve,cloth,joint,shoulder} of hero.userData.sleeves){
+   const elbow=joint.getWorldPosition(new V())
+   if(t>=12 && t<=16.5){
+    const drop=palm.parent.localToWorld(shoulder.clone()).y-elbow.y
+    const clear=elbow.distanceTo(hero.userData.head.getWorldPosition(new V()))
+    const speed=elbow.distanceTo(elbows.get(side))/dt
+    info.elbowSpeed=Math.max(info.elbowSpeed,speed)
+    info.elbowDrop=Math.min(info.elbowDrop,drop)
+    info.headClearance=Math.min(info.headClearance,clear)
+    if(!(drop>.025 && clear>.44 && speed<1.55))throw Error('Elbow path '+t+' '+JSON.stringify(info))
+   }
+   elbows.set(side,elbow)
    cloth.updateWorldMatrix(true,false)
    const pos=cloth.geometry.attributes.position
    for(let i=0;i<pos.count;i++){

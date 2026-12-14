@@ -42,6 +42,7 @@ for (let id of ['vol', 'hints', 'toggle', 'soft', 'still', 'role', 'narrate', 's
   }
 }
 function title() {
+  stopPrologue()
   menu.style.opacity = 0
   menu.classList.remove('legacy')
   stopSceneAudio()
@@ -111,9 +112,16 @@ function base() {
   b.fillRect(0, H * 0.74, W, H * 0.26)
 }
 function candle() {
+  const quiet = $('still').checked || reducedMotion.matches
+  const move = quiet ? 0 : story.push
+  const zoom = 1 + move * (portrait ? 0.17 : 0.56)
+  a.save()
+  a.translate(X - (portrait ? 0 : 0.151 * W * move), Y + (portrait ? -0.04 : 0.086) * H * move)
+  a.scale(zoom, zoom)
+  a.translate(-X,-Y)
   a.drawImage(bg, 0, 0)
   a.save()
-  let k = mode === 'out' ? cl(1 - clock * 1.46) : 1
+  let k = mode === 'out' ? 1 - ease((clock - 0.1) / 0.69) : 1
   for (let i = 0; i < 71; i++) {
     let x = W * (0.49 + 0.504 * sin(17 * i + 0.01 * time)),
       y = H * (0.41 + 0.43 * cos(6 * i + time * 0.021))
@@ -127,6 +135,8 @@ function candle() {
   a.globalAlpha = k
   lightwash(a, 0, -79, 426 + f * 250, 457, '#fff794c4', '#ffb63965', '#ff7d3627', '#ff7d3600')
   lightwash(a, 0, -34, 129, 195, '#ffffd1', '#ffb5376c', '#ffb53700')
+  // The base stays on the wick. The tip bends in the draft.
+  a.transform(1,0,-f*0.87,1,0,0)
   a.rotate(f + 1.226 * (1 - k))
   a.scale(k, k * (1 + f))
   let flame = a.createLinearGradient(0, -198, 0, 13)
@@ -140,8 +150,15 @@ function candle() {
   if (mode === 'out') {
     a.fillStyle = 'rgba(3,2,9,' + (1 - k) * 0.85 + ')'
     a.fillRect(0, 0, W, H)
-    let n = clock - 0.41
-    if (n > 0) {
+    const glow = 1 - ease((clock - 0.71) / 1.65)
+    if (k < 0.35) {
+      a.save()
+      a.globalAlpha = glow * (1-k)
+      lightwash(a,X,Y,21*scale,17*scale,'#fff7b4','#ff965e85','#ff512000')
+      a.restore()
+    }
+    let n = (clock - 0.55) / 1.97
+    if (n > 0 && n < 1 && !quiet) {
       a.save()
       a.translate(X, Y)
       a.scale(scale, scale)
@@ -168,6 +185,16 @@ function candle() {
       a.restore()
     }
   }
+  if (mode === 'story' && story.ready && $('hints').checked) {
+    const q = quiet ? 0.55 : (story.rest / 1.75) % 1
+    a.globalAlpha = quiet ? 0.85 : 0.81*sin(pi*q)
+    a.lineWidth = 1.85/zoom
+    a.strokeStyle = '#fff5ca'
+    a.beginPath()
+    a.arc(X, Y-85*scale, (125-54*ease(q))*scale,0,pi*2)
+    a.stroke()
+  }
+  a.restore()
 }
 
 const R = new T.WebGLRenderer({ antialias: true }),
@@ -1610,11 +1637,11 @@ function cradleLife() {
   hero.position.set(mix(-0.57, -0.217, step) + sway, 0, mix(0.195, -0.184, step))
 
   const bow =
-    0.008 * breath + 0.17 * extend + 0.84 * lower - 0.64 * rise + 0.185 * reach + 0.028 * sin(rock) * rise
+    0.008 * breath + 0.216 * extend + 0.794 * lower - 0.64 * phase(14.64, 1.53) + 0.185 * reach + 0.028 * sin(rock) * rise
   const swayByHand = motion.sway * rise
   rig.pivot.rotation.z = 0.097 * swayByHand
   rig.pivot.rotation.x = bow
-  rig.pivot.position.y = 1.14 - 0.077 * (lower - rise) - 0.026 * sin(pi * step) ** 2
+  rig.pivot.position.y = 1.14 - 0.037 * (lower - rise) - 0.026 * sin(pi * step) ** 2
   for (const { side, foot, shin, thigh, knee } of rig.feet) {
     const f = phase(side < 0 ? 10.07 : 10.99, 1.01)
     const start = new V(side * 0.144, 0, -side * 0.061)
@@ -1683,7 +1710,7 @@ function cradleLife() {
     idle.x += (head ? 0.124 : 0.082) * swayByHand * (1 - reach)
     idle.y -= 0.044 * Math.abs(swayByHand) * (1 - reach)
     anchor.lerp(idle, rise)
-    anchor.y += 0.125 * sin(pi * rise)
+    anchor.y += 0.105 * sin(pi * rise)
     const pitch = mix(-0.23, 0.24, lower) + 0.17 * rise + 0.15 * reach
     palm.rotation.set(pitch - bow, -side * 0.17, side * 0.17 * (1 - clear), 'XYZ')
     palm.userData.digits.forEach((finger,j) => {
@@ -1695,16 +1722,16 @@ function cradleLife() {
     })
     const offset = new V(0, 0, mix(0.084, head ? 0.175 : 0.109, rise)).applyQuaternion(palm.quaternion)
     palm.position.copy(parent.worldToLocal(anchor)).sub(offset)
-    // Route both elbows above the rail before allowing the wrists to descend.
-    const over = phase(12.2, 1.18) - phase(15.6, 0.61)
+    // Guide each elbow outward in world space as the torso bows.
+    const over = phase(11.48, 1.14) * (1-phase(15.56, 0.82))
     const bend = new V(side * 0.76, -1, -0.46).lerp(
       head ? new V(side * 0.82, -0.35, -0.62) : new V(0.28, -0.53, 1),
       rise,
     )
-    const inward = new V(-side * 0.69, 0.19, -1).applyQuaternion(
-      parent.getWorldQuaternion(new T.Quaternion()).invert(),
-    )
-    bend.lerp(inward, over)
+    const down = phase(12.77,0.81) * (1-phase(15.01,0.59))
+    const pole = (head ? new V(1,-0.55,-0.31-0.39*down) : new V(-1,-1,0.08))
+      .applyQuaternion(parent.getWorldQuaternion(new T.Quaternion()).invert())
+    bend.lerp(pole, over)
     const mid = hinge(shoulder, palm.position, 0.43, 0.403, bend)
     joint.position.copy(mid)
     spanLink(upper, shoulder, mid)
@@ -3065,8 +3092,6 @@ let voice,
   music,
   musicStarted = false,
   pendingLine,
-  openingLine = false,
-  openingRest = 0,
   beatGlow = 0,
   lastClick = 0
 const heard = new Set(),
@@ -3189,6 +3214,7 @@ function say(id, force = false) {
     speechLevel.gain.linearRampToValueAtTime(0,startAt + length)
     src.connect(speechLevel).connect(voice)
     speaking = src
+    src.lineId = id
     duck.gain.setTargetAtTime(0.32, audio.currentTime, 0.075)
     if ($('subtitles').checked) $('words').textContent = script[id]
     src.onended = () => {
@@ -3714,12 +3740,12 @@ function pause() {
   keys = {}
   pointer = null
   $('leave').hidden = mode === 'menu'
-  $('back').innerText = mode === 'game' ? 'Resume' : 'Back'
+  $('back').innerText = mode === 'menu' ? 'Back' : 'Resume'
   $('role').disabled = mode === 'game' && C >= 7
   $('confirm').hidden = true
   $('restart').hidden = false
   buttonDown = false
-  if (mode === 'game') audio?.suspend().catch(() => {})
+  if (mode === 'game' || mode === 'story') audio?.suspend().catch(() => {})
   panel.showModal()
 }
 $('leave').onclick = () => {
@@ -3748,7 +3774,7 @@ $('cancel').onclick = () => {
 }
 $('pause').onclick = pause
 function menuControls() {
-  const hide = mode !== 'game' || t < (C ? 2 : 8) || fade > 0 || C === 8
+  const hide = mode !== 'story' && (mode !== 'game' || t < (C ? 2 : 8) || fade > 0 || C === 8)
   if ($('pause').hidden !== hide) $('pause').hidden = hide
 }
 function paperArt() {
@@ -4295,13 +4321,13 @@ function updateCue() {
     const finished = buttonDown && !toggle && !sustaining && ['drag', 'hold', 'release'].includes(cue.kind)
     if (release || lifting || tapped || finished) kind = 'release'
     else if (sustaining && held) kind = dragAction() ? 'drag' : 'hold'
-    else if (hint && !held && !speaking && !pendingLine) kind = 'touch'
+    else if (hint && !held && ((!speaking && !pendingLine) || (!C && (stage === 0 || visitName()==='sway')))) kind = 'touch'
   }
   if (kind !== cue.kind) {
     cue.age = 0
     cue.lift = kind === 'release' && !release ? cue.last : null
     cue.kind = kind
-    if (kind === 'release' && C !== 7 && !speaking && !visitName()) piano(783.99, 1.2, 0.04)
+    if (kind === 'release' && C !== 7 && (C || stage !== 1) && !speaking && !visitName()) piano(783.99, 1.2, 0.04)
   }
   cue.age += dt
 }
@@ -4673,6 +4699,7 @@ function prepareNursery() {
   world = new T.Scene()
 }
 function init(c) {
+  if (menu.classList.contains('listening')) stopPrologue()
   if (c === 7 && !prepared) prepareNursery()
   hush()
   cradleAge = 0
@@ -5259,6 +5286,9 @@ function interlude() {
   focus = K
   const before = visit.age
   const pressed = held && !visit.wasHeld
+  if (!C && name === 'sway' && !save.generation && $('hints').checked && visit.running && held && visit.age < 2.5) {
+    if (!speaking && !pendingLine && !heard.has('sweep')) say('sweep')
+  }
   if (name === 'peek' && visit.wasHeld && !held && visit.age > 1.5) visit.revealed = true
   visit.wasHeld = held
   if (visit.running && held && (name === 'sway' || name === 'train')) {
@@ -6299,18 +6329,34 @@ function stepStory() {
   if (!C) {
     if ((cradleAge < 14.42 && cradleAge + dt >= 14.42) || (cradleAge < 11.76 && cradleAge + dt >= 11.76))
       here('cloth', 0.068)
+    // The pulse in the dark resolves into the child's first small sound.
+    if (cradleAge < 1.82 && cradleAge + dt >= 1.82) here('beat',0.116)
+    if (cradleAge < 2.74 && cradleAge + dt >= 2.74) here('newborn',0.28)
     cradleAge += dt
     focus = hand
     if (!stage) {
+      // Leave the transfer quiet. If a player reaches in before the
+      // sentence ends, respond immediately and allow time for both lines.
+      const teach = !save.generation && $('hints').checked && $('narrate').checked
+      const toggle = $('toggle').checked
+      if (teach && cradleAge >= 15.85 && !props.introduced) {
+        props.introduced = true
+        say(toggle ? 'switchOn' : 'guide')
+      }
       hint = cradleAge > 16.6 && !h
-      if (h && cradleAge > 16 && charge(4.2)) {
+      const explaining = teach && ['guide','switchOn'].includes(speaking?.lineId || pendingLine)
+      if (teach && !explaining && h && cradleAge > 16 && !props.explained && progress < 0.32) {
+        props.explained = true
+        say(toggle ? 'switchOff' : 'spread')
+      }
+      if (h && cradleAge > 16 && charge(explaining ? 18 : 4.2)) {
         remember(0)
         change(1)
+        if (!heard.has('letGo')) say('letGo', true)
       }
     } else if (stage === 1) {
       release = h
       if (!h) {
-        say('finger')
         change(2)
       }
     } else if (stage === 2) {
@@ -7311,6 +7357,66 @@ function render() {
     }
   }
 }
+// Play one memory at a time. Pauses start when the recording actually ends.
+const memory = [
+  ['wick',1.65], ['littleHand',0.64], ['teaCold',0.94],
+  ['stillThere',0.97], ['stayed',1.09], ['humming',0.66], ['passedOn',1.32],
+]
+const story = { index:0, rest:0, push:0, ready:false, fire:null }
+function stopPrologue() {
+  story.fire?.fade(0.42)
+  Object.assign(story,{index:0,rest:0,push:0,ready:false,fire:null})
+  menu.classList.remove('listening')
+  menu.querySelector('main').inert = false
+  $('skip').hidden = true
+}
+function extinguish() {
+  if (mode !== 'story') return
+  story.fire?.fade(0.82)
+  story.fire = null
+  hush()
+  mode = 'out'
+  clock = story.rest = 0
+  $('skip').hidden = true
+  loads.breath.then(()=>{if(mode==='out') here('breath',0.3)})
+}
+function candleBeat() {
+  if (mode === 'story') {
+    if (!story.fire && clips.crackle) story.fire = here('crackle',0.87,1,true)
+    story.push = ease(clock/11.5)
+    if (speaking || pendingLine) return
+    story.rest += dt
+    const voiced = $('narrate').checked && (+$('vol').value * +$('speech').value > 0 || $('subtitles').checked)
+    if (!voiced || audio.state !== 'running') {
+      if (clock > 2.75) extinguish()
+      return
+    }
+    if (story.index < memory.length) {
+      const [id,gap] = memory[story.index]
+      if (story.rest < gap) return
+      story.index++
+      story.rest = 0
+      say(id)
+    } else {
+      story.ready = story.rest > 1.2
+      if (story.rest >= 5.1 || !$('hints').checked && story.rest > 2.1) extinguish()
+    }
+  } else if (mode === 'out') {
+    if (clock >= 0.84 && !heard.has('out') && !pendingLine) say('out')
+    if (!save.chapter && clock > 2.46 && !speaking && !pendingLine && !heard.has('dark')) say('dark')
+    const audible = $('narrate').checked && (+$('vol').value * +$('speech').value > 0 || $('subtitles').checked)
+    const last = save.chapter ? 'out' : 'dark'
+    const finished = !audible || heard.has(last) && !speaking && !pendingLine
+    if (finished || clock > 7) story.rest += dt
+    if (clock > 1.58 && story.rest > 0.12 && menu.style.opacity !== '0') menu.style.opacity = 0
+    if (clock > 2.95 && story.rest > 1.52) {
+      menu.hidden = true
+      mode = 'game'
+      init(save.chapter)
+    }
+  }
+}
+$('skip').onclick = extinguish
 function start() {
   if (mode === 'loop') {
     continueStory()
@@ -7326,20 +7432,22 @@ function start() {
     continueStory()
     return
   }
-  loads.breath.then(() => {
-    if (mode === 'out') here('breath', 0.3)
-  })
+  stopPrologue()
   heard.clear()
-  openingLine = $('narrate').checked && !save.chapter
-  openingRest = 0
-  mode = 'out'
   hush()
-  if (save.chapter) say('out', true)
+  mode = 'story'
   clock = 0
-  menu.style.opacity = 0
+  menu.classList.add('listening')
+  menu.querySelector('main').inert = true
+  play.blur()
+  $('skip').hidden = false
+  if (save.chapter) extinguish()
 }
 play.onclick = start
-art.onclick = start
+art.onclick = () => {
+  if (mode === 'story' && story.ready) extinguish()
+  else if (mode !== 'story') start()
+}
 $('gear').onclick = pause
 $('sound').onclick = () => {
   $('vol').value = +$('vol').value ? 0 : 65
@@ -7419,7 +7527,11 @@ onkeydown = (e) => {
   if (e.code === 'Space' || e.code === 'Enter') {
     if (mode === 'menu' && document.activeElement.tagName === 'BUTTON' && e.code === 'Enter') return
     e.preventDefault()
-    mode === 'menu' || mode === 'loop' ? start() : down()
+    if (mode === 'story') {
+      if (story.ready || document.activeElement === $('skip')) extinguish()
+      else if (document.activeElement === $('pause')) pause()
+    } else if (mode === 'menu' || mode === 'loop') start()
+    else down()
   }
 }
 onkeyup = (e) => {
@@ -7434,6 +7546,10 @@ onblur = () => {
 }
 document.onvisibilitychange = () => {
   if (document.hidden && mode === 'game') pause()
+  if (mode === 'story' || mode === 'out') {
+    if (document.hidden) audio?.suspend().catch(()=>{})
+    else if (!panel.open && !album.open) audio?.resume().catch(()=>{})
+  }
 }
 let buttonA = false,
   buttonStart = false
@@ -7460,6 +7576,7 @@ function poll() {
     if (album.open) browse(1)
     else if (panel.open) panel.close()
     else if (mode === 'menu' || mode === 'loop') start()
+    else if (mode === 'story' && story.ready) extinguish()
     else down()
   }
   if (!press && buttonA) up()
@@ -7483,27 +7600,14 @@ function frame(now) {
     }
   }
   if (panel.open || album.open || document.hidden) {
-    if (speaking) hush()
+    if (speaking && mode !== 'story' && mode !== 'out') hush()
     return
   }
   time += dt
   clock += dt
-  if (mode === 'menu' || mode === 'out') {
+  if (mode === 'menu' || mode === 'story' || mode === 'out') {
     candle()
-    // Let the flame die first. Count the quiet beat from the real end of
-    // George's line, even when decoding or audio startup takes longer.
-    if (mode === 'out' && openingLine && clock >= 0.78) {
-      if (!heard.has('letGo')) say('letGo')
-      else if (!speaking && !pendingLine) openingRest += dt
-    }
-    if (
-      mode === 'out' &&
-      (clock > 9 || (openingLine ? openingRest >= 0.62 : clock > 1.48 && !speaking && !pendingLine))
-    ) {
-      menu.hidden = true
-      mode = 'game'
-      init(save.chapter)
-    }
+    candleBeat()
   } else if (mode === 'loop') {
     t += dt
     if (!$('still').checked) breezeTime += dt
