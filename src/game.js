@@ -4507,39 +4507,47 @@ function sparkleWindow() {
     bells.push({ star, shinePoint, gold, life: 0 })
   }
 }
+function inSong(){return !C && stage===2 && !visitName() && bells.length===5}
+function songNote(i){return save.inherited?.song?.[i] ?? phrase[i]}
+function windowPoint(i){
+  const point=bells[i].star.getWorldPosition(new V()).project(cam)
+  return {x:W*(1+point.x)/2,y:H*(1-point.y)/2}
+}
 function lullaby() {
   let n = -1
-  if (!C && stage === 2 && !visitName()) {
-    n = Math.min(7, Math.floor(progress * 8))
-    let pick = save.inherited?.song?.[n] ?? phrase[n]
-    const sweeping = held && pointer
-    let overStar = false
-    const steering = Math.abs(axisInput()) > .25
-    if (steering && held) props.foundStars = true
-    if (sweeping) {
-      const radius = Math.min(44, Math.max(20, Math.min(W,H)*.058))
-      let best = radius
-      bells.forEach(({ star }, j) => {
-        const pos = star.getWorldPosition(new V()).project(cam)
-        const d = Math.hypot(((pos.x + 1) * W) / 2 - pointer.x, ((1 - pos.y) * H) / 2 - pointer.y)
-        if (d < best) {
-          best = d
-          pick = j
-          props.foundStars = overStar = true
-        }
-      })
-    } else if (axisInput() < -0.25) pick = Math.max(0, pick - 1)
-    else if (axisInput() > 0.25) pick = Math.min(4, pick + 1)
-    // Sound a crossed star immediately, then remember the player's last
-    // choice in each of the eight beats for the later reprises.
-    const crossed = overStar && pick !== save.song[n] && time - motion.noteAt > 0.16
-    if (held && n >= 2) say('stars')
-    if (held && (n !== melodyStep || crossed)) {
-      save.song[n] = pick
-      melodyStep = n
-      bells[pick].life = 1
-      motion.noteAt = time
-      piano(523.25 * 2 ** (pentatonic[pick] / 12), 3.5, 0.081)
+  if (inSong()) {
+    n=Math.min(7,Math.floor(progress*8))
+    const target=songNote(n)
+    let pick=target, over=-1
+    const contact=held ? pointer : props.starTap
+    props.starTap=null
+    if(contact){
+      let best=T.MathUtils.clamp(Math.min(W,H)*.072,22,42)
+      for(let i=0;i<bells.length;i++){
+        const pt=windowPoint(i)
+        const distance=Math.hypot(pt.x-contact.x,pt.y-contact.y)
+        if(distance<best){best=distance;over=i}
+      }
+      if(over!==-1)pick=over
+    } else if(held && Math.abs(axisInput())>.25){
+      pick=T.MathUtils.clamp(target+Math.sign(axisInput()),0,4)
+    }
+    // Keep the player's variations. A fingertip resting on the last
+    // note cannot accidentally overwrite the next note in the melody.
+    const crossed=over!==-1 && over!==props.lastStar && time-motion.noteAt>.16
+    if((held || over!==-1) && n>=2)say('stars')
+    if((held || over!==-1) && (n!==melodyStep || crossed)){
+      if(!crossed && over!==-1)pick=target
+      save.song[n]=pick
+      melodyStep=n
+      bells[pick].life=1
+      motion.noteAt=time
+      piano(523.25*2**(pentatonic[pick]/12),3.5,.081)
+    }
+    if(over===-1 || crossed)props.lastStar=over
+    if(over===target && props.struck!==n){
+      props.struck=n
+      bells[target].life=1
     }
   } else if ((C === 5 && stage === 3) || (C === 8 && t >= 8.7)) {
     n = Math.floor((C === 8 ? t - 8.7 : u) / 0.861)
@@ -4556,12 +4564,10 @@ function lullaby() {
       gold.scale.setScalar(0.011 + 0.045 * life + 0.023 * k)
       shinePoint.material.opacity = k + life * 0.62
       shinePoint.scale.setScalar(0.14 + 0.26 * life)
-      if(!C && stage===2 && !visitName() && !props.foundStars && $('hints').checked){
-        const quiet = reducedMotion.matches || $('still').checked || $('soft').checked
-        const wave = quiet ? .72 : (.5+.5*cos(lightTime*3.5-star.position.x*4))**2
-        gold.scale.setScalar(.033+.029*wave)
-        shinePoint.scale.setScalar(.27+.31*wave)
-        shinePoint.material.opacity=.48+.46*wave
+      if(inSong() && $('hints').checked && i===songNote(n)){
+        gold.scale.setScalar(.049+.016*life)
+        shinePoint.scale.setScalar(.49+.14*life)
+        shinePoint.material.opacity=.82
       }
       bells[i].life *= Math.exp(-dt * 2.16)
     })
@@ -5416,17 +5422,27 @@ function cameraBeat(birth, street, fixed) {
   else if(shift)size*=1+.32*shift
   if(C===1 && !fixed && !reducedMotion.matches){
     const watch=visitName()==='crawl'?ease((visit.age-6)/2.4)*(1-ease((visit.age-11)/1)):
-      visitName()==='stand'?ease((visit.age+.15)/1.9)*(1-ease((visit.age-4.3)/1.3)):
+      visitName()==='returnBall'?ease((visit.age-6)/3):
+      visitName()==='stand'?1:
+      !visitName()&&stage===0?1-ease(u/2.5):
       !visitName()&&stage===2?ease(u/1.1)*(1-ease((u-5.65)/2.2)):0
-    if (visitName()==='peek') {
-      const close=ease(visit.age/1.35)*(1-ease((visit.age-5.24)/2.68))
+    if (visitName()==='surprise') {
+      const close=ease(visit.age/1.92)*(1-ease((visit.age-6.34)/2))
+      goal.lerp(p.clone().lerp(k,.5).setY(.92),1-close)
+      size=mix(Math.max(3.48,2.96*H/W),size,ease((visit.age-6.34)/2))
       goal.lerp(p.clone().setY(1.39),close)
       size=mix(size,Math.max(2.1,1.64*H/W),close)
     }
     const distance=Math.abs(k.x-p.x)+Math.abs(k.z-p.z)
     goal.lerp(p.clone().lerp(k,.6).setY(.86),watch)
-    const framing=visitName()==='stand' ? 2.65 : visitName()==='crawl' ? 3.06 : 3.48
+    const framing=visitName()==='stand' ? 2.55 : visitName()==='crawl' ? 3.06 : 3.48
     size=mix(size,Math.max(framing,(1.82+.89*distance)*H/W),watch)
+  }
+  // Settle on the panes before the first note and keep them still under a thumb.
+  if(!C && stage===2 && !visitName() && !fixed && !reducedMotion.matches){
+    const close=ease(u/1.75)
+    goal.lerp(new V(-.05,1.93,-1.83),close)
+    size=mix(size,Math.max(1.96,1.75*H/W),close)
   }
   if (!lens) lens = { at: goal.clone(), size, up: 10.5 }
   const rate = C===8 && mode==='loop' && (fixed || reducedMotion.matches) ? 1 : response(street ? 3.85 : 2.35)
@@ -5533,8 +5549,8 @@ function packStroke(action, seconds) {
 // The centre of the arc is wherever the press landed. Project onto the
 // nearest part of the arch so small off-path movements don't break contact.
 function eyeStroke(name,before) {
-  const start=name==='rain' ? 5.78 : 1.38
-  const end=name==='rain' ? 8.37 : 4.36
+  const start=name==='rain' ? 5.78 : 2.13
+  const end=name==='rain' ? 8.37 : 5.11
   if(visit.age<start || before>end+.00001) return
   const rub=visit.eyeStroke??={y:0,distance:0,elapsed:0,manual:false,started:false,done:false}
   if(rub.done) return
@@ -5669,9 +5685,9 @@ function updateCue() {
 }
 function cueAnchor() {
   const name = visitName()
-  if (!C && stage === 2 && !name && bells.length) return bells[2].star.parent.getWorldPosition(new V())
+  if(inSong()) return bells[songNote(Math.min(7,Math.floor(progress*8)))].star.getWorldPosition(new V())
   if (!C) return gripCenter()
-  if (name === 'rain' || name === 'peek') return P.head.getWorldPosition(new V())
+  if (name === 'rain' || name === 'surprise') return P.head.getWorldPosition(new V())
   if (name === 'measure') return new V(2.28, 1.08, -2.69)
   if (name === 'garden') return new V(4.54, 0.34, 1.76)
   if (name === 'picture' && props.picture) return props.picture.getWorldPosition(new V())
@@ -5710,7 +5726,7 @@ function guidePlacement(kind, x, y, size) {
       y:W>H ? H*.52 : far ? H-pad : pad,size:Math.min(size,.94,W/185,H/185)}
   }
   // Leave the parent and child unobstructed even with a mouse or keyboard.
-  if (!C && stage===2 && !visitName() && !props.foundStars && (!cue.touch || !buttonDown))
+  if (inSong())
     return {x:clamp(x,margin,W-margin),y:clamp(y+Math.max(98,H*.18),margin,H-margin),size,offset:true}
   if (!C && visitName()==='sway' && kind!=='touch' && (!cue.touch || !buttonDown))
     return {x: W>H ? W-margin : W*.5, y: W>H ? H*.52 : H-margin-12, size:Math.min(size,.94)}
@@ -5948,34 +5964,87 @@ function drawCue() {
   v.fill(symbol)
   v.restore()
 }
-function guiding() {
-  if (mode !== 'game' || fade || C === 8) return
-  // A travelling glint belongs to the five actual panes. It persists
-  // through an idle hold, and disappears on the first deliberate note.
-  if(!C && stage===2 && !visitName() && !props.foundStars && $('hints').checked){
-    const steady=reducedMotion.matches || $('soft').checked || $('still').checked
-    const scale=T.MathUtils.clamp(Math.min(W,H)/620,.74,1.42)
-    for(const {star} of bells){
-      const point=star.getWorldPosition(new V()).project(cam)
-      const wave=steady ? .72 : (.5+.5*cos(lightTime*3.5-star.position.x*4))**2
-      const r=scale*(6+8*wave)
-      v.save()
-      v.translate(W*(1+point.x)/2,H*(1-point.y)/2)
-      v.globalAlpha=.57+.43*wave
-      v.fillStyle='#fff8cf'
-      v.shadowColor='#ffb74a'
-      v.shadowBlur=9*scale
-      v.beginPath()
-      v.moveTo(0,-r)
-      for(let i=0;i<4;i++){
-        v.quadraticCurveTo(.1*r,-.1*r,r,0)
-        v.rotate(pi/2)
-      }
-      v.fill()
-      v.restore()
+// Eight beats on five panes. The ring marks this note, the moving spark
+// previews the next, and the row below the window remembers completed beats.
+function drawMelody(){
+  const quiet=reducedMotion.matches || $('soft').checked || $('still').checked
+  const beat=Math.min(7,Math.floor(progress*8))
+  const active=songNote(beat), next=songNote(beat+1)
+  const pts=bells.map((_,i)=>windowPoint(i))
+  const from=pts[active], to=pts[next]
+  const spacing=Math.hypot(pts[0].x-pts[2].x,pts[0].y-pts[2].y)
+  const scale=T.MathUtils.clamp(Math.min(Math.min(W,H)/425,spacing/43),.46,1.35)
+  const phase=quiet ? .5 : (time*.76)%1
+  const glow='#ffbe4d', lit='#fff5bf', ink='#53364d'
+  v.save()
+  v.lineCap='round'
+  function path(width,color){
+    v.strokeStyle=color
+    v.lineWidth=width*scale
+    v.stroke()
+  }
+  function star(x,y,r,color){
+    v.save()
+    v.translate(x,y)
+    v.shadowColor=glow
+    v.shadowBlur=r*.82
+    v.fillStyle=color
+    v.beginPath()
+    for(let i=0;i<8;i++){
+      const radius=i%2 ? r*.32 : r
+      v.lineTo(radius*sin(i*pi/4),-radius*cos(i*pi/4))
+    }
+    v.closePath()
+    v.strokeStyle=ink
+    v.lineWidth=1.8*scale
+    v.stroke()
+    v.fill()
+    v.restore()
+  }
+  if(to && next!==active){
+    v.beginPath()
+    v.moveTo(from.x,from.y)
+    v.lineTo(to.x,to.y)
+    path(4,ink)
+    path(1.7,glow)
+    const f=ease(phase)
+    star(mix(from.x,to.x,f),mix(from.y,to.y,f),6*scale,'white')
+  }
+  pts.forEach(({x,y},i)=>{
+    if(i!==active)star(x,y,(i===next?10:6)*scale,i===next?glow:'#e5e7ff')
+  })
+  v.beginPath()
+  v.arc(from.x,from.y,(quiet?26:33-11*ease(phase))*scale,0,2*pi)
+  path(5,ink)
+  path(2.6,lit)
+  star(from.x,from.y,scale*(16+3*sin(pi*phase)),lit)
+  const y=Math.min(H-22*scale,Math.max(...pts.map(p=>p.y))+62*scale)
+  const cx=T.MathUtils.clamp((Math.min(...pts.map(p=>p.x))+Math.max(...pts.map(p=>p.x)))/2,100*scale,W-100*scale)
+  for(let j=0;j<8;j++){
+    const x=cx+(j-3.5)*21*scale
+    if(j===beat)star(x,y,10*scale,lit)
+    else {
+      oval(v,x,y,5*scale,5*scale,ink)
+      oval(v,x,y,3.4*scale,3.4*scale,j<beat?glow:'#9892a3')
     }
   }
-  drawCue()
+  if(!held && hint){
+    v.translate(from.x+10*scale,from.y+(quiet?17:23-9*ease(phase))*scale)
+    v.scale(scale,scale)
+    v.rotate(-.41)
+    v.strokeStyle=ink
+    v.lineWidth=4
+    v.stroke(pointing)
+    v.fillStyle='#fff8df'
+    v.fill(pointing)
+  }
+  v.restore()
+}
+
+function guiding() {
+  if (mode !== 'game' || fade || C === 8) return
+  if(inSong() && $('hints').checked) drawMelody()
+  else drawCue()
   if (ghost > 0) {
     let count = flashback.length
     flashback.forEach((img, i) => {
@@ -6699,15 +6768,14 @@ function actList() {
     ],
     '1/-3': [
       ['crawl', 12, 'crawl', 2.4],
-      ['peek', 8],
-      ['peekBack', 8],
+      ['peekBack', 4.2],
     ],
     '1/0': [
       ['roll', 10, 'ball', 7.3],
       ['returnBall', 9],
-      ['stand', 5.6],
+      ['stand', 7.4],
     ],
-    '1/3': [['beckon', 9]],
+    '1/3': [['surprise', 8.4], ['beckon', 4.5]],
     '1/4': [
       ['nestle', 11.8, 'hug', 0.55],
       ['measure', 16],
@@ -6781,7 +6849,8 @@ function interlude() {
   const automatic = [
     'crawl',
     'rain',
-    'peek',
+    'stand',
+    'surprise',
     'peekBack',
     'returnBall',
     'pushBack',
@@ -6887,7 +6956,7 @@ function interlude() {
       if (manual && along > 0.98 && goal - visit.age < 0.025) visit.age = duration * 0.808
     }
   }
-  if (name==='rain' || name==='peek') eyeStroke(name,before)
+  if (name==='rain' || name==='surprise') eyeStroke(name,before)
   const age = visit.age,
     r = cl(age / duration),
     q = ease(r),
@@ -6956,20 +7025,19 @@ function interlude() {
         reach = 0.98 * through(0.56, 0.91)
         break
       }
-      case 'peek':
-      case 'peekBack': {
-        const child = name === 'peekBack'
-        const cover = through(0.02, 0.24) * (1 - through(0.54, 0.68))
-        if (child) {
-          kn = cover * .31
-          kWave = +(r > .73)
-        } else {
-          yaw=mix(yaw,.73,through(0,.16)*(1-through(.59,.79)))
-          nod += cover*.12
-          kr = .94*q
-        }
-        if (cross(duration * 0.69)) here('giggle', 0.082)
-        k.y = 0
+      case 'peekBack':
+        kn=.25*through(.02,.24)*(1-through(.54,.68))
+        kWave=+(r>.73)
+        if(cross(duration*.69)) here('giggle',.082)
+        break
+      case 'surprise': {
+        // Let the parent register the third landing before the hands rise.
+        const turn=through(.05,.23)*(1-through(.71,.96))
+        yaw=mix(1.51,.84,turn)
+        ky=-1.27
+        kr=1.24-.28*through(.67,.93)
+        lean=.06*sin(age*3.4)
+        nod=.26-.29*through(0,.09)+.14*turn+.28*through(.72,.95)
         break
       }
       case 'roll':
@@ -7004,7 +7072,7 @@ function interlude() {
         ks = 0
         kr = 1.34
         tilt = 0.58 + 0.13 * ks
-        grip = r > 0.84
+        grip = r > .934
         k.y = 0
         break
       case 'beckon':
@@ -7421,7 +7489,7 @@ function interlude() {
     pose(K, ky, kw, kr, kWave, ks, lean, kn)
     // Stay on the rug until the single rise immediately before first steps.
     if (name==='crawl') toddlerRise(0,through(.69,.91))
-    if (name==='peek' || name==='peekBack') toddlerRise(0,1)
+    if (name==='peekBack') toddlerRise(0,1)
     if (name==='roll') toddlerRise(0,1-through(.005,.14)+through(.42,.67))
     if (name==='returnBall') toddlerRise(0,1-through(.31,.44))
     if (name === 'train' || name === 'pushBack') {
@@ -7430,7 +7498,11 @@ function interlude() {
         (name === 'pushBack' ? 1 - through(0.705, 0.808) : 1)
       childBend(crouched, 0.716 * crouched)
     }
-    if (name === 'stand') toddlerRise(r)
+    if (name === 'stand') {
+      // Both palms on the rug, then rise once the parent is beside the child.
+      toddlerRise(through(.17,.9))
+      K.head.rotation.x-=.14*through(.73,.91)
+    }
     if (name === 'pin' && visit.wait < 0.56) {
       const stand = 1 - ease(visit.wait / 0.56)
       childBend(visit.rise * stand, (0.34 + 0.51 * visit.rise) * stand)
@@ -7476,7 +7548,15 @@ function interlude() {
     if (touchCup) touch(K, 1, props.cup0.position)
     if (pc) pc.forEach((v, i) => touch(P, i, v))
     if (name==='rain') rubEyes(age-4.92,4.42)
-    if (name==='peek') rubEyes(age-.52,4.82)
+    if (name==='surprise') {
+      const wonder=through(0,.055)*(1-through(.11,.18))+.72*through(.73,.8)*(1-through(.88,.99))
+      for(const [i,eye] of P.eyes.entries()){
+        eye.scale.y*=1+.45*wonder
+        P.head.userData.brows[i].position.y+=.032*wonder
+        P.head.userData.smile[i].rotation.z+=(i?1:-1)*.21*through(.69,.94)
+      }
+      rubEyes(age-1.27,4.82)
+    }
     if (name==='peekBack') {
       // Imitate the parent by hiding, then opening both hands for the reveal.
       const cover=through(.02,.24)*(1-through(.54,.68))
@@ -8053,7 +8133,13 @@ function stepStory() {
     } else if (stage === 2) {
       hint = !h
       rock += dt * (1.22 + Math.min(1.6, pointerSpeed))
-      if (h && charge(25.6 / (1 + Math.min(0.36, pointerSpeed * 0.19 + Math.abs(a) * 0.25)))) {
+      const beat=Math.floor(progress*8)
+      if(props.struck===beat){
+        // Finish this note even if the player taps and lifts between frames.
+        sustaining=h
+        progress=Math.min((beat+1)/8,progress+dt/8)
+      } else if(h) charge(25.6)
+      if(progress>=1){
         persist()
         change(3)
       }
@@ -8155,7 +8241,7 @@ function stepStory() {
         ky = -1.27
         kv = 1
       }
-      if (u > 7.9) advance(3)
+      if (u > 5.22) advance(3)
     } else if (stage === 3) {
       ky = -1.34
       kr = 1.18
@@ -9438,6 +9524,7 @@ function down() {
   if (!held) {
     motion.pack = null
     startMotion()
+    if(inSong() && pointer) props.starTap={...pointer}
     if (visit.stage === stage && visit.start && (!visit.running || (hint && visit.eyeStroke)) && visit.list?.[visit.index])
       visit.tapped = true
     if (selectObject()) {

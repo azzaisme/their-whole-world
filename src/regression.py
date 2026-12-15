@@ -433,6 +433,7 @@ window.run=(stop,wait=1)=>{
  let litRide=false
  let left=Infinity,right=-Infinity,swayLeft=false, swayRight=false, trainLeft=false,trainReverse=false
  const rubRange=new Map()
+ let rose=false,walked=false,notes=new Set()
  const cues=stop==='cues'
  if(cues){$('narrate').checked=false;hush();buttonDown=false}
  while(mode==='game'&&duration<2200&&stuck<1350){
@@ -465,7 +466,8 @@ window.run=(stop,wait=1)=>{
        const span=Math.min(125,Math.min(W,H)*.154)
        const vertical=action==='lift'||action==='lower'
        const y=vertical?(action==='lift'?-1:1)*Math.min(1,q*1.4):action==='push'?x*.2:0
-       pointer=action==='rub'
+       if(inSong() && !notes.has(Math.floor(progress*8))){drawMelody();notes.add(Math.floor(progress*8))}
+       pointer=inSong() ? pt : action==='rub'
          ? {x:motion.origin.x+guideArc(x),y:motion.origin.y+rubRadius()*x}
          : {x:motion.origin.x+(vertical?0:span*x), y:motion.origin.y+y*span}
      }
@@ -482,6 +484,12 @@ window.run=(stop,wait=1)=>{
  if(t>entrances[C]+2 && pieces[C] && !musicStarted && !fade)throw Error('Missing music in chapter '+C)
  if(recover>0)released.add("safe"+C)
  const action=visitName()
+ if(C===1 && action==='stand' && visit.age>6.7){
+   if(K.legs[0].getWorldPosition(new V()).y<.35) throw Error('Child did not stand')
+   rose=true
+ }
+ if(C===1 && stage===2 && u>4.2 && K.pos.x>2.2) walked=true
+ if(C===1 && action==='surprise' && (!rose||!walked))throw Error('Early reaction')
  if(C===1 && (stage<0 || action==='roll' || action==='returnBall')){
    for(const leg of K.legs)if(leg.getWorldPosition(new V()).y>.29)
      throw Error('Child stood before the first stand '+action+' '+stage)
@@ -491,7 +499,7 @@ window.run=(stop,wait=1)=>{
   if(action && visit.eyeStroke?.manual && cue.kind==='drag'){
     for(const j of [0,1]){
       const hand=P.head.worldToLocal(P.arms[j].userData.fore.localToWorld(new V(0,-.289,0)))
-      if(K.arms[j].userData.aim || !['rain','peek'].includes(action))throw Error('Child mimicked the eye rub')
+      if(K.arms[j].userData.aim || !['rain','surprise'].includes(action))throw Error('Child mimicked the eye rub')
       const key=action+j, range=rubRange.get(key)||[Infinity,-Infinity]
       const eye=P.eyes[j]
       if(eye.scale.y>.006 || hand.distanceTo(eye.position)>.125)
@@ -663,6 +671,7 @@ window.run=(stop,wait=1)=>{
  }
  if(cues && (pourFrames<10 || litNotes<6))throw Error('Missing story detail '+JSON.stringify({pourFrames,litNotes}))
  if(cues && !(right-left>.25))throw Error('Insufficient rocking '+(right-left))
+ if(cues && notes.size!==8)throw Error('Missing guided stars '+[...notes])
  if(cues && (rubRange.size!==4 || [...rubRange.values()].some(([lo,hi])=>hi-lo<.045)))
    throw Error('Missing eye stroke '+JSON.stringify([...rubRange]))
  if(cues&&(!trainReverse||!swayLeft||!swayRight||['sweep','pull','push','lift','sketch','pedal','lower'].some(action=>!drags.has(action))))
