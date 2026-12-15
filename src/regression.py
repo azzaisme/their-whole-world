@@ -420,6 +420,72 @@ window.packingCheck=rate=>{
     throw Error(JSON.stringify({rate,stage,peakSpeed,maxGap}))
  return {seconds,peakSpeed,maxGap}
 }
+// Sample final meshes rather than animation targets. A one-frame pop gets
+// faster at a higher refresh rate. Check the same limits at 30 and 60 Hz.
+window.motionCheck=hz=>{
+ const peak={},counts={}
+ $('narrate').checked=$('toggle').checked=$('hints').checked=false
+ $('role').value=hz===60?'Father':'Mother'
+ const palm=(actor,i)=>actor.arms[i].userData.fore.localToWorld(new V(0,-.294,0))
+ for(let chapter=0;chapter<9;chapter++){
+  mode='game';init(chapter);dt=1/hz
+  if(C===6)save.keepsake=hz===60?'block':'bear'
+  const old={}
+  const track=(key,point,limit)=>{
+    if(old[key]){
+      const speed=old[key].distanceTo(point)*hz
+      if(!Number.isFinite(speed)||speed>limit)
+        throw Error('Motion discontinuity '+[hz,chapter,stage,visitName(),t,key,speed])
+      peak[key]=Math.max(peak[key]||0,speed)
+      counts[key]=(counts[key]||0)+1
+    }
+    old[key]=point.clone()
+  }
+  for(let i=0;i<hz*200 && !fade && mode==='game';i++){
+    if(release&&held)up()
+    else if(hint&&!held)down()
+    time+=dt
+    playScene()
+    shot=-1
+    const action=visitName()
+    if(!C || C===8){
+      cradleMotion()
+      track('baby',infant.parent.userData.head.getWorldPosition(new V()),1.15)
+      track('wrist',infant.userData.wrist.getWorldPosition(new V()),1.15)
+      if(C===8 && t>=30)break
+      continue
+    }
+    // The second school morning starts behind a full-screen dissolve.
+    if(C===3 && stage===4 && u===0){for(const key in old)delete old[key]}
+    for(const [key,actor] of [['parent',P],['child',K]]){
+      if(!actor.root.visible)continue
+      track(key+'Face',actor.head.localToWorld(new V(0,0,.2)),key==='parent'?5:3.5)
+      for(const j of [0,1])track(key+j,palm(actor,j),5.4)
+    }
+    if(C===1 && stage===0 && visit.stage===-1 && K.legs[0].getWorldPosition(new V()).y>.29)
+      throw Error('Standing frame before the ball pass')
+    if(C===3 && stage<4)track('lunch',props.lunch.position,2.8)
+    if(C===5){
+      const cup=props.cup0
+      track('cup',cup.position,3)
+      if(stage>0){
+        track('seatedCup',cup.position,.24)
+        const handle=cup.localToWorld(new V(.108,0,0))
+        if(palm(K,1).distanceTo(handle)>.046)throw Error('Tea handle slipped '+[hz,t,stage])
+      }
+    }
+    if(C===6 && props.taken && K.root.visible){
+      const item=save.keepsake==='bear'?toy:blocks[1]
+      track('keepsake',item.position,3.2)
+    }
+    if(C===7&&stage)track('bedside',palm(P,1),2.8)
+  }
+  if(C<8 && !fade)throw Error('Incomplete chapter '+[chapter,stage,visitName()])
+ }
+ for(const key of ['baby','wrist','lunch','seatedCup','keepsake','bedside'])
+   if(!(counts[key]>hz*10))throw Error('Missing motion samples '+key)
+ return peak
+}
 window.runStart=(r)=>{
  $('role').value=r;mode='menu';start();menu.hidden=true;mode='game';init(0)
  released.clear();duration=0;paused=0;history=[];records=[];lastId='';stuck=0
@@ -652,6 +718,20 @@ window.run=(stop,wait=1)=>{
      }
    }
  }
+ // Check the actual crop through the four late close-ups on both layouts.
+ if(!$('still').checked && !fade &&
+    (action==='highFive' || action==='share' && visit.age>9 ||
+     C===5 && stage>0 || C===6 && (action==='lastLook'||stage===3) || C===7 && stage)){
+   cam.updateMatrixWorld()
+   const subjects=[P.head,K.head]
+   if(C===7)subjects.push(partner.head)
+   if(C===5)subjects.push(props.cup0)
+   for(const subject of subjects){
+     const pt=subject.getWorldPosition(new V()).project(cam)
+     if(Math.max(Math.abs(pt.x),Math.abs(pt.y))>.91)
+       throw Error('Lost subject during close-up '+[W,H,C,stage,action,t,pt.x,pt.y])
+   }
+ }
  if(cues && visitName()==='sway' && rockingPose()>.999){
    const child=infant.parent
    left=Math.min(left,child.position.x)
@@ -737,5 +817,7 @@ with sync_playwright() as w:
  assert p.evaluate('interruptCheck()')
  print('Movement steps',p.evaluate('sceneCheck()'),flush=True)
  print('Contact',p.evaluate('contactCheck()'),flush=True)
+ if 'cues' in sys.argv:
+  for hz in (30,60):print('Motion',hz,p.evaluate('motionCheck',hz),flush=True)
  b.close()
 temp.cleanup()
