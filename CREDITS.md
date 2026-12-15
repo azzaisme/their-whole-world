@@ -11,6 +11,7 @@ Created by Azza. [ElevenLabs](https://elevenlabs.io/) generated all 70 audio rec
 | src/sounds.json, low, mid, high, bells | Isolated keys generated with ElevenLabs Sound Effects | Trimmed, tuned by measured pitch and transposed live for the score, gestures and lullaby. Crossfaded tails of two keys supply the sustained ensemble. |
 | src/sounds.json, remaining 22 keys | ElevenLabs Sound Effects for the family, candle wick, newborn, toys, weather, household, steps, heartbeat and bicycle | Edited, looped where needed, levelled and compressed. |
 | src/package-lock.json → three | [Three.js](https://github.com/mrdoob/three.js) contributors, rendering and rounded geometry | MIT. Full notice in index.html. |
+| src/package-lock.json → cannon-es | [cannon-es](https://github.com/pmndrs/cannon-es) and cannon.js contributors, rigid body simulation for the wooden blocks | MIT. Full notice in index.html. |
 | src/package-lock.json → @fontsource/cormorant-garamond | [Cormorant Garamond](https://github.com/CatharsisFonts/Cormorant) by Christian Thalmann and contributors, Latin medium | SIL Open Font License 1.1. Full notice in index.html. |
 | src/package-lock.json → esbuild | [esbuild](https://github.com/evanw/esbuild) by Evan Wallace, build tool | MIT. Build time only. |
 
