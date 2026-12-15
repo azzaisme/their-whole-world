@@ -4618,6 +4618,12 @@ function photograph() {
     localStorage.worldPhotos = JSON.stringify(moments)
   } catch {storageWarning('The browser could not store your latest photo. Save the album before leaving.')}
 }
+function damagedPhoto(i, url) {
+  if (!url || moments[i] !== url) return
+  moments[i] = null
+  $('photoWarning').hidden = false
+  if (album.open) showAlbum(moments[page] ? page : undefined)
+}
 function showAlbum(i = moments.findLastIndex(Boolean)) {
   if (!album.open) audio?.suspend().catch(() => {})
   cancelInput()
@@ -4627,7 +4633,9 @@ function showAlbum(i = moments.findLastIndex(Boolean)) {
     $('spread').innerHTML = '<p>As you play, photographs of your time together will appear here.</p>'
   } else {
     let img = new Image()
-    img.src = moments[i]
+    const url = moments[i]
+    img.onerror = () => damagedPhoto(i, url)
+    img.src = url
     img.alt = captions[i]
     $('spread').append(img)
   }
@@ -4657,22 +4665,31 @@ $('revisit').onclick = () => {
   save.done = false
   persist()
   album.close()
+  if (panel.open) panel.close()
   start()
 }
 $('booklet').onclick = async () => {
-  const items = moments.map((url, j) => ({ url, j })).filter((s) => s.url)
-  const columns = items.length === 1 ? 1 : 2,
-    rows = Math.ceil(items.length / columns)
+  const photos = moments.map((url, j) => ({ url, j })).filter((s) => s.url)
   const c = document.createElement('canvas'),
     ctx = c.getContext('2d')
-  const images = await Promise.all(
-    items.map(async (item) => {
+  const decoded = await Promise.all(
+    photos.map(async (item) => {
       let img = new Image()
       img.src = item.url
-      await img.decode()
-      return img
+      try {
+        await img.decode()
+        return img
+      } catch {
+        damagedPhoto(item.j, item.url)
+        return null
+      }
     }),
   )
+  const items = photos.filter((_, i) => decoded[i])
+  const images = decoded.filter(Boolean)
+  if (!images.length) return
+  const columns = images.length === 1 ? 1 : 2,
+    rows = Math.ceil(images.length / columns)
   const upright = images.every((img) => img.width < img.height)
   const w = upright ? 515 : 826,
     h = upright ? 740 : 516,
@@ -4749,6 +4766,8 @@ function pause() {
   $('restart').hidden = false
   buttonDown = false
   audio?.suspend().catch(() => {})
+  // Native dialogs restore the opener synchronously. Space must return to gameplay.
+  if (document.activeElement === $('pause')) $('pause').blur()
   panel.showModal()
   panel.scrollTop=0
 }
@@ -9242,6 +9261,18 @@ function frame(now) {
     render()
   }
 }
+// On-demand snapshots for playback checks. No setters, live objects or frame hooks.
+Object.defineProperty(window, '__og', {value: Object.freeze({
+  get state() {
+    return Object.freeze({
+      mode, chapter: C, stage, progress, held, release, hint, t, cradleAge,
+      paused: panel.open || album.open || graphicsLost || document.hidden,
+      line: speaking?.lineId || null, decoded: Object.keys(clips).length,
+      audio: audio?.state, frames: R.info.render.frame,
+      position: mode === 'game' ? Object.freeze([stage, progress]) : null
+    })
+  }
+})})
 volume()
 title()
 requestAnimationFrame(frame)

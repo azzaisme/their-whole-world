@@ -1,9 +1,12 @@
 """Exercise the actual standalone build in Chromium. Run after build.py."""
 from pathlib import Path
 import shutil
+from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
 url='http://localhost:9983/'
 html=Path(__file__).resolve().parents[1]/'index.html'
+with ZipFile(html.with_name('their-whole-world-itch.zip')) as archive:
+ assert archive.namelist()==['index.html'] and archive.read('index.html')==html.read_bytes(), 'Repackage index.html before running browser checks'
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader'])
  errors=[]
@@ -48,6 +51,32 @@ with sync_playwright() as pw:
  assert p.locator('#problem').is_visible() and 'WebGL 2' in p.inner_text('#problemText')
  p.close()
  print('No storage and no GPU OK',flush=True)
+ # Revisit via Settings has two stacked dialogs. A corrupt sibling must
+ # neither break export nor make replay start behind the underlying dialog.
+ p=load('''localStorage.world3=JSON.stringify({chapter:0,completed:true,narrate:false})
+ let c=document.createElement("canvas");c.width=c.height=80
+ localStorage.worldPhotos=JSON.stringify(["data:image/jpeg;base64,/9j/",c.toDataURL("image/jpeg")])''')
+ p.set_viewport_size({'width':812,'height':375})
+ p.click('#gear');p.click('#collection')
+ with p.expect_download() as downloaded:
+  p.click('#booklet')
+ assert downloaded.value.path().read_bytes()[:2]==bytes([255,216])
+ assert p.is_visible('#photoWarning') and p.locator('#strip button').count()==1
+ p.click('#closeAlbum')
+ assert p.evaluate('panel.open')
+ p.click('#collection');p.click('#revisit')
+ p.wait_for_function('__og.state.mode==="game" && __og.state.chapter===1 && !__og.state.paused',timeout=90000)
+ p.wait_for_selector('#pause')
+ for i in range(3):
+  p.click('#pause')
+  if i==1:p.keyboard.press('Escape')
+  else:p.click('#back')
+  p.keyboard.down('Space')
+  assert p.evaluate('!panel.open && __og.state.held')
+  p.keyboard.up('Space')
+  assert not p.evaluate('__og.state.held')
+ print('Partial album export, nested replay and immediate Space after resume OK',flush=True)
+ p.close()
  p=load("localStorage.world3=JSON.stringify({chapter:4,narrate:false})",True)
  p.set_viewport_size({'width':640,'height':360})
  p.tap('#play')
