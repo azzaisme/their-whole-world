@@ -422,6 +422,50 @@ window.packingCheck=rate=>{
 }
 // Sample final meshes rather than animation targets. A one-frame pop gets
 // faster at a higher refresh rate. Check the same limits at 30 and 60 Hz.
+// A layer can start from any of the three floor positions. Exercise
+// the selector, pickups, transfers and placements in every order.
+window.towerCheck=()=>{
+  const result=[]
+  $('narrate').checked=$('toggle').checked=$('hints').checked=false
+  for(const order of ['012','021','102','120','201','210']){
+    mode='game';init(2);dt=1/30
+    const row=blocks.slice()
+    let elbow=0,miss=0,lifts=0
+    for(let frame=0;frame<1500 && stage<3;frame++){
+      if(release&&held)up()
+      else if(hint&&!held){
+        if(!visitName())choice=blocks.indexOf(row[+order[stage]])-stage
+        down()
+      }
+      time+=dt;playScene();shot=-1
+      if(stage>=3 || visitName() || progress<=0)continue
+      const block=blocks[stage]
+      if(block!==row[+order[stage]])throw Error('Unexpected block order '+order)
+      // Project the turning block onto each axis of the stationary cubes.
+      const extent=.19*(1+Math.abs(sin(block.rotation.y))+Math.abs(cos(block.rotation.y)))
+      for(const other of blocks){
+        if(other===block)continue
+        const d=block.position.clone().sub(other.position)
+        const overlap=Math.min(.38-Math.abs(d.y),extent-Math.abs(d.x),extent-Math.abs(d.z))
+        if(overlap>1e-5)throw Error('Block collision '+[order,stage,progress,overlap])
+      }
+      let nearest=Infinity
+      for(const arm of P.arms){
+        const fore=arm.userData.fore,joint=fore.getWorldPosition(new V())
+        const palm=fore.localToWorld(new V(0,-.294,0))
+        const angle=joint.clone().sub(arm.getWorldPosition(new V())).angleTo(palm.clone().sub(joint))
+        elbow=Math.max(elbow,angle*180/pi)
+        const local=block.worldToLocal(palm)
+        nearest=Math.min(nearest,local.distanceTo(local.clone().clampScalar(-.19,.19)))
+      }
+      if(progress>.19){lifts++;miss=Math.max(miss,nearest)}
+    }
+    if(stage!==3 || lifts<230 || !(elbow<146 && miss<.042))
+      throw Error('Failed tower '+[order,stage,lifts,elbow,miss])
+    result.push({order,lifts,elbow,miss})
+  }
+  return result
+}
 window.motionCheck=hz=>{
  const peak={},counts={}
  $('narrate').checked=$('toggle').checked=$('hints').checked=false
@@ -460,6 +504,15 @@ window.motionCheck=hz=>{
       cradleMotion()
       track('baby',infant.parent.userData.head.getWorldPosition(new V()),1.15)
       track('wrist',infant.userData.wrist.getWorldPosition(new V()),1.15)
+      if(!C && visitName()==='sway' && visit.age<1.3){
+        const center=infant.parent.position.clone()
+        if(old.swaddle){
+          const velocity=center.clone().sub(old.swaddle).multiplyScalar(hz)
+          if(old.rockSpeed)check('rockAcceleration',velocity.distanceTo(old.rockSpeed)*hz,5)
+          old.rockSpeed=velocity
+        }
+        old.swaddle=center
+      }
       const joint=infant.userData.elbow
       const at=joint.getWorldPosition(new V())
       const arm=infant.getWorldPosition(new V()).distanceTo(at)
@@ -478,6 +531,43 @@ window.motionCheck=hz=>{
       if(!actor.root.visible)continue
       track(key+'Face',actor.head.localToWorld(new V(0,0,.2)),key==='parent'?5:3.5)
       for(const j of [0,1])track(key+j,palm(actor,j),5.4)
+    }
+    // Watch the actual joint centers, including frames between holds.
+    for(const actor of [P,K,...(C===7?[partner]:[])]){
+      if(!actor.root.visible)continue
+      for(const [j,arm] of actor.arms.entries()){
+        const e=arm.userData.fore.getWorldPosition(new V())
+        const upper=e.clone().sub(arm.getWorldPosition(new V()))
+        const fore=palm(actor,j).sub(e)
+        check('elbow',upper.angleTo(fore)*180/pi,146)
+      }
+    }
+    // Mid-stance, on straight sections only. Check each supporting
+    // shoe through an actual stride, excluding toe-off and turns.
+    const segment=C===2 && ['train','pushBack'].includes(action) ? 'trainFoot'
+      : C===3 && stage===1 && !action ? 'schoolFoot'
+      : C===4 && stage===1 && !action ? 'bikeFoot'
+      : C===6 && action==='picture' ? 'pictureFoot' : ''
+    if(segment){
+      const actor=C===2 || C===3 ? K : P
+      for(const [j,leg] of actor.legs.entries()){
+        const step=actor.motion.phase+j*.5,phase=step%1
+        const shoe=leg.userData.shoe.getWorldPosition(new V()),yaw=actor.root.rotation.y
+        const last=old[segment+j]
+        if(phase>.08 && phase<.37 && actor.motion.lift>.996 && last?.plant &&
+            last.i===i-1 && last.step===Math.floor(step) && Math.abs(last.yaw-yaw)<.006)
+          check(segment,shoe.distanceTo(last.shoe)*hz,.016)
+        old[segment+j]={i,shoe,yaw,step:Math.floor(step),plant:actor.motion.lift>.996}
+      }
+    }
+    if(C===4){
+      for(const [j,leg] of K.legs.entries()){
+        const sole=leg.userData.shoe.localToWorld(new V(0,-.083,.034))
+        check('pedal',sole.distanceTo(bike.userData.pedals[j].getWorldPosition(new V())),.012)
+      }
+    }
+    if(C===5 && ((action==='shoulder' && visit.age>9) || (stage>=2 && !action && K.body.rotation.z>.25))){
+      check('lap',palm(P,1).distanceTo(palm(K,0)),.017)
     }
     if(C===1 && stage===0 && visit.stage===-1 && K.legs[0].getWorldPosition(new V()).y>.29)
       throw Error('Standing frame before the ball pass')
@@ -543,7 +633,7 @@ window.motionCheck=hz=>{
  }
  for(const key of ['baby','wrist','lunch','seatedCup','keepsake','bedside'])
    if(!(counts[key]>hz*10))throw Error('Missing motion samples '+key)
- for(const key of ['newbornLinks','rail','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
+ for(const key of ['rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
    if(!(counts[key]>=hz*.25))throw Error('Missing pose samples '+key)
  return peak
 }
@@ -879,6 +969,7 @@ with sync_playwright() as w:
  print('Movement steps',p.evaluate('sceneCheck()'),flush=True)
  print('Contact',p.evaluate('contactCheck()'),flush=True)
  if 'cues' in sys.argv:
+  print('Tower',p.evaluate('towerCheck()'),flush=True)
   for hz in (30,60):print('Motion',hz,p.evaluate('motionCheck',hz),flush=True)
  b.close()
 temp.cleanup()
