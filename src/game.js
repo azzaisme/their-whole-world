@@ -210,8 +210,9 @@ function candle() {
   a.save()
   let k = mode === 'out' ? 1 - ease((clock - 0.1) / 0.69) : 1
   for (let i = 0; i < 19; i++) {
-    let x = W * (0.49 + 0.504 * sin(17 * i + 0.01 * time)),
-      y = H * (0.41 + 0.43 * cos(6 * i + time * 0.021))
+    const driftTime = quiet ? 0 : time
+    let x = W * (0.49 + 0.504 * sin(17 * i + 0.01 * driftTime)),
+      y = H * (0.41 + 0.43 * cos(6 * i + driftTime * 0.021))
     a.globalAlpha = k*(.16 + .14 * cos(i + (quiet ? 0 : time * .81)))
     oval(a, x, y, scale * (1 + (i % 3)), scale * (1 + (i % 3)), '#ffe6a3')
   }
@@ -233,16 +234,21 @@ function candle() {
   lightwash(a,362,-2,152,217,'#ffb5534d','#ff883300')
   a.globalAlpha = k
   lightwash(a, 0, -79 - 10 * warmth, 426 + f * 250 + 24 * warmth, 457 + 25 * warmth, '#fff794a6', '#ffb6394a', '#ff7d3611', '#ff7d3600')
-  lightwash(a, 0, -34 - 16 * warmth, 129 + 22 * warmth, 195 + 30 * warmth, '#ffffd1', '#ffb5376c', '#ffb53700')
+  // A gust bends both the wick light and its faint reflection. Carry
+  // the deflection into the last warm pool of light on the wax.
+  const puff = mode==='out' && !quiet ? ease((clock-.05)/.26)*(1-ease((clock-.33)/.38)) : 0
+  lightwash(a, 22*puff, -34 - 16 * warmth + 17*puff, 129 + 22 * warmth, 195 + 30 * warmth - 24*puff, '#ffffd1', '#ffb5376c', '#ffb53700')
   // Keep the root fixed. A vowel rounds the belly before the tip unfurls.
   // A dim second flame in the frosted pane follows the wick.
-  lightwash(a,-55+f*27,-198-7*lift,25,58,'#ffdc8eba','#ffb85547','#ffb84200')
-  const bend = -18 * lift + 23 * accent
+  lightwash(a,-55+f*27+28*puff,-198-7*lift+42*(1-k),25,58*Math.max(.01,k),'#ffdc8eba','#ffb85547','#ffb84200')
+  // A puff first catches the tip. The base follows when the hot
+  // column gives way, keeping the flame attached to the wick.
+  const bend = -18*lift + 23*accent + 38*puff
   const tip = -205 - 45 * lift + 17 * accent
   const width = .69 + .14 * open + .12 * accent
   a.transform(1,0,-f*.87,1,0,0)
   a.rotate(f + 1.226 * (1 - k))
-  a.scale(k, k * (1 + f))
+  a.scale(k*(1-.21*puff), k*(1+f+.13*puff))
   let flame = a.createLinearGradient(0, tip + 7, 0, 13)
   flame.addColorStop(0, '#ffb935')
   flame.addColorStop(.58, '#fff693')
@@ -288,9 +294,9 @@ function candle() {
     lightwash(a,X,Y+85*scale,238*scale,460*scale,'#171a29','#384769ac','#51618400')
     a.restore()
     const glow = 1 - ease((clock - 0.71) / 1.65)
-    if (k < 0.35) {
+    if (k < 0.74) {
       a.save()
-      a.globalAlpha = glow * (1-k)
+      a.globalAlpha = glow * ease((.74-k)/.61)
       lightwash(a,X,Y,21*scale,17*scale,'#fff7b4','#ff965e85','#ff512000')
       a.restore()
     }
@@ -301,24 +307,23 @@ function candle() {
       a.scale(scale, scale)
       a.globalAlpha = 0.26 * sin(cl(n) * pi)
       a.filter = 'blur(3px)'
-      for (let j = 0; j < 4; j++)
-        path(
-          a,
-          'M0 0 Q ' +
-            (24 + j * 5) +
-            ' ' +
-            -99 * n +
-            ' ' +
-            118 * n +
-            ' ' +
-            -107 * n +
-            ' T ' +
-            (140 * n + j * 15) +
-            ' ' +
-            -320 * n,
-          '#d7deeb',
-          3,
-        )
+      // The last puff rolls sideways. The tail lifts off the wick after
+      // the ember cools, leaving a widening, slightly slower second curl.
+      for (let j = 0; j < 3; j++) {
+        a.beginPath()
+        const tail = .67 * ease((n-.31)/.77)
+        for (let i = 0; i <= 32; i++) {
+          const h = mix(tail, 1, i/32)
+          const spread = h * n
+          const eddy = 10*h - 5*n + .35*j
+          const x = spread * (121 + (j-1)*19 + 59*sin(eddy) + 17*sin(eddy*1.69))
+          const y = -spread * (316 - 16*j + 22*cos(eddy))
+          a.lineTo(x,y)
+        }
+        a.strokeStyle = '#d7deeb'
+        a.lineWidth = 2.1 + n * (1.6 + .47*j)
+        a.stroke()
+      }
       a.restore()
     }
   }
@@ -1877,13 +1882,16 @@ function nursery() {
   ball(0.037, 0.159, 0, 0.016, 0.021, 0.014, peach, newbornHead)
   const sleepsuit = 0x9abeb2
   kid.userData.blanket = ball(-.012, 0, 0, .326, .176, .198, sleepsuit, kid)
+  kid.userData.legs = []
   // Footed sleepsuit. A pair of loosely bent legs, cuffs and covered toes.
   for (const side of [-1,1]) {
     const leg=group(.162,0,side*.088,kid)
     leg.rotation.z=side*.08
     ball(.091,.002,0,.182,.119,.107,sleepsuit,leg)
-    ball(.226,-.017,0,.079,.098,.09,cream,leg)
-    ball(.272,.006,0,.073,.123,.087,sleepsuit,leg)
+    const ankle=group(.215,0,0,leg)
+    ball(.011,-.017,0,.079,.098,.09,cream,ankle)
+    ball(.057,.006,0,.073,.123,.087,sleepsuit,ankle)
+    kid.userData.legs.push({leg,ankle,side})
   }
   box(-0.234, 0.716, -1.112, 0.83, 0.182, 0.877, 0xead3af, world, 0.087)
   box(0.132, 0.798, -1.112, 0.112, 0.042, 0.869, cream, world, 0.02)
@@ -1906,12 +1914,15 @@ function nursery() {
   kid.userData.other = other
   rig.contact = shade(0.21, -1.112, 1.58, 0.72, 0.01, 0.731)
   infant = group(-0.158, 0.109, 0.024, kid)
-  cyl(0, 0.109, 0, 0.052, 0.218, sleepsuit, infant)
-  cyl(0,.204,0,.055,.045,cream,infant)
+  const babyElbow=infant.userData.elbow=group(0,.107,0,infant)
+  cyl(0,.0535,0,.053,.107,sleepsuit,infant)
+  ball(0,0,0,.054,.054,.054,sleepsuit,babyElbow)
+  cyl(0,.0575,0,.052,.115,sleepsuit,babyElbow)
+  cyl(0,.097,0,.055,.045,cream,babyElbow)
   // Across the palm is the long axis of the offered finger. The thumb
   // approaches from the opposite side of the four curling fingertips.
-  infant.userData.wrist=babyHand(infant,.222)
-  handspark = shine(0, 0.311, 0, 0.61, 0.82, infant)
+  infant.userData.wrist=babyHand(babyElbow,.115)
+  handspark = shine(0, .204, 0, .61, .82, babyElbow)
 }
 let grand,
   delivery,
@@ -1964,7 +1975,10 @@ function rockingPose() {
   const name = visitName()
   if (name !== 'listen' && name !== 'sway') return 0
   const left = visit.list[visit.index][1] - visit.age
-  const travel = cl(left / 4.3)
+  // Ease out of the mattress and back into it without a velocity
+  // change at the boundary between the lift and the rock.
+  const x = cl(left / 4.3)
+  const travel = x*x*(3-2*x)*.18 + .82*x
   return name === 'listen' ? 1 - travel : travel
 }
 function cradleLife() {
@@ -1980,6 +1994,10 @@ function cradleLife() {
     rise = phase(14.97, 1.23)
   const rig = hero.userData,
     child = infant.parent
+  // The rail takes the weight after the second transfer. Rest the hands
+  // one at a time while the player follows the notes in the window.
+  if(!C && stage===2 && visit.stage===2 && visit.index>=2) rig.restAt ??= t
+  const resting = rig.restAt==null || C ? 0 : ease((t-rig.restAt)/2.45)
   const sway = sin(t * 1.39) * 0.031 * (1 - step),
     breath = sin(t * 1.74)
   // Open the baby's fingers and lift the adult wrist at the release beat.
@@ -2020,10 +2038,12 @@ function cradleLife() {
     spanLink(shin, ankle, knee.position)
     spanLink(thigh, knee.position, hip)
   }
-  rig.head.rotation.x = 0.42 - 0.36 * lower + 0.24 * rise + 0.044 * sin(t * 1.6)
+  const windowLook = stage===2 ? resting * ease(u/3) : 0
+  const gaze = follow(rig,'windowLook',windowLook,2.7)
+  rig.head.rotation.x = .42-.36*lower+.24*rise+.044*sin(t*1.6)-.41*gaze
   const fondness = follow(rig, 'fondness', 0.42 + 0.46 * reach + 0.11 * lower, 3.6)
   expression(rig.head, eyelids(t + 0.52), fondness, 0.36 * sin(pi * lower), -0.32, 0.89)
-  rig.head.rotation.y = -0.25 - 0.2 * extend - 0.12 * reach
+  rig.head.rotation.y = -.25-.2*extend-.12*reach+.35*gaze
   rig.head.rotation.z = 0.071 + 0.033 * sin(t * 1.21) - 0.055 * swayByHand
   const start = hero.localToWorld(new V(.007-.142*swayByHand, 1.535 + sway + .009*breath + bounce, .598))
   child.position.lerpVectors(start, new V(0.281, 1.572, -1.094), extend)
@@ -2038,12 +2058,18 @@ function cradleLife() {
   child.rotation.y += .32 * cradle
   child.scale.setScalar(0.91)
   rig.contact.material.opacity = 0.45 * ease((lower - 0.78) / 0.22)
-  const asleep = born || stage < 2 ? 0 : stage === 2 ? ease(progress * 1.4) : 1
+  // Leave the crown supported. Only the cheek and chin follow the
+  // change of direction, a fraction after the crook of the elbow.
+  const still = reducedMotion.matches || $('still').checked
+  const nest = follow(rig, 'nest', still ? 0 : swayByHand, 10)
+  const asleep = follow(rig, 'sleep', born || stage < 2 ? 0 : stage === 2 ? ease(progress * 1.4) : 1, 5)
+  const tuck = .5 - .5*cos(t*2.73)
+  const sleepy = asleep * (.65 + .35*tuck)
   const blink = sin(pi * cl(((t + 1.1) % 3.35) / 0.21)) ** 2
-  child.userData.head.rotation.x = -0.19 - 0.19 * sin(extend * pi) + 0.084 * asleep + 0.033 * breath
+  child.userData.head.rotation.x = -0.19 - 0.19 * sin(extend * pi) + 0.084 * asleep + 0.033 * breath * (1-.6*sleepy) + .021*nest
   const yawn = pickup ? 0 : phase(13.94,0.65)*(1-phase(14.72,0.77))
-  child.userData.head.rotation.z = 0.08 * (1 - lower) + 0.024 * sin(1.12 * t) + 0.06 * yawn
-  child.userData.lip.scale.set(0.007+0.015*yawn,0.009,0.024-0.006*yawn)
+  child.userData.head.rotation.z = 0.08 * (1 - lower) + 0.024 * sin(1.12 * t) + 0.06 * yawn + .046*nest
+  child.userData.lip.scale.set(0.007+0.015*yawn+.002*sleepy,0.009,0.024-0.006*yawn)
   child.userData.lip.position.x = 0.062+0.006*yawn
   for (const eye of child.userData.eyes) eye.scale.y = 0.01 * (1 - 0.9 * Math.max(blink, asleep, yawn))
   const released = !C && stage >= 2
@@ -2052,18 +2078,37 @@ function cradleLife() {
   infant.rotation.z = mix(
     -1.07 + 0.096 * sin(t * 2.4),
     -0.23 + 0.46 * reach + 0.13 * sin(t * 2.24) * (1 - reach),
-    phase(14.84, 1.75),
+    phase(14.84, 1.43),
   )
   // After the grasp, let gravity take the arm, then relax the wrist.
   infant.rotation.z = mix(infant.rotation.z,-1.07-.31*asleep,rest)
   infant.rotation.x = mix(.18+.18*reach,.37,rest)
-  infant.userData.wrist.rotation.set(.14*rest,-1.88+.54*rest,-.44*reach-.19*rest,'YXZ')
+  // The forearm folds in towards the chest. Counter-rotate the wrist
+  // so the palm still meets the offered finger on its original axis.
+  const elbow = infant.userData.elbow
+  const flex = .29 + .65*(1-reach)*(1-.22*rest) + .31*yawn + .08*sleepy
+  const balance = Math.atan2(.115*sin(flex),.107+.115*cos(flex))
+  infant.rotation.z -= balance
+  elbow.rotation.z = flex
+  const wrist = infant.userData.wrist
+  wrist.rotation.set(.14*rest,-1.88+.54*rest,-.44*reach-.19*rest,'YXZ')
+  wrist.rotateOnWorldAxis(new V(0,0,1),balance-flex)
+  // One heel draws up during the yawn and the toes uncurl a beat later.
+  // Keep the supporting palm underneath the pelvis throughout the lift.
+  for(const {leg,ankle,side} of child.userData.legs){
+    const delay = side>0 ? 0 : .32
+    const stir = still ? 0 : born
+      ? sin(pi*ease((t-15-delay)/2.5))**2
+      : pickup ? 0 : sin(pi*ease((age-13.58-delay)/1.84))**2
+    leg.rotation.z = .064 + .24*stir + .026*(1-asleep)*tuck
+    ankle.rotation.z = -.13-.29*stir + .042*sleepy
+  }
   child.userData.other.rotation.z = -.86 + .13*sin(t*2.11)*(1-asleep)-.43*rest
   const target = gripCenter()
   if (opening) {
     // The offered index slides beneath the heel of the palm. Carry it
     // to the chest, pause there, then lift away without tugging the wrist.
-    const support = infant.localToWorld(new V(.012,.239,-.043))
+    const support = elbow.localToWorld(new V(.012,.132,-.043))
     target.lerp(support,opening)
     target.y += .094*ease((since-5.35)/.76)
   }
@@ -2084,20 +2129,25 @@ function cradleLife() {
       idle.lerp(target, reach)
       idle.y += .043 * reach * (1-motion.squeeze) * (1-opening)
     }
+    const onRail = head ? ease((resting-.13)/.87) : ease(resting/.81)
+    if (onRail) {
+      idle.lerp(new V(head ? .415 : -.182,1.277,-.581),onRail)
+      idle.y += .109*sin(pi*onRail)
+    }
     anchor.lerp(idle, rise)
     anchor.y += 0.105 * sin(pi * rise)
-    const pitch = mix(-0.23, 0.24, lower) + 0.17 * rise + 0.15 * reach
+    const pitch = mix(mix(-.23,.24,lower)+.17*rise+.15*reach,.066,onRail)
     palm.rotation.set(pitch - bow, -side * 0.17, side * 0.17 * (1 - clear), 'XYZ')
     const pointWeight = head ? reach : 0
     palm.rotateZ(-side*.72*pointWeight)
     palm.userData.thumb.rotation.set(.27+.26*pointWeight,-side*(.48-.18*pointWeight),0)
     palm.userData.digits.forEach((finger,j) => {
-      const offer = head ? rise : 0
+      const offer = head ? rise*(1-onRail) : 0
       finger.rotation.x = mix(-.31+.035*j,.15+.049*j,clear)+offer*(j ? .32+.035*j:-.15)
       finger.rotation.y = side*(j-1.5)*(.050+.021*opening)
       finger.userData.bend(j ? .24+(.32+.27*j)*offer+.056*j:.19*(1-offer))
     })
-    const offset = new V(0, 0, mix(0.084, head ? 0.175 : 0.109, rise)).applyQuaternion(palm.quaternion)
+    const offset = new V(0,0,mix(.084,head ? .175 : .109,rise*(1-onRail))).applyQuaternion(palm.quaternion)
     if (head && !C && reach > 0) {
       const index = palm.userData.digits[0]
       const point = new V(0,0,.098).applyQuaternion(index.quaternion).add(index.position)
@@ -2105,7 +2155,7 @@ function cradleLife() {
     }
     palm.position.copy(parent.worldToLocal(anchor)).sub(offset)
     // Guide each elbow outward in world space as the torso bows.
-    const over = phase(11.48, 1.14) * (1-phase(15.56, 0.82))
+    const over = phase(11.48, 1.14) * (1-phase(15.56, .71))
     const bend = new V(side * 0.76, -1, -0.46).lerp(
       head ? new V(side * 0.82, -0.35, -0.62) : new V(0.28, -0.53, 1),
       rise,
@@ -2114,6 +2164,7 @@ function cradleLife() {
     const pole = (head ? new V(1,-0.55,-0.31-0.39*down) : new V(-1,-1,0.08))
       .applyQuaternion(parent.getWorldQuaternion(new T.Quaternion()).invert())
     bend.lerp(pole, over)
+    if(onRail) bend.lerp(new V(side*.46,-.37,-1),onRail)
     const mid = hinge(shoulder, palm.position, 0.43, 0.403, bend)
     joint.position.copy(mid)
     spanLink(upper, shoulder, mid)
@@ -2126,7 +2177,24 @@ function cradleLife() {
   if (grand) {
     const warm = ease((t - 10) / 6)
     grand.root.visible = warm > 0
-    pose(grand, -1.46, 0, 0.47 * warm, 0, 0, 0.1, 0.19)
+    // A quiet nod to the new parent before looking down at the baby.
+    const nod = still ? 0 : sin(pi * ease((t-16.9)/2.7))
+    pose(grand, -1.46, 0, .47*warm, 0, 0, .1-.061*nod, .11+.08*warm+.102*nod)
+    // The eyes find the newborn before the chin follows. Leave a
+    // delay between the nod and the long breath into the palm.
+    const look = ease((t-17.9)/2.35)
+    const sigh = still ? 0 : sin(pi*ease((t-20.6)/4.7))
+    grand.head.rotation.y += .15*look
+    grand.head.rotation.x += .094*ease((t-18.6)/2.6)+.034*sigh
+    grand.arms[1].position.y = (grand.motion.restShoulder ??= grand.arms[1].position.y)+.021*sigh
+    // The older parent starts to reach, then folds that hand against
+    // their own chest. The new parent has the baby's full weight.
+    const fold = warm*ease((t-15.6)/2.8)
+    if (fold>0) {
+      const palm = grand.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
+      const heart = grand.body.localToWorld(new V(-.027,1.25+.014*breath,.216))
+      touch(grand,1,palm.lerp(heart,fold))
+    }
     settle(grand)
     F.position.set(0.34, 1.86, 0.87)
     F.intensity = warm * 0.89
@@ -2192,18 +2260,21 @@ function gripCenter(){
 }
 function cradleMotion() {
   const time = t
-  reachAmt +=
-    ((C === 0 && held && !fade && stage < 2 ? 1 : 0) - reachAmt) *
-    response(held ? 4.35 : !C && stage === 2 && u < 2 ? 1.5 : 3.35)
+  const offering = C===0 && held && !fade && stage<2
+  reachAmt = follow(hero.userData,'offer',offering ? 1 : 0,offering ? 8.4 : 5.4)
   const caress = !C && visitName() === 'sway'
   const manual = held ? ease(motion.recent / .34) * ease(motion.reach / .12) : 0
-  const rhythm = sin(rock) * (visit.running ? .85 : .18)
+  const cadence = caress ? ease(visit.age/.93) : 0
+  const rhythm = sin(rock)*mix(.18,.85,cadence)
   const direction = mix(rhythm, Math.tanh(1.5 * motion.x), manual)
   // Smooth rapid reversals and keep automatic rocking in phase.
-  const goal = caress ? direction : 0
+  const goal = caress ? direction*ease((visit.wait ?? visit.age)/.54) : 0
   const shift = motion.sway || 0
   motion.sway = shift + T.MathUtils.clamp((goal-shift)*response(7.4),-2.9*dt,2.9*dt)
-  const pulse = sin(time * 3.4)
+  // Keep a continuous breathing phase across the lift and settling.
+  const rig = hero.userData
+  rig.breathPhase = (rig.breathPhase || 0) + dt * (3.4 - .72*(rig.sleep || 0))
+  const pulse = sin(rig.breathPhase)
   // Keep the hand open through the release. A new sweep should never
   // reset the grip, even if the player lifts before the fingers uncurl.
   const softening = .91
@@ -2211,7 +2282,7 @@ function cradleMotion() {
     ? stage === 0 ? 1 - softening * ease((progress - .57) / .38) : stage === 1 ? (1 - softening) * (1 - ease(u / 0.46)) : 0
     : 0
   const grip = follow(motion, 'squeeze', squeeze, squeeze > 0.95 ? 7 : 15)
-  infant.parent.userData.blanket.scale.y = 0.176 + 0.008 * pulse
+  infant.parent.userData.blanket.scale.y = 0.176 + (0.008-.003*(rig.sleep || 0)) * pulse
   const wrist=infant.userData.wrist
   const relax=follow(motion,'relax',motion.armRest || 0,3.1)
   wrist.userData.digits.forEach((finger,j)=>{
@@ -2744,13 +2815,15 @@ function bendLeg(leg, down, forward, pitch = 0, sit = 0) {
 function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, nod = 0) {
   const { root, body, head, arms, legs, eyes, s, motion: m } = o
   // Crawl and drawing are local poses, never offsets for the next walk.
-  if (o === K && (C === 1 || C === 2)) {
+  if (o === K && (C === 1 || C === 2 || C === 6)) {
     body.rotation.x = 0
     body.position.z = 0
   }
   const rider = C === 4 && o === K,
     young = s < 0.6,
     offset = o === P ? 0 : o === K ? 2.34 : 4.15
+  // Shift across the cushion before resting the temple on the shoulder.
+  if (C===5 && o===K && sit) o.pos.x = .77 - .22*body.rotation.z
   const dx = o.pos.x - m.x,
     dz = o.pos.z - m.z
   const dist = Math.hypot(dx, dz) / s
@@ -2758,19 +2831,46 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   m.z = o.pos.z
   const traveling = walk && dist > 0.00001 && dist < 0.6
   // Follow the actual path, even when the child glances back.
-  const backing = C === 2 && o === P && visitName() === 'admire'
+  // Two short backward moves retain eye contact with the object.
+  const backing = o===P && ((C===2 && visitName()==='admire') || (C===1 && visitName()==='roll'))
   if (traveling && !rider && !backing) yaw = Math.atan2(dx, dz)
-  const stride = young ? 0.62 : C >= 6 && o === P ? 0.765 : 0.937,
+  // On the second morning a run has a flight phase and a longer
+  // stride. Build up from a walk and take shorter steps at the gate.
+  const dash = C===3 && o===K && stage===4 && !visitName()
+    ? ease((u-1.21)/.68)*(1-ease((o.pos.x-2.67)/1.17)) : 0
+  m.dash = dash
+  const stride = young ? .62 : C>=6 && o===P ? .765 : .937+.32*dash,
     prev = m.phase
+  m.stride=backing ? -stride : stride
   if (traveling) m.phase += dist / stride
   m.lift = mix(m.lift, traveling ? 1 : 0, response(traveling ? 18 : 11))
   if (Math.floor(2 * prev) !== Math.floor(2 * m.phase))
     here('foot', young ? 0.075 : 0.096, (young ? 1.22 : 0.92) + 0.046 * sin(m.phase * pi * 2), false, o.pos)
-  let turn = Math.atan2(sin(yaw - root.rotation.y), cos(yaw - root.rotation.y))
-  const pivot = C === 2 && ['garden', 'petals'].includes(visitName())
-  root.rotation.y += pivot && m.ready
-    ? T.MathUtils.clamp(turn * response(6), -3.6 * dt, 3.6 * dt)
-    : turn * (rider || !m.ready ? 1 : response(8))
+  // Use the nearest equivalent angle across +/- pi. Let the gaze lead
+  // the hips, and brake before arriving. A bent torso has a longer arc.
+  const turn = Math.atan2(sin(yaw - root.rotation.y), cos(yaw - root.rotation.y))
+  const before = root.rotation.y
+  if (rider || !m.ready) {
+    root.rotation.y += turn
+    m.yawSpeed = 0
+  } else {
+    const load = o===P ? cl(m.bow) : 0
+    const cap = C===7 ? 2.5 : C===5 && sit ? 2.2 : young ? 4.1 : 4.55 - 1.53*load
+    const accel = young ? 24 : 19 - 5*load
+    const request = Math.sign(turn)*Math.min(cap, Math.sqrt(1.62*accel*Math.abs(turn)), 10*Math.abs(turn))
+    const delta = T.MathUtils.clamp(request-m.yawSpeed, -accel*dt, accel*dt)
+    const step = (m.yawSpeed+.5*delta)*dt
+    m.yawSpeed += delta
+    if (step*turn>=0 && Math.abs(step)>=Math.abs(turn)) {
+      root.rotation.y += turn
+      m.yawSpeed = 0
+    } else root.rotation.y += step
+  }
+  // A standing pivot alternates feet. Never add this to the staged first
+  // steps, a seated pose, the bike, or a weight-bearing crouch.
+  const plant = !rider && !young && !sit && !walk && m.sit<.03 && m.bow<.33 && C!==7 && !(C===3 && o===K && !stage && !visitName())
+  m.pivotPhase = (m.pivotPhase || 0) + (plant ? Math.abs(root.rotation.y-before) : 0)
+  const stepping = follow(m,'pivotLift',plant ? ease(Math.abs(m.yawSpeed)/3.65) : 0,18)
   reach = follow(m, 'extension', reach, 18)
   const breath = sin(time * (young ? 2.95 : 1.94) + offset),
     sway = sin(m.phase * 2 * pi) * m.lift
@@ -2778,6 +2878,10 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   m.sit = mix(m.sit, sit, m.ready ? response(11) : 1)
   body.position.y = s * (0.02 - 0.041 * m.lift + 0.034 * bounce - 0.13 * m.sit + 0.006 * breath)
   body.position.x = rider ? -0.457 * sin(m.bank) : s * (young ? 0.051 : 0.029) * sway
+  if(C===5 && o===K) {
+    body.position.x += .82*s*sin(body.rotation.z)
+    body.position.y += .82*s*(1-cos(body.rotation.z))
+  }
   // A child looks for permission just before stepping away. The adult
   // answers a fraction later. Keep this on the head, clear of arm IK.
   const parting = (C === 1 || C === 3) && !visitName() && stage === 1
@@ -2785,11 +2889,16 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   const answer = follow(m, 'answer', question, o === K ? 9 : 5)
   const nodBeat = parting ? sin(pi * answer) : 0
   const reply = o === P ? 0.16 * nodBeat : -0.17 * answer
+  // Additive gestures (the mirrored frown, wobble, chime and lean)
+  // belong to this frame only. Never feed them back into the resting pose.
+  const basePitch = nod + .032 * breath + reply
+  m.pitch = mix(m.pitch ?? basePitch, basePitch, response(8))
+  m.roll = mix(m.roll ?? lean, lean - .038*sway, response(9))
   head.rotation.set(
-    mix(head.rotation.x, nod + 0.032 * breath + reply, m.ready ? response(8) : 1),
+    m.pitch,
     0.064 * sin(time * 1.25 + offset) +
       follow(m, 'lookAhead', rider ? 0 : 0.29 * T.MathUtils.clamp(turn, -1, 1), 17),
-    mix(head.rotation.z, lean - 0.038 * sway, response(9)),
+    m.roll,
   )
   head.rotation.y += (o === K ? -0.45 : 0.21) * answer
   const blink = Math.max(eyelids(time * (young ? 1.14 : 1) + offset), o === P ? nodBeat ** 8 : 0)
@@ -2799,7 +2908,8 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   const bearing = attention?.pos ? facing(o.pos, attention.pos) - root.rotation.y : 0
   const glanceAt = rider ? 0 : sin(bearing) * (1 - m.lift) + 0.48 * sin(turn) * m.lift
   const soften = follow(m, 'tilt', (goodbye ? 0.104 : 0.064) * glanceAt * (0.48 + relief), 5)
-  head.rotation.z += soften * response(9)
+  head.rotation.z += soften
+  if(C===5 && o===K) head.rotation.z -= .57*body.rotation.z
   head.rotation.y += (o === P || C === 7 ? 0.17 : 0.032) * glanceAt
   const glanceDown = follow(m, 'lowerEyes', (o === P && C < 4) || (C === 7 && held) ? 1 : 0, 7)
   const uneasy =
@@ -2834,10 +2944,10 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
       leg = legs[j],
       arm = arms[j],
       fore = arm.userData.fore
-    if (o===K && C===1) {
-      // Clear the three-axis stance before the ordinary sagittal gait.
-      for(const part of [leg,leg.userData.knee,leg.userData.shoe]) part.rotation.set(0,0,0)
-    }
+    // Stance contacts, seated leans and the toddler rise rotate in
+    // three axes. Clear the previous solution before the next stride.
+    for(const part of [leg,leg.userData.knee,leg.userData.shoe]) part.rotation.set(0,0,0)
+    if (o===K && C===5) leg.rotation.z = -body.rotation.z
     // The planted foot travels backwards at exactly the root's forward speed.
     let f = (m.phase + 0.5 * j) % 1,
       q = cl(2 * f - 1),
@@ -2845,7 +2955,8 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
     // Take two small steps into the turn before the first shared stride.
     const turning = o === K && !stage && !visitName() && (C === 1 || C === 3)
     const pivotStep = turning ? cl((progress - 0.08 - 0.38 * j) / 0.38) : 0
-    const liftFoot = sin(pi * pivotStep) ** 2
+    const stepAround = Math.max(0, i*sin(3.55*m.pivotPhase))
+    const liftFoot = Math.max(sin(pi*pivotStep)**2, .49*stepping*stepAround**2)
     let z = (backing ? -1 : 1) * (f < 0.5 ? 0.25 - f : 0.5 * ease(q) - 0.25) * stride * m.lift
     bendLeg(
       leg,
@@ -2854,15 +2965,32 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
       0.32 * sin(2 * pi * q) * m.lift + 0.17 * liftFoot,
       m.sit,
     )
-    let w = j * m.raise
+    // The schoolchild has a lunchbox in the right hand. Wave with the
+    // free arm, the elbow just below shoulder height and the wrist leading.
+    const waveHand = C===3 && o===K && stage<4 ? 0 : 1
+    const w = j===waveHand ? m.raise : 0
     arm.scale.y = fore.scale.y = 1
     arm.rotation.set(
       mix(-reach + z * 1.36 - 0.022 * breath, -0.76, w),
       0,
-      mix(i * (0.117 + reach * 0.082), 1.63 + 0.16 * beat, w),
+      i*mix(.117+reach*.082,1.31+.077*beat,w),
     )
-    fore.rotation.set(mix(-0.17 - 0.18 * m.lift - 0.14 * reach, -0.5, w), 0, w * (0.93 + 0.51 * beat))
+    fore.rotation.set(mix(-.17-.18*m.lift-.14*reach,-.42,w),0,i*w*(1.38+.44*beat))
+    if (dash>0) {
+      // Opposite arm and leg lead. Bend the elbows as the heels lift.
+      arm.rotation.x += dash*(z*1.12+.43)
+      fore.rotation.x -= 1.02*dash
+      leg.rotation.x -= dash*.19
+      leg.userData.knee.rotation.x += dash*(.19+.46*swing)
+    }
     arm.userData.aim = arm.userData.clasp = false
+  }
+  if (C===3 && o===K) {
+    const angle=.19*dash
+    body.rotation.x=angle
+    body.position.y+=s*(.82*(1-cos(angle))+.081*dash*bounce)
+    body.position.z=-s*.82*sin(angle)
+    head.rotation.x-=angle*.7
   }
   if (o.scarf) {
     const speed = follow(m, 'airSpeed', cl(dist / Math.max(dt,0.001) * 0.33), 6)
@@ -2881,8 +3009,53 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   }
   m.ready = true
 }
-// Resolve the final arm pose once, after all chapter-specific targets are known.
+// Constrain the support leg after turns, torso lean and crouch are
+// resolved. The planted shoe stays in the room while the hip passes
+// above it. The swing leg keeps its authored toe lift and foot roll.
+function walkingContacts(o) {
+  const m=o.motion
+  if ((o!==P && o!==K) || (C===4 && o===K) || (C===1 && o===K &&
+      (stage<0 || visitName() && !['measure','nestle'].includes(visitName()) || stage===2))) return
+  for (let j=0;j<2;j++) {
+    const leg=o.legs[j], shin=leg.userData.knee, shoe=leg.userData.shoe
+    const step=m.phase+j*.5, f=step%1, side=j?1:-1
+    const stance=.5-.13*m.dash
+    if(m.sit>.01 || f>stance+.1 || m.lift<.06) {
+      leg.userData.plant=null
+      continue
+    }
+    const foot=o.root.worldToLocal(shoe.getWorldPosition(new V())).divideScalar(o.s)
+    let plant=leg.userData.plant
+    if(!plant || plant.step!==Math.floor(step)){
+      // A half stride before and after mid-stance. During the run
+      // contact ends earlier so both feet have a short flight phase.
+      // Plan the whole stance at touchdown, even on the first step.
+      // Scaling the landing by the current blend shortens the first
+      // stride at higher frame rates and drags the rear foot forward.
+      const point=new V(leg.position.x,.093,(.5*stance-f)*m.stride)
+      plant=leg.userData.plant={step:Math.floor(step),point:o.root.localToWorld(point.multiplyScalar(o.s))}
+    }
+    const target=o.root.worldToLocal(plant.point.clone()).divideScalar(o.s)
+    // Replant on a sharp change of direction instead of crossing the legs.
+    const gap=target.distanceTo(foot)
+    const blend=ease(m.lift)*(1-ease((f-stance)/.1))*(1-ease((gap-.19)/.24))
+    if(blend<=.001)continue
+    const hip=o.root.worldToLocal(leg.getWorldPosition(new V())).divideScalar(o.s)
+    foot.lerp(target,blend).sub(hip).clampLength(.20,.758).add(hip)
+    const knee=hinge(hip,foot,.365,.396,new V(.06*side,0,1))
+    const down=new V(0,-1,0)
+    const upper=new T.Quaternion().setFromUnitVectors(down,knee.clone().sub(hip).normalize())
+    const lower=new T.Quaternion().setFromUnitVectors(down,foot.sub(knee).normalize())
+    const roll=leg.rotation.x+shin.rotation.x+shoe.rotation.x+o.body.rotation.x
+    leg.quaternion.copy(o.body.quaternion).invert().multiply(upper)
+    shin.quaternion.copy(upper).invert().multiply(lower)
+    shoe.quaternion.copy(lower).invert()
+    shoe.rotateX(roll*(1-blend))
+  }
+}
+// Resolve contacts once, after the chapter has set all gesture targets.
 function settle(o) {
+  walkingContacts(o)
   for (const arm of o.arms) {
     const a = arm.userData,
       f = a.fore
@@ -2893,7 +3066,11 @@ function settle(o) {
     }
     // Limit the angular step when changing targets so wrists cannot snap across the body.
     const arc = Math.max(a.last.angleTo(arm.quaternion), a.lower.angleTo(f.quaternion), 0.001)
-    const gain = Math.min(response(a.aim ? (a.wasAiming ? (a.clasp ? 40 : 24) : 10) : 8), (dt * (C === 4 ? 13 : 7.4)) / arc)
+    // The two hands on the bars must track the front wheel through a
+    // tight turn. Give the rider's wave and the parent's reach time to land.
+    const followingBar = C===4 && o===K && a.aim && a.wasAiming && arc<.24
+    const speed = followingBar ? 13 : C===7 ? 3.5 : C===5 ? 4.7 : 6.2
+    const gain = Math.min(response(a.aim ? (a.wasAiming ? (a.clasp ? 40 : 24) : 10) : 8), dt*speed/arc)
     a.last.slerp(arm.quaternion, gain)
     arm.quaternion.copy(a.last)
     a.lower.slerp(f.quaternion, gain)
@@ -2904,11 +3081,11 @@ function settle(o) {
     // A turning torso can still whip the palm around even after the joint
     // angles settle. Bound the visible swing in world space, without changing
     // bone lengths. The school-day dissolve deliberately resets both poses.
-    if(C>=2 && C<=6 && C!==4 && dt>0){
+    if(C>=1 && C<=7 && !followingBar && dt>0){
       const v=a.travel??={last:new V(),end:new V(),pivot:new V(),from:new V(),to:new V(),
         turn:new T.Quaternion(),basis:new T.Quaternion(),ready:false}
       const end=f.localToWorld(v.end.set(0,-.294,0))
-      const gap=v.last.distanceTo(end),limit=5.2*dt
+      const gap=v.last.distanceTo(end),limit=(C===7 ? 2.42 : C===5 ? 3.4 : 4.75)*dt
       if(v.ready && gap>limit && gap<1.6){
         arm.getWorldPosition(v.pivot)
         v.from.subVectors(end,v.pivot).normalize()
@@ -2925,7 +3102,8 @@ function settle(o) {
     }
     const openPalm = C === 4 && visitName()==='highFive' && arm===o.arms[0]
     const gripping = C === 4 && o===K && a.aim && !openPalm
-    const squeeze = follow(a, 'squeeze', gripping ? 1 : a.aim && !release && !openPalm ? (held ? 1 : 0.62) : 0, 14)
+    const lettingGo = C===3 && visitName()==='courage' && visit.age>(o===K?6.42:7.36)
+    const squeeze = follow(a, 'squeeze', gripping ? 1 : a.aim && !release && !openPalm && !lettingGo ? (held ? 1 : .62) : 0,14)
     const inward = arm.position.x < 0 ? 1 : -1
     a.fingers.forEach((finger,j) => {
       const curl = squeeze * (1 - 0.12 * j)
@@ -5438,6 +5616,42 @@ function cameraBeat(birth, street, fixed) {
     const framing=visitName()==='stand' ? 2.55 : visitName()==='crawl' ? 3.06 : 3.48
     size=mix(size,Math.max(framing,(1.82+.89*distance)*H/W),watch)
   }
+  // Hold an uninterrupted two-shot through the handoff and its reaction.
+  // Reserve horizontal room for both actors on a phone, including the
+  // third person at the bedside. Reframe only after the approach ends.
+  if (!fixed && !reducedMotion.matches && C>=4 && C<=7) {
+    const name = visitName()
+    let detail = 0, span = 3.12, height = 1.17
+    if (C===4 && name==='highFive') {
+      detail = ease(visit.wait/1.85)*(1-ease((visit.age-6.1)/3.9))
+      span = 2.76
+    }
+    if (C===5) {
+      detail = name==='share' ? ease((visit.age-6.55)/3.21)
+        : stage===3 ? 1-ease((u-2.6)/3.4)
+        : stage>0 || (!stage && visit.stage===0 && visit.index>=2) ? 1 : 0
+      height = 1.2
+    }
+    if (C===6) {
+      detail = name==='lastLook' ? ease(visit.age/3.6)
+        : stage===4 ? 1-ease(u/3.48)
+        : stage===3 || (stage===2 && visit.stage===2 && visit.index>=3) ? 1 : 0
+      span = 2.98
+    }
+    if (C===7 && stage) {
+      detail = ease(u/3.25)*(1-ease((u-23)/5.4))
+      span = 3.37
+      height = 1.29
+    }
+    if (detail>0) {
+      const end = C===7 ? partner.pos : k
+      const mid = p.clone().lerp(end,.5).setY(height)
+      const across = Math.abs(end.x-p.x-end.z+p.z)*Math.SQRT1_2
+      const fit = Math.max(span,(across+1.71)*H/W)
+      goal.lerp(mid,detail)
+      size = mix(size,fit,detail)
+    }
+  }
   // Settle on the panes before the first note and keep them still under a thumb.
   if(!C && stage===2 && !visitName() && !fixed && !reducedMotion.matches){
     const close=ease(u/1.75)
@@ -6248,6 +6462,7 @@ function init(c) {
   cue.last = cue.lift = null
   openness = discovered = 0
   startMotion()
+  motion.armRest = motion.armRestSpeed = motion.relax = motion.relaxSpeed = 0
   motion.squeeze = motion.squeezeSpeed = 0
   motion.sway = motion.pull = motion.open = 0
   motion.swaySpeed = motion.pullSpeed = motion.openSpeed = 0
@@ -6555,7 +6770,7 @@ function propSet() {
           wisps.forEach((w,j)=>{
             const q=(j/6+now*.47)%1
             w.position.set(q*.068*sin(now*2.3+q*5),.108+.47*q,.022*cos(j+now))
-            w.material.opacity = .42*heat*sin(pi*q)*(stage>0?.42:1)
+            w.material.opacity = .42*heat*sin(pi*q)*(1-.66*ease((t-(props.poured ?? t))/32))
           })
         })
       }
@@ -6607,6 +6822,7 @@ function propSet() {
       sunspot.material.opacity = .63*ease(age/2)*(1-ease((age-7)/3))
     })
     props.frame = group(-1.68, 0.954, 2)
+    props.frame.rotation.y = pi-.55
     box(0, 0, 0, 0.48, 0.344, 0.047, oak, props.frame)
     if (moments[0]) {
       const tex = new T.TextureLoader().load(moments[0])
@@ -6874,7 +7090,9 @@ function interlude() {
     k = K.pos
   if (!visit.start) {
     visit.start = [p.clone(), k.clone()]
+    visit.arrived = null
     if (name === 'pin') visit.rise = props.lastBend || 0
+    if (name === 'returnRide') visit.waveEnd = K.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
     visit.eyeStroke=null
     visit.running = automatic
     visit.wait = 0
@@ -6980,7 +7198,6 @@ function interlude() {
     nod = 0.22,
     pWave = 0,
     kWave = 0,
-    touchCup = false,
     grip = false
   let pt = null,
     kt = null,
@@ -7046,12 +7263,19 @@ function interlude() {
           m = marble
         focus = m
         if (!visit.from) visit.from = m.position.clone()
-        if (!back && r < 0.36) visit.aim = axis
-        const to = back ? new V(-1.24, 0.22, 1.38) : new V(0.26 + (visit.aim ?? 0.5) * 0.74, 0.22, 1.03)
-        const roll = through(0.29, 0.83)
+        if (!back && r < .29) visit.aim = axis
+        const to = back ? new V(-1.24, .22, 1.38) : new V(.26+(visit.aim ?? .5)*.74, .22, 1.03)
+        const f = cl((r-.29)/.54)
+        const roll = f*f*(6+f*(-8+3*f))
+        // Spin about the axis perpendicular to travel. Keep the stripe
+        // continuous when the toddler returns the ball across the rug.
+        if (!visit.ballStart) visit.ballStart = m.quaternion.clone()
+        const route = to.clone().sub(visit.from)
+        const spin = new V(route.z,0,-route.x)
         m.position.lerpVectors(visit.from, to, roll)
-        m.position.y += 0.085 * Math.abs(sin(roll * pi * 3))
-        m.rotation.z = (back ? 1 : -1) * roll * 11
+        m.position.y += .017*sin(roll*pi*3)**2*(1-roll)
+        const angle = spin.length()*roll/.193
+        m.quaternion.setFromAxisAngle(spin.normalize(), angle).multiply(visit.ballStart)
         // Get behind the ball before pushing. Keep the receiving hand there
         // until the outbound pass has actually left it.
         yaw = pi / 2
@@ -7083,19 +7307,20 @@ function interlude() {
         lean = 0.14 * sin(age * 2)
         break
       case 'nestle':
-        tilt = 0.62
+        tilt = .43+.058*arc
         kr = 1.22
-        lean = 0.18
+        lean = .11*sin(2.3*age)*arc
         reach = 1.18
-        pc = [-1, 1].map((i) => K.body.localToWorld(new V(i * 0.23, 1.2, 0)))
         break
       case 'measure':
         childTo(2.3, -2.19, 0.65)
-        walkTo(1.97, -2.09, 0.61)
+        walkTo(1.91, -2.235, 0.61)
         if (r > 0.5) {
           ky = 0.75
-          yaw = 2.63
-          pt = new V(2.28, 1.08, -2.69)
+          yaw = 2.46
+          tilt = .32*through(.46,.56)*(1-through(.78,.89))
+          nod = .06-.15*through(.62,.84)
+          if (r<.84) pt = new V(2.21+.14*through(.649,.69),1.08,-2.67)
         }
         if (cross(11)) {
           props.newMark.visible = true
@@ -7121,7 +7346,7 @@ function interlude() {
         if (!back) {
           walkTo(-2.07, 1.883, 0.821)
           childTo(1.872, 2.089, 0.919)
-        } else if (r > 0.817) {
+        } else if (r > .845) {
           walkTo(-1.04, 1.09, 0.862)
           childTo(0.99, 0.574, 1.18)
         }
@@ -7133,7 +7358,7 @@ function interlude() {
         yaw = 1.34
         ky = -1.32
         if (ready > 0.75 && travel > 0.84) pt = m.position.clone().add(new V(0.096, 0.511, 0))
-        if (ready > 0.75 && travel < 0.066) kt = m.position.clone().add(new V(1.089, 0.301, -0.063))
+        if (ready>.75 && travel<.066) kt = m.localToWorld(new V(1.089,.329,-.063))
         if (Math.abs(rail - visit.lastWheel) > 0.055) {
           here('wheel', 0.146, 1 + 0.07 * sin(time * 8))
           visit.lastWheel = rail
@@ -7160,9 +7385,12 @@ function interlude() {
         yaw = pw ? facing(p, new V(x, 0, z)) : facing(p, k)
         if (!kw) ky = facing(k, p)
         if (!kw && out) {
-          kt = new V(4.54, 0.34, 1.76)
-          kn = 0.58
-          lean = 0.18 * sin(time)
+          visit.atFlowers ??= age
+          const gather = ease((age-visit.atFlowers)/.84)*(1-through(.89,1))
+          ky = facing(k,new V(4.54,.34,1.76))
+          kn = .34*gather
+          lean = .072*sin(time)*gather
+          if(gather>.35) kt = new V(4.54,.34,1.76)
         }
         if (!out) {
           kr = 0.89
@@ -7243,7 +7471,11 @@ function interlude() {
         if (give && !food && r > 0.85) m.scale.setScalar(Math.max(0.001, 1 - through(0.85, 1)))
         const link = m.position.clone().add(new V(0, gripOffset, 0))
         if (!pw && (!give || r < 0.817)) pt = link
-        tilt = give ? 0.104 + 0.39 * f : pw ? 0 : 0.914 * (1 - f) + 0.108 * f
+        // Set the feet, then sink through the knees before picking up
+        // lunch or the daisy. The shoulders lead the turn back to the child.
+        if (!pw && visit.running) visit.arrived ??= age
+        const bend = ease((age-(visit.arrived ?? age))/.63)
+        tilt = give ? .104+.39*f : bend*mix(.914,.108,f)
         kr = give ? 1.2 : 0.45
         kn = 0.23
         if (give && !food && r > 0.48) kt = link
@@ -7257,10 +7489,11 @@ function interlude() {
       }
       case 'courage':
         kr = 1.03
-        grip = visit.running
-        kn = 0.18 + 0.15 * sin(age * 1.4)
+        grip = visit.running && r<.73
+        kn = .18+.15*sin(age*1.4)
         tilt = 0.19
-        ky = mix(-1, 1.98, through(0.62, 0.94))
+        ky = mix(-1,1.98,through(.62,.94))
+        kr *= 1-through(.72,.94)
         break
       case 'morning':
         ky = 1.57
@@ -7342,16 +7575,16 @@ function interlude() {
       case 'share': {
         const brew = name === 'brew',
           m = props.cup0
-        k.y = 0.25
+        k.y = .16
         ks = 1
         ky = 0.35
         kn = 0.54
         focus = brew ? props.pot : m
         if (brew) walkTo(-1.79, 1.37, 0.54)
-        else if (r > 0.2) walkTo(0.217, -0.925, 0.63)
+        else if (r>.204) walkTo(.217,-.925,.63)
         if (brew) {
           yaw = -0.84
-          tilt = 0.34
+          tilt = .34+.256*through(.925,1)
           // A level lift, a sustained pour, then return the pot before
           // reaching for the cup. Anchor the stream at the moving lip.
           const lift = through(.24,.39)*(1-through(.76,.94))
@@ -7360,6 +7593,7 @@ function interlude() {
           const pot = props.pot
           pot.position.set(-1.89,.829+.45*lift,1.95+.13*lift)
           pot.rotation.z = -.76*tiltPot
+          if(flow>0) props.poured ??= t
           props.tea.position.y = mix(-.091,.08,through(.46,.69))
           props.stream.visible = flow>0
           if (flow>0) {
@@ -7368,32 +7602,28 @@ function interlude() {
             props.stream.scale.x = props.stream.scale.z = .017*flow
           }
           pt = pot.localToWorld(new V(-.276,.164,0))
+          pt.lerp(m.localToWorld(new V(.106,0,0)),through(.94,1))
         } else {
+          // Finish the reach facing the table, then turn with the cup.
           if (!visit.from) visit.from = m.position.clone()
-          m.position.lerpVectors(
-            visit.from,
-            P.body.localToWorld(new V(0.15, 1.114, 0.353)),
-            through(0, 0.19),
-          )
-          m.position.lerp(new V(0.84, 1.19, -0.91), through(0.61, 0.87))
-          pt = m.position
-          if (r > 0.63) kt = m.position
+          if (r < .204) yaw = -.84
+          tilt = (.34+.256*(1-through(.065,.154)))*(1-through(.07,.2))
           kn = 0.49 - 0.3 * q
         }
         break
       }
       case 'shoulder':
-        p.y = 0.252
-        k.y = 0.25
+        p.y = .105
+        k.y = .16
         ps = ks = 1
         ky = 0.35
         yaw = 0.25
         lean = 0.34 * q
         kn = 0.49 - 0.17 * q
-        K.body.rotation.z = 0.12 * q
-        kt = P.body.localToWorld(new V(0.33, 1.1, 0.13))
-        touchCup = true
-        props.cup0.position.set(0.8, 1.16, -0.91)
+        K.body.rotation.z = .27*q
+        // Meet over the lap. Start both reaches during the lean and
+        // carry the same clasp through the cut to the playable hold.
+        grip = r>.42
         break
       case 'album':
       case 'wrap': {
@@ -7402,32 +7632,29 @@ function interlude() {
         walkTo(name === 'album' ? -1.3 : -0.55, name === 'album' ? 1.38 : 0.99, 0.46)
         childTo(0.71, 1.21, 0.47)
         if (!visit.from) visit.from = m.position.clone()
-        m.position.lerpVectors(visit.from, new V(p.x + 0.23, 1.23, p.z + 0.24), through(0.12, 0.48))
-        if (name === 'wrap') {
-          m.position.lerp(new V(0.07, 0.664, 0.88), through(0.47, 0.9))
-          m.rotation.x = (-q * pi) / 2
+        if (name==='album') {
+          yaw = mix(-.55,facing(p,k),through(.43,.73))
+          tilt = .46*through(.085,.18)*(1-through(.27,.45))
+        } else {
+          yaw = facing(p,new V(.07,0,.88))
+          tilt = .474*through(.45,.81)*(1-through(.92,1))
         }
-        pt = m.position
-        if (m.position.distanceTo(k) < 1.36) kt = m.position
+        nod = .39
         kn = 0.33
         break
       }
       case 'pick':
       case 'carry':
       case 'lastLook': {
+        if (name==='pick') ky=mix(ky,-1.73,through(.03,.22)*(1-through(.49,.76)))
         if (name === 'pick' && r >= 0.67) props.taken = true
         if (!save.keepsake) save.keepsake = save.colors?.[0] === 1 ? 'block' : 'bear'
         const m = save.keepsake === 'bear' ? toy : blocks[1]
         if (!visit.from) visit.from = m.position.clone()
         childTo(name === 'pick' ? 0.67 : 2.91, name === 'pick' ? 0.781 : -1.81, 0.53)
         walkTo(name === 'pick' ? -0.46 : 2.56, name === 'pick' ? 1.06 : -1.405, 0.51)
-        m.position.lerpVectors(
-          visit.from,
-          K.body.localToWorld(new V(-0.312, save.keepsake === 'bear' ? 0.772 : 1.061, 0.283)),
-          name === 'pick' ? through(0.39, 0.67) : 1,
-        )
-        kt = m.position.clone()
-        if (m === toy) kt.y += 0.19
+        // Resolve the keepsake after posing the child, including the
+        // turn at the door. One arm stays wrapped around it in the hug.
         kn = 0.24
         tilt = 0.15
         if (name === 'lastLook') {
@@ -7445,8 +7672,8 @@ function interlude() {
         K.root.visible = false
         let [x, z] = {
           empty: [2.56, -1.405],
-          marks: [2.11, -1.87],
-          picture: [-3.175, 1.76],
+          marks: [2.09, -2.33],
+          picture: [-3.27, 1.67],
           chair: [0.23, -0.87],
         }[name]
         focus = name === 'picture' ? props.board : name === 'marks' ? props.mark : props.frame
@@ -7462,12 +7689,15 @@ function interlude() {
             p.z = T.MathUtils.clamp(p.z + dt * 1.29 * cos(yaw), -1.87, 2.43)
           }
         }
-        if (name === 'picture' && p.x > -3.06 && p.z < 1.36) walkTo(-3.105, 1.02, 0.87)
-        else walkTo(x, z, 0.77)
-        if (visit.running || !pw) yaw = pw ? facing(p, new V(x, 0, z)) : name === 'picture' ? -1.92 : 2.7
+        if (name === 'picture' && p.x > -3.06 && p.z < 1.36) walkTo(-3.105, 1.02, .94)
+        else walkTo(x,z,name==='picture' ? .88 : .77)
+        if (visit.running || !pw) yaw = pw ? facing(p, new V(x, 0, z)) : name === 'picture' ? -1.55 : name==='marks' ? 3.04 : 2.7
         nod = name === 'chair' ? 0.43 : 0.08
-        if (name === 'marks' && !pw) pt = new V(2.28, 1.805, -2.74)
-        if (name === 'picture' && !pw) pt = props.board.localToWorld(new V(0.092, -0.084, 0.104))
+        if (name === 'marks' && !pw) pt = new V(2.28,1.34+.45*through(.24,.5),-2.66)
+        if (name === 'picture' && !pw) {
+          tilt=.12
+          pt=props.board.localToWorld(new V(.092,-.084,.104))
+        }
         ghost = 0.62 * arc
         break
       }
@@ -7495,20 +7725,30 @@ function interlude() {
     if (name === 'train' || name === 'pushBack') {
       const crouched =
         (name === 'train' ? through(0.164, 0.292) : 1) *
-        (name === 'pushBack' ? 1 - through(0.705, 0.808) : 1)
+        (name === 'pushBack' ? 1 - through(.814,.908) : 1)
       childBend(crouched, 0.716 * crouched)
+    }
+    if (name==='garden' && visit.atFlowers!=null) {
+      const gather = ease((age-visit.atFlowers)/.84)*(1-through(.89,1))
+      childBend(gather,.64*gather)
     }
     if (name === 'stand') {
       // Both palms on the rug, then rise once the parent is beside the child.
       toddlerRise(through(.17,.9))
       K.head.rotation.x-=.14*through(.73,.91)
+      // Carry the chin lift into the first assisted stride.
+      K.motion.pitch = K.head.rotation.x
     }
     if (name === 'pin' && visit.wait < 0.56) {
       const stand = 1 - ease(visit.wait / 0.56)
-      childBend(visit.rise * stand, (0.34 + 0.51 * visit.rise) * stand)
+      childBend(visit.rise*stand,.98*visit.rise*stand)
+      K.head.rotation.x -= .66*visit.rise*stand
     }
-    if (!visit.running) {
-      const invite = (0.5 + 0.5 * sin(time * 2.6)) ** 3 * (0.5 + 0.5 * cos(visit.wait * 0.76)) ** 2
+    // Ease the idle glance in and out, even when a player taps halfway
+    // through it. It must not override the next gesture on the first tick.
+    if (!visit.running || age<.37) {
+      const invite = ease(visit.wait/.42)*(1-ease(age/.37)) *
+        (.5+.5*sin(time*2.6))**3 * (.5+.5*cos(visit.wait*.76))**2
       K.head.rotation.y += 0.36 * sin(visit.wait * 1.2) * invite
       K.head.rotation.z += 0.14 * invite
       if (name !== 'stand' && K.root.visible && C < 6 && C !== 4 && C !== 5) K.arms[0].rotation.x -= 0.65 * invite
@@ -7538,15 +7778,67 @@ function interlude() {
       settle(partner)
     }
     if (grip && C !== 4) join(1, 0, C === 1 ? 0.67 : 0.53)
-    if (pt && pt.distanceTo(P.pos) < 1.91) touch(P, ['train', 'pushBack', 'roll', 'returnBall'].includes(name) ? 0 : 1, pt)
-    if (kt && kt.distanceTo(K.pos) < 1.96 * K.s) touch(K, name === 'roll' || name === 'returnBall' ? 1 : 0, kt)
+    if (name==='courage') {
+      // Uncurl the child's fingers first. Let the empty adult hand
+      // linger at the same point before dropping back to their side.
+      if (grip) visit.parting = joined.clone()
+      else if (visit.parting && r<.97) {
+        const palm=P.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
+        touch(P,1,palm.lerp(visit.parting,1-through(.8,.97)))
+      }
+    }
+    if (pt && pt.distanceTo(P.pos) < 1.91) touch(P, ['train', 'pushBack', 'roll', 'returnBall', 'measure', 'marks'].includes(name) ? 0 : 1, pt)
+    if (kt && kt.distanceTo(K.pos) < 1.96 * K.s) touch(K, ['roll','returnBall','train','pushBack'].includes(name) ? 1 : 0, kt)
     if (C === 3) {
       if (name === 'strap' && r > 0.45) carryLunch(through(0.815, 0.992))
       else if (name === 'daisy' || name === 'gift' || name === 'courage') carryLunch(1)
       else if (name === 'morning') props.lunch.visible = false
     }
-    if (touchCup) touch(K, 1, props.cup0.position)
+    // Solve from this frame's shoulders after the walk and bend.
+    if (name==='share') {
+      const cup = props.cup0
+      const lift = through(.048,.191), offer = through(.61,.91)
+      const carry = P.body.localToWorld(new V(.104,1.114,.391))
+      cup.position.lerpVectors(visit.from,carry,lift)
+      cup.position.y += .095*sin(lift*pi)
+      cup.position.lerp(teaRest(),offer)
+      cup.position.y += .072*sin(offer*pi)
+      // Support the base until the nearer palm and the handle are secure.
+      if (r<.784) {
+        const hand = cup.position.clone().add(new V(.106-.143*lift,-.084*lift,0))
+        touch(P,1,hand)
+      }
+      if (r>.59) {
+        const hand = cup.position.clone().add(new V(-.087,-.042,.014))
+        touch(K,0,hand)
+      }
+      if (r>.765) holdTea()
+    }
+    if (name==='shoulder') {
+      props.cup0.position.copy(teaRest(K.body.rotation.z))
+      holdTea()
+    }
+    if (name==='album' || name==='wrap') {
+      // Grip both edges before the lift. Keep the frame in front through
+      // the turn, then tip the photo face up as the knees bend.
+      const m = props.frame, lift = name==='album' ? through(.23,.406) : 1
+      const lower = name==='wrap' ? through(.49,.84) : 0
+      const carry = P.root.localToWorld(new V(0,1.196,.39))
+      m.position.lerpVectors(visit.from,carry,lift).lerp(new V(.07,.664,.88),lower)
+      m.rotation.set(mix(-.19*lift,-pi/2,lower),pi+mix(-.55,Math.atan2(sin(P.root.rotation.y),cos(P.root.rotation.y)),lift),0,'YXZ')
+      if ((name==='album' && r>.135) || (name==='wrap' && r<.907)) {
+        pc = [.213,-.213].map(x=>m.localToWorld(new V(x,-.043,.022)))
+      }
+    }
     if (pc) pc.forEach((v, i) => touch(P, i, v))
+    if (C===6 && ['pick','carry','lastLook'].includes(name)) {
+      if(name==='pick'){
+        const stoop = through(.17,.35)*(1-through(.45,.71))
+        childBend(stoop,.73*stoop)
+      }
+      carryKeepsake(visit.from,name==='pick' ? through(.39,.67) : 1)
+    }
+    if (name==='nestle') embraceToddler()
     if (name==='rain') rubEyes(age-4.92,4.42)
     if (name==='surprise') {
       const wonder=through(0,.055)*(1-through(.11,.18))+.72*through(.73,.8)*(1-through(.88,.99))
@@ -7568,19 +7860,29 @@ function interlude() {
     }
     if (C === 4) {
       pedalPose(kWave,0)
+      if (name==='returnRide' && visit.wait<.94) {
+        // Finish the wave with the bike still. Lower the palm over the
+        // grip in a shallow arc before the wheels start turning again.
+        const land = ease(visit.wait/.94)
+        const palm = bike.localToWorld(new V(.391,1.26,-.211))
+        palm.lerp(visit.waveEnd,1-land)
+        palm.y += .075*sin(pi*land)
+        touch(K,1,palm)
+      }
       if (name === 'chime') {
         // Let the rider reach inward to ring the bell while the adult
         // keeps the saddle steady and the far hand stays on its grip.
         const press = props.ring
         touch(K,0,bike.localToWorld(new V(0.391,1.26+0.083*press,0.211-0.096*press)))
         K.head.rotation.x += 0.09*press
-        K.head.rotation.y = -0.54*through(0.79,0.96)
+        K.head.rotation.y = mix(K.head.rotation.y,-.54,through(.79,.96))
       }
       if(name==='highFive') {
-        K.head.rotation.y = -0.89
-        K.head.rotation.x = -0.12 + 0.14*sin(pi*through(0.37,0.58))
+        const look = ease(visit.wait/.67)
+        K.head.rotation.y = mix(K.head.rotation.y,-.89,look)
+        K.head.rotation.x = mix(K.head.rotation.x,-.12+.14*sin(pi*through(.37,.58)),look)
       }
-      if(name==='steady') K.head.rotation.y = -0.52*(1-q)
+      if(name==='steady') K.head.rotation.y = mix(K.head.rotation.y,-.52,ease(visit.wait/.42)*(1-q))
       if (name === 'highFive' && grip) {
         const meet = through(0.284,0.346) * (1-through(0.356,0.425))
         const rebound = sin(pi*through(0.37,0.55))
@@ -7591,9 +7893,13 @@ function interlude() {
         const rise = through(0.12,0.25)*(1-through(0.47,0.61))
         const free = bike.localToWorld(new V(0.391,1.26,0.211))
         touch(K,0,free.lerp(point.clone().add(new V(0,0,-gap)),rise))
-        touch(P,0,point.add(new V(0,0,gap)))
+        const offer = P.arms[0].userData.fore.localToWorld(new V(0,-.298,0))
+        touch(P,0,offer.lerp(point.add(new V(0,0,gap)),rise))
       }
-      if (name === 'practice') K.head.rotation.y = -0.67 * (1 - q)
+      if (name==='practice') {
+        const look = mix(-.54,-.67,ease(visit.wait/.6))
+        K.head.rotation.y = mix(look,K.head.rotation.y,q)
+      }
     }
     settle(P)
     settle(K)
@@ -7608,7 +7914,7 @@ function interlude() {
     visit.index++
     visit.age = 0
     visit.start = null
-    visit.from = null
+    visit.from = visit.ballStart = null
     u = 0
     if (name === 'carry') persist()
     if (name === 'sleeping') progress = 1
@@ -7619,15 +7925,73 @@ function axisInput() {
   return axis[0] + Number(!!(keys.ArrowRight || keys.KeyD)) - Number(!!(keys.ArrowLeft || keys.KeyA))
 }
 
+// Lean from the seated hips. The feet and the tea stay level.
+function teaRest(lean=0) {
+  return new V(.934-.74*lean,1.13+.009*sin(time*1.7),-1.021+.12*lean)
+}
+function holdTea(){
+  touch(K,1,props.cup0.localToWorld(new V(.108,0,0)))
+}
+
+// Sweep the first two blocks out in front of the knees before
+// passing them across. A straight lift would take them through
+// the elbow. Retrace this same path if the player lets go early.
+function stackBlock(block, layer, amount) {
+  const q = ease((amount-.174)/.826)
+  const arc = sin(pi*q)
+  block.position.lerpVectors(block.userData.from,new V(.075,.22+layer*.38,.653),q)
+  if(block.userData.from.x<0) {
+    // Lift clear of the green block first. Keep the near corner away
+    // from the shoulder as the second hand comes under the far edge.
+    const swing=ease((q-.213)/.273)
+    block.position.x=mix(block.userData.from.x,block.position.x+(.432-.078*layer)*arc,swing)
+    block.position.z+=.187*sin(pi*cl(q/.56))**2
+  } else if(block.userData.from.x<.3) {
+    block.position.x+=.197*arc*ease((q-.128)/.22)
+  } else {
+    block.position.x=mix(block.userData.from.x,block.position.x,ease((q-.12)/.27))
+  }
+  block.position.y += .63*arc
+  block.rotation.y = .16*arc
+}
+function carryKeepsake(origin,weight) {
+  const bear = save.keepsake==='bear'
+  const obj = bear ? toy : blocks[1]
+  const swing = follow(props,'teddySwing',sin(K.motion.phase*2*pi)*K.motion.lift,12)
+  const hugging = stage===3 || (stage===2 && (visitName()==='lastLook' || (!visitName() && props.taken)))
+  const close = follow(props,'tuckToy',hugging ? 1 : 0,4)
+  const grip = K.body.localToWorld(new V(-.337-.13*close,(bear ? .962 : 1.061)+.133*close,
+                                        .236-.118*close+.076*swing))
+  const to = grip.clone()
+  const offset = bear ? .19 : 0
+  to.y -= offset
+  if(origin) obj.position.lerpVectors(origin,to,weight)
+  else obj.position.copy(to)
+  obj.position.y += .102*sin(pi*weight)
+  // Roll the toy about the point where the fingers curl around it.
+  const palm = obj.position.clone().add(new V(0,offset,0))
+  if (bear) {
+    obj.rotation.x = -.105*swing*weight
+    obj.position.copy(palm).sub(new V(0,offset,0).applyQuaternion(obj.quaternion))
+  }
+  if (props.taken || weight>0 || visit.age>3.81) touch(K,0,palm)
+  obj.visible = K.root.visible
+}
+
 function carryLunch(amount) {
   const box = props.lunch
-  const hand = K.body.localToWorld(
-    new V(0.566, 0.933, 0.093 + 0.155 * sin(2 * pi * K.motion.phase) * K.motion.lift),
-  )
+  // The handle stays in the palm. A smaller delayed swing below it
+  // follows each stride, settling under gravity at the school gate.
+  const swing = follow(props,'lunchSwing',sin(2*pi*K.motion.phase)*K.motion.lift,13)
+  const hand = K.body.localToWorld(new V(.566,.933,.093+.134*swing))
   box.position.lerp(hand.add(new V(0, -0.219, 0)), amount)
   const turn = K.root.rotation.y - pi / 2 - box.rotation.y
   box.rotation.y += Math.atan2(sin(turn), cos(turn)) * amount
-  touch(K, 1, box.position.clone().add(new V(0, 0.219, 0)))
+  box.rotation.z = -.114*swing*amount
+  const point = box.position.clone().add(new V(0,.219,0))
+  const offset = new V(0,.219,0).applyQuaternion(box.quaternion)
+  box.position.copy(point).sub(offset)
+  touch(K,1,point)
 }
 // A crawl ends on two knees. Move the feet around the outside of the
 // body, then bring the pelvis over them before straightening the legs.
@@ -7638,27 +8002,41 @@ function toddlerRise(progress, kneel=0) {
   const lean=phase(.04,.31), push=phase(.37,.64), tall=phase(.66,.91)
   const load=pulse(.27,.51), check=pulse(.77,.93)
   const balance=pulse(.83,1)
-  const stride=sin(K.motion.phase*2*pi)*K.motion.lift
-  const weight=-.087*pulse(0,.3)+.122*pulse(.31,.73)-.064*check+.042*balance
+  const crawl=(1-lean)*(1-kneel)*K.motion.lift
+  const stride=sin(K.motion.phase*2*pi)*crawl
+  const weight=-.055*stride-.087*pulse(0,.3)+.122*pulse(.31,.73)-.064*check+.042*balance
   const height=.46+.017*stride*stride+.044*lead-.048*load+.121*push+.215*tall-.05*check
-  const pitch=1.34-.58*lean+.27*load-.42*push-.34*tall+.105*check-1.15*kneel
+  // Lift the chest a little on all fours. The chin leads the gaze
+  // toward the parent between pushes, then tucks for the rise.
+  const ahead=(1-kneel)*(1-phase(0,.22))
+  const pitch=1.34-.58*lean+.27*load-.42*push-.34*tall+.105*check-1.15*kneel-.087*ahead
   const forward=-.075*lean+.188*push-.113*tall
   const hip=new V(weight,height,forward)
   const body=K.body
   body.rotation.x=pitch
   body.position.set(weight,height-.82*cos(pitch),forward-.82*sin(pitch)).multiplyScalar(K.s)
   K.head.rotation.x=-.76*pitch-.18*pulse(.2,.48)+.09*check-.18*kneel
+  K.head.rotation.x-=ahead*(.177+.061*cos(2*pi*K.motion.phase)*K.motion.lift)
   K.head.rotation.z+=(.12*load-.14*check+.075*balance)
   const down=new V(0,-1,0)
   for(let j=0;j<2;j++){
     const side=j?1:-1, plant=j?lead:trail, swing=sin(pi*plant)
-    const gait=side*stride*(1-lean)
+    // Alternate diagonal pairs. Slide back by the distance travelled
+    // in body space during support, then bring the free palm around.
+    const stridePhase=(K.motion.phase+j*.5)%1
+    const travel=f=>f<.5 ? .25-f : .5*ease((f-.5)*2)-.25
+    const flight=f=>sin(pi*cl(2*f-1))**2*crawl
+    const opposite=(stridePhase+.5)%1
+    const gait=travel(opposite)*crawl
     const gather=j?phase(.815,.91):phase(.91,1)
     const ankle=new V(side*(.106+.073*plant+.144*swing),
-      .137-.044*plant+.111*swing+.033*Math.max(0,gait),
-      mix(-.39+.115*gait,j ? .119 : -.036,plant)).lerp(new V(side*.106,.093,0),gather)
+      .137-.044*plant+.111*swing+.058*flight(opposite),
+      mix(-.39+.49*gait,j ? .119 : -.036,plant)).lerp(new V(side*.106,.093,0),gather)
     ankle.y+=.045*sin(pi*gather)
     const socket=hip.clone().add(new V(side*.106,0,0))
+    // Ankle positions are in the rug's frame. The pelvis moves over a
+    // planted foot without pulling the ankle along sideways.
+    ankle.x -= weight*swing*.26
     const knee=hinge(socket,ankle,.365,.396,new V(side*(.09+.72*swing+.25*plant)*(1-gather),0,1))
     const thigh=K.legs[j], shin=thigh.userData.knee, foot=thigh.userData.shoe
     const upper=new T.Quaternion().setFromUnitVectors(down,knee.clone().sub(socket).normalize())
@@ -7671,7 +8049,8 @@ function toddlerRise(progress, kneel=0) {
     // the front foot. Spread both arms on the small second attempt.
     if(kneel>=1) continue
     const lift=j?phase(.065,.29):phase(.28,.52)
-    const palm=new V(side*.27,.113+.10*Math.max(0,-gait),.55+.15*gait)
+    const pass=flight(stridePhase)
+    const palm=new V(side*(.27+.043*pass),.113+.104*pass,.55+.62*travel(stridePhase)*crawl)
     const catchUp=phase(.52,.78)
     const reach=new V(side*(.44+.17*catchUp+.09*check),.39+.17*catchUp+.105*side*balance,.46-.16*catchUp)
     const target=K.root.localToWorld(palm.lerp(reach.add(hip),lift).multiplyScalar(K.s))
@@ -7680,16 +8059,28 @@ function toddlerRise(progress, kneel=0) {
   }
 }
 
+function embraceToddler(){
+  // Face to face, the child's left shoulder meets the adult's right.
+  // The child can reach the hem of the jumper, never the adult shoulders.
+  for (let j=0;j<2;j++) {
+    const side = j ? 1 : -1
+    touch(P,j,K.body.localToWorld(new V(-side*.224,1.238,-.035)))
+    touch(K,j,P.body.localToWorld(new V(-side*.154,.99,.154)))
+  }
+}
+
 function firstSteps(){
   // Each ankle travels only while that foot is in the air. The body
   // moves towards the standing leg before the other knee lifts.
   const a=cl((u-1.04)/.71), b=cl((u-2.08)/.64), c=cl((u-3.22)/.88)
   const swing=q=>sin(pi*q)**2
-  const weight=swing(a)-swing(b)+swing(c)
+  // Start shifting weight onto the supporting leg before lifting the
+  // other foot. Let the free side of the pelvis dip during single support.
+  const weight=swing(cl((u-.84)/.99))-swing(cl((u-1.86)/.93))+swing(cl((u-2.99)/1.16))
   const wobble=sin(pi*cl((u-2.59)/.52))
   const landing=sin(pi*cl((u-4.02)/.63))
   const balance=ease(u/.65)*(1-ease((u-4.05)/.8))
-  const sink=.067*balance+.046*wobble+.061*landing
+  const sink=.089*balance+.046*wobble+.061*landing
   const pitch=.083*balance+.098*landing
   K.body.rotation.x=pitch
   K.body.position.set(K.s*(.079*weight-.06*wobble),K.s*(.02+.82*(1-cos(pitch))-sink),-.82*K.s*sin(pitch))
@@ -7699,8 +8090,17 @@ function firstSteps(){
     const foot=j ? .303*ease(b)+.112*ease((u-4.14)/.69) : .206*ease(a)+.209*ease(c)
     const lift=j ? .087*swing(b)+.053*swing(cl((u-4.14)/.69)) : .12*swing(a)+.097*swing(c)
     const leg=K.legs[j]
-    bendLeg(leg,.747-sink-lift,(foot+1.8-K.pos.x)/K.s)
-    leg.rotation.x-=pitch
+    const hip = K.root.worldToLocal(leg.getWorldPosition(new V())).divideScalar(K.s)
+    const shoe = new V(side*.106,.093+lift,(foot+1.8-K.pos.x)/K.s)
+    const pole = new V(side*.17,0,1)
+    const knee = hinge(hip,shoe,.365,.396,pole)
+    const down = new V(0,-1,0)
+    const thigh = new T.Quaternion().setFromUnitVectors(down,knee.clone().sub(hip).normalize())
+    const shin = new T.Quaternion().setFromUnitVectors(down,shoe.sub(knee).normalize())
+    leg.quaternion.copy(K.body.quaternion).invert().multiply(thigh)
+    leg.userData.knee.quaternion.copy(thigh).invert().multiply(shin)
+    leg.userData.shoe.quaternion.copy(shin).invert()
+    leg.userData.shoe.rotateX(.72*lift)
     const arm=K.arms[j]
     arm.rotation.z+=side*balance*(.9+.19*side*weight)
     arm.rotation.x+=.48*balance
@@ -7710,12 +8110,17 @@ function firstSteps(){
     if(u>=when && u-dt<when)here('foot',.065,1.23,false,K.pos)
 }
 function childBend(weight, angle) {
-  const drop = 0.29 * weight
+  if(!weight && !angle)return
+  const drop = (C===2 && stage>=5 ? .422 : .29)*weight
   K.body.rotation.x = angle
   K.body.position.z = -K.s * 0.82 * sin(angle)
   K.body.position.y += K.s * (0.82 * (1 - cos(angle)) - drop)
   for (const l of K.legs) {
-    bendLeg(l, 0.747 - drop, 0)
+    // Preserve the swing and support phases while settling into a
+    // crouch. Replacing both legs with the same bend causes a glide.
+    const a=l.rotation.x,b=a+l.userData.knee.rotation.x
+    bendLeg(l,.365*cos(a)+.396*cos(b)-drop,
+      -.365*sin(a)-.396*sin(b),l.userData.shoe.rotation.x+b)
     l.rotation.x -= angle
   }
 }
@@ -7728,9 +8133,10 @@ function crouch(bow) {
     (C === 2 && (stage < 6 || visitName() === 'pin')) ||
     (C === 6 && stage < 2) ||
     (C === 3 && !stage)
-  const depth = low ? ease((bow - 0.25) / 0.42) * (C === 1 && stage >= 0 ? 0.29 : 0.498) : 0
-  m.drop = mix(m.drop || 0, depth * (1 - m.lift * 0.82), response(5.8))
-  m.bow = mix(m.bow, bow + (C >= 6 ? 0.084 : 0), response(5.5))
+  const gathering = C===1 && (stage===4 && visitName()!=='measure' || stage===3 && !visitName() && bow>0)
+  const depth = gathering ? .348 : low ? ease((bow-.25)/.42)*(C===1 && stage>=0 ? .29 : .498) : 0
+  follow(m, 'drop', depth * (1 - m.lift * .82), 11.6)
+  follow(m, 'bow', bow + (C >= 6 ? .084 : 0), 11)
   const tilt = m.bow
   P.body.position.z = -0.82 * sin(tilt) * P.s
   P.body.rotation.x = tilt
@@ -7774,8 +8180,21 @@ function alignCycle(bank) {
 function pedalPose(kv, freeArm=1) {
   for (let i = 0; i < 2; i++) {
     if (!kv || i!==freeArm) touch(K, i, bike.localToWorld(new V(0.391, 1.26, i ? -0.211 : 0.211)))
-    const ankle = K.body.worldToLocal(bike.userData.pedals[i].getWorldPosition(new V()))
-    bendLeg(K.legs[i], 0.82 - ankle.y - 0.083, ankle.z - 0.034, 0.12 * sin(ride * 2.82 + i * pi))
+    // Follow the pedal in all three axes, including its lateral offset
+    // on the crank. Roll the shoe about the sole, never the ankle.
+    const leg=K.legs[i], shin=leg.userData.knee
+    const pedal=K.body.worldToLocal(bike.userData.pedals[i].getWorldPosition(new V()))
+    const toe=.12*sin(ride*2.82+i*pi)
+    const shoe=new T.Quaternion().setFromAxisAngle(new V(1,0,0),toe)
+    const ankle=pedal.sub(new V(0,-.083,.034).applyQuaternion(shoe))
+    ankle.sub(leg.position).clampLength(.1,.759).add(leg.position)
+    const knee=hinge(leg.position,ankle,.365,.396,new V(i?.134:-.134,0,1))
+    const down=new V(0,-1,0)
+    const upper=new T.Quaternion().setFromUnitVectors(down,knee.clone().sub(leg.position).normalize())
+    const lower=new T.Quaternion().setFromUnitVectors(down,ankle.sub(knee).normalize())
+    leg.quaternion.copy(upper)
+    shin.quaternion.copy(upper).invert().multiply(lower)
+    leg.userData.shoe.quaternion.copy(lower).invert().multiply(shoe)
   }
 }
 function step() {
@@ -7850,10 +8269,16 @@ function touch(o, i, target) {
     axis = d.normalize(),
     down = new V(0, -1, 0)
   const pole = new V(i ? 0.54 : -0.54, -1, -0.32)
+  // During the near pickup the hand passes across the outward
+  // direction of the elbow. Sweep the elbow back to clear the block.
+  if(C===2 && stage<3 && !visitName() && o===P && !i && blocks[stage]?.userData.from?.x<0)
+    pole.set(-.33,-.44,-1.3)
   pole.addScaledVector(axis, -axis.dot(pole)).normalize()
+  // Leave room for the forearm and sleeve when a target comes in close.
+  // At .18, these two links still have about 37 degrees between them.
   const a = 0.265,
     b = 0.298,
-    r = T.MathUtils.clamp(len, 0.082, 0.561)
+    r = T.MathUtils.clamp(len, .18, .561)
   const along = (r * r + a * a - b * b) / (2 * r)
   const bend = axis
     .clone()
@@ -7874,7 +8299,8 @@ function bedsideGrip() {
   const standing = role === 'Mother'
   const patient = standing ? K : partner
   // Rotate around the seated hips so each breath keeps the pelvis on the mattress.
-  const strain = (0.5 + 0.5 * sin(t * 0.71)) ** 3 * (stage ? 1 - ease((u - 16) / 11) : 0.42)
+  const strain = (0.5 + 0.5 * sin(t * .71)) ** 3 *
+    (stage ? (.42 + .58*ease(u/1.57))*(1-ease((u-16)/11)) : .42)
   // The last effort resolves into a longer exhale and a small answering
   // squeeze. Both hands below share the same target through the breath.
   const exhale = stage ? ease((u - 21.8) / 2.2) : 0
@@ -7886,7 +8312,9 @@ function bedsideGrip() {
   patient.head.rotation.x = 0.39 + 0.29 * strain - 0.071 * ease(u / 12)
   if (!standing) touch(patient, 1, new V(1.14, 1.39, -0.14))
   if (standing) {
-    const tilt = 0.245
+    // Let the free hand rest on the quilt between squeezes.
+    touch(K,0,new V(.46,1.37,-.165))
+    const tilt = .245 + .044*strain + .061*exhale
     partner.body.rotation.x = tilt
     partner.body.position.z = -0.82 * sin(tilt)
     partner.body.position.y += 0.82 * (1 - cos(tilt))
@@ -7895,6 +8323,15 @@ function bedsideGrip() {
   const comfort = K.arms[1].getWorldPosition(new V()).lerp(partner.arms[0].getWorldPosition(new V()), 0.5)
   comfort.y += 0.036 * sin(pi * exhale) - (standing ? 0.035 : 0.07)
   comfort.z += standing ? 0.04 : 0.12
+  const answer = follow(props,'answerGrip',stage && held && u<24 ? 1 : 0,4.5)
+  // Look up in response to the visitor, then follow the hands back
+  // to the quilt. The standing partner checks on the patient first.
+  const look=stage ? ease((u-.49)/1.49)*(1-ease((u-3.83)/2.42)) : 0
+  K.head.rotation.y -= .32*look
+  K.head.rotation.x -= .112*look
+  if(standing)partner.head.rotation.x += .048*strain+.065*exhale
+  comfort.y += .018*answer*sin(2.2*time-.62)
+  comfort.x += .024*sin(pi*exhale)*answer
   touch(K, 1, comfort)
   touch(partner, 0, comfort)
 }
@@ -7903,12 +8340,24 @@ function join(i, j, ratio = 0.53) {
   const childShoulder = K.arms[j].getWorldPosition(new V())
   let pt = parentShoulder.clone().lerp(childShoulder, ratio)
   pt.y += C === 4 ? 0.105 : C === 5 ? -0.253 : -0.155
-  pt.z += C === 5 ? 0.197 : 0.14
+  pt.z += C === 5 ? .238 : .14
   if (C === 7) {
+    // The patient is higher and farther back than the visitor. Keep
+    // the clasp over the quilt so neither elbow has to straighten fully.
+    if(role==='Mother') pt.lerp(childShoulder,.17)
     const stroke = held ? Math.tanh(motion.x - motion.y) * ease(motion.recent / .38) : 0
     const rub = follow(props, 'rub', stroke, 8)
     pt.y += .054 * rub + .019 * sin(u * 2.2) * warmth
     pt.z += .074 * rub
+  }
+  if (C===5 && visitName()==='shoulder') {
+    const reach=ease((visit.age-5.5)/2.23)
+    for (const [actor,side] of [[P,i],[K,j]]) {
+      const hand=actor.arms[side].userData.fore.localToWorld(new V(0,-.298,0))
+      touch(actor,side,hand.lerp(pt,reach))
+    }
+    joined=reach>.92 ? pt : null
+    return
   }
   if ((C === 1 || C === 3 || C === 5 || C === 6) && !visitName()) {
     const give = held && !release ? Math.tanh(-motion.y) * ease(motion.recent / .36) : 0
@@ -7930,6 +8379,17 @@ function join(i, j, ratio = 0.53) {
   }
   joined = pt.clone()
   const open = (C === 1 || C === 3) && stage === 1 && release ? ease(waiting / 0.52) : 0
+  if (C===7) {
+    // A returning touch picks up from the current reach, including a
+    // brief interruption. Ease back out after the final exhale.
+    const contact = follow(props,'bedReach',held ? 1 : 0,held ? 7.4 : 4.5)
+    for (const [actor,side] of [[P,i],[K,j]]) {
+      const hand = actor.arms[side].userData.fore.localToWorld(new V(0,-.298,0))
+      touch(actor,side,hand.lerp(pt,ease(contact)))
+    }
+    if (!held) joined = null
+    return
+  }
   touch(P, i, pt.clone().add(new V(-0.113 * open, 0.086 * open, 0)))
   touch(K, j, pt.add(new V(0.136 * open, -0.044 * open, 0)))
 }
@@ -8230,7 +8690,7 @@ function stepStory() {
       } else hint = !h
     } else if (stage === 2) {
       yaw = 1.51
-      ky = 1.54
+      ky = pi/2
       kr = 1.26
       // Three uneven landings with time to find balance after each.
       const a=ease((u-1.04)/.71), b=ease((u-2.08)/.64), c=ease((u-3.22)/.88)
@@ -8270,17 +8730,17 @@ function stepStory() {
       let m = blocks[stage]
       focus = blocks[stage + choice] || m
       if (approach(-0.52, 1.015, 1.89)) {
-        bow = mix(0.74, 0.74 - 0.265 * stage, ease(progress)) - 0.31 * sin(pi * ease(progress))
+        // Get the palm down to the block before moving it. Transfer the
+        // load between hands at the crest instead of switching at the midline.
+        const arc = ease((progress-.174)/.826)
+        bow = mix((m.userData.from ?? m.position).x>.3 ? .91 : .76,.74-.265*stage,arc)-.31*sin(pi*arc)
         if (!m.userData.from) m.userData.from = m.position.clone()
         // Lift with a stroke or let the same animation complete on a steady hold.
         props.lifting = true
         const lift = Math.max(-motion.y, Number(!!(keys.KeyW || keys.ArrowUp)), -axis[1])
         const effort = follow(props,'towerLift',cl(lift) * (1 - ease((progress-0.42)/0.47)),9)
         charge(3.49 / (1 + 0.77 * effort))
-        let q = ease(progress)
-        m.position.lerpVectors(m.userData.from, new V(0.075, 0.22 + stage * 0.38, 0.653), q)
-        m.position.y += 0.63 * sin(q * pi)
-        m.rotation.y = 0.16 * sin(pi * q)
+        stackBlock(m,stage,progress)
         if (progress === 1) {
           save.colors[stage] = [rust, green, honey].indexOf(m.material.color.getHex())
           if (save.colors[stage] < 0)
@@ -8294,39 +8754,44 @@ function stepStory() {
         }
       } else if (progress) {
         progress = Math.max(0, progress - dt * 1.8)
-        let q = ease(progress)
-        m.position.lerpVectors(m.userData.from, new V(0.075, 0.22 + stage * 0.38, 0.653), q)
-        m.position.y += 0.63 * sin(q * pi)
-        m.rotation.y = 0.16 * sin(pi * q)
+        stackBlock(m,stage,progress)
       }
     } else if (stage === 3) {
       yaw = 1.87
       kr = 1.43
       lean = 0.17 * sin(u * 4)
       k.y = 0.114 * sin(pi * cl((u - 1.25) / 0.55)) ** 2 + 0.092 * sin(pi * cl((u - 2.1) / 0.51)) ** 2
-      kw = +move(K, 0.568, 0.494, 0.38)
+      kw = +move(K,.537,.522,.46)
+      ky = -1.37
+      kn = -.23*ease(u/.82)*(1-ease((u-1.5)/.9))
       blocks.forEach((m, i) => {
-        let q = ease((u - 1.25) / 0.97),
-          r = ease((u - 3.26 - i * 1.38) / 1.17)
-        m.position.set(
-          0.075 + (0.58 - i * 0.57) * q * (1 - r),
-          0.22 + i * 0.38 * (1 - q + r) + 0.42 * sin(q * pi) + 0.68 * sin(r * pi),
-          0.653 + (i * 0.27 + 0.42) * q * (1 - r),
-        )
-        m.rotation.z = ((q - r) * pi) / 2
+        // Lower blocks skid, the top one tumbles further. Each impact
+        // drives the sound, a smaller rebound and the last bit of rotation.
+        const land = [1.96,2.28,2.49][i]
+        const fall = cl((u-1.25-.06*i)/(land-1.25-.06*i))
+        const hit = cl((u-land)/(.19+.047*i))
+        const lift = ease((u-3.26-i*1.38)/1.17)
+        const out = (1-(1-fall)**1.68)*(1-lift)
+        const spin = (ease(fall)*pi/2 + .13*sin(2*pi*hit)*(1-hit))*(1-lift)
+        const air = (.14+.075*i)*4*fall*(1-fall)+(.026+.024*i)*4*hit*(1-hit)
+        const y = .22 + i*.38*(1-fall*fall+lift) + air + .68*sin(lift*pi)
+        // Support the lowest rotated corner instead of sinking into the rug.
+        const floor = .03+.19*(Math.abs(sin(spin))+Math.abs(cos(spin)))
+        m.position.set(.075+(.58-i*.57)*out, Math.max(floor,y), .653+(i*.27+.42)*out)
+        m.rotation.z = spin
+        for(const n of [land,4.43+i*1.38])
+          if(u>n && u-dt<=n) here('clack',.205,.77+.26*sin(n))
       })
-      for (let n of [1.96, 2.28, 2.49, 4.43, 5.81, 7.19])
-        if (u > n && u - dt <= n) here('clack', 0.205, 0.77 + 0.26 * sin(n))
       if (u > 2.32 && u - dt <= 2.32) here('giggle', 0.076)
       if (u >= .15) say('tower')
       if (u > 9.8) advance(4)
     } else {
       drawPad.visible = true
       focus = drawPad
-      ky = -0.67
+      ky = -1.42
       kr = 1.08
       kn = 0.51
-      kw = +move(K, 0.864, 1.02)
+      kw = +move(K,.778,1.058)
       for (let m of blocks) {
         m.position.x = mix(0.075, -1.63, stage === 4 ? ease(u / 1.55) : 1)
         m.position.z = mix(0.653, 0.24, stage === 4 ? ease(u / 1.55) : 1)
@@ -8523,35 +8988,39 @@ function stepStory() {
       ky = -1.31
       nod = 0.44
       if (u > 1.04) {
-        kw = +move(K, 0.77, -1.344, 0.69)
+        kw = u<4.6 ? +move(K,.77,-.86,.69) : 0
         if (!kw) {
           ky = 0.35
-          ks = ease((u - 4.6) / 0.97)
-          k.y = 0.25 * ks
+          ks = ease((u - 4.6) / 1.19)
+          k.z = mix(-.86,-1.344,ks)
+          k.y = .16 * ks
           if (u > 8.8) advance(0)
         }
       }
     } else {
       ks = 1
-      k.y = 0.25
+      k.y = .16
       nod = 0.47
-      if (!stage && approach(0.012, -1.344, 0.24, 0)) change(1)
+      if (!stage && approach(.012,-.90,.24,0)) change(1)
       if (stage) {
-        sit = stage === 1 ? ease(u / 0.78) : 1
-        p.y = 0.252 * sit
+        // Turn on the floor, flex the hips, then shift back into the cushion.
+        sit = stage === 1 ? ease((u-.47)/1.13) : 1
+        p.z = mix(-.90,-1.344,sit)
+        bow = .26*sin(pi*sit)
+        p.y = .105 * sit
         yaw = 0.25
         if (stage === 1 && u >= 1.7) say('noHurry')
         if (stage === 1 && u > 6.2 && speaking?.lineId !== 'noHurry' && pendingLine !== 'noHurry') advance(2)
-        if (stage >= 2) {
+        else if (stage >= 2) {
           if (stage === 2) {
             hint = !h
             if ((h && charge(5.9)) || u > 13) change(3)
           }
           lean = stage === 2 ? 0.34 + 0.16 * ease(progress) : 0.5
           nod = 0.46 - lean * 0.68
-          K.body.rotation.z = lean * 0.35
+          K.body.rotation.z = lean*.794
           reach = 0.21
-          connected = h || stage >= 3
+          connected = true
           if (stage === 3) {
             if (u > 0.92) remember(5)
             if (u > 13.7) end()
@@ -8654,13 +9123,13 @@ function stepStory() {
   } else if (C === 7) {
     let father = role === 'Father'
     ky = father ? 0.19 : -0.34
-    kr = 1.32
+    kr = 1.32*(1-ease((u-24)/2))
     ks = father ? 0 : 1
     const strain = (0.5 + 0.5 * sin(t * 0.71)) ** 3 * (1 - ease((u - 16) / 11))
     let patient = father ? partner : K
     nod = 0.21 + 0.32 * strain + 0.05 * sin(time * 2.7)
     pose(partner, father ? 0.13 : -1.51, 0, 0.86, 0, father ? 1 : 0, 0, nod)
-    if (!stage && approach(k.x - (father ? 0.734 : 0.963), k.z + 0.23, 1.79)) change(1)
+    if (!stage && approach(k.x - (father ? 0.734 : 0.88), k.z + 0.23, 1.79)) change(1)
     if (stage) {
       // Accumulate contact time. An early release keeps credit and offers the hand again.
       if (u < 24 && !h) hint = true
@@ -8668,7 +9137,7 @@ function stepStory() {
       reach = 0.23
       lean = 0.21
       nod *= 1 - 0.71 * ease(u / 24)
-      connected = h
+      connected = h || props.bedReach>.001
       sustaining = h && u < 24
       if (u >= 24) {
         release = h
@@ -8689,48 +9158,75 @@ function stepStory() {
   if (C === 7 && stage) {
     if (held && u > 2 && u < 22 && Math.floor(u / 5) !== Math.floor((u - dt) / 5)) here('cloth', 0.045, 0.83)
     const effort = (0.5 + 0.5 * sin(t * 0.71)) ** 3 * (1 - ease((u - 16) / 11))
-    P.head.rotation.x = -0.157 + 0.071 * effort
-    P.body.rotation.x += 0.042 * effort
-    K.head.rotation.z = 0.113 * effort
-    K.head.rotation.x = nod + 0.13
+    const enter = ease(u/1.24)
+    P.head.rotation.x = mix(P.head.rotation.x,-.157+.071*effort,enter)
+    P.body.rotation.x += .042*effort*enter
+    K.head.rotation.z = mix(K.head.rotation.z,.113*effort,enter)
+    K.head.rotation.x = mix(K.head.rotation.x,nod+.13,enter)
   }
   if (C === 7) bedsideGrip()
   if (connected) {
     join(1, 0, C == 1 ? 0.67 : 0.53)
-    if (C == 1 && (stage === 0 || progress < 0.33)) {
+    if (C == 1 && stage === 0 && progress < .52) {
       const leading = joined
       join(0, 1, 0.68)
       joined = leading
     }
     if (C == 6) {
+      // The last hug settles with a small squeeze and gives again just
+      // before the child turns. Keep the keepsake tucked in the other arm.
+      const squeeze=stage===2 ? ease((progress-.19)/.43) : 1-ease((u-.76)/.68)
       for (let i of [-1, 1]) {
         const side = (i + 1) / 2
-        touch(P, side, K.body.localToWorld(new V(-i * 0.248, 1.23, -0.048)))
-        touch(K, side, P.body.localToWorld(new V(-i * 0.241, 1.073, -0.06)))
+        touch(P, side, K.body.localToWorld(new V(-i*(.248-.039*squeeze),1.23+.062*squeeze,-.048-.043*squeeze)))
+        touch(K, side, P.body.localToWorld(new V(-i*(.241-.034*squeeze),1.073+.053*squeeze,-.06-.034*squeeze)))
       }
-      P.head.rotation.z = -0.17 * ease(stage === 3 ? 1 : progress * 3)
-      K.head.rotation.z = -0.15 * ease(stage === 3 ? 1 : progress * 3)
+      const soften = ease(stage>=3 ? 1 : progress*3)
+      P.head.rotation.z = mix(P.head.rotation.z,-.17,soften)
+      K.head.rotation.z = mix(K.head.rotation.z,-.15,soften)
+      P.motion.roll = P.head.rotation.z
+      K.motion.roll = K.head.rotation.z
     }
   }
   if (C === 3 && stage < 4) carryLunch(1)
   if (C === 1 && stage < 0 && bow > 0.46)
     touch(P, 1, marble.position.clone().add(new V(-0.09, 0.122, 0.047)))
-  if (C===1 && stage<0) toddlerRise(0,1)
+  // advance() changes stage before the first roll tick. Keep the hips
+  // down on that boundary, too.
+  if (C===1 && (stage<0 || (stage===0 && visit.stage===-1))) toddlerRise(0,1)
   if (C === 1 && stage === -1) {
     const sinceCatch = u - (1.82 - 0.62 * motion.pull)
     if (sinceCatch > -0.4 && sinceCatch < 1.04)
       touch(K, 1, marble.position.clone().add(new V(0.102, 0.121, -0.107)))
   }
   if (C === 1 && stage === 4) {
-    for (let i = 0; i < 2; i++) touch(P, i, K.body.localToWorld(new V(i ? 0.24 : -0.24, 1.2, 0)))
+    embraceToddler()
   }
   if (C === 2 && stage < 3 && reach) {
-    const corner = blocks[stage].position.clone().add(new V(-0.164, 0.095, 0))
-    touch(P, corner.z > p.z ? 0 : 1, corner)
+    const m=blocks[stage]
+    const q=ease((progress-.174)/.826)
+    const give=ease((q-.51)/.29), take=ease((q-.13)/.32)
+    for(let j=0;j<2;j++){
+      const palm=P.arms[j].userData.fore.localToWorld(new V(0,-.294,0))
+      const near = m.userData.from?.x<0 ? mix(.032,-.184,ease((q-.239)/.242)) : -.188
+      const edge=m.localToWorld(new V(near,.153,j ? -.086 : m.userData.from?.x>.3 ? -.008 : .017))
+      const amount=j ? take : 1-give
+      if(amount>0) touch(P,j,palm.lerp(edge,amount))
+    }
   }
-  if (C === 2 && stage === 6 && visit.stage === 5)
-    childBend(props.lastBend || 0, 0.24 + 0.39 * (props.lastBend || 0))
-  if (C === 2 && stage === 3 && u < 2) touch(K, 0, blocks[2].position)
+  if (C===2 && stage===6 && visit.stage===5) {
+    childBend(props.lastBend || 0,.98*(props.lastBend || 0))
+    K.head.rotation.x -= .66*(props.lastBend || 0)
+  }
+  if (C===2 && stage===3 && u<1.68) {
+    const reach = ease((u-.54)/.58)*(1-ease((u-1.33)/.35))
+    childBend(0,.19*reach)
+    if (reach>0) {
+      const palm=K.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
+      const corner=blocks[2].localToWorld(new V(.203,-.058,-.019))
+      touch(K,1,palm.lerp(corner,reach))
+    }
+  }
   if (C === 2 && stage === 5 && props.pencil) {
     // Aim the shaft from the paper toward the drawing shoulder. The nib,
     // grip and follower hand now share one physical line, even on free strokes.
@@ -8742,26 +9238,38 @@ function stepStory() {
     crayon.quaternion.setFromUnitVectors(new V(0, 1, 0), axis)
     crayon.position.copy(nib).addScaledVector(axis, 0.195)
     touch(P, 1, nib.clone().addScaledVector(axis, grip))
-    const crouched = follow(props, 'lastBend', ease((nib.x + 0.28) / 0.55), 12)
-    childBend(crouched, 0.24 + 0.39 * crouched)
-    if (nib.x > 0.05) touch(K, 0, nib.clone().addScaledVector(axis, 0.095))
+    // They draw together. The shorter arm braces the paper at its
+    // near edge while the adult guides the crayon across the page.
+    const crouched = ease(u/.79)
+    props.lastBend = crouched
+    childBend(crouched,.98*crouched)
+    if (crouched>.1) {
+      const edge=drawPad.localToWorld(new V(-.038,.444,.047))
+      const palm=K.arms[0].userData.fore.localToWorld(new V(0,-.294,0))
+      touch(K,0,palm.lerp(edge,ease((u-.26)/.53)))
+    }
+    K.head.rotation.y += .24*crouched*(nib.z-1.03)
+    K.head.rotation.x -= .66*crouched
   }
   if (C === 4) {
     if (reach && stage <= 2) touch(P,1,saddlePoint(props.seatLift ?? 0))
     // Keep the hand hovering for a beat after the seat slips away.
     if(stage===2 && u<3.4) {
       const hand=P.arms[1].userData.fore.localToWorld(new V(0,-.298,0))
-      touch(P,1,hand.lerp(saddlePoint(1),1-ease((u-.67)/2.73)))
+      // Remember the point in space where the child left the parent.
+      // Chasing the moving saddle makes the elbow lock straight.
+      props.releasedAt ??= saddlePoint(1)
+      const hover=props.releasedAt.clone()
+      hover.y += .047*sin(pi*ease(u/1.55))
+      hover.x += .083*ease(u/.82)
+      touch(P,1,hand.lerp(hover,1-ease((u-.92)/2.48)))
     }
     pedalPose(kv)
   }
   // The child takes their keepsake during "pick", never on the parent's
   // final frame of packing. Before that beat both objects stay in the box.
   if (C === 6 && stage >= 2 && stage <= 4 && props.taken) {
-    const m = save.keepsake === 'bear' ? toy : blocks[1]
-    m.position.copy(K.body.localToWorld(new V(-0.312, save.keepsake === 'bear' ? 0.772 : 1.061, 0.283)))
-    touch(K, 0, m.position.clone().add(new V(0, m === toy ? 0.19 : 0, 0)))
-    m.visible = K.root.visible
+    carryKeepsake(null,1)
   }
   if (C === 6) {
     if (stage >= 10) {
@@ -8794,18 +9302,23 @@ function stepStory() {
       obj.position.z = -2.73 - dx * sin(r) + dz * cos(r)
     }
   }
-  if (C === 2 && stage === 3 && u > 2.39 && u < 3.55) {
-    for (let j = 0; j < 2; j++)
-      touch(
-        K,
-        j,
-        K.body.localToWorld(new V((j ? 1 : -1) * (0.043 + 0.189 * Math.abs(sin(u * 10))), 1.26, 0.37)),
-      )
+  if (C === 2 && stage === 3 && u>2.16 && u<3.92) {
+    // Gather both hands, clap three times, then let the elbows drop.
+    const gather = ease((u-2.16)/.32)*(1-ease((u-3.57)/.35))
+    const apart = .5+.5*cos(6*pi*cl((u-2.48)/1.09))
+    for (let j=0;j<2;j++) {
+      const palm = K.arms[j].userData.fore.localToWorld(new V(0,-.298,0))
+      const meet = K.body.localToWorld(new V((j?1:-1)*(.028+.202*apart),1.26+.035*apart,.37))
+      touch(K,j,palm.lerp(meet,gather))
+    }
   }
-  if (C === 4 && stage === 1) K.head.rotation.y = -0.85 * (1 - ease(progress * 1.6))
+  if (C===4 && stage===1) {
+    const look = ease(u/.53)*(1-ease(progress*1.6))
+    K.head.rotation.y = mix(K.head.rotation.y,-.85,look)
+  }
   if (C === 5 && (stage > 0 || (stage === 0 && visit.stage === 0 && visit.index >= 2))) {
-    props.cup0.position.set(0.934, 1.13 + 0.009 * sin(time * 1.7), -1.021)
-    touch(K, 1, props.cup0.position)
+    props.cup0.position.copy(teaRest(K.body.rotation.z))
+    holdTea()
   }
   if (C === 7) {
     for (let eye of (role === 'Father' ? partner : K).eyes)
