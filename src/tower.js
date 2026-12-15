@@ -31,7 +31,9 @@ export function topple(blocks, impact) {
   })
   // The palm strikes the side below centre. Only the top block receives
   // an impulse. Friction and collisions carry the force through the stack.
-  bodies[2].applyImpulse(new Vec3(-2.4, 0, -2.8), new Vec3(.175, -.1, 0))
+  // Follow the hand's sweep across the rug. A diagonal shove straight
+  // away from the camera would hide the topple behind the bottom block.
+  bodies[2].applyImpulse(new Vec3(-1.5, 0, -3.2), new Vec3(.175, -.1, 0))
   const hz = 120
   let ticks = 0
   return seconds => {

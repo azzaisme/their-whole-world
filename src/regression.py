@@ -686,7 +686,13 @@ window.physicsCheck=()=>{
       }else prev=null
       if(stage===3 && props.atRest){
         const coords=blocks.map(b=>b.position.clone())
-        atRest??=coords
+        if(!atRest){
+          // On the isometric view, x-z measures horizontal separation.
+          const spread=coords.map(p=>p.x-p.z).sort((a,b)=>a-b)
+          if(spread[2]-spread[0]<.88 || Math.min(spread[2]-spread[1],spread[1]-spread[0])<.25)
+            throw Error('Fall obscured by perspective '+[hz,...spread])
+          atRest=coords
+        }
         for(const [j,pt] of coords.entries()){
           if(Math.abs(pt.y-.22)>.004 || pt.z>.35 || pt.distanceTo(atRest[j])>1e-6)
             throw Error('Unstable block '+[hz,j,pt.toArray()])
