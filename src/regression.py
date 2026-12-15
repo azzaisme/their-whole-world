@@ -482,6 +482,10 @@ window.run=(stop,wait=1)=>{
  if(t>entrances[C]+2 && pieces[C] && !musicStarted && !fade)throw Error('Missing music in chapter '+C)
  if(recover>0)released.add("safe"+C)
  const action=visitName()
+ if(C===1 && (stage<0 || action==='roll' || action==='returnBall')){
+   for(const leg of K.legs)if(leg.getWorldPosition(new V()).y>.29)
+     throw Error('Child stood before the first stand '+action+' '+stage)
+ }
  if(cues){
   for(const update of scenery)update(breezeTime,lightTime)
   if(action && visit.eyeStroke?.manual && cue.kind==='drag'){

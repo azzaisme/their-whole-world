@@ -6969,7 +6969,7 @@ function interlude() {
           kr = .94*q
         }
         if (cross(duration * 0.69)) here('giggle', 0.082)
-        k.y = 0.085 * sin(pi * cl((r - 0.69) * 5)) ** 2
+        k.y = 0
         break
       }
       case 'roll':
@@ -7419,23 +7419,22 @@ function interlude() {
     }
     pose(P, yaw, pw, reach, pWave, ps, 0, nod)
     pose(K, ky, kw, kr, kWave, ks, lean, kn)
-    if (name === 'roll' || name === 'returnBall') {
-      const bend = name === 'roll' ? through(0.54, 0.79) : 1 - through(0.34, 0.47)
-      childBend(bend, 0.85 * bend)
-    }
+    // Stay on the rug until the single rise immediately before first steps.
+    if (name==='crawl') toddlerRise(0,through(.69,.91))
+    if (name==='peek' || name==='peekBack') toddlerRise(0,1)
+    if (name==='roll') toddlerRise(0,1-through(.005,.14)+through(.42,.67))
+    if (name==='returnBall') toddlerRise(0,1-through(.31,.44))
     if (name === 'train' || name === 'pushBack') {
       const crouched =
         (name === 'train' ? through(0.164, 0.292) : 1) *
         (name === 'pushBack' ? 1 - through(0.705, 0.808) : 1)
       childBend(crouched, 0.716 * crouched)
     }
-    if (name === 'returnBall' && r > .32) toddlerRise(0,through(.32,.49))
     if (name === 'stand') toddlerRise(r)
     if (name === 'pin' && visit.wait < 0.56) {
       const stand = 1 - ease(visit.wait / 0.56)
       childBend(visit.rise * stand, (0.34 + 0.51 * visit.rise) * stand)
     }
-    if (name === 'crawl') toddlerRise(cl((r-.68)/.32))
     if (!visit.running) {
       const invite = (0.5 + 0.5 * sin(time * 2.6)) ** 3 * (0.5 + 0.5 * cos(visit.wait * 0.76)) ** 2
       K.head.rotation.y += 0.36 * sin(visit.wait * 1.2) * invite
@@ -7552,7 +7551,7 @@ function carryLunch(amount) {
 }
 // A crawl ends on two knees. Move the feet around the outside of the
 // body, then bring the pelvis over them before straightening the legs.
-function toddlerRise(progress, blend=1) {
+function toddlerRise(progress, kneel=0) {
   const phase=(a,b)=>ease((progress-a)/(b-a))
   const pulse=(a,b)=>sin(pi*phase(a,b))
   const lead=phase(.12,.36), trail=phase(.49,.67)
@@ -7562,14 +7561,14 @@ function toddlerRise(progress, blend=1) {
   const stride=sin(K.motion.phase*2*pi)*K.motion.lift
   const weight=-.087*pulse(0,.3)+.122*pulse(.31,.73)-.064*check+.042*balance
   const height=.46+.017*stride*stride+.044*lead-.048*load+.121*push+.215*tall-.05*check
-  const pitch=1.34-.58*lean+.27*load-.42*push-.34*tall+.105*check
+  const pitch=1.34-.58*lean+.27*load-.42*push-.34*tall+.105*check-1.15*kneel
   const forward=-.075*lean+.188*push-.113*tall
   const hip=new V(weight,height,forward)
   const body=K.body
-  body.rotation.x=mix(body.rotation.x,pitch,blend)
-  body.position.lerp(new V(weight,height-.82*cos(pitch),forward-.82*sin(pitch)).multiplyScalar(K.s),blend)
-  K.head.rotation.x=mix(K.head.rotation.x,-.76*pitch-.18*pulse(.2,.48)+.09*check,blend)
-  K.head.rotation.z+=blend*(.12*load-.14*check+.075*balance)
+  body.rotation.x=pitch
+  body.position.set(weight,height-.82*cos(pitch),forward-.82*sin(pitch)).multiplyScalar(K.s)
+  K.head.rotation.x=-.76*pitch-.18*pulse(.2,.48)+.09*check-.18*kneel
+  K.head.rotation.z+=(.12*load-.14*check+.075*balance)
   const down=new V(0,-1,0)
   for(let j=0;j<2;j++){
     const side=j?1:-1, plant=j?lead:trail, swing=sin(pi*plant)
@@ -7585,18 +7584,19 @@ function toddlerRise(progress, blend=1) {
     const upper=new T.Quaternion().setFromUnitVectors(down,knee.clone().sub(socket).normalize())
     const lower=new T.Quaternion().setFromUnitVectors(down,ankle.sub(knee).normalize())
     const shoe=new T.Quaternion().setFromEuler(new T.Euler(.94*(1-plant),side*.19*plant*(1-gather),0))
-    thigh.quaternion.slerp(body.quaternion.clone().invert().multiply(upper),blend)
-    shin.quaternion.slerp(upper.clone().invert().multiply(lower),blend)
-    foot.quaternion.slerp(lower.invert().multiply(shoe),blend)
+    thigh.quaternion.copy(body.quaternion.clone().invert().multiply(upper))
+    shin.quaternion.copy(upper.clone().invert().multiply(lower))
+    foot.quaternion.copy(lower.invert().multiply(shoe))
     // One palm leaves first. The other braces until the weight crosses
     // the front foot. Spread both arms on the small second attempt.
+    if(kneel>=1) continue
     const lift=j?phase(.065,.29):phase(.28,.52)
     const palm=new V(side*.27,.113+.10*Math.max(0,-gait),.55+.15*gait)
     const catchUp=phase(.52,.78)
     const reach=new V(side*(.44+.17*catchUp+.09*check),.39+.17*catchUp+.105*side*balance,.46-.16*catchUp)
     const target=K.root.localToWorld(palm.lerp(reach.add(hip),lift).multiplyScalar(K.s))
     const current=K.arms[j].userData.fore.localToWorld(new V(0,-.298,0))
-    touch(K,j,current.lerp(target,blend*(1-phase(.89,1))))
+    touch(K,j,current.lerp(target,(1-kneel)*(1-phase(.89,1))))
   }
 }
 
@@ -8629,10 +8629,9 @@ function stepStory() {
   if (C === 3 && stage < 4) carryLunch(1)
   if (C === 1 && stage < 0 && bow > 0.46)
     touch(P, 1, marble.position.clone().add(new V(-0.09, 0.122, 0.047)))
+  if (C===1 && stage<0) toddlerRise(0,1)
   if (C === 1 && stage === -1) {
     const sinceCatch = u - (1.82 - 0.62 * motion.pull)
-    const bend = ease((sinceCatch + 0.67) / 0.53) * (1 - ease((sinceCatch - 0.91) / 0.61))
-    childBend(bend, 0.72 * bend)
     if (sinceCatch > -0.4 && sinceCatch < 1.04)
       touch(K, 1, marble.position.clone().add(new V(0.102, 0.121, -0.107)))
   }
