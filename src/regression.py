@@ -160,6 +160,12 @@ window.lightCheck=()=>{
  }
  if(stage!==1||motion.squeeze<.65)throw Error('Missing nursery grip')
  if(reachAmt<.98)throw Error('No reach during hold')
+ $('hints').checked=true
+ for(let i=0;i<360;i++){
+   playScene();cradleMotion()
+   if(i>30 && (cue.kind!=='release'||!held))throw Error('Release prompt lost before lift')
+ }
+ $('hints').checked=false
  up()
  let grip=motion.squeeze
  for(let i=0;i<180;i++){
@@ -336,7 +342,7 @@ window.run=(stop,wait=1)=>{
  const cycling={bar:0,saddle:0,pedal:0,highFive:10,contacts:0,samples:0}
  let seen=new Set(),physical=false,walkGap=0,walkSamples=0
  const drags=new Set()
- let swayLeft=false, swayRight=false, trainLeft=false,trainReverse=false
+ let left=Infinity,right=-Infinity,swayLeft=false, swayRight=false, trainLeft=false,trainReverse=false
  const cues=stop==='cues'
  if(cues){$('narrate').checked=false;hush();buttonDown=false}
  while(mode==='game'&&duration<2200&&stuck<1350){
@@ -373,7 +379,7 @@ window.run=(stop,wait=1)=>{
      }
      if(cue.kind==='release'){up();pointer=null;physical=false}
      if(!physical&&cue.kind==='hold'){pointer=pt;down();physical=true}
-     if(!physical&&cue.kind==='touch'){pointer=pt;down();physical=true}
+     if(!physical&&cue.kind==='touch'){pointer=guide;down();physical=true}
    }else if(physical){up();pointer=null;physical=false}
  }else if([1,4].includes(C)&&stage===1&&progress>.35&&!released.has(C)){
     released.add(C);if($('toggle').checked)down();else up()
@@ -456,9 +462,19 @@ window.run=(stop,wait=1)=>{
   if(C===5&&stage>=2&&P.motion.sit<.99)throw Error("Lost seated pose")
  }
  cameraBeat(!C||C===8,C===3||C===4,$('still').checked);if(!C||C===8)cradleMotion()
+ if(cues && visitName()==='sway' && rockingPose()>.999){
+   const child=infant.parent
+   left=Math.min(left,child.position.x)
+   right=Math.max(right,child.position.x)
+   for(const {side,palm} of hero.userData.sleeves){
+     const anchor=child.localToWorld(new V(side<0?-.401:.153,side<0?-.044:-.127,-.117))
+     if(palm.localToWorld(new V(0,0,.084)).distanceTo(anchor)>.001)throw Error('Baby lost support')
+   }
+ }
  if(shot>=0){records.push(shot);if(!cues&&stop!=='skip')render();else shot=-1}
  if(fade){fade+=dt;if(fade>2.05){init(C+1)}}
  }
+ if(cues && !(right-left>.25))throw Error('Insufficient rocking '+(right-left))
  if(cues&&(!trainReverse||!swayLeft||!swayRight||['sweep','pull','push','lift','sketch','pedal','lower'].some(action=>!drags.has(action))))
   throw Error(JSON.stringify({trainLeft,trainReverse,swayLeft,swayRight,drags:[...drags],history}))
  if(walkSamples<200)throw Error('Incomplete shared stride check')
@@ -511,7 +527,8 @@ with sync_playwright() as w:
   result=p.evaluate("run('cues')")
   print(result,flush=True)
   assert result['mode']=='loop' and len(result['cues'])>35
-  assert {'touch','hold','drag','release'}=={label.split('/')[-1] for label in result['cues']}
+  assert {'touch','tap','hold','drag','release'}=={label.split('/')[-1] for label in result['cues']}
+  assert {'0/2/sway/release','2/0/train/release','2/1//release','2/2//release','2/3//release','7/1//release'} <= set(result['cues'])
   packing=[p.evaluate('packingCheck',hz) for hz in (30,60,120)]
   print('Packing',packing,flush=True)
   assert max(m['seconds'] for m in packing)-min(m['seconds'] for m in packing)<.25
