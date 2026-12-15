@@ -1514,6 +1514,88 @@ function sampler(parent, x, y, z, width, scene, age = 0) {
   art.receiveShadow = true
   return art
 }
+// Cross sections through the wrist, heel, metacarpals and knuckles.
+// The wider, shorter newborn palm has a deep pad under the thumb.
+function palmSurface(root,baby){
+  const rows = baby ? [
+    [-.028,.026,.022],[-.009,.035,.026],[.01,.042,.029],
+    [.03,.053,.031],[.049,.054,.027],[.062,.049,.021],
+    [.07,.036,.014],[.073,.001,.001]
+  ] : [
+    [-.04,.048,.036],[-.012,.044,.032],[.02,.043,.029],
+    [.046,.05,.028],[.082,.055,.026],[.107,.054,.022],
+    [.119,.05,.018],[.128,.035,.012],[.131,.001,.001]
+  ]
+  const shape=new T.BufferGeometry(), pos=[], indices=[], sides=24
+  rows.forEach(([z,w,h],i)=>{
+    for(let j=0;j<sides;j++){
+      const a=j*2*pi/sides
+      const x=w*cos(a),y=h*sin(a)
+      pos.push(x,y,z)
+      const n=i*sides+j,m=i*sides+(j+1)%sides
+      if(i)indices.push(n-sides,m-sides,n,m-sides,m,n)
+    }
+  })
+  shape.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  shape.setIndex(indices)
+  shape.computeVertexNormals()
+  const surface=mesh(root,shape,baby?skin:peach,0,0,0,1,1,1)
+  if(baby)surface.rotation.x=-pi/2
+}
+// One continuous skin per digit. Integrate the bend along its length,
+// carrying the section normal through the curl and rounding the pad.
+function fingerSurface(root,length,width,baby){
+  const sides=16, rings=22, geometry=new T.BufferGeometry(), indices=[]
+  const pos=new T.BufferAttribute(new Float32Array((rings+1)*sides*3),3)
+  geometry.setAttribute('position',pos.setUsage(T.DynamicDrawUsage))
+  for(let i=0;i<rings;i++)for(let j=0;j<sides;j++){
+    const n=i*sides+j,m=i*sides+(j+1)%sides
+    indices.push(n,m,n+sides,m,m+sides,n+sides)
+  }
+  geometry.setIndex(indices)
+  const digit=mesh(root,geometry,baby?skin:peach,0,0,0,1,1,1)
+  digit.frustumCulled=false
+  if(baby)digit.rotation.x=-pi/2
+  let previous
+  root.userData.bend=angle=>{
+    if(Math.abs(previous-angle)<.001)return
+    previous=angle
+    let y=0,z=0
+    for(let i=0;i<=rings;i++){
+      const q=Math.min(i/16,1)
+      const turn=angle*(.6*ease((q-.10)/.57)+.4*ease((q-.54)/.45))
+      const r=width*(baby?1.06-.15*q:1.08-.23*q)
+      if(i && i<=16){
+        z+=length/16*cos(turn)
+        y-=length/16*sin(turn)
+      }
+      const cap=Math.max(0,i-16)*pi/12
+      const tip=r*sin(cap)
+      for(let j=0;j<sides;j++){
+        const theta=j*2*pi/sides, across=r*cos(cap)*cos(theta)
+        const depth=r*cos(cap)*sin(theta)*.95
+        pos.setXYZ(i*sides+j,across,y+depth*cos(turn)-tip*sin(turn),z+depth*sin(turn)+tip*cos(turn))
+      }
+    }
+    pos.needsUpdate=true
+    geometry.computeVertexNormals()
+  }
+  root.userData.bend(0)
+}
+function babyHand(parent,height){
+  const wrist=group(0,height,0,parent)
+  palmSurface(wrist,true)
+  wrist.userData.digits=[]
+  for(let j=0;j<4;j++){
+    const digit=group((j-1.5)*.023,.050-.001*j,-.010,wrist)
+    fingerSurface(digit,[.064,.069,.063,.052][j],j===3 ? .014:.0155,true)
+    wrist.userData.digits.push(digit)
+  }
+  const thumb=wrist.userData.thumb=group(.032,.024,.011,wrist)
+  fingerSurface(thumb,.048,.017,true)
+  thumb.userData.bend(.57)
+  return wrist
+}
 // One sleeve surface from shoulder to cuff. The same two IK links still
 // solve the wrist and elbow, but the fabric rounds the bend between them.
 function knittedSleeve(parent) {
@@ -1756,16 +1838,16 @@ function nursery() {
     let sleeve = taper(g, mid.toArray(), [i * 0.314, 1.4, 0.72], 0.112, 0.079, oat)
     let palm = group(i * 0.314, 1.4, 0.72, g)
     upper.visible = sleeve.visible = joint.visible = false
-    ball(0,0,0.009,0.063,0.055,0.069,peach,palm)
-    ball(0, 0, 0.074, 0.067, 0.041, 0.098, peach, palm)
-    palm.userData.digits = []
-    for (let j=0;j<4;j++) {
-      const finger=group((j-1.5)*0.029*i,0,0.119,palm)
-      const length=[0.091,0.102,0.094,0.079][j]
-      ball(0,0,length*0.42,0.016,0.019,length*0.6,peach,finger)
+    palmSurface(palm,false)
+    palm.userData.digits=[]
+    for(let j=0;j<4;j++){
+      const finger=group((j-1.5)*.026*i,0,.106-.004*j,palm)
+      fingerSurface(finger,[.108,.103,.094,.072][j],j===3 ? .011:.013,false)
       palm.userData.digits.push(finger)
     }
-    ball(-i * 0.063, 0.001, 0.095, 0.024, 0.027, 0.067, peach, palm).rotation.y = -0.44 * i
+    const thumb=palm.userData.thumb=group(-i*.037,-.008,.042,palm)
+    fingerSurface(thumb,.078,.016,false)
+    thumb.userData.bend(.49)
     if (i < 0) {
       hand = palm
       forearm = sleeve
@@ -1793,34 +1875,42 @@ function nursery() {
     ball(0.050, 0.143, 0.09 * i, 0.026, 0.013, 0.024, pink, newbornHead)
   }
   ball(0.037, 0.159, 0, 0.016, 0.021, 0.014, peach, newbornHead)
-  kid.userData.blanket = ball(0.046, 0, 0, 0.437, 0.176, 0.207, 0xfdeacb, kid)
+  const sleepsuit = 0x9abeb2
+  kid.userData.blanket = ball(-.012, 0, 0, .326, .176, .198, sleepsuit, kid)
+  // Footed sleepsuit. A pair of loosely bent legs, cuffs and covered toes.
+  for (const side of [-1,1]) {
+    const leg=group(.162,0,side*.088,kid)
+    leg.rotation.z=side*.08
+    ball(.091,.002,0,.182,.119,.107,sleepsuit,leg)
+    ball(.226,-.017,0,.079,.098,.09,cream,leg)
+    ball(.272,.006,0,.073,.123,.087,sleepsuit,leg)
+  }
   box(-0.234, 0.716, -1.112, 0.83, 0.182, 0.877, 0xead3af, world, 0.087)
   box(0.132, 0.798, -1.112, 0.112, 0.042, 0.869, cream, world, 0.02)
-  // A hat brim and overlapping swaddle seams follow the sleeping body.
   ball(-0.162, 0.019, 0, 0.119, 0.181, 0.179, cream, newbornHead)
-  for (const side of [-1, 1]) {
-    const fold = ball(0.037, 0.105, 0.051 * side, 0.051, 0.063, 0.164, side < 0 ? 0xe4b990 : 0xf3d3a9, kid)
-    fold.rotation.y = side * 0.78
+  for (let i=0;i<4;i++){
+    const x=-.119+.075*i
+    ball(x,.175*Math.sqrt(1-((x+.012)/.326)**2),.01,.013,.012,.013,cream,kid)
   }
   ball(-0.029, 0.156, 0, 0.013, 0.015, 0.016, peach, newbornHead)
   kid.userData.lip = ball(0.062, 0.148, 0, 0.006, 0.007, 0.023, 0x95534c, newbornHead)
   const other = group(-0.16, 0.08, -0.106, kid)
-  cyl(0, 0.064, 0, 0.049, 0.128, cream, other)
-  ball(0, 0.146, 0, 0.05, 0.049, 0.04, peach, other)
+  cyl(0, 0.064, 0, 0.049, 0.128, sleepsuit, other)
+  cyl(0,.122,0,.05,.033,cream,other)
+  const restingHand=babyHand(other,.13)
+  restingHand.scale.set(-.93,.93,.93)
+  restingHand.userData.thumb.rotation.z=-.8
+  for(const finger of restingHand.userData.digits)finger.userData.bend(1.44)
   other.rotation.x = 0.78
   other.rotation.z = -0.86
   kid.userData.other = other
   rig.contact = shade(0.21, -1.112, 1.58, 0.72, 0.01, 0.731)
   infant = group(-0.158, 0.109, 0.024, kid)
-  cyl(0, 0.117, 0, 0.052, 0.227, cream, infant)
-  ball(0, 0.254, 0, 0.048, 0.057, 0.036, peach, infant)
-  for (let j = -2; j <= 2; j++) {
-    const digit = group(j===2 ? .036 : (j+.5)*.019, j===2 ? .249 : .279 - .002*j*j, j===2 ? .021 : .012, infant)
-    ball(0,.023,0,.011,.033,.012,skin,digit)
-    const tip = group(0,.043,0,digit)
-    ball(0,.011,0,.0105,.022-.001*j*j,.011,skin,tip)
-    digit.userData.tip = tip
-  }
+  cyl(0, 0.109, 0, 0.052, 0.218, sleepsuit, infant)
+  cyl(0,.204,0,.055,.045,cream,infant)
+  // Across the palm is the long axis of the offered finger. The thumb
+  // approaches from the opposite side of the four curling fingertips.
+  infant.userData.wrist=babyHand(infant,.222)
   handspark = shine(0, 0.311, 0, 0.61, 0.82, infant)
 }
 let grand,
@@ -1893,23 +1983,28 @@ function cradleLife() {
   const sway = sin(t * 1.39) * 0.031 * (1 - step),
     breath = sin(t * 1.74)
   // Open the baby's fingers and lift the adult wrist at the release beat.
-  const opening = follow(motion, 'open', !C && stage === 2 ? ease(u / .85) * (1 - ease((u - 1) / .8)) : 0, 12)
-  const reach = reachAmt * rise * (1 - 0.23 * opening)
-  const turn = mix(2.17, 2.67, step) + sway
+  // Time from the actual release survives the change from listening to rocking.
+  const since = !C && props.liftTime != null && stage>=2 ? t-props.liftTime : -1
+  const opening = since<0 ? 0 : ease(since/1.1)
+  const supported = since<0 ? 0 : 1-ease((since-5.35)/1.65)
+  const reach = Math.max(reachAmt,supported)*rise
+  const cradle = ease((pickup - .84) / .16)
+  const turn = mix(2.17, 2.67, step) + sway + .32*cradle
   hero.rotation.y = turn
   hero.position.set(mix(-0.57, -0.217, step) + sway, 0, mix(0.195, -0.184, step))
 
   const bow =
     0.008 * breath + 0.216 * extend + 0.794 * lower - 0.64 * phase(14.64, 1.53) + 0.185 * reach + 0.028 * sin(rock) * rise
-  const cradle = ease((pickup - .84) / .16)
+  // Keep the swaddle at a fixed distance from the chest. The knees
+  // cushion each reversal, with a smaller settling pulse between beats.
   const swayByHand = motion.sway * cradle
-  // Shift weight through the hips. The hands below solve against the
-  // moving blanket rather than oscillating independently of the baby.
-  hero.position.x += .057 * swayByHand
-  hero.position.z -= .036 * swayByHand
-  rig.pivot.rotation.z = 0.097 * swayByHand
+  const bounce = cradle * (reducedMotion.matches || $('still').checked ? 0 :
+    .014*sin(rock*2-.36)+.006*sin(rock*5+.32))
+  hero.position.x += .074*swayByHand
+  hero.position.z += .074*Math.tan(pi-turn)*swayByHand
+  rig.pivot.rotation.z = .084 * swayByHand
   rig.pivot.rotation.x = bow
-  rig.pivot.position.y = 1.14 - 0.037 * (lower - rise) - 0.026 * sin(pi * step) ** 2
+  rig.pivot.position.y = 1.14 + bounce - 0.037 * (lower - rise) - 0.026 * sin(pi * step) ** 2
   for (const { side, foot, shin, thigh, knee } of rig.feet) {
     const f = phase(side < 0 ? 10.07 : 10.99, 1.01)
     const start = new V(side * 0.144, 0, -side * 0.061)
@@ -1930,7 +2025,7 @@ function cradleLife() {
   expression(rig.head, eyelids(t + 0.52), fondness, 0.36 * sin(pi * lower), -0.32, 0.89)
   rig.head.rotation.y = -0.25 - 0.2 * extend - 0.12 * reach
   rig.head.rotation.z = 0.071 + 0.033 * sin(t * 1.21) - 0.055 * swayByHand
-  const start = hero.localToWorld(new V(0.007, 1.535 + sway + 0.009 * breath, 0.598))
+  const start = hero.localToWorld(new V(.007-.142*swayByHand, 1.535 + sway + .009*breath + bounce, .598))
   child.position.lerpVectors(start, new V(0.281, 1.572, -1.094), extend)
   child.position.y += 0.078 * sin(pi * extend) - 0.761 * lower
   child.rotation.order = 'YXZ'
@@ -1939,11 +2034,8 @@ function cradleLife() {
     pi + (-0.46 + sway) * (1 - extend),
     -0.163 * (1 - lower) - 0.014 * lower,
   )
-  child.position.x += .15 * swayByHand
-  child.position.z -= .071 * swayByHand
-  child.position.y += .048 * swayByHand ** 2
-  child.rotation.z -= .116 * swayByHand
-  child.rotation.y += .068 * swayByHand
+  child.rotation.z -= .062 * swayByHand
+  child.rotation.y += .32 * cradle
   child.scale.setScalar(0.91)
   rig.contact.material.opacity = 0.45 * ease((lower - 0.78) / 0.22)
   const asleep = born || stage < 2 ? 0 : stage === 2 ? ease(progress * 1.4) : 1
@@ -1954,14 +2046,27 @@ function cradleLife() {
   child.userData.lip.scale.set(0.007+0.015*yawn,0.009,0.024-0.006*yawn)
   child.userData.lip.position.x = 0.062+0.006*yawn
   for (const eye of child.userData.eyes) eye.scale.y = 0.01 * (1 - 0.9 * Math.max(blink, asleep, yawn))
+  const released = !C && stage >= 2
+  const droop = released ? ease((since-1.15)/3.75) : 0
+  const rest = follow(motion,'armRest',released ? Math.max(.89*droop,asleep) : 0,4)
   infant.rotation.z = mix(
     -1.07 + 0.096 * sin(t * 2.4),
     -0.23 + 0.46 * reach + 0.13 * sin(t * 2.24) * (1 - reach),
     phase(14.84, 1.75),
   )
-  infant.rotation.x = 0.18 + 0.18 * reach
-  child.userData.other.rotation.z = -0.86 + 0.13 * sin(t * 2.11) * (1 - asleep)
-  const target = infant.localToWorld(new V(0, 0.319, 0.033))
+  // After the grasp, let gravity take the arm, then relax the wrist.
+  infant.rotation.z = mix(infant.rotation.z,-1.07-.31*asleep,rest)
+  infant.rotation.x = mix(.18+.18*reach,.37,rest)
+  infant.userData.wrist.rotation.set(.14*rest,-1.88+.54*rest,-.44*reach-.19*rest,'YXZ')
+  child.userData.other.rotation.z = -.86 + .13*sin(t*2.11)*(1-asleep)-.43*rest
+  const target = gripCenter()
+  if (opening) {
+    // The offered index slides beneath the heel of the palm. Carry it
+    // to the chest, pause there, then lift away without tugging the wrist.
+    const support = infant.localToWorld(new V(.012,.239,-.043))
+    target.lerp(support,opening)
+    target.y += .094*ease((since-5.35)/.76)
+  }
   for (const { palm, upper, joint, shoulder, sleeve, cloth, side } of rig.sleeves) {
     const head = side < 0,
       parent = palm.parent
@@ -1974,26 +2079,28 @@ function cradleLife() {
     if (head) {
       const offer = rise * (1 - reach) * (0.5 + 0.5 * sin(t * 3.22))
       idle.x += 0.074 * offer
-      idle.y += 0.085 * offer + 0.105 * opening
+      idle.y += 0.085 * offer
       idle.z += 0.09 * (1 - reach)
       idle.lerp(target, reach)
-      idle.y += 0.062 * opening + .043 * reach * (1-motion.squeeze)
+      idle.y += .043 * reach * (1-motion.squeeze) * (1-opening)
     }
     anchor.lerp(idle, rise)
     anchor.y += 0.105 * sin(pi * rise)
     const pitch = mix(-0.23, 0.24, lower) + 0.17 * rise + 0.15 * reach
     palm.rotation.set(pitch - bow, -side * 0.17, side * 0.17 * (1 - clear), 'XYZ')
+    const pointWeight = head ? reach : 0
+    palm.rotateZ(-side*.72*pointWeight)
+    palm.userData.thumb.rotation.set(.27+.26*pointWeight,-side*(.48-.18*pointWeight),0)
     palm.userData.digits.forEach((finger,j) => {
-      // Relax the supporting fingers as the mattress takes the weight.
-      const offer = head ? rise * (1-opening) : 0
-      finger.rotation.x = mix(-0.31 + 0.049*j, 0.16 + 0.07*j, clear) +
-        offer * (j ? 0.33 + 0.13*j : -0.16)
-      finger.rotation.y = side * (j-1.5)*(0.034+0.075*opening)
+      const offer = head ? rise : 0
+      finger.rotation.x = mix(-.31+.035*j,.15+.049*j,clear)+offer*(j ? .32+.035*j:-.15)
+      finger.rotation.y = side*(j-1.5)*(.050+.021*opening)
+      finger.userData.bend(j ? .24+(.32+.27*j)*offer+.056*j:.19*(1-offer))
     })
     const offset = new V(0, 0, mix(0.084, head ? 0.175 : 0.109, rise)).applyQuaternion(palm.quaternion)
     if (head && !C && reach > 0) {
       const index = palm.userData.digits[0]
-      const point = new V(0,0,.078).applyQuaternion(index.quaternion).add(index.position)
+      const point = new V(0,0,.098).applyQuaternion(index.quaternion).add(index.position)
       offset.lerp(point.applyQuaternion(palm.quaternion), reach)
     }
     palm.position.copy(parent.worldToLocal(anchor)).sub(offset)
@@ -2080,16 +2187,22 @@ function continueStory() {
   persist()
 }
 
+function gripCenter(){
+  return infant.userData.wrist.localToWorld(new V(.010,.078,.016))
+}
 function cradleMotion() {
   const time = t
   reachAmt +=
-    ((C === 0 && held && !fade && (stage < 2 || (stage === 2 && !visitName())) ? 1 : 0) - reachAmt) *
+    ((C === 0 && held && !fade && stage < 2 ? 1 : 0) - reachAmt) *
     response(held ? 4.35 : !C && stage === 2 && u < 2 ? 1.5 : 3.35)
   const caress = !C && visitName() === 'sway'
   const manual = held ? ease(motion.recent / .34) * ease(motion.reach / .12) : 0
   const rhythm = sin(rock) * (visit.running ? .85 : .18)
   const direction = mix(rhythm, Math.tanh(1.5 * motion.x), manual)
-  follow(motion, 'sway', caress ? direction : 0, 13)
+  // Smooth rapid reversals and keep automatic rocking in phase.
+  const goal = caress ? direction : 0
+  const shift = motion.sway || 0
+  motion.sway = shift + T.MathUtils.clamp((goal-shift)*response(7.4),-2.9*dt,2.9*dt)
   const pulse = sin(time * 3.4)
   // Keep the hand open through the release. A new sweep should never
   // reset the grip, even if the player lifts before the fingers uncurl.
@@ -2099,18 +2212,15 @@ function cradleMotion() {
     : 0
   const grip = follow(motion, 'squeeze', squeeze, squeeze > 0.95 ? 7 : 15)
   infant.parent.userData.blanket.scale.y = 0.176 + 0.008 * pulse
-  for (let j = 0; j < 5; j++) {
-    let finger = infant.children[2 + j]
-    const curl = ease((grip - 0.1 - 0.075 * j) / 0.57)
-    finger.userData.tip.rotation.x = -.15 + 1.53*curl
-    finger.rotation.x = -.12 + 1.16 * curl + 0.13 * (1 - 0.84 * curl) * sin(4 * time + j * 0.72)
-    if (j === 4) {
-      finger.rotation.x = .86
-      finger.rotation.z = -.97 + .76 * grip
-      continue
-    }
-    finger.rotation.z = (1.5 - j) * (0.315 - 0.195 * grip)
-  }
+  const wrist=infant.userData.wrist
+  const relax=follow(motion,'relax',motion.armRest || 0,3.1)
+  wrist.userData.digits.forEach((finger,j)=>{
+    const curl=ease((grip-.1-.055*j)/.63)
+    finger.rotation.set(.015+.115*curl+.35*relax+.048*(1-curl)*(1-relax)*sin(3*time+j),
+      0,(1.5-j)*(.18-.155*curl-.085*relax))
+    finger.userData.bend(.17+2.35*curl+.75*relax)
+  })
+  wrist.userData.thumb.rotation.set(.37-.24*grip,0,-.71+1.09*grip)
   cradleLife()
 }
 function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : green, bun = false, bedsideMan = false) {
@@ -2122,6 +2232,7 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
     eyes = []
   let little = child && s < 0.8,
     school = C == 3 || C == 4
+  const sleeper = child && C===1
   const inherited = shirt === green && !!save.generation
   if (shirt == green) {
     shirt = C >= 7 ? 0xab9588 : oat
@@ -2129,18 +2240,20 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
     if (C < 5) hair = inherited ? 0x633432 : hairTone
     if (inherited && !bedsideMan) bun = save.parentRole === 'Mother'
   } else if (shirt == honey) shirt = 0xd89851
+  if (sleeper) shirt=0x95bdad
   body.scale.setScalar(s)
   shade(0, 0.047, 1.22 * s, 0.68 * s, 0.67, school ? 0.056 : 0.034, root)
   shade(0.23, -0.21, 1.59 * s, 0.76 * s, 0.35, school ? 0.055 : 0.033, root)
   taper(body, [0, 0.803, 0], [0, 1.367, 0], 0.24, 0.2, shirt).scale.z = 0.81
   ball(0, 1.345, 0, 0.234, 0.111, 0.167, shirt, body)
-  cyl(0, 0.822, 0, 0.243, 0.083, shirt, body).scale.z = 0.197
+  if (sleeper) ball(0,.853,0,.254,.244,.202,shirt,body)
+  else cyl(0, 0.822, 0, 0.243, 0.083, shirt, body).scale.z = 0.197
   cyl(0, 1.455, 0, 0.094, 0.151, peach, body)
   cyl(0, 1.416, 0, 0.122, 0.083, shirt, body)
   face(head, hair, bun, bedsideMan)
   for (let j = 0; j < 3; j++)
-    ball(0, 1.33 - j * 0.107, 0.171 + j * 0.006, 0.017, 0.017, 0.011, child ? walnut : timber, body)
-  cyl(0, 1.435, 0, 0.128, 0.046, child ? 0xdb7b45 : inherited ? honey : 0xd4b397, body)
+    ball(0, 1.33 - j * 0.107, 0.171 + j * 0.006, 0.017, 0.017, 0.011, sleeper ? cream : child ? walnut : timber, body)
+  cyl(0, 1.435, 0, 0.128, 0.046, sleeper ? cream : child ? 0xdb7b45 : inherited ? honey : 0xd4b397, body)
   let scarf
   if (child && C === 4) {
     cyl(0, 1.425, 0, 0.151, 0.097, rust, body)
@@ -2171,8 +2284,8 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
     }
     box(0, -0.052, 0.226, 0.068, 0.01, 0.011, walnut, head)
   }
-  head.scale.setScalar(little ? 1.21 : 0.961)
-  if (child && C < 5) {
+  head.scale.setScalar(sleeper ? 1.33 : little ? 1.21 : 0.961)
+  if (child && C < 5 && !sleeper) {
     if (C === 4) {
       // A fitted shell with a rolled edge, vents, webbing and a short peak.
       ball(0,0.172,-0.032,0.296,0.201,0.293,rust,head)
@@ -2194,8 +2307,13 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
   }
   eyes = head.userData.eyes
   const trim = child ? 0xb65e38 : 0xab8360
-  cyl(0, 0.866, 0, 0.246, 0.024, trim, body).scale.z = 0.197
-  if (child && C < 5) {
+  if (!sleeper) cyl(0, 0.866, 0, 0.246, 0.024, trim, body).scale.z = 0.197
+  if (sleeper) {
+    // Repeat the nursery moon on the back of the same green sleepsuit.
+    ball(0,1.144,-.171,.091,.093,.016,cream,body)
+    ball(.034,1.168,-.178,.072,.071,.014,shirt,body)
+    for(const i of [-1,1])ball(i*.112,1.265,-.144,.018,.018,.016,cream,body)
+  } else if (child && C < 5) {
     // Felt ears, rolled brim, dungarees and brass buttons.
     for (const i of [-1, 1]) {
       if (C !== 4) ball(0.163 * i, 0.304, -0.03, 0.071, 0.079, 0.054, 0xa34532, head)
@@ -2220,12 +2338,12 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
     let fore = (arm.userData.fore = group(0, -0.265, 0, arm))
     ball(0, 0, 0, 0.084, 0.086, 0.084, shirt, fore)
     taper(fore, [0, 0, 0], [0, -0.205, 0], 0.083, 0.067, shirt)
-    cyl(0, -0.211, 0, 0.07, 0.074, shirt, fore)
+    cyl(0, -0.211, 0, 0.07, 0.074, sleeper ? cream : shirt, fore)
     cyl(0, -0.232, 0, 0.071, 0.023, trim, fore)
     ball(0, -0.289, 0, 0.057, 0.081, 0.055, peach, fore)
     arm.userData.fingers = [-0.029, 0, 0.029].map(z => ball(0,-0.344,z,0.036,0.042,0.017,peach,fore))
     ball(-i * 0.043, -0.285, 0.03, 0.023, 0.053, 0.027, peach, fore)
-    let pants = child ? 0x495363 : slacks
+    let pants = sleeper ? shirt : child ? 0x495363 : slacks
     taper(leg, [0, 0, 0], [0, -0.369, 0], 0.116, 0.093, pants)
     let knee = group(0, -0.365, 0, leg)
     leg.userData.knee = knee
@@ -2234,10 +2352,13 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
     cyl(0, -0.254, 0, 0.084, 0.065, pants, knee)
     cyl(0, -0.326, 0, 0.066, 0.099, cream, knee)
     let shoe = (leg.userData.shoe = group(0, -0.396, 0, knee))
+    if (sleeper) ball(0,0,.043,.096,.076,.132,shirt,shoe)
+    else {
     ball(0, 0, 0.057, 0.091, 0.067, 0.159, walnut, shoe)
     ball(0, -0.049, 0.053, 0.093, 0.026, 0.16, child ? cream : 0x503538, shoe)
     for (const z of [0.054, 0.107])
       box(0, 0.061, z, 0.103, 0.013, 0.021, child ? cream : 0xb68c68, shoe, 0.005)
+    }
     // Each foot gets contact darkening even on devices without shadow maps.
     // Use the resolved ankle after walk, pivot and crouch corrections.
     if (!(child && C === 4) && C !== 8) {
@@ -2713,6 +2834,10 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
       leg = legs[j],
       arm = arms[j],
       fore = arm.userData.fore
+    if (o===K && C===1) {
+      // Clear the three-axis stance before the ordinary sagittal gait.
+      for(const part of [leg,leg.userData.knee,leg.userData.shoe]) part.rotation.set(0,0,0)
+    }
     // The planted foot travels backwards at exactly the root's forward speed.
     let f = (m.phase + 0.5 * j) % 1,
       q = cl(2 * f - 1),
@@ -4312,7 +4437,7 @@ function chime(f, d, gain) {
 function quietMenu() {
   if (mode !== 'menu' || panel.open || album.open) return
   unlock()
-  if (!save.done && !heard.has('idle')) say('idle')
+  if (!save.done && !save.chapter && !heard.has('idle')) say('idle')
 }
 document.addEventListener(
   'pointerdown',
@@ -4387,22 +4512,27 @@ function lullaby() {
   if (!C && stage === 2 && !visitName()) {
     n = Math.min(7, Math.floor(progress * 8))
     let pick = save.inherited?.song?.[n] ?? phrase[n]
-    const sweeping = held && pointer && motion.reach > 0.08
+    const sweeping = held && pointer
+    let overStar = false
+    const steering = Math.abs(axisInput()) > .25
+    if (steering && held) props.foundStars = true
     if (sweeping) {
-      let best = Infinity
+      const radius = Math.min(44, Math.max(20, Math.min(W,H)*.058))
+      let best = radius
       bells.forEach(({ star }, j) => {
         const pos = star.getWorldPosition(new V()).project(cam)
         const d = Math.hypot(((pos.x + 1) * W) / 2 - pointer.x, ((1 - pos.y) * H) / 2 - pointer.y)
         if (d < best) {
           best = d
           pick = j
+          props.foundStars = overStar = true
         }
       })
     } else if (axisInput() < -0.25) pick = Math.max(0, pick - 1)
     else if (axisInput() > 0.25) pick = Math.min(4, pick + 1)
     // Sound a crossed star immediately, then remember the player's last
     // choice in each of the eight beats for the later reprises.
-    const crossed = sweeping && pick !== save.song[n] && time - motion.noteAt > 0.16
+    const crossed = overStar && pick !== save.song[n] && time - motion.noteAt > 0.16
     if (held && n >= 2) say('stars')
     if (held && (n !== melodyStep || crossed)) {
       save.song[n] = pick
@@ -4426,6 +4556,13 @@ function lullaby() {
       gold.scale.setScalar(0.011 + 0.045 * life + 0.023 * k)
       shinePoint.material.opacity = k + life * 0.62
       shinePoint.scale.setScalar(0.14 + 0.26 * life)
+      if(!C && stage===2 && !visitName() && !props.foundStars && $('hints').checked){
+        const quiet = reducedMotion.matches || $('still').checked || $('soft').checked
+        const wave = quiet ? .72 : (.5+.5*cos(lightTime*3.5-star.position.x*4))**2
+        gold.scale.setScalar(.033+.029*wave)
+        shinePoint.scale.setScalar(.27+.31*wave)
+        shinePoint.material.opacity=.48+.46*wave
+      }
       bells[i].life *= Math.exp(-dt * 2.16)
     })
   }
@@ -5271,6 +5408,15 @@ function cameraBeat(birth, street, fixed) {
   goal.y += portrait ? shift * 1.31 : 0
   if (portrait && shift) size += shift * 2.65
   else if(shift)size*=1+.32*shift
+  if(C===1 && !fixed && !reducedMotion.matches){
+    const watch=visitName()==='crawl'?ease((visit.age-6)/2.4)*(1-ease((visit.age-11)/1)):
+      visitName()==='stand'?ease((visit.age+.15)/1.9)*(1-ease((visit.age-4.3)/1.3)):
+      !visitName()&&stage===2?ease(u/1.1)*(1-ease((u-5.65)/2.2)):0
+    const distance=Math.abs(k.x-p.x)+Math.abs(k.z-p.z)
+    goal.lerp(p.clone().lerp(k,.6).setY(.86),watch)
+    const framing=visitName()==='stand' ? 2.65 : visitName()==='crawl' ? 3.06 : 3.48
+    size=mix(size,Math.max(framing,(1.82+.89*distance)*H/W),watch)
+  }
   if (!lens) lens = { at: goal.clone(), size, up: 10.5 }
   const rate = C===8 && mode==='loop' && (fixed || reducedMotion.matches) ? 1 : response(street ? 3.85 : 2.35)
   lens.at.lerp(goal, rate)
@@ -5300,7 +5446,7 @@ function cameraBeat(birth, street, fixed) {
       : returning ? 1 - ease((t - props.liftTime - 1.4) / 4.5) : 0
     lens.gripShot = close
     if (close > 0) {
-      const target = infant.localToWorld(new V(0,.323,.012))
+      const target = gripCenter()
       const detail = Math.min(.46 * Math.max(1,H/W),lens.size*.9)
       // Interpolate magnification logarithmically to avoid rushing the last inch.
       framing *= Math.pow(detail / framing, close)
@@ -5461,7 +5607,7 @@ function updateCue() {
 function cueAnchor() {
   const name = visitName()
   if (!C && stage === 2 && !name && bells.length) return bells[2].star.parent.getWorldPosition(new V())
-  if (!C) return infant.localToWorld(new V(0, 0.32, 0))
+  if (!C) return gripCenter()
   if (name === 'rain') return K.head.getWorldPosition(new V())
   if (name === 'measure') return new V(2.28, 1.08, -2.69)
   if (name === 'garden') return new V(4.54, 0.34, 1.76)
@@ -5492,6 +5638,8 @@ function guidePlacement(kind, x, y, size) {
   const margin = Math.min(74, W*.23, H*.23)
   const clamp = T.MathUtils.clamp
   // Leave the parent and child unobstructed even with a mouse or keyboard.
+  if (!C && stage===2 && !visitName() && !props.foundStars && (!cue.touch || !buttonDown))
+    return {x:clamp(x,margin,W-margin),y:clamp(y+Math.max(98,H*.18),margin,H-margin),size,offset:true}
   if (!C && visitName()==='sway' && kind!=='touch' && (!cue.touch || !buttonDown))
     return {x: W>H ? W-margin : W*.5, y: W>H ? H*.52 : H-margin-12, size:Math.min(size,.94)}
   if (kind === 'touch' && (coarse.matches || cue.touch || !C) && (joined || (!C && (stage === 0 || visitName() === 'sway')))) {
@@ -5730,6 +5878,31 @@ function drawCue() {
 }
 function guiding() {
   if (mode !== 'game' || fade || C === 8) return
+  // A travelling glint belongs to the five actual panes. It persists
+  // through an idle hold, and disappears on the first deliberate note.
+  if(!C && stage===2 && !visitName() && !props.foundStars && $('hints').checked){
+    const steady=reducedMotion.matches || $('soft').checked || $('still').checked
+    const scale=T.MathUtils.clamp(Math.min(W,H)/620,.74,1.42)
+    for(const {star} of bells){
+      const point=star.getWorldPosition(new V()).project(cam)
+      const wave=steady ? .72 : (.5+.5*cos(lightTime*3.5-star.position.x*4))**2
+      const r=scale*(6+8*wave)
+      v.save()
+      v.translate(W*(1+point.x)/2,H*(1-point.y)/2)
+      v.globalAlpha=.57+.43*wave
+      v.fillStyle='#fff8cf'
+      v.shadowColor='#ffb74a'
+      v.shadowBlur=9*scale
+      v.beginPath()
+      v.moveTo(0,-r)
+      for(let i=0;i<4;i++){
+        v.quadraticCurveTo(.1*r,-.1*r,r,0)
+        v.rotate(pi/2)
+      }
+      v.fill()
+      v.restore()
+    }
+  }
   drawCue()
   if (ghost > 0) {
     let count = flashback.length
@@ -6460,7 +6633,7 @@ function actList() {
     '1/0': [
       ['roll', 10, 'ball', 7.3],
       ['returnBall', 9],
-      ['stand', 10],
+      ['stand', 5.6],
     ],
     '1/3': [['beckon', 9]],
     '1/4': [
@@ -6701,14 +6874,14 @@ function interlude() {
     faceEach()
     switch (name) {
       case 'crawl': {
-        const path = through(0, 0.72)
-        k.x = 0.14 + 0.71 * sin(pi * path) + 0.39 * sin(2 * pi * path)
-        k.z = 0.37 + 0.874 * sin(pi * path)
-        kw = +(r < 0.72)
-        ky = Math.atan2(0.78 * cos(pi * path) + 0.78 * cos(2 * pi * path), 0.874 * cos(pi * path))
-        ks = 1 - through(0.68, 1)
-        kr = ks * 1.26
-        kn = -0.66 * ks
+        const path = through(0, 0.675)
+        k.x = 0.14 + 0.97 * sin(pi * path) + 0.21 * sin(2 * pi * path)
+        k.z = 0.37 + (.874 - .60*ease((path-.5)/.49))*sin(pi*path) + .19*sin(2*pi*path)
+        kw = +(r < 0.675)
+        ky = facing(k,p)
+        ks = 0
+        kr = 1.26 * (1-through(.68,1))
+        kn = 0
         reach = 0.98 * through(0.56, 0.91)
         break
       }
@@ -6762,11 +6935,11 @@ function interlude() {
       }
       case 'stand':
         walkTo(-0.57, 0.79)
-        ks = (1 - through(0.42, 0.84)) * 0.92
+        ks = 0
         kr = 1.34
         tilt = 0.58 + 0.13 * ks
-        grip = r > 0.32
-        k.y = -0.116 * ks * through(0, 0.26)
+        grip = r > 0.84
+        k.y = 0
         break
       case 'beckon':
         reach = 1.35 * (0.6 + 0.4 * sin(age * 2))
@@ -7186,42 +7359,18 @@ function interlude() {
         (name === 'pushBack' ? 1 - through(0.705, 0.808) : 1)
       childBend(crouched, 0.716 * crouched)
     }
+    if (name === 'returnBall' && r > .32) toddlerRise(0,through(.32,.49))
+    if (name === 'stand') toddlerRise(r)
     if (name === 'pin' && visit.wait < 0.56) {
       const stand = 1 - ease(visit.wait / 0.56)
       childBend(visit.rise * stand, (0.34 + 0.51 * visit.rise) * stand)
     }
-    if (name === 'crawl') {
-      const crawl = 1 - through(0.7, 0.99)
-      const phase = K.motion.phase * 2 * pi
-      K.body.rotation.x = 1.39 * crawl
-      K.body.position.y = mix(
-        K.body.position.y,
-        K.s * (0.371 - 0.82 * cos(1.39) + 0.018 * cos(phase * 2)),
-        crawl,
-      )
-      K.body.position.z = -0.805 * K.s * crawl
-      K.head.rotation.x = -1.08 * crawl
-      for (let j = 0; j < 2; j++) {
-        const d = (j ? 1 : -1) * sin(phase) * K.motion.lift
-        const leg = K.legs[j]
-        leg.rotation.x = mix(leg.rotation.x, -1.39 + 0.32 * d, crawl)
-        leg.userData.knee.rotation.x = mix(leg.userData.knee.rotation.x, 1.41 - 0.32 * d, crawl)
-        leg.userData.shoe.rotation.x = -0.55 * crawl
-        if (crawl > 0.15) {
-          const target = new V(
-            (j ? 1 : -1) * 0.243,
-            0.066 + 0.096 * Math.max(0, (j ? 1 : -1) * cos(phase)),
-            0.55 + 0.17 * d,
-          ).multiplyScalar(K.s)
-          touch(K, j, K.root.localToWorld(target))
-        }
-      }
-    }
+    if (name === 'crawl') toddlerRise(cl((r-.68)/.32))
     if (!visit.running) {
       const invite = (0.5 + 0.5 * sin(time * 2.6)) ** 3 * (0.5 + 0.5 * cos(visit.wait * 0.76)) ** 2
       K.head.rotation.y += 0.36 * sin(visit.wait * 1.2) * invite
       K.head.rotation.z += 0.14 * invite
-      if (K.root.visible && C < 6 && C !== 4 && C !== 5) K.arms[0].rotation.x -= 0.65 * invite
+      if (name !== 'stand' && K.root.visible && C < 6 && C !== 4 && C !== 5) K.arms[0].rotation.x -= 0.65 * invite
     }
     crouch(tilt)
     if (name === 'pin') {
@@ -7320,6 +7469,85 @@ function carryLunch(amount) {
   const turn = K.root.rotation.y - pi / 2 - box.rotation.y
   box.rotation.y += Math.atan2(sin(turn), cos(turn)) * amount
   touch(K, 1, box.position.clone().add(new V(0, 0.219, 0)))
+}
+// A crawl ends on two knees. Move the feet around the outside of the
+// body, then bring the pelvis over them before straightening the legs.
+function toddlerRise(progress, blend=1) {
+  const phase=(a,b)=>ease((progress-a)/(b-a))
+  const pulse=(a,b)=>sin(pi*phase(a,b))
+  const lead=phase(.12,.36), trail=phase(.49,.67)
+  const lean=phase(.04,.31), push=phase(.37,.64), tall=phase(.66,.91)
+  const load=pulse(.27,.51), check=pulse(.77,.93)
+  const balance=pulse(.83,1)
+  const stride=sin(K.motion.phase*2*pi)*K.motion.lift
+  const weight=-.087*pulse(0,.3)+.122*pulse(.31,.73)-.064*check+.042*balance
+  const height=.46+.017*stride*stride+.044*lead-.048*load+.121*push+.215*tall-.05*check
+  const pitch=1.34-.58*lean+.27*load-.42*push-.34*tall+.105*check
+  const forward=-.075*lean+.188*push-.113*tall
+  const hip=new V(weight,height,forward)
+  const body=K.body
+  body.rotation.x=mix(body.rotation.x,pitch,blend)
+  body.position.lerp(new V(weight,height-.82*cos(pitch),forward-.82*sin(pitch)).multiplyScalar(K.s),blend)
+  K.head.rotation.x=mix(K.head.rotation.x,-.76*pitch-.18*pulse(.2,.48)+.09*check,blend)
+  K.head.rotation.z+=blend*(.12*load-.14*check+.075*balance)
+  const down=new V(0,-1,0)
+  for(let j=0;j<2;j++){
+    const side=j?1:-1, plant=j?lead:trail, swing=sin(pi*plant)
+    const gait=side*stride*(1-lean)
+    const gather=j?phase(.815,.91):phase(.91,1)
+    const ankle=new V(side*(.106+.073*plant+.144*swing),
+      .137-.044*plant+.111*swing+.033*Math.max(0,gait),
+      mix(-.39+.115*gait,j ? .119 : -.036,plant)).lerp(new V(side*.106,.093,0),gather)
+    ankle.y+=.045*sin(pi*gather)
+    const socket=hip.clone().add(new V(side*.106,0,0))
+    const knee=hinge(socket,ankle,.365,.396,new V(side*(.09+.72*swing+.25*plant)*(1-gather),0,1))
+    const thigh=K.legs[j], shin=thigh.userData.knee, foot=thigh.userData.shoe
+    const upper=new T.Quaternion().setFromUnitVectors(down,knee.clone().sub(socket).normalize())
+    const lower=new T.Quaternion().setFromUnitVectors(down,ankle.sub(knee).normalize())
+    const shoe=new T.Quaternion().setFromEuler(new T.Euler(.94*(1-plant),side*.19*plant*(1-gather),0))
+    thigh.quaternion.slerp(body.quaternion.clone().invert().multiply(upper),blend)
+    shin.quaternion.slerp(upper.clone().invert().multiply(lower),blend)
+    foot.quaternion.slerp(lower.invert().multiply(shoe),blend)
+    // One palm leaves first. The other braces until the weight crosses
+    // the front foot. Spread both arms on the small second attempt.
+    const lift=j?phase(.065,.29):phase(.28,.52)
+    const palm=new V(side*.27,.113+.10*Math.max(0,-gait),.55+.15*gait)
+    const catchUp=phase(.52,.78)
+    const reach=new V(side*(.44+.17*catchUp+.09*check),.39+.17*catchUp+.105*side*balance,.46-.16*catchUp)
+    const target=K.root.localToWorld(palm.lerp(reach.add(hip),lift).multiplyScalar(K.s))
+    const current=K.arms[j].userData.fore.localToWorld(new V(0,-.298,0))
+    touch(K,j,current.lerp(target,blend*(1-phase(.89,1))))
+  }
+}
+
+function firstSteps(){
+  // Each ankle travels only while that foot is in the air. The body
+  // moves towards the standing leg before the other knee lifts.
+  const a=cl((u-1.04)/.71), b=cl((u-2.08)/.64), c=cl((u-3.22)/.88)
+  const swing=q=>sin(pi*q)**2
+  const weight=swing(a)-swing(b)+swing(c)
+  const wobble=sin(pi*cl((u-2.59)/.52))
+  const landing=sin(pi*cl((u-4.02)/.63))
+  const balance=ease(u/.65)*(1-ease((u-4.05)/.8))
+  const sink=.067*balance+.046*wobble+.061*landing
+  const pitch=.083*balance+.098*landing
+  K.body.rotation.x=pitch
+  K.body.position.set(K.s*(.079*weight-.06*wobble),K.s*(.02+.82*(1-cos(pitch))-sink),-.82*K.s*sin(pitch))
+  K.head.rotation.x-=.68*pitch
+  for(let j=0;j<2;j++){
+    const side=j?1:-1
+    const foot=j ? .303*ease(b)+.112*ease((u-4.14)/.69) : .206*ease(a)+.209*ease(c)
+    const lift=j ? .087*swing(b)+.053*swing(cl((u-4.14)/.69)) : .12*swing(a)+.097*swing(c)
+    const leg=K.legs[j]
+    bendLeg(leg,.747-sink-lift,(foot+1.8-K.pos.x)/K.s)
+    leg.rotation.x-=pitch
+    const arm=K.arms[j]
+    arm.rotation.z+=side*balance*(.9+.19*side*weight)
+    arm.rotation.x+=.48*balance
+    arm.userData.fore.rotation.x-=.61*balance
+  }
+  for(const when of [1.75,2.72,4.10])
+    if(u>=when && u-dt<when)here('foot',.065,1.23,false,K.pos)
 }
 function childBend(weight, angle) {
   const drop = 0.29 * weight
@@ -7802,10 +8030,12 @@ function stepStory() {
       yaw = 1.51
       ky = 1.54
       kr = 1.26
-      lean = 0.17 * sin(u * 5)
-      kw = +move(K, 2.82, 0.41, 0.47)
+      // Three uneven landings with time to find balance after each.
+      const a=ease((u-1.04)/.71), b=ease((u-2.08)/.64), c=ease((u-3.22)/.88)
+      k.x=1.8+.115*a+.153*b+.147*c
+      lean=.14*sin(5*u)*(1-ease((u-4)/1.1))
       if (u >= 1.2) say('steps')
-      if (u > 2.9) {
+      if (u > 4.85) {
         ky = -1.27
         kv = 1
       }
@@ -8253,6 +8483,7 @@ function stepStory() {
   pose(P, yaw, walk, reach, wave, sit, 0, C == 1 ? 0.343 : C == 7 ? 0.19 : 0.076)
   crouch(bow)
   pose(K, ky, kw, kr, kv, ks, lean, C == 8 ? 0.39 : nod + kn)
+  if(C===1 && stage===2 && u<4.85) firstSteps()
   if (C === 7 && stage) {
     if (held && u > 2 && u < 22 && Math.floor(u / 5) !== Math.floor((u - dt) / 5)) here('cloth', 0.045, 0.83)
     const effort = (0.5 + 0.5 * sin(t * 0.71)) ** 3 * (1 - ease((u - 16) / 11))
@@ -8559,7 +8790,7 @@ const film = (() => {
     uniforms.cameraBasis.value.copy(cam.matrixWorld)
     const birth = !C || C === 8
     const subject = birth ? infant.parent.getWorldPosition(new V()) : joined?.clone() ?? lens.at.clone()
-    if (!C) subject.lerp(infant.localToWorld(new V(0,.31,0)), lens.gripShot || 0)
+    if (!C) subject.lerp(gripCenter(), lens.gripShot || 0)
     if (C === 8 && grand) subject.lerp(grand.head.getWorldPosition(new V()),ease((t-9)/5))
     if ((C===3 || C===4) && stage===2) subject.lerp(K.head.getWorldPosition(new V()),ease(u/2))
     if (C===2 && stage===5 && crayon) subject.copy(crayon.position)
@@ -8831,8 +9062,8 @@ function connectingLight(){
   let a,b,amount=0
   if(C===0||C===8){
     const index=hero.userData.sleeves.find(row=>row.side<0).palm.userData.digits[0]
-    a=index.localToWorld(new V(0,0,.078))
-    b=infant.localToWorld(new V(0,.319,.033))
+    a=index.localToWorld(new V(0,0,.098))
+    b=gripCenter()
     amount=C===0 ? ease((cradleAge-15.7)/2)*(stage<2?1:1-ease(u/2))*(1-lens.gripShot)
       : ease((t-14)/3)*(1-ease((t-22)/4))
     if(C===8 && grand)a=palm(grand,1)
@@ -9056,8 +9287,10 @@ function start() {
     return
   }
   stopPrologue()
+  // Direct Play often supplies the very first audio activation.
+  const greeted = heard.has('idle') || pendingLine === 'idle'
   heard.clear()
-  // The prologue already waits for the title greeting to finish.
+  if (!save.chapter && !greeted) say('idle')
   mode = 'story'
   clock = 0
   menu.classList.add('listening')

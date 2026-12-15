@@ -26,7 +26,7 @@ const bank = JSON.parse(await readFile('sounds.json', 'utf8'))
 const folder = '.narration'
 await mkdir(folder, { recursive: true })
 const reflective = new Set([
-  'guide', 'spread', 'sweep',
+  'idle', 'guide', 'spread', 'sweep',
   'wick', 'littleHand', 'teaCold', 'stillThere', 'stayed', 'humming', 'passedOn',
   'night',
   'stars',
