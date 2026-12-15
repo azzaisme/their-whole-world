@@ -5358,12 +5358,10 @@ function cameraBeat(birth, street, fixed) {
   // See both ends of the railway in profile, and leave the window in frame.
   const railway = C === 2 && ['train','pushBack'].includes(visitName())
   if (!fixed && !reducedMotion.matches) {
-    if (C===5 && (visitName()==='rain' || visitName()==='arrive')) {
-      const rain=visitName()==='rain'
-      const close=rain ? ease((visit.age-2.3)/2.97)*(1-.32*ease((visit.age-9.46)/2.81))
-        : (.68+.32*ease((visit.age-2.96)/2.55))*(1-ease((visit.age-8.45)/3.86))
-      goal.lerp(k.clone().setY(1.16),close)
-      size=mix(size,Math.max(1.94,1.58*H/W),close)
+    if (C===5 && visitName()==='rain') {
+      const close=ease((visit.age-2.3)/2.97)*(1-ease((visit.age-9.46)/2.81))
+      goal.lerp(p.clone().setY(1.38),close)
+      size=mix(size,Math.max(2.1,1.64*H/W),close)
     }
     if (railway) {
       const ride = visitName()==='train' ? ease(visit.age/3.8) : 1-ease((visit.age-8)/3)
@@ -5420,10 +5418,10 @@ function cameraBeat(birth, street, fixed) {
     const watch=visitName()==='crawl'?ease((visit.age-6)/2.4)*(1-ease((visit.age-11)/1)):
       visitName()==='stand'?ease((visit.age+.15)/1.9)*(1-ease((visit.age-4.3)/1.3)):
       !visitName()&&stage===2?ease(u/1.1)*(1-ease((u-5.65)/2.2)):0
-    if (visitName()==='peekBack') {
+    if (visitName()==='peek') {
       const close=ease(visit.age/1.35)*(1-ease((visit.age-5.24)/2.68))
-      goal.lerp(k.clone().setY(.59),close)
-      size=mix(size,Math.max(1.46,1.32*H/W),close)
+      goal.lerp(p.clone().setY(1.39),close)
+      size=mix(size,Math.max(2.1,1.64*H/W),close)
     }
     const distance=Math.abs(k.x-p.x)+Math.abs(k.z-p.z)
     goal.lerp(p.clone().lerp(k,.6).setY(.86),watch)
@@ -5538,7 +5536,7 @@ function eyeStroke(name,before) {
   const start=name==='rain' ? 5.78 : 1.38
   const end=name==='rain' ? 8.37 : 4.36
   if(visit.age<start || before>end+.00001) return
-  const rub=visit.eyeStroke??={x:0,distance:0,elapsed:0,manual:false,started:false,done:false}
+  const rub=visit.eyeStroke??={y:0,distance:0,elapsed:0,manual:false,started:false,done:false}
   if(rub.done) return
   visit.age=start
   if(!rub.started && !held && !visit.tapped) {
@@ -5562,23 +5560,25 @@ function eyeStroke(name,before) {
   }
   rub.elapsed+=dt
   const span=Math.max(48,Math.min(125,Math.min(W,H)*.154))
-  const x=motion.x*span/rubRadius(), y=motion.y*span/rubRadius()
-  if(Math.abs(x)>.09) rub.manual=true
+  const stick=axis[1]+Number(!!(keys.ArrowDown||keys.KeyS))-Number(!!(keys.ArrowUp||keys.KeyW))
+  const vertical=pointer && motion.origin ? motion.y*span : stick*rubRadius()
+  const horizontal=pointer && motion.origin ? motion.x*span : 0
+  if(Math.abs(vertical)>.09*rubRadius()) rub.manual=true
   let nearest=0, best=Infinity
   for(let i=-32;i<=32;i++){
     const q=i/32
-    const error=(x-q)**2+(y-rubArc(q))**2
+    const error=(vertical-q*rubRadius())**2+(horizontal-guideArc(q))**2
     if(error<best){best=error;nearest=q}
   }
-  const target=rub.manual ? nearest : sin(rub.elapsed*4.4)
-  const delta=T.MathUtils.clamp((target-rub.x)*response(17),-dt*5,dt*5)
-  rub.x+=delta
+  const target=rub.manual ? nearest : sin(rub.elapsed*2*pi/2.68)
+  const delta=T.MathUtils.clamp((target-rub.y)*response(17),-dt*5,dt*5)
+  rub.y+=delta
   rub.distance=cl(Math.max(rub.distance+Math.abs(delta)/6,rub.elapsed/(rub.manual?6:3.7)))
   visit.age=mix(start,end,rub.distance)
   release=rub.distance>=1
 }
-function rubRadius(){return Math.min(64,Math.max(38,Math.min(W,H)*.16))}
-function rubArc(q){return .54*q*q}
+function rubRadius(){return Math.min(54,Math.min(W,H)*.15)}
+function guideArc(q){return 9*q*q}
 
 function dragAction() {
   if(visit.eyeStroke && !visit.eyeStroke.done) return 'rub'
@@ -5671,7 +5671,7 @@ function cueAnchor() {
   const name = visitName()
   if (!C && stage === 2 && !name && bells.length) return bells[2].star.parent.getWorldPosition(new V())
   if (!C) return gripCenter()
-  if (name === 'rain' || name === 'peekBack') return K.head.getWorldPosition(new V())
+  if (name === 'rain' || name === 'peek') return P.head.getWorldPosition(new V())
   if (name === 'measure') return new V(2.28, 1.08, -2.69)
   if (name === 'garden') return new V(4.54, 0.34, 1.76)
   if (name === 'picture' && props.picture) return props.picture.getWorldPosition(new V())
@@ -5701,8 +5701,13 @@ function guidePlacement(kind, x, y, size) {
   const margin = Math.min(74, W*.23, H*.23)
   const clamp = T.MathUtils.clamp
   if (visit.eyeStroke && !visit.eyeStroke.done) {
-    const pad=rubRadius()+20
-    return {x:W>H ? W-pad : W*.5,y:H-Math.min(102,H*.29),size:1}
+    // Keep the demonstration on the opposite side of the pressing thumb.
+    const pad=Math.min(102,Math.min(W,H)*.29)
+    const origin=motion.origin
+    const far=kind==='touch' || !buttonDown || !origin ||
+      (W>H ? origin.x<W/2 : origin.y<H/2)
+    return {x:W>H ? (far ? W-pad : pad) : W*.5,
+      y:W>H ? H*.52 : far ? H-pad : pad,size:Math.min(size,.94,W/185,H/185)}
   }
   // Leave the parent and child unobstructed even with a mouse or keyboard.
   if (!C && stage===2 && !visitName() && !props.foundStars && (!cue.touch || !buttonDown))
@@ -5794,34 +5799,6 @@ function drawCue() {
       oval(v,r*sin(2*pi*amount),cy-r*cos(2*pi*amount),3,3,ivory)
     }
   }
-  if (kind==='drag' && dragAction()==='rub') {
-    const rub=visit.eyeStroke, radius=rubRadius()
-    const q=rub.manual ? rub.x : still ? 0 : sin(age*4.4)
-    v.beginPath()
-    for(let j=-32;j<=32;j++) v.lineTo(radius*j/32,radius*rubArc(j/32))
-    stroke(7,ink)
-    stroke(3,gold)
-    for(const dir of [-1,1]){
-      v.beginPath()
-      v.moveTo(dir*(radius-12),radius*.54-1)
-      v.lineTo(dir*radius,radius*.54)
-      v.lineTo(dir*(radius-1),radius*.54-12)
-      stroke(6,ink)
-      stroke(3,ivory)
-    }
-    v.translate(radius*q,radius*rubArc(q))
-    ring(9,3,ivory)
-    if(!rub.manual){
-      v.rotate(-.31)
-      v.lineWidth=3
-      v.strokeStyle=ink
-      v.stroke(pointing)
-      v.fillStyle=ivory
-      v.fill(pointing)
-    }
-    v.restore()
-    return
-  }
   if (kind === 'release') {
     // The silhouette stays visible even between waves. A flattened
     // contact mark remains on the glass as the palm peels away.
@@ -5882,7 +5859,7 @@ function drawCue() {
     const oneWay = action === 'pedal' || action === 'pull' || action === 'push' || action === 'lift' || action === 'lower'
     const sketch = action === 'sketch'
     const angle =
-      action === 'lift'
+      action === 'lift' || action === 'rub'
         ? pi / 2
         : action === 'lower'
           ? -pi / 2
@@ -5893,14 +5870,14 @@ function drawCue() {
             : action === 'pull'
               ? -0.13
               : 0
-    const distance = Math.min(
+    const distance = action==='rub' ? rubRadius()/size : Math.min(
       coarse.matches ? 54 : 45,
       Math.max(22, (x - 12) / size),
       Math.max(22, (W - x - 12) / size),
     )
     const phase = still ? 0.58 : (age / (oneWay ? 1.65 : 2.68)) % 1
     const along = oneWay ? -ease(phase / 0.76) : sin(phase * 2 * pi)
-    const curve = (q) => (sketch ? 10 * sin(q * pi) : oneWay ? 0 : -9 * q * q)
+    const curve = (q) => (sketch ? 10 * sin(q * pi) : oneWay ? 0 : -guideArc(q))
     // Step back as soon as the player starts moving. The actual hand,
     // wheels or crayon take over from the demonstration.
     v.globalAlpha = motion.reach > 0.12 ? 1 - 0.28 * ease(motion.recent / 0.35) : 1
@@ -6804,6 +6781,7 @@ function interlude() {
   const automatic = [
     'crawl',
     'rain',
+    'peek',
     'peekBack',
     'returnBall',
     'pushBack',
@@ -6832,7 +6810,6 @@ function interlude() {
     visit.running = automatic
     visit.wait = 0
     visit.wasHeld = false
-    visit.revealed = false
     visit.steer = visit.steerSpeed = 0
     visit.lastSide = visit.swings = 0
     visit.railSpeed = 1
@@ -6864,7 +6841,6 @@ function interlude() {
   if (!C && name === 'sway' && !save.generation && $('hints').checked && visit.running && visit.age < 6 && visit.quiet >= 0.55) {
     if (!speaking && !pendingLine && !heard.has('sweep')) say('sweep')
   }
-  if (name === 'peek' && visit.wasHeld && !held && visit.age > 1.5) visit.revealed = true
   visit.wasHeld = held
   if (visit.running && held && (name === 'sway' || name === 'train')) {
     sustaining = true
@@ -6879,9 +6855,7 @@ function interlude() {
     // moving with it can quicken the response without any timing penalty.
     visit.age +=
       dt *
-      (visit.revealed && visit.age < duration * 0.54
-        ? 3.5
-        : name === 'sway'
+      (name === 'sway'
           ? 1 + Math.min(.85, visit.swings * .22) * (1 - ease((before - 8) / 1.6))
           : 1 + (held && !automatic ? 0.23 * cl(pointerSpeed + Math.abs(axisInput())) : 0))
     // Keep the child in both arms until the player lifts. A short tap
@@ -6913,7 +6887,7 @@ function interlude() {
       if (manual && along > 0.98 && goal - visit.age < 0.025) visit.age = duration * 0.808
     }
   }
-  if (name==='rain' || name==='peekBack') eyeStroke(name,before)
+  if (name==='rain' || name==='peek') eyeStroke(name,before)
   const age = visit.age,
     r = cl(age / duration),
     q = ease(r),
@@ -6987,17 +6961,15 @@ function interlude() {
         const child = name === 'peekBack'
         const cover = through(0.02, 0.24) * (1 - through(0.54, 0.68))
         if (child) {
-          ky+=.72*cover
-          kn = cover * .08
-          kWave = +(r > 0.73)
+          kn = cover * .31
+          kWave = +(r > .73)
         } else {
-          nod += cover * 0.29
-          kr = 0.94 * q
+          yaw=mix(yaw,.73,through(0,.16)*(1-through(.59,.79)))
+          nod += cover*.12
+          kr = .94*q
         }
-        if (!child && cover > .01)
-          pc = [-1,1].map(i => P.body.localToWorld(new V(i*.108,1.16+.48*cover,.28)))
         if (cross(duration * 0.69)) here('giggle', 0.082)
-        k.y = 0.085 * sin(pi * cl((r - 0.69) * 5)) ** 2
+        k.y = 0
         break
       }
       case 'roll':
@@ -7290,10 +7262,12 @@ function interlude() {
       case 'arrive': {
         const rain=name==='rain'
         childTo(rain ? 2.66 : 1.48, rain ? -1.46 : -1.22, .31)
-        const turn=rain ? through(.325,.447)*(1-through(.772,.951)) : through(.29,.43)*(1-through(.69,.9))
-        ky=-1.04+1.21*turn
-        kn=.46-.39*turn+.046*sin(time*1.31)
-        lean=(rain ? .11 : -.09)*turn
+        const turn=rain ? through(.24,.41)*(1-through(.76,.96)) : 0
+        yaw=mix(yaw,.73,turn)
+        nod=.11*turn
+        ky=-1.04
+        kn=.44+.056*sin(time*1.31)
+        lean=.12
         break
       }
       case 'brew':
@@ -7445,23 +7419,22 @@ function interlude() {
     }
     pose(P, yaw, pw, reach, pWave, ps, 0, nod)
     pose(K, ky, kw, kr, kWave, ks, lean, kn)
-    if (name === 'roll' || name === 'returnBall') {
-      const bend = name === 'roll' ? through(0.54, 0.79) : 1 - through(0.34, 0.47)
-      childBend(bend, 0.85 * bend)
-    }
+    // Stay on the rug until the single rise immediately before first steps.
+    if (name==='crawl') toddlerRise(0,through(.69,.91))
+    if (name==='peek' || name==='peekBack') toddlerRise(0,1)
+    if (name==='roll') toddlerRise(0,1-through(.005,.14)+through(.42,.67))
+    if (name==='returnBall') toddlerRise(0,1-through(.31,.44))
     if (name === 'train' || name === 'pushBack') {
       const crouched =
         (name === 'train' ? through(0.164, 0.292) : 1) *
         (name === 'pushBack' ? 1 - through(0.705, 0.808) : 1)
       childBend(crouched, 0.716 * crouched)
     }
-    if (name === 'returnBall' && r > .32) toddlerRise(0,through(.32,.49))
     if (name === 'stand') toddlerRise(r)
     if (name === 'pin' && visit.wait < 0.56) {
       const stand = 1 - ease(visit.wait / 0.56)
       childBend(visit.rise * stand, (0.34 + 0.51 * visit.rise) * stand)
     }
-    if (name === 'crawl') toddlerRise(cl((r-.68)/.32))
     if (!visit.running) {
       const invite = (0.5 + 0.5 * sin(time * 2.6)) ** 3 * (0.5 + 0.5 * cos(visit.wait * 0.76)) ** 2
       K.head.rotation.y += 0.36 * sin(visit.wait * 1.2) * invite
@@ -7502,11 +7475,16 @@ function interlude() {
     }
     if (touchCup) touch(K, 1, props.cup0.position)
     if (pc) pc.forEach((v, i) => touch(P, i, v))
-    if (name==='rain') rubEyes(K,age-4.92,1,4.42,3)
-    if (name==='arrive') rubEyes(K,age-5.05,-1,3.68,2)
+    if (name==='rain') rubEyes(age-4.92,4.42)
+    if (name==='peek') rubEyes(age-.52,4.82)
     if (name==='peekBack') {
-      K.head.rotation.y+=.41*through(.025,.21)*(1-through(.55,.73))
-      rubEyes(K,age-.52,0,4.82,3)
+      // Imitate the parent by hiding, then opening both hands for the reveal.
+      const cover=through(.02,.24)*(1-through(.54,.68))
+      if(cover>0) for(let j=0;j<2;j++){
+        const palm=K.arms[j].userData.fore.localToWorld(new V(0,-.298,0))
+        const lid=K.head.localToWorld(new V(j ? .093 : -.093,-.05,.255))
+        touch(K,j,palm.lerp(lid,cover))
+      }
     }
     if (C === 4) {
       pedalPose(kWave,0)
@@ -7573,7 +7551,7 @@ function carryLunch(amount) {
 }
 // A crawl ends on two knees. Move the feet around the outside of the
 // body, then bring the pelvis over them before straightening the legs.
-function toddlerRise(progress, blend=1) {
+function toddlerRise(progress, kneel=0) {
   const phase=(a,b)=>ease((progress-a)/(b-a))
   const pulse=(a,b)=>sin(pi*phase(a,b))
   const lead=phase(.12,.36), trail=phase(.49,.67)
@@ -7583,14 +7561,14 @@ function toddlerRise(progress, blend=1) {
   const stride=sin(K.motion.phase*2*pi)*K.motion.lift
   const weight=-.087*pulse(0,.3)+.122*pulse(.31,.73)-.064*check+.042*balance
   const height=.46+.017*stride*stride+.044*lead-.048*load+.121*push+.215*tall-.05*check
-  const pitch=1.34-.58*lean+.27*load-.42*push-.34*tall+.105*check
+  const pitch=1.34-.58*lean+.27*load-.42*push-.34*tall+.105*check-1.15*kneel
   const forward=-.075*lean+.188*push-.113*tall
   const hip=new V(weight,height,forward)
   const body=K.body
-  body.rotation.x=mix(body.rotation.x,pitch,blend)
-  body.position.lerp(new V(weight,height-.82*cos(pitch),forward-.82*sin(pitch)).multiplyScalar(K.s),blend)
-  K.head.rotation.x=mix(K.head.rotation.x,-.76*pitch-.18*pulse(.2,.48)+.09*check,blend)
-  K.head.rotation.z+=blend*(.12*load-.14*check+.075*balance)
+  body.rotation.x=pitch
+  body.position.set(weight,height-.82*cos(pitch),forward-.82*sin(pitch)).multiplyScalar(K.s)
+  K.head.rotation.x=-.76*pitch-.18*pulse(.2,.48)+.09*check-.18*kneel
+  K.head.rotation.z+=(.12*load-.14*check+.075*balance)
   const down=new V(0,-1,0)
   for(let j=0;j<2;j++){
     const side=j?1:-1, plant=j?lead:trail, swing=sin(pi*plant)
@@ -7606,18 +7584,19 @@ function toddlerRise(progress, blend=1) {
     const upper=new T.Quaternion().setFromUnitVectors(down,knee.clone().sub(socket).normalize())
     const lower=new T.Quaternion().setFromUnitVectors(down,ankle.sub(knee).normalize())
     const shoe=new T.Quaternion().setFromEuler(new T.Euler(.94*(1-plant),side*.19*plant*(1-gather),0))
-    thigh.quaternion.slerp(body.quaternion.clone().invert().multiply(upper),blend)
-    shin.quaternion.slerp(upper.clone().invert().multiply(lower),blend)
-    foot.quaternion.slerp(lower.invert().multiply(shoe),blend)
+    thigh.quaternion.copy(body.quaternion.clone().invert().multiply(upper))
+    shin.quaternion.copy(upper.clone().invert().multiply(lower))
+    foot.quaternion.copy(lower.invert().multiply(shoe))
     // One palm leaves first. The other braces until the weight crosses
     // the front foot. Spread both arms on the small second attempt.
+    if(kneel>=1) continue
     const lift=j?phase(.065,.29):phase(.28,.52)
     const palm=new V(side*.27,.113+.10*Math.max(0,-gait),.55+.15*gait)
     const catchUp=phase(.52,.78)
     const reach=new V(side*(.44+.17*catchUp+.09*check),.39+.17*catchUp+.105*side*balance,.46-.16*catchUp)
     const target=K.root.localToWorld(palm.lerp(reach.add(hip),lift).multiplyScalar(K.s))
     const current=K.arms[j].userData.fore.localToWorld(new V(0,-.298,0))
-    touch(K,j,current.lerp(target,blend*(1-phase(.89,1))))
+    touch(K,j,current.lerp(target,(1-kneel)*(1-phase(.89,1))))
   }
 }
 
@@ -7748,7 +7727,8 @@ function move(o, x, z, speed = 1.53) {
 }
 // Track the lids after the head has turned. Sweep along the curved face,
 // keeping the elbow forward so the sleeve clears the cheek.
-function rubEyes(actor, seconds, side, duration, strokes) {
+function rubEyes(seconds,duration) {
+  const actor=P
   const lift=ease(seconds/.8)*(1-ease((seconds-duration+.92)/.92))
   if (!lift) return
   const seal=ease((seconds-.43)/.29)*(1-ease((seconds-duration+.82)/.46))
@@ -7756,21 +7736,17 @@ function rubEyes(actor, seconds, side, duration, strokes) {
   const travel=mix(beat,ease(beat),.36)
   for (let j=0;j<2;j++) {
     const eye=actor.eyes[j], sign=j?1:-1
-    const active=!side || side===sign
-    const close=seal*(active?1:.72)
+    const close=seal
     eye.scale.y*=1-.94*close
     if(close>.35) eye.userData.glint.visible=false
     actor.head.userData.brows[j].position.y-=.013*close
-    if (!active) continue
     const arm=actor.arms[j], fore=arm.userData.fore
-    const cycle=2*pi*strokes*travel+(j ? .18 : 0)
     const rub=visit.eyeStroke
     const control=!rub?.started ? 0 : rub.done ? 1-ease((visit.age-rub.liftAt)/.32) : 1
-    const x=rub?.x || 0
-    const sweep=mix((.5-.5*cos(cycle))*(1-.24*travel),.5+.5*x,control)
+    const stroke=mix(sin(4*pi*travel),rub?.y || 0,control)
     const point=eye.position.clone()
-    point.x+=sign*(.078*sweep-.022)
-    point.y+=mix(.019*sin(cycle),.015-.035*x*x,control)-.009-.018*(1-lift)
+    point.x+=sign*(.006+.019*stroke*stroke)
+    point.y-=.046*stroke+.004+.018*(1-lift)
     point.z=.226*Math.sqrt(1-(point.x/.228)**2-(point.y/.271)**2)
     const normal=new V(point.x,point.y*.70,point.z).normalize()
     point.addScaledVector(normal,(.064+.055*(1-lift))/actor.head.scale.x)
@@ -8653,10 +8629,9 @@ function stepStory() {
   if (C === 3 && stage < 4) carryLunch(1)
   if (C === 1 && stage < 0 && bow > 0.46)
     touch(P, 1, marble.position.clone().add(new V(-0.09, 0.122, 0.047)))
+  if (C===1 && stage<0) toddlerRise(0,1)
   if (C === 1 && stage === -1) {
     const sinceCatch = u - (1.82 - 0.62 * motion.pull)
-    const bend = ease((sinceCatch + 0.67) / 0.53) * (1 - ease((sinceCatch - 0.91) / 0.61))
-    childBend(bend, 0.72 * bend)
     if (sinceCatch > -0.4 && sinceCatch < 1.04)
       touch(K, 1, marble.position.clone().add(new V(0.102, 0.121, -0.107)))
   }
