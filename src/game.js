@@ -2834,6 +2834,10 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
       leg = legs[j],
       arm = arms[j],
       fore = arm.userData.fore
+    if (o===K && C===1) {
+      // Clear the three-axis stance before the ordinary sagittal gait.
+      for(const part of [leg,leg.userData.knee,leg.userData.shoe]) part.rotation.set(0,0,0)
+    }
     // The planted foot travels backwards at exactly the root's forward speed.
     let f = (m.phase + 0.5 * j) % 1,
       q = cl(2 * f - 1),
@@ -5406,10 +5410,12 @@ function cameraBeat(birth, street, fixed) {
   else if(shift)size*=1+.32*shift
   if(C===1 && !fixed && !reducedMotion.matches){
     const watch=visitName()==='crawl'?ease((visit.age-6)/2.4)*(1-ease((visit.age-11)/1)):
+      visitName()==='stand'?ease((visit.age+.15)/1.9)*(1-ease((visit.age-4.3)/1.3)):
       !visitName()&&stage===2?ease(u/1.1)*(1-ease((u-5.65)/2.2)):0
     const distance=Math.abs(k.x-p.x)+Math.abs(k.z-p.z)
     goal.lerp(p.clone().lerp(k,.6).setY(.86),watch)
-    size=mix(size,Math.max(3.48,(2.13+.89*distance)*H/W),watch)
+    const framing=visitName()==='stand' ? 2.65 : visitName()==='crawl' ? 3.06 : 3.48
+    size=mix(size,Math.max(framing,(1.82+.89*distance)*H/W),watch)
   }
   if (!lens) lens = { at: goal.clone(), size, up: 10.5 }
   const rate = C===8 && mode==='loop' && (fixed || reducedMotion.matches) ? 1 : response(street ? 3.85 : 2.35)
@@ -6627,7 +6633,7 @@ function actList() {
     '1/0': [
       ['roll', 10, 'ball', 7.3],
       ['returnBall', 9],
-      ['stand', 10],
+      ['stand', 5.6],
     ],
     '1/3': [['beckon', 9]],
     '1/4': [
@@ -6868,14 +6874,14 @@ function interlude() {
     faceEach()
     switch (name) {
       case 'crawl': {
-        const path = through(0, 0.72)
-        k.x = 0.14 + 0.71 * sin(pi * path) + 0.39 * sin(2 * pi * path)
-        k.z = 0.37 + 0.874 * sin(pi * path)
-        kw = +(r < 0.72)
-        ky = Math.atan2(0.78 * cos(pi * path) + 0.78 * cos(2 * pi * path), 0.874 * cos(pi * path))
-        ks = 1 - through(0.68, 1)
-        kr = ks * 1.26
-        kn = -0.66 * ks
+        const path = through(0, 0.675)
+        k.x = 0.14 + 0.97 * sin(pi * path) + 0.21 * sin(2 * pi * path)
+        k.z = 0.37 + (.874 - .60*ease((path-.5)/.49))*sin(pi*path) + .19*sin(2*pi*path)
+        kw = +(r < 0.675)
+        ky = facing(k,p)
+        ks = 0
+        kr = 1.26 * (1-through(.68,1))
+        kn = 0
         reach = 0.98 * through(0.56, 0.91)
         break
       }
@@ -6932,7 +6938,7 @@ function interlude() {
         ks = 0
         kr = 1.34
         tilt = 0.58 + 0.13 * ks
-        grip = r > 0.32
+        grip = r > 0.84
         k.y = 0
         break
       case 'beckon':
@@ -7353,50 +7359,18 @@ function interlude() {
         (name === 'pushBack' ? 1 - through(0.705, 0.808) : 1)
       childBend(crouched, 0.716 * crouched)
     }
-    if (name === 'stand') {
-      const squat=through(.01,.29)*(1-through(.46,.86))
-      const hesitate=sin(pi*through(.51,.69))
-      childBend(.97*squat+.16*hesitate,.38*squat+.095*hesitate)
-      K.head.rotation.x-=.34*squat
-      K.body.position.x+=.032*sin(2*pi*r)*squat
-    }
+    if (name === 'returnBall' && r > .32) toddlerRise(0,through(.32,.49))
+    if (name === 'stand') toddlerRise(r)
     if (name === 'pin' && visit.wait < 0.56) {
       const stand = 1 - ease(visit.wait / 0.56)
       childBend(visit.rise * stand, (0.34 + 0.51 * visit.rise) * stand)
     }
-    if (name === 'crawl') {
-      // Stop on the knees, tuck each foot separately, then rock back
-      // into a squat. Keep a palm on the rug until the hips are supported.
-      const tuck=through(.68,.82), rise=through(.825,.989)
-      const weight=sin(pi*through(.70,.86))
-      const tilt=1.39-.64*tuck-.75*rise
-      const phase=K.motion.phase*2*pi
-      const hip=.371+.018*cos(phase*2)*(1-tuck)+.075*tuck+.394*rise-.052*weight
-      K.body.rotation.x=tilt
-      K.body.position.set(K.s*.075*weight,K.s*(hip-.82*cos(tilt)),K.s*(-.82*sin(tilt)-.095*weight))
-      K.head.rotation.x=-.78*tilt-.14*weight
-      for(let j=0;j<2;j++){
-        const side=j?1:-1, leg=K.legs[j], d=side*sin(phase)*K.motion.lift
-        const plant=through(.682+.073*j,.768+.073*j)
-        const height=.075+.09*sin(pi*plant)
-        bendLeg(leg,hip-height,mix(-.405,-.033,plant)+.033*rise,-.55*(1-plant))
-        leg.rotation.x-=tilt
-        const ground=1-through(.67,.76)
-        leg.rotation.x=mix(leg.rotation.x,-tilt+.29*d,ground)
-        leg.userData.knee.rotation.x=mix(leg.userData.knee.rotation.x,1.41-.29*d,ground)
-        const support=1-through(.73+.055*j,.857+.055*j)
-        if(support>0){
-          const palm=K.root.localToWorld(new V(side*.24,.065+.085*Math.max(0,side*cos(phase))*(1-tuck),.55+.17*d-.22*tuck).multiplyScalar(K.s))
-          const lift=K.body.localToWorld(new V(side*.52,1.27,.32))
-          touch(K,j,lift.lerp(palm,support))
-        }
-      }
-    }
+    if (name === 'crawl') toddlerRise(cl((r-.68)/.32))
     if (!visit.running) {
       const invite = (0.5 + 0.5 * sin(time * 2.6)) ** 3 * (0.5 + 0.5 * cos(visit.wait * 0.76)) ** 2
       K.head.rotation.y += 0.36 * sin(visit.wait * 1.2) * invite
       K.head.rotation.z += 0.14 * invite
-      if (K.root.visible && C < 6 && C !== 4 && C !== 5) K.arms[0].rotation.x -= 0.65 * invite
+      if (name !== 'stand' && K.root.visible && C < 6 && C !== 4 && C !== 5) K.arms[0].rotation.x -= 0.65 * invite
     }
     crouch(tilt)
     if (name === 'pin') {
@@ -7496,6 +7470,56 @@ function carryLunch(amount) {
   box.rotation.y += Math.atan2(sin(turn), cos(turn)) * amount
   touch(K, 1, box.position.clone().add(new V(0, 0.219, 0)))
 }
+// A crawl ends on two knees. Move the feet around the outside of the
+// body, then bring the pelvis over them before straightening the legs.
+function toddlerRise(progress, blend=1) {
+  const phase=(a,b)=>ease((progress-a)/(b-a))
+  const pulse=(a,b)=>sin(pi*phase(a,b))
+  const lead=phase(.12,.36), trail=phase(.49,.67)
+  const lean=phase(.04,.31), push=phase(.37,.64), tall=phase(.66,.91)
+  const load=pulse(.27,.51), check=pulse(.77,.93)
+  const balance=pulse(.83,1)
+  const stride=sin(K.motion.phase*2*pi)*K.motion.lift
+  const weight=-.087*pulse(0,.3)+.122*pulse(.31,.73)-.064*check+.042*balance
+  const height=.46+.017*stride*stride+.044*lead-.048*load+.121*push+.215*tall-.05*check
+  const pitch=1.34-.58*lean+.27*load-.42*push-.34*tall+.105*check
+  const forward=-.075*lean+.188*push-.113*tall
+  const hip=new V(weight,height,forward)
+  const body=K.body
+  body.rotation.x=mix(body.rotation.x,pitch,blend)
+  body.position.lerp(new V(weight,height-.82*cos(pitch),forward-.82*sin(pitch)).multiplyScalar(K.s),blend)
+  K.head.rotation.x=mix(K.head.rotation.x,-.76*pitch-.18*pulse(.2,.48)+.09*check,blend)
+  K.head.rotation.z+=blend*(.12*load-.14*check+.075*balance)
+  const down=new V(0,-1,0)
+  for(let j=0;j<2;j++){
+    const side=j?1:-1, plant=j?lead:trail, swing=sin(pi*plant)
+    const gait=side*stride*(1-lean)
+    const gather=j?phase(.815,.91):phase(.91,1)
+    const ankle=new V(side*(.106+.073*plant+.144*swing),
+      .137-.044*plant+.111*swing+.033*Math.max(0,gait),
+      mix(-.39+.115*gait,j ? .119 : -.036,plant)).lerp(new V(side*.106,.093,0),gather)
+    ankle.y+=.045*sin(pi*gather)
+    const socket=hip.clone().add(new V(side*.106,0,0))
+    const knee=hinge(socket,ankle,.365,.396,new V(side*(.09+.72*swing+.25*plant)*(1-gather),0,1))
+    const thigh=K.legs[j], shin=thigh.userData.knee, foot=thigh.userData.shoe
+    const upper=new T.Quaternion().setFromUnitVectors(down,knee.clone().sub(socket).normalize())
+    const lower=new T.Quaternion().setFromUnitVectors(down,ankle.sub(knee).normalize())
+    const shoe=new T.Quaternion().setFromEuler(new T.Euler(.94*(1-plant),side*.19*plant*(1-gather),0))
+    thigh.quaternion.slerp(body.quaternion.clone().invert().multiply(upper),blend)
+    shin.quaternion.slerp(upper.clone().invert().multiply(lower),blend)
+    foot.quaternion.slerp(lower.invert().multiply(shoe),blend)
+    // One palm leaves first. The other braces until the weight crosses
+    // the front foot. Spread both arms on the small second attempt.
+    const lift=j?phase(.065,.29):phase(.28,.52)
+    const palm=new V(side*.27,.113+.10*Math.max(0,-gait),.55+.15*gait)
+    const catchUp=phase(.52,.78)
+    const reach=new V(side*(.44+.17*catchUp+.09*check),.39+.17*catchUp+.105*side*balance,.46-.16*catchUp)
+    const target=K.root.localToWorld(palm.lerp(reach.add(hip),lift).multiplyScalar(K.s))
+    const current=K.arms[j].userData.fore.localToWorld(new V(0,-.298,0))
+    touch(K,j,current.lerp(target,blend*(1-phase(.89,1))))
+  }
+}
+
 function firstSteps(){
   // Each ankle travels only while that foot is in the air. The body
   // moves towards the standing leg before the other knee lifts.
