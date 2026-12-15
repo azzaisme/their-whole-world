@@ -260,8 +260,14 @@ window.contactCheck=()=>{
   for(let frame=0;frame<5000&&!fade;frame++){
    if(chapter===0&&hint){down();up()}
    else if(chapter===5){
-    if(cue.kind==='touch')break
-    if(t>2.2)throw Error('Rain cue missing')
+    // The child walks in and raises the hand before the invitation.
+    if(cue.kind==='touch'){
+      if(!visit.eyeStroke || K.eyes[1].scale.y>.006 ||
+         palm(K,1).distanceTo(K.eyes[1].getWorldPosition(new V()))>.11*K.s)
+        throw Error('Rain invitation before eyelid contact')
+      break
+    }
+    if(t>6.1)throw Error('Rain cue missing')
    }else if(release&&held)up()
    else if(hint&&!held)down()
    time+=dt;playScene();cameraBeat(!C,false,false)
@@ -426,6 +432,7 @@ window.run=(stop,wait=1)=>{
  const spans=Array(9).fill(0)
  let litRide=false
  let left=Infinity,right=-Infinity,swayLeft=false, swayRight=false, trainLeft=false,trainReverse=false
+ const rubRange=new Map()
  const cues=stop==='cues'
  if(cues){$('narrate').checked=false;hush();buttonDown=false}
  while(mode==='game'&&duration<2200&&stuck<1350){
@@ -458,7 +465,9 @@ window.run=(stop,wait=1)=>{
        const span=Math.min(125,Math.min(W,H)*.154)
        const vertical=action==='lift'||action==='lower'
        const y=vertical?(action==='lift'?-1:1)*Math.min(1,q*1.4):action==='push'?x*.2:0
-       pointer={x:motion.origin.x+(vertical?0:span*x), y:motion.origin.y+y*span}
+       pointer=action==='rub'
+         ? {x:motion.origin.x+rubRadius()*x,y:motion.origin.y+rubRadius()*rubArc(x)}
+         : {x:motion.origin.x+(vertical?0:span*x), y:motion.origin.y+y*span}
      }
      if(cue.kind==='release'){up();pointer=null;physical=false}
      if(!physical&&cue.kind==='hold'){pointer=pt;down();physical=true}
@@ -475,6 +484,16 @@ window.run=(stop,wait=1)=>{
  const action=visitName()
  if(cues){
   for(const update of scenery)update(breezeTime,lightTime)
+  if(action && visit.eyeStroke?.manual && cue.kind==='drag'){
+    for(const j of action==='rain'?[1]:[0,1]){
+      const hand=K.head.worldToLocal(K.arms[j].userData.fore.localToWorld(new V(0,-.289,0)))
+      const key=action+j, range=rubRange.get(key)||[Infinity,-Infinity]
+      const eye=K.eyes[j]
+      if(eye.scale.y>.006 || hand.distanceTo(eye.position)>.125)
+        throw Error('Eye rub lost contact '+key+' '+JSON.stringify(hand))
+      rubRange.set(key,[Math.min(range[0],hand.x),Math.max(range[1],hand.x)])
+    }
+  }
   if(C===5 && action==='brew'){
     if(props.cup0.position.distanceTo(new V(-2.32,.927,2.08))>.001)throw Error('Cup left before pour')
     if(props.stream.visible){
@@ -639,6 +658,8 @@ window.run=(stop,wait=1)=>{
  }
  if(cues && (pourFrames<10 || litNotes<6))throw Error('Missing story detail '+JSON.stringify({pourFrames,litNotes}))
  if(cues && !(right-left>.25))throw Error('Insufficient rocking '+(right-left))
+ if(cues && (rubRange.size!==3 || [...rubRange.values()].some(([lo,hi])=>hi-lo<.045)))
+   throw Error('Missing eye stroke '+JSON.stringify([...rubRange]))
  if(cues&&(!trainReverse||!swayLeft||!swayRight||['sweep','pull','push','lift','sketch','pedal','lower'].some(action=>!drags.has(action))))
   throw Error(JSON.stringify({trainLeft,trainReverse,swayLeft,swayRight,drags:[...drags],history}))
  if(walkSamples<200)throw Error('Incomplete shared stride check')
