@@ -5,7 +5,7 @@ import json, re
 # The recording script allows conversational pronouns. Stage directions
 # belong in the recording notes and must never appear in subtitles.
 dialogue = json.loads(Path('candle.json').read_text())
-assert len(dialogue) == 38
+assert len(dialogue) == 39
 lengths = []
 for key, line in dialogue.items():
  assert line.strip() and not re.search(r"[\[\]]",line),key
@@ -149,16 +149,17 @@ window.lightCheck=()=>{
   if(x<.06||x>.487||y<.06||y>.57)throw Error('Star on window frame')
  }
  let last=0,previousSize=startSize
- for(let i=0;i<260;i++){
+ for(let i=0;i<580;i++){
   playScene();cradleMotion()
   cameraBeat(true,false,false)
   if(lens.size<previousSize-1e-6)throw Error('Camera narrowed during first grip')
+  if(i===300 && (motion.squeeze<.95 || (!reducedMotion.matches && cam.top*2>.5)))throw Error('Missing closed grip close-up')
   previousSize=lens.size
   if(cue.kind||warmth<last||sky.color.r<=top.r||sky.groundColor.g<=bottom.g||sun.intensity<=strength)
     throw Error('Invalid lighting during hold')
   last=warmth
  }
- if(stage!==1||motion.squeeze<.65)throw Error('Missing nursery grip')
+ if(stage!==1||motion.squeeze>.18)throw Error('Grip did not soften before release')
  if(reachAmt<.98)throw Error('No reach during hold')
  $('hints').checked=true
  for(let i=0;i<360;i++){
@@ -170,9 +171,11 @@ window.lightCheck=()=>{
  let grip=motion.squeeze
  for(let i=0;i<180;i++){
    playScene();cradleMotion();cameraBeat(true,false,false)
+   if(!reducedMotion.matches && i<80 && lens.gripShot<.999)throw Error('Camera left the open palm too soon')
    if(motion.squeeze>grip+.0001)throw Error('Newborn closed hand again after release')
    grip=motion.squeeze
  }
+ if(!reducedMotion.matches && !(lens.gripShot>.6 && lens.gripShot<.8))throw Error('Missing slow return to nursery')
  if(grip>.001)throw Error('Incomplete release')
  if(reachAmt>.01)throw Error('Hand did not withdraw')
  if(!reducedMotion.matches && !(previousSize>startSize*1.25 && lens.size>startSize && lens.size<previousSize))
@@ -342,6 +345,7 @@ window.run=(stop,wait=1)=>{
  const cycling={bar:0,saddle:0,pedal:0,highFive:10,contacts:0,samples:0}
  let seen=new Set(),physical=false,walkGap=0,walkSamples=0
  const drags=new Set()
+ let pourFrames=0,litNotes=0
  let left=Infinity,right=-Infinity,swayLeft=false, swayRight=false, trainLeft=false,trainReverse=false
  const cues=stop==='cues'
  if(cues){$('narrate').checked=false;hush();buttonDown=false}
@@ -391,6 +395,18 @@ window.run=(stop,wait=1)=>{
  if(recover>0)released.add("safe"+C)
  const action=visitName()
  if(cues){
+  for(const update of scenery)update(breezeTime,lightTime)
+  if(C===5 && action==='brew'){
+    if(props.cup0.position.distanceTo(new V(-2.32,.927,2.08))>.001)throw Error('Cup left before pour')
+    if(props.stream.visible){
+      pourFrames++
+      const spout=props.pot.localToWorld(new V(.32,.31,0))
+      if(spout.distanceTo(props.stream.localToWorld(new V(0,-.5,0)))>.001 ||
+         props.tea.getWorldPosition(new V()).distanceTo(props.stream.localToWorld(new V(0,.5,0)))>.001)
+        throw Error('Detached tea stream')
+    }
+  }
+  if(C===8 && bells.some(b=>b.life>.75))litNotes++
   if(action==='sway'){swayLeft ||= motion.sway<-.45;swayRight ||= motion.sway>.45}
   if(C===1 && stage===-2 && release && motion.pull<.7)throw Error('Lost ball pull')
   if(action==='train' && visit.running){
@@ -474,6 +490,7 @@ window.run=(stop,wait=1)=>{
  if(shot>=0){records.push(shot);if(!cues&&stop!=='skip')render();else shot=-1}
  if(fade){fade+=dt;if(fade>2.05){init(C+1)}}
  }
+ if(cues && (pourFrames<10 || litNotes<6))throw Error('Missing story detail '+JSON.stringify({pourFrames,litNotes}))
  if(cues && !(right-left>.25))throw Error('Insufficient rocking '+(right-left))
  if(cues&&(!trainReverse||!swayLeft||!swayRight||['sweep','pull','push','lift','sketch','pedal','lower'].some(action=>!drags.has(action))))
   throw Error(JSON.stringify({trainLeft,trainReverse,swayLeft,swayRight,drags:[...drags],history}))

@@ -17,7 +17,7 @@ The same reveal, camera marks and first notes return around the grown child hold
 
 ### A wider view
 
-The first grip opens the frame from the two hands to the floating nursery. At home the camera reveals more of the garden. On the way to school it leaves room ahead for the gate. Each chapter retains part of the widest view reached, with a longer pause for first steps and riding away. The angle stays fixed. Portrait mode limits how small the family gets, drawing holds the paper steady, and reduced motion disables the extra movement.
+The camera takes four seconds to settle on the first grip. The fingers uncurl in sequence before the release cue. After the player lifts, hold on the open palm for 1.4 seconds, then ease back to the wider nursery over 4.5 seconds. At home the camera reveals more of the garden. On the way to school it leaves room ahead for the gate. Each chapter retains part of the widest view reached, with a longer pause for first steps and riding away. Portrait mode limits how small the family gets, drawing holds the paper steady, and reduced motion disables the extra movement.
 
 The candle remembers playing the station in a toy railway. The quiet house brings that memory back. Its last observation about the little hand echoes the first grip. The hospital and the first moments of the new nursery stay silent.
 

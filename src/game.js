@@ -87,17 +87,17 @@ function base() {
   bg.height = art.height = H
   b.fillStyle = '#101225'
   b.fillRect(0, 0, W, H)
-  let fit = portrait ? Math.max(W / 1140, H / 1630) : Math.max(H / 1360, Math.min(W / 1666, H / 928))
+  // Positions are measured on the 1672 by 941 background plate.
+  const fit = portrait ? Math.min(W/1280,H/1280) : Math.min(H/941,W/1130)
   scale = fit
-  X = portrait ? W * 0.5 : W * 0.709
-  Y = portrait ? H * 0.563 : H * 0.393
+  X = portrait ? W*.539 : Math.max(W*.653, W-589*fit)
+  Y = portrait ? H*.568 : H*.397
   if (!cover.naturalWidth) return
-  const x = X - 1507.52 * fit,
-    y = Y - 503.86 * fit
-  b.drawImage(cover, x, y, 2160 * fit, 1440 * fit)
-  if (x > 0) b.drawImage(cover, 0, 0, 4, 1440, 0, y, Math.ceil(x) + 1, 1440 * fit)
-  if (x + 2160 * fit < W) b.drawImage(cover, 2158, 0, 2, 1440, x + 2160 * fit - 1, y, W, 1440 * fit)
-  if (portrait || y > 0) {
+  const x = X - 1079*fit, y = Y - 372*fit
+  b.drawImage(cover,x,y,1672*fit,941*fit)
+  if (x>0) b.drawImage(cover,0,0,2,941,0,y,Math.ceil(x)+1,941*fit)
+  if (x+1672*fit<W) b.drawImage(cover,1670,0,2,941,x+1672*fit-1,y,W,941*fit)
+  if (portrait || y > 2*fit) {
     let g = b.createLinearGradient(0, Math.max(0, y), 0, Y)
     g.addColorStop(0, '#101225')
     g.addColorStop(0.28, '#101225c0')
@@ -105,11 +105,12 @@ function base() {
     b.fillStyle = g
     b.fillRect(0, 0, W, Y)
   }
-  let shadow = b.createLinearGradient(0, H * 0.75, 0, H)
+  const bottom = Math.min(H,y+941*fit)
+  let shadow = b.createLinearGradient(0,bottom-(portrait?122*fit:H*.18),0,bottom)
   shadow.addColorStop(0, '#10122500')
-  shadow.addColorStop(1, '#0c0c1bbd')
+  shadow.addColorStop(1, bottom<H ? '#101225' : '#0c0c1baf')
   b.fillStyle = shadow
-  b.fillRect(0, H * 0.74, W, H * 0.26)
+  b.fillRect(0,0,W,bottom+1)
 }
 // Take a short envelope from the narrator alone. The inner flame responds
 // first, then the same pulse travels up to the tip. Both use the audio
@@ -134,21 +135,66 @@ function wickVoice(buffer) {
     return mix(levels[i] || 0, levels[i + 1] || 0, frame - i)
   }
 }
+// Anchor the vapour and the wick to the same illustration. The tea
+// cools over the first two recordings, regardless of time on the menu.
+function bedsideTea(quiet) {
+  const hot = mode === 'menu' ? 1 : mode === 'out' ? 0 : story.heat
+  a.save()
+  a.translate(X, Y)
+  a.scale(scale, scale)
+  a.translate(-423, 411)
+  a.lineCap='round'
+  const spill = quiet || $('soft').checked ? 0 : .08*sin(7*time)+.04*cos(2*time)
+  a.globalCompositeOperation='screen'
+  a.globalAlpha=mode==='out'?0:.32+spill
+  lightwash(a,44,-127,41,6,'#ffd983c0','#ffa34168','#ff972200')
+  lightwash(a,96,-51,24,91,'#ff9e5061','#ffa34118','#ff972200')
+  const now=quiet?0:time
+  for(let j=0;j<3 && hot>0;j++){
+    const h=hot*(206+j*28), seed=now*1.34+j*2.3
+    const mist=a.createLinearGradient(0,-127,0,-127-h)
+    mist.addColorStop(0,'#ffe3bf00')
+    mist.addColorStop(.24,'#ffe3bf88')
+    mist.addColorStop(1,'#fff2de00')
+    a.beginPath()
+    for(let i=0;i<=36;i++){
+      const u=i/36
+      a.lineTo((j-1)*33+u*42*sin(seed-9*u)+u*u*31*sin(now*.81),-127-u*h)
+    }
+    for(const w of [38,18,6]){
+      a.globalAlpha=hot*(w===38?.12:.2)
+      a.lineWidth=w;a.strokeStyle=mist;a.stroke()
+    }
+  }
+  a.restore()
+}
 function candle() {
   const quiet = $('still').checked || reducedMotion.matches
   const move = quiet ? 0 : story.push
-  const zoom = 1 + move * (portrait ? 0.17 : 0.56)
+  const zoom = 1 + move * (portrait ? .06 : .37)
   a.save()
-  a.translate(X - (portrait ? 0 : 0.151 * W * move), Y + (portrait ? -0.04 : 0.086) * H * move)
+  a.translate(X - (portrait ? 0 : Math.min(.108*W, (W-X)*.36)*move), Y + (portrait ? -.026 : .036)*H*move)
   a.scale(zoom, zoom)
   a.translate(-X,-Y)
   a.drawImage(bg, 0, 0)
+  if (!portrait) {
+    const shade = a.createLinearGradient(0,0,W*.58,0)
+    shade.addColorStop(0,'#100f20dc')
+    shade.addColorStop(.48,'#1c13239c')
+    shade.addColorStop(1,'#170e1c00')
+    a.fillStyle=shade
+    a.globalAlpha = mode==='menu'?1:1-.94*ease(clock/3.6)
+    if(mode==='out')a.globalAlpha=.06
+    a.fillRect(0,0,W,H)
+    a.globalAlpha=1
+  }
+  bedsideTea(quiet)
   a.save()
   let k = mode === 'out' ? 1 - ease((clock - 0.1) / 0.69) : 1
-  for (let i = 0; i < 71; i++) {
+  for (let i = 0; i < 19; i++) {
     let x = W * (0.49 + 0.504 * sin(17 * i + 0.01 * time)),
       y = H * (0.41 + 0.43 * cos(6 * i + time * 0.021))
-    a.globalAlpha = 0.32 + 0.27 * cos(i + time * 0.81)
+    a.globalAlpha = k*(.16 + .14 * cos(i + (quiet ? 0 : time * .81)))
     oval(a, x, y, scale * (1 + (i % 3)), scale * (1 + (i % 3)), '#ffe6a3')
   }
   a.translate(X, Y)
@@ -161,14 +207,21 @@ function candle() {
   const accent = open - lift
   const f = soft || quiet ? 0 : .045 * sin(time * 7) + .026 * sin(time * 13.7) + .03 * cos(time * 2)
   const warmth = soft ? 0 : .6 * open + .4 * lift
+  // The wick lights the china, brass and pile of the bear in the same rhythm.
   a.globalCompositeOperation = 'screen'
+  a.globalAlpha = k * (.33 + f + .18*warmth)
+  lightwash(a,4,59,239,248,'#ffb449ac','#ff9b332e','#ff872000')
+  lightwash(a,-335,333,99,193,'#ffa94965','#ef601000')
+  lightwash(a,362,-2,152,217,'#ffb5534d','#ff883300')
   a.globalAlpha = k
-  lightwash(a, 0, -79 - 10 * warmth, 426 + f * 250 + 24 * warmth, 457 + 25 * warmth, '#fff794c4', '#ffb63965', '#ff7d3627', '#ff7d3600')
+  lightwash(a, 0, -79 - 10 * warmth, 426 + f * 250 + 24 * warmth, 457 + 25 * warmth, '#fff794a6', '#ffb6394a', '#ff7d3611', '#ff7d3600')
   lightwash(a, 0, -34 - 16 * warmth, 129 + 22 * warmth, 195 + 30 * warmth, '#ffffd1', '#ffb5376c', '#ffb53700')
   // Keep the root fixed. A vowel rounds the belly before the tip unfurls.
+  // A dim second flame in the frosted pane follows the wick.
+  lightwash(a,-55+f*27,-198-7*lift,25,58,'#ffdc8eba','#ffb85547','#ffb84200')
   const bend = -18 * lift + 23 * accent
   const tip = -205 - 45 * lift + 17 * accent
-  const width = 1 + .19 * open + .17 * accent
+  const width = .69 + .14 * open + .12 * accent
   a.transform(1,0,-f*.87,1,0,0)
   a.rotate(f + 1.226 * (1 - k))
   a.scale(k, k * (1 + f))
@@ -183,7 +236,7 @@ function candle() {
   a.bezierCurveTo(-83 * width,-23,-19 + bend * .45,-123 - 34 * lift,5 + bend,tip)
   a.bezierCurveTo(2 + bend * 1.25,-127 - 26 * lift,91 * width,-40,0,9)
   a.fill()
-  oval(a, -3 * open, -54 - 13 * open, 22 + 4 * open, 53 + 15 * open, '#ffffed')
+  oval(a, -3 * open, -54 - 13 * open, 14 + 4 * open, 53 + 15 * open, '#ffffed')
   if (open > .015) {
     // A warm hollow opens inside the white core, then closes on consonants.
     a.globalCompositeOperation = 'source-over'
@@ -204,8 +257,18 @@ function candle() {
   }
   a.restore()
   if (mode === 'out') {
-    a.fillStyle = 'rgba(3,2,9,' + (1 - k) * 0.85 + ')'
-    a.fillRect(0, 0, W, H)
+    // Let the blue window remain visible after the warm light dies.
+    a.save()
+    a.globalAlpha = 1-k
+    a.globalCompositeOperation = 'multiply'
+    const dusk = a.createLinearGradient(0,Y-112*scale,0,Y+204*scale)
+    dusk.addColorStop(0,'#90b6e1')
+    dusk.addColorStop(.32,'#314875')
+    dusk.addColorStop(1,'#172849')
+    a.fillStyle=dusk
+    a.fillRect(0,0,W,H)
+    lightwash(a,X,Y+85*scale,238*scale,460*scale,'#171a29','#384769ac','#51618400')
+    a.restore()
     const glow = 1 - ease((clock - 0.71) / 1.65)
     if (k < 0.35) {
       a.save()
@@ -279,7 +342,7 @@ onresize = resize
 resize()
 let geo = {},
   mats = {},
-  sphere = new T.SphereGeometry(1, 16, 12),
+  sphere = new T.SphereGeometry(1, low ? 20 : 28, low ? 14 : 20),
   cube = new T.BoxGeometry(),
   cylinder = new T.CylinderGeometry(1, 1, 1, 32)
 function add(g, o, x = 0, y = 0, z = 0) {
@@ -296,8 +359,8 @@ function mesh(g, shape, c, x, y, z, w, h, d) {
     new T.Mesh(
       shape,
       (mats[c] ??= low
-        ? new T.MeshLambertMaterial({ color: c, flatShading: true })
-        : new T.MeshStandardMaterial({ color: c, roughness: 0.91, flatShading: true })),
+        ? new T.MeshLambertMaterial({ color: c, flatShading: false })
+        : new T.MeshStandardMaterial({ color: c, roughness: 0.91, flatShading: false })),
     ),
     x,
     y,
@@ -431,7 +494,7 @@ function facets(parent) {
       tri(b, c, d, color, vary)
     }
   }
-  function finish() {
+  function finish(plaster = false) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
@@ -440,6 +503,32 @@ function facets(parent) {
       parent,
       new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })),
     )
+    if (plaster) {
+      // Average only the room-facing plaster. Preserve the cut edge of the set.
+      const normals = geo.attributes.normal, shared = new Map(), uv = []
+      for (let i=0;i<normals.count;i++) {
+        const x=coords[i*3], y=coords[i*3+1]
+        uv.push(x*.52,y*.52)
+        if (normals.getZ(i)<.7) continue
+        const key=x+','+y
+        if (!shared.has(key)) shared.set(key,[])
+        shared.get(key).push(i)
+      }
+      for (const indices of shared.values()) {
+        const normal=new V(), temp=new V()
+        for (const i of indices) normal.add(temp.fromBufferAttribute(normals,i))
+        normal.normalize()
+        for (const i of indices) normals.setXYZ(i,normal.x,normal.y,normal.z)
+      }
+      geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+      const lime=paint(384,384,(c,w,h)=>{
+        c.fillStyle='#faf7f4'
+        c.fillRect(0,0,w,h)
+        noise(c,w,h,29)
+      })
+      lime.wrapS=lime.wrapT=T.RepeatWrapping
+      obj.material.map=lime
+    }
     obj.userData.facet = true
     obj.receiveShadow = obj.castShadow = true
   }
@@ -562,12 +651,12 @@ function clayWall(g, w, h, left, color, edgeDrop) {
         b = rows[j][i + 1],
         c = rows[j + 1][i + 1],
         d = rows[j + 1][i]
-      quad(a, b, c, d, color, 0.125)
+      quad(a, b, c, d, color, 0.019)
       if (j === n - 1) quad(c, d, back(d), back(c), 0x786556)
       if (!i) quad(a, d, back(d), back(a), 0x715d52)
       if (i === cols - 1) quad(b, c, back(c), back(b), 0x715d52)
     }
-  finish()
+  finish(true)
   box(0, 0.076, 0.103, w, 0.15, 0.078, 0x764529, g, 0.008)
   box(0, 0.154, 0.109, w, 0.025, 0.085, 0xa56b43, g, 0.005)
   seed = old
@@ -906,6 +995,48 @@ function bear(x, y, z, s, rot = 0.25, parent = world) {
   }
   ball(0, 0.423, 0.151, 0.094, 0.071, 0.049, linen, g)
   ball(0, 0.449, 0.204, 0.029, 0.022, 0.016, dark, g)
+  // Stitched mouth and bead catchlights clear the shorter pile on the muzzle.
+  rod(g,[0,.439,.2],[0,.408,.201],.0038,dark)
+  for (const side of [-1,1]) {
+    rod(g,[0,.408,.201],[side*.021,.403,.199],.0036,dark)
+    rod(g,[side*.021,.403,.199],[side*.037,.412,.197],.0036,dark)
+    ball(side*.076-.005,.499,.169,.005,.005,.004,cream,g)
+  }
+  // One draw for all the tapered tufts. Keep randomness local to Teddy.
+  const saved=seed, vertices=[], normals=[], tones=[]
+  seed=347
+  for (const part of g.children) {
+    if (part.material!==mats[fur]) continue
+    const size=part.scale
+    const count=Math.ceil(26500*(size.x*size.y+size.y*size.z+size.x*size.z))
+    for (let i=0;i<count;i++) {
+      const y=2*random()-1, r=Math.sqrt(1-y*y), az=2*pi*random()
+      const dir=new V(r*cos(az),y,r*sin(az))
+      const root=dir.clone().multiply(size).applyQuaternion(part.quaternion).add(part.position)
+      const n=dir.divide(size).normalize().applyQuaternion(part.quaternion)
+      const short=root.z>.10 && root.y>.35 && root.y<.54 && Math.abs(root.x)<.12
+      const length=(.011+.016*random())*(short ? .3 : 1)
+      const tip=root.clone().addScaledVector(n,length)
+      tip.y-=length*.48
+      tip.x+=length*(random()-.5)
+      const across=new V(random()-.5,random()-.5,random()-.5).cross(n).normalize()
+      const tone=.62+random()*.62
+      root.addScaledVector(n,-.003)
+      for(const side of [-1,1,0]) {
+        const p=side ? root.clone().addScaledVector(across,side*.005) : tip
+        vertices.push(p.x,p.y,p.z)
+        normals.push(n.x,n.y,n.z)
+        const value=side ? tone*.78 : tone*1.28
+        tones.push(value,value,value)
+      }
+    }
+  }
+  seed=saved
+  const pile=new T.BufferGeometry()
+  for(const [key,list] of [['position',vertices],['normal',normals],['color',tones]])
+    pile.setAttribute(key,new T.Float32BufferAttribute(list,3))
+  const fuzz=add(g,new T.Mesh(pile,new T.MeshLambertMaterial({color:fur,vertexColors:true,side:T.DoubleSide})))
+  fuzz.receiveShadow=fuzz.userData.facet=true
   if (parent === world) shade(x, z, s * 1.23, s * 0.84, 0.89, y + 0.014)
 }
 function rocking(x, z, s = 1) {
@@ -1135,7 +1266,7 @@ function taper(g, a, b, r1, r2, c) {
   let k = 't' + [r1, r2],
     o = mesh(
       g,
-      (geo[k] ??= new T.CylinderGeometry(r2, r1, 1, 12)),
+      (geo[k] ??= new T.CylinderGeometry(r2, r1, 1, 24)),
       c,
       ...h.lerp(j, 0.5).toArray(),
       1,
@@ -1334,7 +1465,7 @@ function sampler(parent, x, y, z, width, scene, age = 0) {
 // One sleeve surface from shoulder to cuff. The same two IK links still
 // solve the wrist and elbow, but the fabric rounds the bend between them.
 function knittedSleeve(parent) {
-  const rings = 32, sides = 16
+  const rings = 32, sides = 24
   const shape = new T.BufferGeometry()
   const pos = new T.BufferAttribute(new Float32Array((rings+1)*sides*3),3)
   pos.setUsage(T.DynamicDrawUsage)
@@ -1420,6 +1551,12 @@ function nursery() {
     rod(hanging, [0,0.738,0], [i*0.48,0.442,0], 0.012, cream)
   rod(hanging,[-0.61,0.442,0],[0.61,0.442,0],0.033,timber)
   ball(0,0.738,0,0.041,0.041,0.041,honey,hanging)
+  animateSet(hanging, now => {
+    if ($('still').checked || reducedMotion.matches) return
+    const note = bells.reduce((n,b)=>Math.max(n,b.life),0)
+    hanging.rotation.x = -.028 - .017*sin(now*1.1) - .055*note
+    hanging.rotation.z = .02*sin(now*1.42)
+  })
   const legacy = nextBirth ? save : save.inherited
   sampler(hanging,0,0,0.012,0.98,0,heir ? 0.19 : 0)
   if (heir && legacy?.sketch) {
@@ -1625,8 +1762,13 @@ function nursery() {
   infant = group(-0.158, 0.109, 0.024, kid)
   cyl(0, 0.117, 0, 0.052, 0.227, cream, infant)
   ball(0, 0.254, 0, 0.048, 0.057, 0.036, peach, infant)
-  for (let j = -2; j <= 2; j++)
-    ball(j * 0.021, 0.303, 0, 0.01, 0.041, 0.012, skin, infant).rotation.z = -j * 0.261
+  for (let j = -2; j <= 2; j++) {
+    const digit = group(j===2 ? .036 : (j+.5)*.019, j===2 ? .249 : .279 - .002*j*j, j===2 ? .021 : .012, infant)
+    ball(0,.023,0,.011,.033,.012,skin,digit)
+    const tip = group(0,.043,0,digit)
+    ball(0,.011,0,.0105,.022-.001*j*j,.011,skin,tip)
+    digit.userData.tip = tip
+  }
   handspark = shine(0, 0.311, 0, 0.61, 0.82, infant)
 }
 let grand,
@@ -1697,7 +1839,7 @@ function cradleLife() {
   const sway = sin(t * 1.39) * 0.031 * (1 - step),
     breath = sin(t * 1.74)
   // Open the baby's fingers and lift the adult wrist at the release beat.
-  const opening = follow(motion, 'open', !C && stage === 1 && held ? ease(u / 0.49) : 0, 23)
+  const opening = follow(motion, 'open', !C && stage === 2 ? ease(u / .85) * (1 - ease((u - 1) / .8)) : 0, 12)
   const reach = reachAmt * rise * (1 - 0.23 * opening)
   const turn = mix(2.17, 2.67, step) + sway
   hero.rotation.y = turn
@@ -1765,7 +1907,7 @@ function cradleLife() {
   )
   infant.rotation.x = 0.18 + 0.18 * reach
   child.userData.other.rotation.z = -0.86 + 0.13 * sin(t * 2.11) * (1 - asleep)
-  const target = infant.localToWorld(new V(0, 0.32, 0))
+  const target = infant.localToWorld(new V(0, 0.319, 0.033))
   for (const { palm, upper, joint, shoulder, sleeve, cloth, side } of rig.sleeves) {
     const head = side < 0,
       parent = palm.parent
@@ -1781,7 +1923,7 @@ function cradleLife() {
       idle.y += 0.085 * offer + 0.105 * opening
       idle.z += 0.09 * (1 - reach)
       idle.lerp(target, reach)
-      idle.y += 0.062 * opening
+      idle.y += 0.062 * opening + .043 * reach * (1-motion.squeeze)
     }
     anchor.lerp(idle, rise)
     anchor.y += 0.105 * sin(pi * rise)
@@ -1795,6 +1937,11 @@ function cradleLife() {
       finger.rotation.y = side * (j-1.5)*(0.034+0.075*opening)
     })
     const offset = new V(0, 0, mix(0.084, head ? 0.175 : 0.109, rise)).applyQuaternion(palm.quaternion)
+    if (head && !C && reach > 0) {
+      const index = palm.userData.digits[0]
+      const point = new V(0,0,.078).applyQuaternion(index.quaternion).add(index.position)
+      offset.lerp(point.applyQuaternion(palm.quaternion), reach)
+    }
     palm.position.copy(parent.worldToLocal(anchor)).sub(offset)
     // Guide each elbow outward in world space as the torso bows.
     const over = phase(11.48, 1.14) * (1-phase(15.56, 0.82))
@@ -1882,7 +2029,7 @@ function cradleMotion() {
   const time = t
   reachAmt +=
     ((C === 0 && held && !fade && (stage < 2 || (stage === 2 && !visitName())) ? 1 : 0) - reachAmt) *
-    response(held ? 4.35 : 3.35)
+    response(held ? 4.35 : !C && stage === 2 && u < 2 ? 1.5 : 3.35)
   const caress = !C && visitName() === 'sway'
   const manual = held ? ease(motion.recent / .34) * ease(motion.reach / .12) : 0
   const rhythm = sin(rock) * (visit.running ? .85 : .18)
@@ -1891,17 +2038,23 @@ function cradleMotion() {
   const pulse = sin(time * 3.4)
   // Keep the hand open through the release. A new sweep should never
   // reset the grip, even if the player lifts before the fingers uncurl.
-  const softening = props.explained ? .53 : 0
+  const softening = .91
   const squeeze = !C && cradleAge > 16 && held && !fade
-    ? stage === 0 ? 1 - softening * ease((progress - .4) / .6) : stage === 1 ? (1 - softening) * (1 - ease(u / 0.46)) : 0
+    ? stage === 0 ? 1 - softening * ease((progress - .57) / .38) : stage === 1 ? (1 - softening) * (1 - ease(u / 0.46)) : 0
     : 0
   const grip = follow(motion, 'squeeze', squeeze, squeeze > 0.95 ? 7 : 15)
   infant.parent.userData.blanket.scale.y = 0.176 + 0.008 * pulse
   for (let j = 0; j < 5; j++) {
     let finger = infant.children[2 + j]
     const curl = ease((grip - 0.1 - 0.075 * j) / 0.57)
-    finger.rotation.x = -0.12 - 1.08 * curl + 0.13 * (1 - 0.84 * curl) * sin(4 * time + j * 0.72)
-    finger.rotation.z = (2 - j) * (0.315 - 0.195 * grip)
+    finger.userData.tip.rotation.x = -.15 + 1.53*curl
+    finger.rotation.x = -.12 + 1.16 * curl + 0.13 * (1 - 0.84 * curl) * sin(4 * time + j * 0.72)
+    if (j === 4) {
+      finger.rotation.x = .86
+      finger.rotation.z = -.97 + .76 * grip
+      continue
+    }
+    finger.rotation.z = (1.5 - j) * (0.315 - 0.195 * grip)
   }
   cradleLife()
 }
@@ -2201,6 +2354,25 @@ function adorn(n, hosp) {
   }
   nightWindow(-n + 0.122, 1.879, -0.193, 1.344, pi / 2)
   box(-n + 0.274, 1.002, -0.193, 0.411, 0.102, 2.149, cream)
+  if (C === 1) {
+    // A butterfly at the sill takes off just as the ball misses the glass.
+    const visitor = group(-n+.42,1.09,-.19)
+    ball(0,0,0,.025,.026,.076,walnut,visitor)
+    const wings = [-1,1].map(side=>{
+      const wing = movable(group(0,0,0,visitor))
+      ball(side*.064,0,-.025,.076,.014,.088,honey,wing)
+      ball(side*.049,0,.062,.048,.011,.053,rust,wing)
+      ball(side*.099,.012,-.047,.018,.007,.021,cream,wing)
+      return wing
+    })
+    animateSet(visitor,now=>{
+      if (reducedMotion.matches || $('still').checked) return
+      const age = visitName()==='roll' ? visit.age : 0
+      const fly = ease((age-6.7)/1.25)*(1-ease((age-8.1)/1.85))
+      visitor.position.set(-n+.42+.29*fly,1.09+fly*(1.04+.09*sin(9*now)), -.19+.44*fly*sin(age*3))
+      wings.forEach((wing,i)=>wing.rotation.z=(i?1:-1)*(.68+.54*sin(now*4+fly*12+fly*sin(19*now))))
+    })
+  }
   const rail = group(-n + 0.585, 3.025, -0.193)
   rail.rotation.y = pi / 2
   curtainRod(rail, 2.84, 0.56)
@@ -2218,6 +2390,7 @@ function curtainRod(root, width, reach = 0.43) {
 }
 function drape(root, width, length, folds, dye, phase) {
   // Unevenly gathered pleats share their anchors with the hardware.
+  const openWindow = C === 2
   const gathered = (u) => width * (u - 0.5 + 0.033 * sin(2 * pi * u) - 0.016 * sin(3 * pi * u))
   for (let i = 0; i <= folds; i++) {
     const ring = (geo.curtainRing ??= new T.TorusGeometry(0.056, 0.012, 6, 16))
@@ -2252,7 +2425,8 @@ function drape(root, width, length, folds, dye, phase) {
       const x = gathered(u) + (u - 0.5) * v * 0.09 + 0.037 * billow + 0.044 * v * sin(phase)
       const y = -0.058 - length * v - 0.021 * (1 - cos(a)) * (1 - v) ** 5
       const z = depth * (sin(fold) + 0.16 * sin(2 * fold)) * (1 - 0.21 * v)
-      position.setXYZ(i, x, y + v * (0.02 * cos(fold) + 0.012 * billow + 0.031 * sin(5 * u + phase)), z + v * 0.064 + 0.055 * billow)
+      const air = openWindow ? (phase>0 ? .38 : 1) * v ** 1.6 * (.5 + .5 * cos(wind + phase*.45 + 1.4*u - 1.1*v)) : 0
+      position.setXYZ(i, x - phase * .12 * air, y + .13 * air + v * (0.02 * cos(fold) + 0.012 * billow + 0.031 * sin(5 * u + phase)), z + v * 0.064 + 0.055 * billow + .56 * air)
     }
     sheet.computeVertexNormals()
   }
@@ -2265,12 +2439,37 @@ function drape(root, width, length, folds, dye, phase) {
   panel.castShadow = panel.receiveShadow = panel.userData.facet = true
   animateSet(panel, (t) => {
     const gust = drift(panel.userData.windX ??= root.getWorldPosition(new V()).x, t)
-    const wave = 0.5 + 0.5 * follow(panel.userData, 'gust', Math.tanh(gust + 0.77 * sin(t * 0.91 + phase)), 3.5)
+    const passing = openWindow && ['train','pushBack'].includes(visitName()) ? sin(pi*cl((visit.age/visit.list[visit.index][1]-.3)/.52)) : 0
+    const wave = $('still').checked || reducedMotion.matches ? .5 :
+      .5 + .5 * follow(panel.userData, 'gust', Math.tanh(gust + .77*sin(t*.91+phase) + passing*1.9),3.5)
     panel.morphTargetInfluences[0] = wave * wave
     panel.morphTargetInfluences[1] = (1 - wave) ** 2
   })
 }
 const lightOak = 0xbb8963
+// Thin folded blades share one silhouette, including the leaves that fall.
+function blade() {
+  if (geo.blade) return geo.blade
+  const shape=new T.SphereGeometry(1,10,8)
+  const p=shape.attributes.position
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i), y=p.getY(i), z=p.getZ(i)
+    p.setXYZ(i,x*(1-.41*y),y,z*.21+.3*Math.abs(x)+.48*y*y)
+  }
+  shape.computeVertexNormals()
+  return geo.blade=shape
+}
+function daisy(g,x,y,z,color,phase) {
+  const petals=geo.petal ??= new T.SphereGeometry(1,8,6)
+  const tilt=.52+.31*cos(phase)
+  for(let i=0;i<6;i++){
+    const angle=phase+i*pi/3
+    const petal=mesh(g,petals,color,x+.046*sin(angle),y+.046*cos(angle)*cos(tilt),
+      z-.046*cos(angle)*sin(tilt),.024,.049,.014)
+    petal.rotation.set(-tilt,0,-angle)
+  }
+  mesh(g,petals,0xe39938,x,y+.016*sin(tilt),z+.016*cos(tilt),.034,.034,.024)
+}
 function landscape() {
   for (let i = 0; i < 22; i++) {
     let x = i * 0.68 - 7
@@ -2280,7 +2479,7 @@ function landscape() {
       for (let n = 0; n < 5; n++) {
         mesh(
           world,
-          (geo.bush ??= new T.DodecahedronGeometry(1, 0)),
+          (geo.bush ??= new T.DodecahedronGeometry(1, 1)),
           [0x436152, 0x57754d, 0x718041, 0x869947, 0x96a547][n],
           x + 0.16 + 0.262 * sin(n * 7 + i),
           0.15 + 0.092 * n + 0.092 * sin(i * 0.92),
@@ -2308,7 +2507,7 @@ function landscape() {
       let a = random() * 0.651 - 0.32,
         b = 2.412 + random() * 0.88
       ball(a, 0.119, b, 0.054, 0.192, 0.044, 0x657a49, meadow).rotation.z = 0.17 * (random() - 0.5)
-      ball(a, 0.308, b, 0.063, 0.065, 0.064, [milk, honey, rust][j % 3], meadow)
+      daisy(meadow,a,.308,b,[milk,honey,rust][j%3],i*9+j)
     }
   }
   for (let i = 0; i < 103; i++)
@@ -2558,17 +2757,13 @@ function plant(x, y, z, s = 1) {
     leaves.rotation.z = follow(leaves.userData, 'bend', 0.091 * drift(x, t) - 0.46 * wake, 7)
     leaves.rotation.x = 0.044 * sin(t * 1.3 + z)
   })
-  for (let i = 0; i < 8; i++)
-    ball(
-      0.2 * sin(i * 5),
-      0.24 + 0.09 * cos(i),
-      0.19 * cos(i * 5),
-      0.116,
-      0.32,
-      0.105,
-      [green, 0x78964d, 0x467d54][i % 3],
-      leaves,
-    ).rotation.z = -sin(i * 5) * 0.84
+  cyl(0,.405,0,.208,.012,0x513427,g)
+  for (let i=0;i<12;i++){
+    const a=i*2.4, tilt=.28+.072*i
+    const leaf=mesh(leaves,blade(),[green,0x86a056,0x467d54][i%3],
+      .24*sin(a)*sin(tilt),.26*cos(tilt),.24*cos(a)*sin(tilt),.11,.31,.085)
+    leaf.rotation.set(tilt,a,.17*cos(a),'YXZ')
+  }
 }
 // Hand-painted textiles and indirect window light.
 function fabric(o, pattern) {
@@ -2736,6 +2931,31 @@ function train(x, z) {
       cyl(-0.127, 0.413, 0, 0.067, 0.05, walnut, m)
     } else for (let k of [-1, 1]) ball(k * 0.079, 0.3, 0, 0.071, 0.072, 0.079, k > 0 ? cream : pink, m)
   }
+  if (C===2) {
+    // Release steam in world space so reversing leaves the old puffs behind.
+    const wisps = Array.from({length:6},()=>shine(0,0,0,.2,0))
+    let last=x, next=0, index=0
+    scenery.push(now=>{
+      const speed=Math.abs(g.position.x-last)/Math.max(.001,dt)
+      last=g.position.x
+      if (now>=next && speed>.08 && !reducedMotion.matches && !$('still').checked) {
+        const w=wisps[index++%wisps.length]
+        w.position.copy(g.localToWorld(new V(-.127,.446,0)))
+        w.userData.start=now
+        w.userData.origin=w.position.clone()
+        next=now+.26
+      }
+      for (const w of wisps) {
+        if (!w.userData.origin) continue
+        const q=cl((now-w.userData.start)/1.4)
+        w.position.copy(w.userData.origin)
+        w.position.y+=q*.56
+        w.position.x+=q*(.15+.07*sin(now*3))
+        w.scale.setScalar(.14+.36*q)
+        w.material.opacity=.49*sin(pi*q)
+      }
+    })
+  }
   shade(0.45, 0, 2.32, 0.633, 0.67, 0.032, g)
 }
 // The visitor put the book down mid-page. Its spine rests in the seat cushion.
@@ -2751,6 +2971,23 @@ function openBook(seat) {
       box(side * 0.115, 0.057, -0.092 + 0.032 * j, j === 5 ? 0.09 : 0.164, 0.002, 0.009, 0xbb9975, page, 0)
   }
   box(0.015, 0.06, 0.078, 0.023, 0.006, 0.257, rust, book, 0.002)
+}
+function upholstery(o) {
+  const saved=seed
+  const cloth=paint(256,256,(c,w,h)=>{
+    c.fillStyle='#f6f5f1'
+    c.fillRect(0,0,w,h)
+    for(let i=0;i<w;i+=4){
+      c.fillStyle='#4e2c1a24'
+      c.fillRect(i,0,1,h)
+      c.fillRect(0,i,w,1)
+    }
+    noise(c,w,h,35)
+  })
+  seed=saved
+  o.material=o.material.clone()
+  o.material.map=cloth
+  return o
 }
 function townhouse() {
   floorLight()
@@ -2772,8 +3009,8 @@ function townhouse() {
     let g = group(-1.48, 0, 2.143)
     g.rotation.y = 2.09
     for (let i of [-1, 1]) for (let j of [-1, 1]) cyl(i * 0.368, 0.275, j * 0.318, 0.032, 0.55, walnut, g)
-    box(0, 0.55, 0, 0.939, 0.224, 0.85, 0x548180, g, 0.098)
-    box(0, 0.951, -0.39, 0.949, 1.049, 0.233, 0x527a7a, g, 0.103)
+    upholstery(box(0, 0.55, 0, 0.939, 0.224, 0.85, 0x548180, g, 0.098))
+    upholstery(box(0, 0.951, -0.39, 0.949, 1.049, 0.233, 0x527a7a, g, 0.103))
     fabric(box(0.046, 0.719, 0.069, 0.62, 0.121, 0.496, cream, g), 'stripe').rotation.y = -0.113
     openBook(g)
     shade(-1.48, 2.143, 1.68, 1.57, 0.79)
@@ -2782,8 +3019,12 @@ function townhouse() {
   strand(-1.78, 2.96, -2.522, 3.84, 14, 0.193)
   for (let side of [-1, 1]) {
     let x = 0.362 + side * 0.617
-    box(x, 1.171, -2.021, 1.199, 0.979, 0.307, 0x3b746a, world, 0.141)
-    box(x, 0.573, -1.523, 1.212, 0.25, 0.89, 0x5d8b7a, world, 0.109)
+    upholstery(box(x, 1.171, -2.021, 1.199, 0.979, 0.307, 0x3b746a, world, 0.141))
+    upholstery(box(x, 0.573, -1.523, 1.212, 0.25, 0.89, 0x5d8b7a, world, 0.109))
+    // Raised welts along the front and top seams.
+    for (const y of [.511,.629])
+      box(x,y,-1.083,1.079,.016,.021,0x779e89,world,.008)
+    box(x,1.653,-1.992,1.014,.023,.021,0x639181,world,.009)
     for (let a of [-1, 1]) ball(x + a * 0.247, 1.273, -1.862, 0.032, 0.032, 0.013, 0x264e4a)
   }
   let pillow = fabric(box(1.064, 1.033, -1.695, 0.612, 0.6, 0.204, milk, world, 0.086), 'knit')
@@ -2858,27 +3099,27 @@ function canopy(x, z, s) {
       let level = Math.min(3, Math.max(0, Math.floor(c * 3.4 + b * 0.9 + random() * 0.92)))
       mesh(
         g,
-        (geo.foliage ??= new T.DodecahedronGeometry(1, 0)),
+        (geo.foliage ??= new T.DodecahedronGeometry(1, 1)),
         colors[level],
         ...point,
         size,
         size * 0.866,
         size,
       ).rotation.y = a * c
-      for (let j = 0; j < 4; j++) {
-        let phi = ang + j * 1.57
+      for (let j = 0; j < 9; j++) {
+        let phi = ang + j * 2.4
         let o = mesh(
           g,
-          (geo.leaf ??= new T.OctahedronGeometry(1, 0)),
+          blade(),
           colors[Math.min(3, level + 1)],
           point[0] + sin(phi) * size * 0.702,
-          point[1] + size * 0.621,
+          point[1] + size * (.62 + .16*cos(j*2.1)),
           point[2] + cos(phi) * size * 0.708,
-          0.112,
-          0.047,
-          0.073,
+          0.072,
+          0.143,
+          0.079,
         )
-        o.rotation.set(phi, ang, c)
+        o.rotation.set(1.04, phi, c, "YXZ")
       }
     }
   }
@@ -2929,7 +3170,7 @@ function avenue() {
       for (let j = -3; j <= 3; j++) {
         let x = 4 + 1.584 * i + j * 0.161
         ball(x, 0.97, -0.83, 0.132, 0.149, 0.106, 0x6f913c)
-        ball(x, 1.068, -0.786, 0.079, 0.087, 0.079, j % 2 ? milk : honey)
+        daisy(world,x,1.068,-.76,j%2 ? milk : honey,j)
       }
     }
     for (let j = 0; j < 7; j++) box(4, 3.34 + j * 0.094, -0.735 - j * 0.187, 5.73, 0.077, 0.071, 0x70657a)
@@ -2961,7 +3202,7 @@ function home() {
         let xx = 4.3 + 0.66 * (1 + sin(i * 18)),
           zz = 1.8 + sin(i)
         cyl(xx, 0.142, zz, 0.027, 0.304, green)
-        ball(xx, 0.326, zz, 0.069, 0.074, 0.069, i % 2 ? milk : honey)
+        daisy(world,xx,.316,zz,i%2 ? milk : honey,i)
         ball(xx + 0.044, 0.11, zz, 0.039, 0.127, 0.039, 0x688449).rotation.z = -0.615
       }
     }
@@ -2969,8 +3210,8 @@ function home() {
       for (let x of [-0.6, 1.3]) box(x, 0.3, -1.71, 0.16, 0.6, 0.68, oak)
       box(0.35, 0.98, -2.2, 2.68, 1.37, 0.38, green, world, 0.15)
       box(0.35, 0.44, -1.69, 2.68, 0.44, 1.18, 0x5f8078, world, 0.18)
-      for (let x of [-1, 1.7]) box(x, 0.69, -1.72, 0.33, 0.82, 1.25, green, world, 0.15)
-      box(-0.605, 1.011, -1.716, 0.54, 0.526, 0.236, rust, world, 0.075).rotation.z = 0.24
+      for (let x of [-1, 1.7]) upholstery(box(x, 0.69, -1.72, 0.33, 0.82, 1.25, green, world, 0.15))
+      upholstery(box(-0.605, 1.011, -1.716, 0.54, 0.526, 0.236, rust, world, 0.075)).rotation.z = 0.24
     }
     if (C >= 2) {
       for (const [x, y, tilt] of [[-1.23, 2.32, 0.054], [-0.29, 2.455, -0.024], [0.73, 2.29, -0.083]]) {
@@ -3135,7 +3376,38 @@ function outdoors() {
       ball(0.391,1.26,0.288*i,0.044,0.044,0.014,honey,bike)
       ball(0.58*i,0.47,0.034,0.072,0.072,0.045,honey,bike)
     }
-    ball(0.405,1.315,0.113,0.052,0.051,0.056,honey,bike)
+    const bell = group(.405,1.305,.113,bike)
+    ball(0,.014,0,.057,.053,.057,honey,bell)
+    const striker = group(0,0,.04,bell)
+    rod(striker,[0,0,0],[.006,.017,.062],.009,walnut)
+    ball(.006,.018,.062,.016,.015,.016,cream,striker)
+    const flash = shine(.018,.058,.016,.39,0,bell)
+    animateSet(bell, now=>{
+      const hit = visitName()==='chime' ? props.ring || 0 : 0
+      striker.rotation.x = -.92*hit
+      bell.rotation.z = $('still').checked || reducedMotion.matches ? 0 : hit*.18*sin(now*44)
+      flash.material.opacity = $('soft').checked || reducedMotion.matches ? 0 : .87*hit
+    })
+    // Faded ribbons on the grip ends stream behind the front wheel.
+    for (const side of [-1,1]) {
+      const knot = group(.391,1.26,.303*side,bike)
+      const tails = [rust,honey,cream].map((color,j)=>{
+        const strand = movable(group(0,0,.014*j*side,knot))
+        box(0,-.108-.019*j,0,.024,.224+.038*j,.012,color,strand)
+        return strand
+      })
+      let last = bike.position.clone()
+      animateSet(knot, now=>{
+        const speed = dt>0 ? cl(last.distanceTo(bike.position)/(dt*2.8)) : 0
+        last.copy(bike.position)
+        const air = follow(knot.userData,'air',speed,5)
+        tails.forEach((tail,j)=>{
+          tail.rotation.x = -.23*side*(1+j*.4)
+          tail.rotation.z = -.14*j - ($('still').checked || reducedMotion.matches ? 0 :
+            1.02*air+(.09+.13*air)*sin(6*now+j+side)+.22*(visitName()==='chime'?props.ring||0:0))
+        })
+      })
+    }
     cyl(0.405,1.286,0.113,0.056,0.025,walnut,bike)
     box(-0.178,0.904,0,0.032,0.073,0.151,0xde5841,bike,0.014)
     box(0.677, 1.076, 0, 0.293, 0.249, 0.41, timber, bike, 0.065)
@@ -3528,10 +3800,11 @@ function lullaby() {
     if (n !== melodyStep && n < 8) {
       let key = save.song?.[n] ?? phrase[n]
       melodyStep = n
+      if (C === 8 && bells[key]) bells[key].life = 1
       piano((C === 8 ? 523.25 : 261.63) * 2 ** (pentatonic[key] / 12), 4.17, 0.095)
     }
   }
-  if (C === 0) {
+  if (C === 0 || C === 8) {
     bells.forEach(({ star, shinePoint, gold, life }, i) => {
       let k = stage === 2 ? 0.33 + 0.08 * sin(lightTime * 2 + i) : 0.08
       gold.scale.setScalar(0.011 + 0.045 * life + 0.023 * k)
@@ -4268,6 +4541,25 @@ function cameraBeat(birth, street, fixed) {
     size = mix(expanded, size * .82, close)
     goal.lerp(new V(.03,1.51,-.64),close)
   }
+  // See both ends of the railway in profile, and leave the window in frame.
+  const railway = C === 2 && ['train','pushBack'].includes(visitName())
+  if (!fixed && !reducedMotion.matches) {
+    if (railway) {
+      const ride = visitName()==='train' ? ease(visit.age/3.8) : 1-ease((visit.age-8)/3)
+      goal.lerp(new V(.02,1.04,.33),ride)
+      size = mix(size,Math.max(5.85,6.8*H/W),ride)
+    }
+    if (C === 5 && visitName()==='brew') {
+      const pour = ease((visit.age-1.9)/4)*(1-ease((visit.age-9.6)/4.4))
+      goal.lerp(new V(-2,1.19,1.73),pour)
+      size = mix(size,3.48*Math.max(1,.92*H/W),pour)
+    }
+  }
+  if (!fixed && !reducedMotion.matches && C === 6 && visitName()==='empty') {
+    const station = ease((visit.age-1.9)/3.4)*(1-ease((visit.age-7.1)/2.9))
+    goal.lerp(new V(2.18,.97,.5),station)
+    size = mix(size,Math.max(5.35,4.98*H/W),station)
+  }
   const shift = C === 8 ? ease((t - 16) / 5) : 0
   const pan = portrait ? 0 : shift * size * 0.29
   goal.x -= pan * 0.707
@@ -4283,19 +4575,41 @@ function cameraBeat(birth, street, fixed) {
   const beat = moving ? ease((t - 2) / 5) * (1 - ease(fade / 1.8)) : 0
   const cradleShot = C === 0 ? ease((cradleAge-8.1)/5.4) * (1 - ease((cradleAge-17)/6)) : 0
   const orbit = birth ? 0.064 * (1 - ease((t - 9) / 6)) - 0.23 * cradleShot
+    : railway ? -.39 * (visitName()==='train' ? ease(visit.age/4) : 1-ease((visit.age-8)/3))
     : C === 7 ? -0.104 * ease(u / 7)
     : C === 5 ? 0.098 * ease((stage + 1) / 3)
     : street ? 0.049 * Math.tanh(k.x * 0.55) : 0
-  const dir = pi / 4 + follow(lens, 'orbit', beat * orbit, 3)
+  let dir = pi / 4 + follow(lens, 'orbit', beat * orbit, 3)
   const intimacy = birth ? ease((t-8)/5) : C === 7 ? 0.84 : C === 5 ? 0.53 : 0
   lens.up = mix(lens.up, 10.5 + beat * (4.05 * cradleShot - 1.42 * intimacy), response(1.4))
-  cam.top = lens.size / 2
+  // Frame the fingers during the first squeeze, then return to the
+  // continuously widening nursery as the two hands part.
+  let framing = lens.size
+  const center = lens.at.clone()
+  lens.gripShot = 0
+  if (!C && !fixed && !reducedMotion.matches) {
+    // Let the camera settle before the fingers open. The return starts
+    // after the actual lift, leaving a beat for the empty palm.
+    const returning = stage === 2 && props.liftTime != null
+    const close = stage === 0 ? ease((progress - .035) / .43) : stage === 1 ? 1
+      : returning ? 1 - ease((t - props.liftTime - 1.4) / 4.5) : 0
+    lens.gripShot = close
+    if (close > 0) {
+      const target = infant.localToWorld(new V(0,.323,.012))
+      const detail = Math.min(.46 * Math.max(1,H/W),lens.size*.9)
+      // Interpolate magnification logarithmically to avoid rushing the last inch.
+      framing *= Math.pow(detail / framing, close)
+      center.lerp(target, (lens.size-framing)/(lens.size-detail))
+      dir = mix(dir, 1.46, close)
+    }
+  }
+  cam.top = framing / 2
   cam.bottom = -cam.top
   cam.right = (cam.top * W) / H
   cam.left = -cam.right
   cam.updateProjectionMatrix()
-  cam.position.copy(lens.at).add(new V(15 * sin(dir), lens.up, 15 * cos(dir)))
-  cam.lookAt(lens.at)
+  cam.position.copy(center).add(new V(15 * sin(dir), mix(lens.up, 7.25, lens.gripShot), 15 * cos(dir)))
+  cam.lookAt(center)
 }
 // A drag is relative to the original press, so a thumb can start beside
 // the object. A held button alone still carries every action to completion.
@@ -4466,6 +4780,8 @@ function guidePlacement(kind, x, y, size) {
     return { x: clamp(x + (x < W-180 ? 1 : -1) * 97, margin, W-margin),
       y: clamp(y + 76, margin, H-margin), size, offset:true }
   }
+  if (!C && lens?.gripShot > .1 && (!pointer || !cue.touch || !buttonDown))
+    return {x:W>H ? W-margin : W*.5,y:W>H ? H*.5 : margin+20,size:.9}
   if (!pointer || !buttonDown || !cue.touch || kind === 'touch')
     return { x:clamp(x, margin, W-margin), y:clamp(y, margin, H-margin), size }
   const scale = Math.min(size, .96, W / 190, H / 180)
@@ -4484,8 +4800,10 @@ function guidePlacement(kind, x, y, size) {
   const below = H - pad - pointer.y
   if (!cue.side || (cue.side < 0 ? above : below) < offset - 22)
     cue.side = above >= offset || above >= below ? -1 : 1
-  const py = cue.side < 0 ? Math.min(y - 65, pointer.y - offset)
-    : Math.max(y + 65, pointer.y + offset)
+  // Leave the adult fingertip and the opening palm visible in portrait.
+  const gap = 65 + (!C ? 91 * (lens?.gripShot || 0) : 0)
+  const py = cue.side < 0 ? Math.min(y - gap, pointer.y - offset)
+    : Math.max(y + gap, pointer.y + offset)
   return { x: px, y: T.MathUtils.clamp(py, pad, H - pad), size: scale, raised: true }
 }
 function drawCue() {
@@ -5149,6 +5467,18 @@ function propSet() {
     box(0, 0.13, 0, 0.494, 0.066, 0.342, cream, lunch)
     for (const i of [-1, 1]) box(i * 0.101, 0.216, 0, 0.032, 0.12, 0.044, honey, lunch)
     box(0, 0.274, 0, 0.232, 0.036, 0.044, honey, lunch, 0.012)
+    // A tied name tag trails the lunchbox, then settles against the lid.
+    const tag = group(.109,.258,.04,lunch)
+    rod(tag,[0,0,0],[.046,-.07,.13],.01,walnut)
+    box(.052,-.153,.155,.135,.178,.017,linen,tag,.008)
+    box(.052,-.124,.166,.09,.017,.009,rust,tag)
+    box(.052,-.168,.166,.07,.013,.009,green,tag)
+    animateSet(tag, now=>{
+      const moving = visitName()==='pack' || visitName()==='strap'
+      const swing = moving ? sin(pi*cl((visit.age-3)/7)) : K.motion.lift || 0
+      tag.rotation.z = reducedMotion.matches || $('still').checked ? 0 : swing*.49*sin(now*5.8)
+      tag.rotation.x = -.19 - .28*Math.abs(tag.rotation.z)
+    })
     props.flower = group(-2.52, 0, 1.798)
     cyl(0, 0.2, 0, 0.017, 0.4, green, props.flower)
     for (let j = 0; j < 6; j++)
@@ -5157,15 +5487,37 @@ function propSet() {
   }
   if (C === 5) {
     const pot = (props.pot = group(-1.89, 0.829, 1.95))
+    pot.rotation.order = 'YXZ'
+    pot.rotation.y = pi
+    mesh(pot,(geo.potHandle ??= new T.TorusGeometry(.118,.023,7,18)),0x527b70,-.182,.177,0,1,1,1)
     ball(0, 0.16, 0, 0.218, 0.171, 0.2, 0x527b70, pot)
     cyl(0, 0.328, 0, 0.112, 0.055, walnut, pot)
     rod(pot, [0.145, 0.147, 0], [0.32, 0.31, 0], 0.044, 0x527b70)
     for (let i = 0; i < 2; i++) {
-      let cup = (props['cup' + i] = group(-2.32 - i * 0.29, 0.927, 2.18))
-      cyl(0, 0, 0, 0.112, 0.208, i ? linen : honey, cup)
-      cyl(0, 0.107, 0, 0.099, 0.009, walnut, cup)
-      ball(0.105, 0, 0, 0.064, 0.062, 0.024, i ? linen : honey, cup)
+      let cup = (props['cup' + i] = group(-2.32 - i * 0.29, 0.927, 2.08))
+      const color = i ? linen : honey
+      const wall = new T.MeshLambertMaterial({color,side:T.DoubleSide})
+      add(cup,new T.Mesh(geo.teaWall ??= new T.CylinderGeometry(.112,.088,.208,24,1,true),wall))
+      cyl(0,-.098,0,.089,.013,color,cup)
+      mesh(cup,geo.teaRim ??= new T.TorusGeometry(.109,.008,6,24),cream,0,.104,0,1,1,1).rotation.x=pi/2
+      mesh(cup,geo.teaHandle ??= new T.TorusGeometry(.055,.014,7,16),color,.107,0,0,1,1,1)
+      const tea = cyl(0,.08,0,.105,.008,0x803b1c,cup)
+      if (!i) {
+        props.tea = tea
+        tea.position.y = -.091
+        const wisps = Array.from({length:6},()=>shine(0,0,0,.22,0,cup))
+        scenery.push(now=>{
+          const heat = cl((tea.position.y+.09)*6)
+          wisps.forEach((w,j)=>{
+            const q=(j/6+now*.47)%1
+            w.position.set(q*.068*sin(now*2.3+q*5),.108+.47*q,.022*cos(j+now))
+            w.material.opacity = .42*heat*sin(pi*q)*(stage>0?.42:1)
+          })
+        })
+      }
     }
+    props.stream = cyl(0,0,0,.016,1,0xc07732)
+    props.stream.visible = false
     const steam = Array.from({ length: 5 }, () => shine(0, 0, 0, 0.174, 0.3, pot))
     scenery.push((t) =>
       steam.forEach((s, i) => {
@@ -5184,6 +5536,18 @@ function propSet() {
     cyl(0,.47,0,.012,.052,walnut,station)
     const flame = glowMat(ball(0,.54,0,.048,.09,.048,honey,station),0xffedab)
     lantern(flame,null,[shine(0,.54,0,.84,.68,station)],.3)
+    const pool = shine(0,.5,.04,1.52,0,station)
+    const wick = group(0,.457,0,station)
+    wick.add(flame)
+    flame.position.y = .083
+    animateSet(wick,now=>{
+      const arrival = visitName()==='pushBack' ? ease((visit.age-4)/3)*(1-ease((visit.age-9)/2)) : 0
+      const farewell = visitName()==='empty' ? ease((visit.age-3.4)/2.3)*(1-ease((visit.age-8)/2)) : 0
+      const response = arrival+farewell
+      pool.material.opacity = $('soft').checked ? 0 : .84*response
+      wick.scale.y = 1+.36*response
+      wick.rotation.z = $('still').checked || reducedMotion.matches ? 0 : (.1+.22*response)*sin(now*5.1)
+    })
     for (const side of [-1,1]) cyl(side*.192,.445,0,.016,.56,walnut,station)
     cyl(0,.73,0,.225,.045,walnut,station)
     cyl(0,.78,0,.106,.066,honey,station)
@@ -5191,6 +5555,13 @@ function propSet() {
   }
   if (C === 6) {
     props.mark = group(2.28, 1.805, -2.71)
+    // Follow the growing child up the jamb, pausing on the tiptoe mark.
+    const sunspot = shine(2.28,1.08,-2.63,.61,0)
+    scenery.push(()=>{
+      const age = visitName()==='marks' ? visit.age : 0
+      sunspot.position.y = 1.08+.725*ease((age-1.2)/2.8)
+      sunspot.material.opacity = .63*ease(age/2)*(1-ease((age-7)/3))
+    })
     props.frame = group(-1.68, 0.954, 2)
     box(0, 0, 0, 0.48, 0.344, 0.047, oak, props.frame)
     if (moments[0]) {
@@ -5263,7 +5634,7 @@ function storyCorner() {
   for (const i of [-1, 1]) {
     box(i * 0.828, 0.82, 0, 0.11, 1.64, 0.5, oak, shelf, 0.019)
     box(i * 0.455, 1.96, 0, 1.2, 0.115, 0.62, 0x9e4935, shelf, 0.022).rotation.z = -i * 0.613
-    box(i * 0.455, 1.89, 0.29, 1.16, 0.046, 0.047, lightOak, shelf).rotation.z = -i * 0.613
+    box(i * 0.455, 1.89, 0.324, 1.16, 0.046, 0.047, lightOak, shelf).rotation.z = -i * 0.613
   }
   for (const y of [0.102, 0.578, 1.108, 1.625]) box(0, y, 0.014, 1.7, 0.084, 0.526, timber, shelf, 0.012)
   for (let i = 0; i < 3; i++)
@@ -5363,7 +5734,7 @@ function actList() {
     ],
     '1/3': [['beckon', 9]],
     '1/4': [
-      ['nestle', 10, 'hug', 0.55],
+      ['nestle', 11.8, 'hug', 0.55],
       ['measure', 16],
     ],
     '2/0': [
@@ -5402,7 +5773,7 @@ function actList() {
       ['arrive', 13],
     ],
     '5/0': [
-      ['brew', 14, 'sofa', 5.8],
+      ['brew', 14, 'sofa', 3.6],
       ['share', 13],
     ],
     '5/2': [['shoulder', 14]],
@@ -5719,9 +6090,11 @@ function interlude() {
         }
         const ready = (back ? 1 : through(0.16, 0.271)) * (back ? 1 - through(0.8, 0.84) : 1)
         tilt = 0.86 * ready
-        kn = 0.43
-        yaw = 0.72
-        ky = -0.809
+        kn = 0.3
+        reach = .63 * ready
+        kr = .7 * ready
+        yaw = 1.34
+        ky = -1.32
         if (ready > 0.75 && travel > 0.84) pt = m.position.clone().add(new V(0.096, 0.511, 0))
         if (ready > 0.75 && travel < 0.066) kt = m.position.clone().add(new V(1.089, 0.301, -0.063))
         if (Math.abs(rail - visit.lastWheel) > 0.055) {
@@ -5938,8 +6311,22 @@ function interlude() {
         if (brew) {
           yaw = -0.84
           tilt = 0.34
-          props.pot.rotation.z = -0.49 * sin(q * pi)
-          pt = props.pot.position
+          // A level lift, a sustained pour, then return the pot before
+          // reaching for the cup. Anchor the stream at the moving lip.
+          const lift = through(.24,.39)*(1-through(.76,.94))
+          const tiltPot = through(.38,.49)*(1-through(.65,.77))
+          const flow = through(.46,.5)*(1-through(.65,.69))
+          const pot = props.pot
+          pot.position.set(-1.89,.829+.45*lift,1.95+.13*lift)
+          pot.rotation.z = -.76*tiltPot
+          props.tea.position.y = mix(-.091,.08,through(.46,.69))
+          props.stream.visible = flow>0
+          if (flow>0) {
+            const spout = pot.localToWorld(new V(.32,.31,0))
+            spanLink(props.stream,spout,props.tea.getWorldPosition(new V()))
+            props.stream.scale.x = props.stream.scale.z = .017*flow
+          }
+          pt = pot.localToWorld(new V(-.276,.164,0))
         } else {
           if (!visit.from) visit.from = m.position.clone()
           m.position.lerpVectors(
@@ -6173,6 +6560,10 @@ function interlude() {
     settle(P)
     settle(K)
   }
+  // A fast drag can finish a gesture before the candle finishes speaking.
+  // Stay in the embrace, at the kettle or with the photo for the last words.
+  if (r >= 1 && ['hug', 'school', 'sofa', 'boxes'].includes(line) &&
+      (speaking?.lineId === line || pendingLine === line)) return true
   if (r >= 1) {
     held = false
     previous = null
@@ -6565,16 +6956,16 @@ function stepStory() {
       }
       const talking = speaking?.lineId || pendingLine
       const explaining = teach && (talking === 'guide' || talking === 'finger')
-      if (teach && !explaining && h && cradleAge > 16 && !props.explained && progress >= 0.24 && progress < 0.65) {
+      if (teach && !explaining && h && cradleAge > 16 && !props.explained && progress >= 0.52 && progress < 0.75) {
         props.explained = true
         say('spread')
         // Leave a breath between the grip softening and the first release.
         // Keep progress moving, with the usual timing when narration is off.
         if (clips.spread && (pendingLine === 'spread' || speaking?.lineId === 'spread')) {
-          props.holdSeconds = (clips.spread.duration + 0.6) / (1 - progress)
+          props.holdSeconds = Math.max(9.6, (clips.spread.duration + 1) / (1 - progress))
         }
       }
-      if (h && cradleAge > 16 && charge(explaining ? 18 : (props.holdSeconds || 4.2)) && !speaking && !pendingLine) {
+      if (h && cradleAge > 16 && charge(explaining ? 12 : (props.holdSeconds || 9.6)) && !speaking && !pendingLine) {
         remember(0)
         change(1)
         say('letGo')
@@ -6582,6 +6973,7 @@ function stepStory() {
     } else if (stage === 1) {
       release = h
       if (!h) {
+        props.liftTime = t
         change(2)
       }
     } else if (stage === 2) {
@@ -6986,7 +7378,8 @@ function stepStory() {
         sit = stage === 1 ? ease(u / 0.78) : 1
         p.y = 0.252 * sit
         yaw = 0.25
-        if (stage === 1 && u > 6.2) advance(2)
+        if (stage === 1 && u >= 1.7) say('noHurry')
+        if (stage === 1 && u > 6.2 && speaking?.lineId !== 'noHurry' && pendingLine !== 'noHurry') advance(2)
         if (stage >= 2) {
           if (stage === 2) {
             hint = !h
@@ -7243,7 +7636,7 @@ function stepStory() {
       )
   }
   if (C === 4 && stage === 1) K.head.rotation.y = -0.85 * (1 - ease(progress * 1.6))
-  if (C === 5 && stage >= 0) {
+  if (C === 5 && (stage > 0 || (stage === 0 && visit.stage === 0 && visit.index >= 2))) {
     props.cup0.position.set(0.934, 1.13 + 0.009 * sin(time * 1.7), -1.021)
     touch(K, 1, props.cup0.position)
   }
@@ -7421,6 +7814,7 @@ const film = (() => {
     uniforms.cameraBasis.value.copy(cam.matrixWorld)
     const birth = !C || C === 8
     const subject = birth ? infant.parent.getWorldPosition(new V()) : joined?.clone() ?? lens.at.clone()
+    if (!C) subject.lerp(infant.localToWorld(new V(0,.31,0)), lens.gripShot || 0)
     if (C === 8 && grand) subject.lerp(grand.head.getWorldPosition(new V()),ease((t-9)/5))
     if ((C===3 || C===4) && stage===2) subject.lerp(K.head.getWorldPosition(new V()),ease(u/2))
     if (C===2 && stage===5 && crayon) subject.copy(crayon.position)
@@ -7591,10 +7985,10 @@ const memory = [
   ['wick',1.65], ['littleHand',0.64], ['teaCold',0.94],
   ['stillThere',0.97], ['stayed',1.09], ['humming',0.66], ['passedOn',1.32],
 ]
-const story = { index:0, rest:0, push:0, ready:false, fire:null }
+const story = { heat:1, index:0, rest:0, push:0, ready:false, fire:null }
 function stopPrologue() {
   story.fire?.fade(0.42)
-  Object.assign(story,{index:0,rest:0,push:0,ready:false,fire:null})
+  Object.assign(story,{heat:1,index:0,rest:0,push:0,ready:false,fire:null})
   menu.classList.remove('listening')
   menu.querySelector('main').inert = false
   $('skip').hidden = true
@@ -7612,7 +8006,9 @@ function extinguish() {
 function candleBeat() {
   if (mode === 'story') {
     if (!story.fire && clips.crackle) story.fire = here('crackle',0.87,1,true)
-    story.push = ease(clock/11.5)
+    const cold = story.index >= 3
+    story.heat = Math.max(0,story.heat - dt * (cold ? .19 : .038))
+    story.push = .13 * ease(clock/13) + .87 * ease((clock-23)/16)
     if (speaking || pendingLine) return
     if (save.chapter) return extinguish()
     story.rest += dt

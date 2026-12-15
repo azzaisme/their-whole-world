@@ -37,6 +37,7 @@ const reflective = new Set([
   'run',
   'ride',
   'sofa',
+  'noHurry',
   'boxes',
   'door',
   'tidy',
@@ -45,14 +46,17 @@ const reflective = new Set([
 const ids = selection === '--all' ? Object.keys(lines) : [selection]
 for (const id of ids) {
   const quiet = reflective.has(id)
+  const directed = id === 'out' || id === 'hug'
   const releaseLine = id === 'letGo'
   const options = {
     text: releaseLine
       ? `[sad] ${lines[id].replace('…', ', [short pause]')} [long pause]`
+      : id === 'out' ? 'Oh, [warmly] charming.'
+      : id === 'hug' ? lines[id] + ' [chuckles softly]'
       : lines[id],
-    modelId: releaseLine ? 'eleven_v3' : modelId,
+    modelId: releaseLine || directed ? 'eleven_v3' : modelId,
     outputFormat: 'mp3_44100_128',
-    voiceSettings: releaseLine
+    voiceSettings: directed ? { stability: 0.5, similarityBoost: 0.78, speed: 0.95 } : releaseLine
       ? { stability: 0.5, similarityBoost: 0.78, speed: 0.85 }
       : { stability: quiet ? 0.51 : 0.42, similarityBoost: 0.78, speed: quiet ? 0.94 : 1.02 },
   }
