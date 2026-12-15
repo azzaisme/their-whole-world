@@ -529,9 +529,25 @@ window.motionCheck=hz=>{
     if(C===3 && stage===4 && u===0){for(const key in old)delete old[key]}
     for(const [key,actor] of [['parent',P],['child',K]]){
       if(!actor.root.visible)continue
+      // Check the actual hip height and trunk angle over every stride.
+      // Exclude the toddler, the cyclist, seated poses and scene cuts.
+      const prev=old[key+'Position']
+      old[key+'Position']=actor.pos.clone()
+      const speed=prev ? Math.hypot(prev.x-actor.pos.x,prev.z-actor.pos.z)*hz : 0
+      if(C>0 && C<8 && !(actor===K && (C===1 || C===4)) &&
+         actor.motion.sit<.005 && speed>.008 && speed<4){
+        const hips=actor.legs.reduce((y,l)=>y+l.getWorldPosition(new V()).y,0)/(2*actor.s)
+        check('walkDrop',Math.max(0,.82-hips),.05)
+        check('walkTilt',Math.abs(actor.body.rotation.x),.28)
+        // The swing leg may fold freely. One leg must support the hips.
+        check('walkKnee',Math.min(...actor.legs.map(l=>
+          l.userData.knee.quaternion.angleTo(new T.Quaternion()))),.93)
+      }
       track(key+'Face',actor.head.localToWorld(new V(0,0,.2)),key==='parent'?5:3.5)
       for(const j of [0,1])track(key+j,palm(actor,j),5.4)
     }
+    if(C===1 && !action && stage===0 && progress>0)
+      check('turnGrip',palm(P,1).distanceTo(palm(K,0)),.075)
     // Watch the actual joint centers, including frames between holds.
     for(const actor of [P,K,...(C===7?[partner]:[])]){
       if(!actor.root.visible)continue
@@ -633,10 +649,112 @@ window.motionCheck=hz=>{
  }
  for(const key of ['baby','wrist','lunch','seatedCup','keepsake','bedside'])
    if(!(counts[key]>hz*10))throw Error('Missing motion samples '+key)
- for(const key of ['rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
+ for(const key of ['walkDrop','walkTilt','walkKnee','turnGrip','rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
    if(!(counts[key]>=hz*.25))throw Error('Missing pose samples '+key)
  return peak
 }
+// Include early releases, long waits and the end of the height-mark
+// scene. Sample the actual shoe meshes and joined palms after IK.
+window.physicsCheck=()=>{
+  $('narrate').checked=$('toggle').checked=$('hints').checked=false
+  const results=[]
+  let reference
+  for(const hz of [30,60,120]){
+    mode='game';init(2);dt=1/hz
+    visit={stage,index:2,list:actList(),age:0}
+    let speed=0,prev,miss=0,stopAt=null,atRest=null
+    const paused=new Set()
+    for(let i=0;i<hz*28 && stage<4;i++){
+      if(stage<3){
+        if(progress>.53 && !paused.has(stage)){
+          up();paused.add(stage);stopAt=i
+        }else if(!held && (stopAt==null || i-stopAt>hz*.72))down()
+      }
+      const j=stage
+      time+=dt;playScene();shot=-1
+      if(j<3 && j===stage){
+        const block=blocks[j]
+        if(prev)speed=Math.max(speed,block.position.distanceTo(prev)*hz)
+        if(!held && progress>.2){
+          const distances=P.arms.map(a=>{
+            const palm=block.worldToLocal(a.userData.fore.localToWorld(new V(0,-.294,0)))
+            return palm.distanceTo(palm.clone().clampScalar(-.19,.19))
+          })
+          miss=Math.max(miss,Math.min(...distances))
+        }
+        prev=block.position.clone()
+      }else prev=null
+      if(stage===3 && props.atRest){
+        const coords=blocks.map(b=>b.position.clone())
+        if(!atRest){
+          // On the isometric view, x-z measures horizontal separation.
+          const spread=coords.map(p=>p.x-p.z).sort((a,b)=>a-b)
+          if(spread[2]-spread[0]<.88 || Math.min(spread[2]-spread[1],spread[1]-spread[0])<.25)
+            throw Error('Fall obscured by perspective '+[hz,...spread])
+          atRest=coords
+        }
+        for(const [j,pt] of coords.entries()){
+          if(Math.abs(pt.y-.22)>.004 || pt.z>.35 || pt.distanceTo(atRest[j])>1e-6)
+            throw Error('Unstable block '+[hz,j,pt.toArray()])
+          if(reference && pt.distanceTo(reference[j])>.001)throw Error('Frame-dependent fall')
+        }
+      }
+    }
+    if(!atRest || paused.size!==3 || stage!==4 || speed>2.3 || miss>.047)
+      throw Error('Interrupted lift '+[hz,paused.size,stage,speed,miss])
+    reference??=atRest
+    results.push({hz,speed,miss})
+  }
+  for(const hz of [30,60]){
+    mode='game';init(1);dt=1/hz
+    let stopped=false,steps=0,slip=0,air=0,grip=0,ball=0,last
+    const roll={},feet=[null,null]
+    for(let i=0;i<hz*150 && !fade;i++){
+      if(stage===1 && progress>.36 && !stopped){up();stopped=true}
+      else if(release && held)up()
+      else if(hint && !held)down()
+      time+=dt;playScene();shot=-1
+      if(last){
+        const travel=marble.position.distanceTo(last.p)
+        const distance=marble.quaternion.angleTo(last.q)*.193
+        if(Math.abs(travel-distance)>1e-5 || Math.abs(marble.position.y-.22)>.001)
+          throw Error('Ball slipped '+[hz,travel,distance])
+        ball+=travel
+      }
+      last={p:marble.position.clone(),q:marble.quaternion.clone()}
+      if(!K.motion.balance || visitName()==='stand')continue
+      const key=visitName() || 'stage'+stage
+      const span=roll[key]??=[1,-1]
+      span[0]=Math.min(span[0],K.body.rotation.z)
+      span[1]=Math.max(span[1],K.body.rotation.z)
+      let ground=Infinity
+      for(const [j,leg] of K.legs.entries()){
+        const pt=leg.userData.shoe.getWorldPosition(new V())
+        const gap=pt.y-.076*K.s-props.rugHeight(pt)
+        ground=Math.min(ground,gap)
+        if(gap<-.005)throw Error('Buried foot '+[hz,key,t,gap])
+        if(Math.abs(gap)<.001){
+          if(feet[j])slip=Math.max(slip,pt.distanceTo(feet[j]))
+          else steps++
+          feet[j]=pt
+        }else feet[j]=null
+      }
+      air=Math.max(air,ground)
+      if(recover>0 && stage===1){
+        const hand=(o,j)=>o.arms[j].userData.fore.localToWorld(new V(0,-.294,0))
+        grip=Math.max(grip,hand(K,0).distanceTo(hand(P,1)))
+      }
+    }
+    for(const key of ['stage0','stage1','stage2','surprise','beckon','nestle','measure']){
+      if(!roll[key] || roll[key][1]-roll[key][0]<.018)throw Error('Frozen stance '+key)
+    }
+    if(!stopped || !fade || steps<20 || ball<5 || air>.008 || grip>.075 || slip>.014)
+      throw Error('Toddler footing '+[hz,steps,air,grip,slip,ball])
+    results.push({hz,steps,air,grip,slip,ball})
+  }
+  return results
+}
+
 window.runStart=(r)=>{
  $('role').value=r;mode='menu';start();menu.hidden=true;mode='game';init(0)
  released.clear();duration=0;paused=0;history=[];records=[];lastId='';stuck=0
@@ -729,9 +847,19 @@ window.run=(stop,wait=1)=>{
     if(props.stream.visible){
       pourFrames++
       const spout=props.pot.localToWorld(new V(.32,.31,0))
-      if(spout.distanceTo(props.stream.localToWorld(new V(0,-.5,0)))>.001 ||
-         props.tea.getWorldPosition(new V()).distanceTo(props.stream.localToWorld(new V(0,.5,0)))>.001)
-        throw Error('Detached tea stream')
+      const parts=props.stream.children
+      const top=parts[0].localToWorld(new V(0,-.5,0))
+      const bottom=parts.at(-1).localToWorld(new V(0,.5,0))
+      const cup=props.tea.getWorldPosition(new V())
+      if(visit.age<9.07 && spout.distanceTo(top)>.001)throw Error('Detached pour')
+      if(visit.age>7.19 && Math.abs(bottom.y-cup.y)>.002)throw Error('Missed tea surface')
+      if(bottom.y<cup.y-.002 || Math.hypot(bottom.x-cup.x,bottom.z-cup.z)>.1 || top.y<=bottom.y)
+        throw Error('Tea left cup '+[visit.age,bottom.toArray()])
+      for(const part of parts){
+        const tip=part.localToWorld(new V(0,.5,0))
+        const sec=(spout.x-tip.x)/.41
+        if(Math.abs(spout.y-.42*sec-5.45*sec*sec-tip.y)>.001)throw Error('Tea failed gravity check')
+      }
     }
   }
   if(C===8 && bells.some(b=>b.life>.75))litNotes++
@@ -969,6 +1097,7 @@ with sync_playwright() as w:
  print('Movement steps',p.evaluate('sceneCheck()'),flush=True)
  print('Contact',p.evaluate('contactCheck()'),flush=True)
  if 'cues' in sys.argv:
+  print('Physics',p.evaluate('physicsCheck()'),flush=True)
   print('Tower',p.evaluate('towerCheck()'),flush=True)
   for hz in (30,60):print('Motion',hz,p.evaluate('motionCheck',hz),flush=True)
  b.close()
