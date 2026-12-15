@@ -135,6 +135,41 @@ window.transferCheck=()=>{
  if(info.maxSlip>.001||info.maxLength>.445)throw Error(JSON.stringify(info))
  return info
 }
+window.checkRock=()=>{
+ dt=1/60
+ const report={samples:0,reach:0,flexMin:180,flexMax:0,maxDist:0,step:0,slip:0,speed:0}
+ const feet=hero.userData.feet.map(({foot})=>foot.getWorldPosition(new V()))
+ let elbows=[]
+ stage=2;held=false;t=cradleAge=30;reachAmt=0;u=4
+ visit={stage,list:[['listen',8],['sway',14]],age:3.7,index:0,running:true}
+ for(let f=0; f<=1116;f++){
+   t+=dt;time=t;u+=dt;rock+=dt*1.77
+   if(f===258){visit.index++;held=true}
+   visit.age=f<258?3.7+f*dt:(f-258)*dt
+   cradleMotion()
+   const child=infant.parent
+   if(f===0)hero.userData.feet.forEach(({foot},i)=>feet[i]=foot.getWorldPosition(new V()))
+   hero.userData.feet.forEach(({foot},i)=>report.step=Math.max(report.step,foot.getWorldPosition(new V()).distanceTo(feet[i])))
+   for(const {joint,palm,side,shoulder} of hero.userData.sleeves){
+    const elbow=joint.getWorldPosition(new V())
+    if(elbows[side])report.speed=Math.max(report.speed,elbow.distanceTo(elbows[side])/dt)
+    elbows[side]=elbow
+    if(rockingPose()<.999)continue
+    const a=shoulder.clone().sub(joint.position),b=palm.position.clone().sub(joint.position)
+    const angle=a.angleTo(b)*180/Math.PI
+    report.flexMin=Math.min(report.flexMin,angle);report.flexMax=Math.max(report.flexMax,angle)
+    report.reach=Math.max(report.reach,a.length(),b.length())
+    report.maxDist=Math.max(report.maxDist,child.position.distanceTo(hero.localToWorld(new V(0,1.535,0))))
+    const anchor=child.localToWorld(new V(side<0?-.401:.153,side<0?-.044:-.127,-.117))
+    report.slip=Math.max(report.slip,palm.localToWorld(new V(0,0,.084)).distanceTo(anchor))
+    report.samples++
+   }
+ }
+ if(!(report.samples>1100 && report.step<.001 && report.slip<.001 && report.reach<.445 &&
+    report.speed<1.55 && report.maxDist<.76 && report.flexMin>45 && report.flexMax<135))
+   throw Error('Unstable cradle '+JSON.stringify(report))
+ return report
+}
 window.cordCheck=()=>{
  const solve=hangingString(96),surfaces=world.userData.stringSurfaces()
  const a=new V(.34,1.32,-1.07),b=new V(.34,1.32,-.08)
@@ -277,6 +312,32 @@ window.contactCheck=()=>{
  if(stats.passes!==2||stats.penFrames<650||stats.penGap>.11||stats.bedFrames<1500||
     stats.bedGap>.08||stats.turn>.25)throw Error(JSON.stringify(stats))
  return stats
+}
+window.interruptCheck=()=>{
+ init(4);mode='game';$('toggle').checked=false
+ const event={isPrimary:true,button:0,pointerId:71,pointerType:'touch',clientX:100,clientY:100}
+ veil.onpointerdown(event)
+ if(!held||!buttonDown)throw Error('No active gesture')
+ window.onpointercancel({...event,pointerId:72})
+ if(!held)throw Error('Secondary touch cancelled primary')
+ veil.onlostpointercapture(event)
+ if(held||buttonDown||pointer||motion.origin)throw Error('Capture loss left a gesture active')
+ veil.onpointerdown(event)
+ window.onpointercancel(event)
+ if(held||buttonDown||pointer)throw Error('Touch cancelled but still holding')
+ const pads=Object.getOwnPropertyDescriptor(navigator,'getGamepads')
+ try{
+   Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,{buttons:[{pressed:true}],axes:[.6,0]}]})
+   poll()
+   if(!held||!buttonDown||!axis[0])throw Error('No pad movement')
+   Object.defineProperty(navigator,'getGamepads',{value:()=>[]})
+   poll()
+   if(held||buttonDown||axis[0])throw Error('Pad stuck on disconnect')
+ }finally{
+   if(pads)Object.defineProperty(navigator,'getGamepads',pads)
+   else delete navigator.getGamepads
+ }
+ return true
 }
 window.sceneCheck=()=>{
   let steps=0
@@ -518,6 +579,13 @@ window.run=(stop,wait=1)=>{
    }
  }
  if(cues && C>=3 && C!==7 && !spans[C]){
+   cam.updateMatrixWorld()
+   const bounds=new T.Box3().setFromObject(world.userData.district)
+   const corners=[bounds.min,bounds.max]
+   for(const x of corners)for(const y of corners)for(const z of corners){
+     const distance=-new V(x.x,y.y,z.z).applyMatrix4(cam.matrixWorldInverse).z
+     if(distance<=cam.near || distance>=cam.far)throw Error('Town outside camera depth '+[C,distance])
+   }
    const trail=world.getObjectByName('Garden circuit')
    if(!trail)throw Error('Missing garden circuit '+C)
    const points=trail.geometry.attributes.position
@@ -601,6 +669,8 @@ with sync_playwright() as w:
    # Synchronous physics steps cannot wait for the audio clock.
    p.evaluate("document.getElementById('narrate').checked=false")
    p.evaluate("runStart('Mother')")
+   print('Cradle',p.evaluate('checkRock()'),flush=True)
+   p.evaluate("runStart('Mother')")
    print('Cable',p.evaluate('cordCheck()'),flush=True)
    print('Light',p.evaluate('lightCheck()'),flush=True)
    p.evaluate("runStart('Mother')")
@@ -629,6 +699,7 @@ with sync_playwright() as w:
   packing=[p.evaluate('packingCheck',hz) for hz in (30,60,120)]
   print('Packing',packing,flush=True)
   assert max(m['seconds'] for m in packing)-min(m['seconds'] for m in packing)<.25
+ assert p.evaluate('interruptCheck()')
  print('Movement steps',p.evaluate('sceneCheck()'),flush=True)
  print('Contact',p.evaluate('contactCheck()'),flush=True)
  b.close()
