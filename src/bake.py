@@ -13,4 +13,4 @@ with tempfile.TemporaryDirectory(dir='.') as d:
   p.set_content(Path('shell.html').read_text().replace('CODE',out.read_text().replace('TITLE_WEBP',base64.b64encode(Path('title.webp').read_bytes()).decode())))
   url,wick=p.evaluate('bakeTitle()')
   print(wick)
-  Path('title.webp').write_bytes(base64.b64decode(url.split(',')[1]))
+  Path('title-reference.webp').write_bytes(base64.b64decode(url.split(',')[1]))
