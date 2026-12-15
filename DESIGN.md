@@ -1,6 +1,12 @@
 # Their Whole World · Playable design
 
-The player remains the parent. A held hand changes meaning as the child grows. Small authored dioramas expand from a nursery through home and neighbourhood to a hospital. The camera holds a fixed isometric angle as the framing changes. The old candle can comment on family life, but the actors communicate through posture, timing and touch.
+The player remains the parent. A held hand changes meaning as the child grows. Small authored dioramas expand from a nursery through home and neighbourhood to a hospital. The orthographic camera moves between gestures and wider views of the places the child knows. The old candle can comment on family life, but the actors communicate through posture, timing and touch.
+
+The newborn sees a pool of light around the parent and cot. As the player holds on, the light reaches the rug and walls. Each chapter opens on the family. The camera uses the distance between the characters and the screen shape to leave room around them. The first yard gains a garden. The school gate shares a street with the family home. During the solo lap the lens follows the rider and parent together. On moving day the camera stays at the door through the wave. The hospital stands alone throughout labour and delivery. The final line stays on the family at the cot. The closing menu then reveals the whole suburb.
+
+The family house keeps the same plot, orientation and scale relative to the footpath and pond. The gravel loop passes the front garden. A paved walk leads through the hedge and gate to the steps. The lane for cars stays beyond the park. The sofa and packing scenes take place downstairs. The last nursery occupies the upper floor. A timber frame appears beyond the park during the bike ride. Each later return shows completed homes on earlier plots, then new side streets and gardens. At the end the light spreads from the cot through the windows of seventeen neighbouring homes.
+
+The golden thread follows the family through the handhold, first steps, school gate and solo ride. It draws together when the hands meet. The strand sags under gravity. Each contact supports a new span so the light can rest on the cot rail or a toy, then lift free. Simple collision shapes follow the moving props and wheels. The strand does not wrap around people or simulate knots. During the lap it links the parent's palm to the child just above the saddle. The light remains visible when gesture hints are off. Reduced motion keeps the curve steady and soft lighting dims it.
 
 | Moment | Interaction and memory |
 |---|---|
@@ -13,7 +19,7 @@ The player remains the parent. A held hand changes meaning as the child grows. S
 | Leaving | Handle the family photograph, pack belongings and return a hug. The adult takes a keepsake. Walk through a house that still holds the past. |
 | Hospital | Support a daughter in labour or a son beside his labouring partner. The hand from the first scene returns. Darkness hides the swap to a prepared nursery. |
 
-The same reveal, camera marks and first notes return around the grown child holding a newborn. A second pool of light widens the scene to include the older parent. The title appears beside the family. Continue keeps the room in place, passes control to the new parent and begins another generation.
+The same reveal, camera marks and first notes return around the grown child holding a newborn. A second pool of light widens the scene to include the older parent. After the final line, the camera pulls out from the cot and the windows light up across town. The title appears beside the neighbourhood. Continue keeps the room in place, passes control to the new parent and begins another generation.
 
 ### A wider view
 

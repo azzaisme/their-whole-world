@@ -534,21 +534,22 @@ function facets(parent) {
   }
   return { tri, quad, finish }
 }
-function island(w, d, outside = false) {
+function island(w, d, outside = false, district = false) {
+  if (hasNeighbourhood() && !district) return
   const keep = seed
   seed = 2137 + w
   const { quad, finish } = facets(world),
-    deep = w === 4 ? 1.75 : 2.45
+    deep = district ? 4.2 : w === 4 ? 1.75 : 2.45
   const n = 40,
     ring = []
   for (let j = 0; j < 6; j++) {
     let row = [],
-      radius = [1, 0.97, 0.86, 0.65, 0.39, 0][j],
+      radius = (district ? [.99,.99,.945,.79,.52,0] : [1, 0.97, 0.86, 0.65, 0.39, 0])[j],
       drop = [0.055, 0.21, 0.44, 0.67, 0.84, 1][j]
     for (let i = 0; i < n; i++) {
       let a = ((i + 0.24 * random()) * 2 * pi) / n,
-        corner = (k) => Math.sign(k) * Math.abs(k) ** (0.42 + 0.07 * j)
-      let r = radius * (0.91 + random() * 0.14)
+        corner = (k) => Math.sign(k) * Math.abs(k) ** (district ? .145+.041*j : 0.42 + 0.07 * j)
+      let r = radius * (district ? .945+random()*.079 : 0.91 + random() * 0.14)
       row.push([
         (w === 8 && C < 7 ? 1 : 0) + (w === 8 && C < 7 ? 10 : w) * 0.5 * r * corner(cos(a)),
         -deep * (drop + (j === 5 ? 0 : random() * 0.13)),
@@ -848,7 +849,7 @@ function boards(x, z, w, d, nursery = false) {
     geom.computeVertexNormals()
     let top = add(world, new T.Mesh(geom, new T.MeshLambertMaterial({ map: tex })))
     top.receiveShadow = top.userData.facet = true
-    island(w, d)
+    if(!nextBirth)island(w, d)
     return
   }
   let floor = surface(world, x, 0.001, z, w, d, tex, 0, 1, true)
@@ -1794,6 +1795,7 @@ function bookend(c) {
     grand = actor(0.98, 0.45, 0.91, false, 0xdbc8af, green)
     grand.root.visible = false
   }
+  neighbourhood()
   batchRoom()
 }
 // Two fixed-length links, with an explicit preferred plane for each elbow and knee.
@@ -1995,6 +1997,7 @@ function finishStory() {
 }
 function continueStory() {
   stopSceneAudio()
+  lens = null
   mode = 'game'
   C = 0
   held = false
@@ -2473,7 +2476,7 @@ function daisy(g,x,y,z,color,phase) {
 function landscape() {
   for (let i = 0; i < 22; i++) {
     let x = i * 0.68 - 7
-    if (x < 1 || C == 4) {
+    if ((x < 1 || C == 4) && Math.abs(x-address.x)>1.1) {
       box(x, 0.531, -3.067, 0.115, 1.07, 0.124, linen)
       box(x, 0.667, -3.074, 0.698, 0.086, 0.097, cream)
       for (let n = 0; n < 5; n++) {
@@ -3124,10 +3127,8 @@ function canopy(x, z, s) {
     }
   }
 }
-function avenue() {
-  const spring = C === 3
-  if (spring) for (let x of [-4, 0.12, 4.8]) flutter([x, 0.82, 2.33], x, true)
-  let road = paint(1536, 288, (c, w, h) => {
+function pathSurface(spring){
+  return paint(1536, 288, (c, w, h) => {
     c.fillStyle = spring ? '#dab487' : '#d69a5c'
     c.fillRect(0, 0, w, h)
     for (let i = 0; i < 6200; i++) {
@@ -3149,10 +3150,12 @@ function avenue() {
       }
     noise(c, w, h, 17)
   })
-  let top = surface(world, 0, 0.048, 0.66, 14.92, 2.646, road, 0, 1, true)
-  top.material = new T.MeshLambertMaterial({ map: road })
-  top.receiveShadow = true
-  for (let x of [-5.118, C === 3 ? 0.51 : 4.286]) {
+}
+function avenue() {
+  const spring = C === 3
+  if (spring) for (let x of [-4, 0.12, 4.8]) flutter([x, 0.82, 2.33], x, true)
+  world.userData.gravel=pathSurface(spring)
+  for (let x of [-3.76, C === 3 ? 0.51 : 4.286]) {
     let g = group(x, 0, -1.086)
     cyl(0, 1.3, 0, 0.059, 2.61, 0x263442, g)
     cyl(0, 0.24, 0, 0.11, 0.49, 0x343844, g)
@@ -3276,6 +3279,526 @@ function home() {
     }
   } else plant(3.64, 0, -1.57, 0.76)
 }
+// The same street, first glimpsed over the garden wall, grows behind each set.
+// Bounds are in world units. The front edge stays put so nothing masks a hand.
+const reachOfWorld = [
+  [4,4], [10,6], [13,9], [19.8,14.15], [20,18.5], [22,19.75], [28.5,21], [8,6], [32,25.5],
+]
+// All street scenes share this survey. Inside the house the actors use
+// room units (two per street unit), with the active floor at local y=0.
+const address={x:-6.21,z:-6.36,pondX:4.17,pondZ:-7.52}
+function homeInterior(){ return C===5 || C===6 || C===8 }
+function townPoint(x,y,z){
+  return homeInterior()?new V(2*(x-address.x),2*(y-(C===8?2.01:.1)),2*(z-address.z)):new V(x,y-.13,z)
+}
+// The ward has its own floating floor. The suburb returns with the next nursery.
+function hasNeighbourhood() {
+  return C>=2 && C!==7
+}
+// Sweep a single gravel surface round the block. Both kerbs follow its
+// actual edges so the inside stones take a shorter route round the bend.
+function gardenCircuit(land){
+  const gravel=world.userData.gravel??pathSurface(false)
+  gravel.wrapS=gravel.wrapT=T.RepeatWrapping
+  const verts=[],uv=[],ids=[],edges=[[],[]]
+  const gate=address.x
+  const rows=[]
+  function row(x,z,angle,r){
+    const y=mix(.178,.036,ease((-z-1.2)/2.3))
+    rows.push([x,y,z,angle,r])
+  }
+  for(let i=0;i<=52;i++)row(-6.5+i*.25,.66,0,1.44)
+  function end(side){
+    const start=rows.length
+    for(let i=1;i<=36;i++){
+      const a=pi*.5*i/36
+      row(side*(6.5+1.96*sin(a)),-1.3+1.96*cos(a),side*a,mix(1.44,.56,ease(i/36)))
+    }
+    for(let i=1;i<=12;i++)row(side*8.46,-1.3-1.48*i/12,side*pi/2,mix(.56,.44,ease(i/12)))
+    for(let i=1;i<=24;i++){
+      const a=pi*.5*i/24
+      row(side*(7.26+1.2*cos(a)),-2.78-1.2*sin(a),side*(pi/2+a),.44)
+    }
+    if(side<0)rows.push(...rows.splice(start).reverse())
+  }
+  end(1)
+  for(let i=1;i<60;i++)row(7.26-14.52*i/60,-3.98,pi,.44)
+  end(-1)
+  rows.push(rows[0])
+  let length=0
+  rows.forEach(([x,y,z,a,r],i)=>{
+    if(i)length+=Math.hypot(x-rows[i-1][0],z-rows[i-1][2])
+    for(const j of [0,1]){
+      const d=(2*j-1)*r, X=x+d*sin(a),Z=z+d*cos(a)
+      edges[j].push(new V(X,y,Z))
+      verts.push(X,y,Z)
+      uv.push(length,.5+d/2.88)
+    }
+    const k=2*i
+    if(i)ids.push(k-2,k-1,k,k-1,k+1,k)
+  })
+  for(let i=0;i<uv.length;i+=2)uv[i]*=3/length
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geometry.setIndex(ids)
+  geometry.computeVertexNormals()
+  const trail=add(land,new T.Mesh(geometry,new T.MeshLambertMaterial({map:gravel})))
+  trail.name='Garden circuit'
+  trail.receiveShadow=trail.userData.facet=true
+  box(0,.06,2.79,14.91,.125,1.15,0x87955c,land,.06)
+  for(const edge of edges){
+    // Even spacing measured along each edge, including the closing joint.
+    const line=new T.CurvePath()
+    for(let i=1;i<edge.length;i++)line.add(new T.LineCurve3(edge[i-1],edge[i]))
+    const count=Math.round(line.getLength()/.43)
+    let a=edge[0]
+    for(let i=1;i<=count;i++){
+      const b=line.getPoint(i/count),m=a.clone().lerp(b,.5)
+      const entrance=Math.abs(m.x-gate)<.82 && m.z<0
+      const park=C>=4 && m.z<-4.3 && Math.abs(m.x-1.45)<.52
+      const school=C===3 && Math.abs(m.x-4)<.8 && Math.abs(m.z+.78)<.15
+      if(!(entrance||park||school)){
+        const stone=box(m.x,m.y-.047,m.z,a.distanceTo(b)-.017,.218,.166,i%4?milk:cream,land,.021)
+        stone.rotation.y=Math.atan2(a.z-b.z,b.x-a.x)
+      }
+      a=b
+    }
+  }
+  // Level landing through the hedge, sloping down to the garden loop.
+  for(let i=0;i<8;i++){
+    const z=-.78-(i+.5)*.345
+    const y=mix(.18,.038,ease((-z-1.2)/2.3))
+    box(gate,y-.102,z,1.36,.205,.348,i%2?0xd6b184:0xe2bf93,land,.016)
+  }
+  for(const side of [-1,1]){
+    const x=gate+side*.79
+    box(x,.616,-3.067,.17,1.16,.17,linen,land)
+    box(x,1.22,-3.067,.235,.09,.235,cream,land)
+    ball(x,1.314,-3.067,.089,.089,.089,honey,land)
+    for(let i=0;i<4;i++){
+      const z=-1.39-.415*i
+      ball(x,.243,z,.224,.242,.257,0x738949,land)
+      daisy(land,x,.475,z,i%2?milk:honey,i)
+    }
+  }
+  box(gate,.032,-4.56,1.41,.05,.3,lightOak,land)
+}
+
+function neighbourhood() {
+  if (!hasNeighbourhood()) return
+  const [w,d]=reachOfWorld[C], front=3.5, back=front-d, mid=front-d/2
+  const saved=seed
+  seed=1732
+  const night=C===5 || C===8
+  const land=group(...townPoint(0,0,0).toArray())
+  land.name='Neighbourhood'
+  if(homeInterior())land.scale.setScalar(2)
+  land.userData.moving=true
+  const turf=night ? 0x466259 : C===4 ? 0x99a04f : 0x8da661
+  // Extend the rock below the new perimeter, preserving the existing room floor.
+  const first=world.children.length
+  island(w,d,true,true)
+  for(const part of world.children.slice(first)){
+    part.position.z+=mid
+    part.position.y+=.13
+    land.add(part)
+  }
+  box(0,-.39,mid,w,.69,d,0x76523e,land,.24)
+  box(0,-.12,mid,w+.03,.24,d+.03,turf,land,.105)
+  const turfSeed=seed
+  const meadow=paint(768,512,(ctx,w,h)=>{
+    ctx.fillStyle='#'+turf.toString(16)
+    ctx.fillRect(0,0,w,h)
+    for(let i=0;i<770;i++){
+      const x=random()*w,y=random()*h
+      oval(ctx,x,y,3+random()*36,2+random()*21,i%2?'#ffffaf13':'#2b442d12')
+    }
+    for(let j=0;j<5600;j++){
+      ctx.fillStyle=j%2?'#ffffaf55':'#2b442d42'
+      ctx.fillRect(w*random(),h*random(),1.4,2.3)
+    }
+  })
+  seed=turfSeed
+  const lawn=surface(land,0,.004,mid,w-.17,d-.17,meadow,0,1,true)
+  lawn.material=new T.MeshLambertMaterial({map:meadow})
+  lawn.receiveShadow=true
+  const crown=geo.treetop ??= new T.IcosahedronGeometry(1,1)
+  const leaf=(g,x,y,z,r,h,color)=>mesh(g,crown,color,x,y,z,r,h,r*.94)
+  function tree(x,z,s,i) {
+    const g=group(x,0,z,land)
+    g.scale.setScalar(s)
+    const palette=C===4?[0xb95d32,0xd48b3e,0xbb9b39,0x889444]:[0x537956,0x6c883c,0x87a449,0x418278]
+    shade(0,0,2.9,2.2,.73,.015,g)
+    cyl(0,.76,0,.092,1.53,walnut,g)
+    for(const sign of [-1,1]){
+      rod(g,[0,.74,0],[.41*sign,1.42,.11*sign],.048,oak)
+      leaf(g,.46*sign,1.55+sign*.18,.11*sign,.51,.63,palette[(i+1)%4])
+    }
+    leaf(g,0,2.08,0,.74,.91,palette[i%4])
+    for(let j=0;j<6;j++)leaf(g,.45*sin(j*2.4),2.36+.18*cos(j),.45*cos(j*2.4),.31,.36,palette[(i+1)%4])
+  }
+  function lamp(x,z){
+    cyl(x,.77,z,.035,1.54,dark,land)
+    cyl(x,.2,z,.072,.4,dark,land)
+    box(x,1.73,z,.32,.067,.32,walnut,land,.02)
+    glowMat(box(x,1.56,z,.19,.27,.19,milk,land),0xffdf94)
+    shine(x,1.58,z,night?1.7:.87,night?.7:.3,land)
+  }
+  function bench(x,z,angle) {
+    const g=group(x,0,z,land)
+    g.rotation.y=angle
+    for(const i of [-1,1]){
+      box(i*.57,.23,0,.069,.46,.46,walnut,g)
+      box(i*.57,.52,-.21,.066,.76,.062,walnut,g)
+    }
+    for(let i=0;i<3;i++)box(0,.46,.16*i-.16,1.56,.066,.145,lightOak,g,.018)
+    for(let i=0;i<2;i++)box(0,.69+i*.16,-.18,1.56,.139,.064,oak,g,.014)
+    shade(0,0,2.1,.95,.6,.02,g)
+  }
+  // In the last shot, bring up one household at a time, starting by the cot.
+  const panes=[]
+  function windowPane(o,x,z) {
+    if(homeInterior()&&o.parent.name==='Family home'){
+      glowMat(o,0xffcf88)
+      return
+    }
+    panes.push({o,start:36.1+Math.hypot(x-address.x,z-address.z)*.23+.43*sin(x*3+z)})
+  }
+  function finishWindows(){
+    world.updateMatrixWorld(true)
+    const glow=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),panes.length)
+    world.add(glow)
+    const unlit=new T.Color(0x344461), lit=new T.Color(night?0xffce77:0xffe6ad), tint=new T.Color()
+    panes.forEach(({o},i)=>{
+      glow.setMatrixAt(i,o.matrixWorld)
+      glow.setColorAt(i,lit)
+      o.removeFromParent()
+    })
+    if(C===8)scenery.push(()=>{
+      const quiet=$('still').checked||reducedMotion.matches
+      panes.forEach(({start},i)=>glow.setColorAt(i,tint.copy(unlit).lerp(lit,quiet?1:ease((t-start)/1.26))))
+      glow.instanceColor.needsUpdate=true
+    })
+  }
+  function cottage(x,z,s,cut,i=0,angle=0){
+    const g=group(x,0,z,land)
+    g.rotation.y=angle
+    g.scale.set(s,cut?s:s*(.86+.17*cos(i*2.45)),s)
+    if(cut){
+      g.name='Family home'
+      g.userData.moving=true
+    }
+    const plaster=[0xe5c393,0xb07155,0x96afa1,0xd69969][i%4]
+    const slate=[0x45465a,0x7c493b,0x43565b][i%3]
+    shade(0,0,6.8,4.8,.87,.012,g)
+    box(0,1.92,cut&&homeInterior()?-1.63:-1.29,4.4,3.84,.16,plaster,g)
+    for(const side of [-1,1]){
+      if(cut && homeInterior()){
+        // Follow the open side of the room. Keep the fascia but no wall across the actors.
+        box(side*2.13,C===8?.96:2.87,0,.14,1.91,2.58,plaster,g)
+      }else{
+      box(side*2.13,1.92,0,.14,3.84,2.58,plaster,g)
+      for(let j=0;j<2;j++){
+        box(side*2.21,1.06+j*1.91,0,.09,1.04,1.02,walnut,g)
+        for(const a of [-1,1])for(const b of [-1,1])
+          windowPane(box(side*2.26,1.06+j*1.91+a*.228,b*.223,.035,.39,.39,milk,g,0),x,z)
+      }
+      }
+      box(side*1.14,4.47,0,2.69,.19,3.12,slate,g,.035).rotation.z=-side*.51
+      for(let j=0;j<8;j++)
+        box(side*1.14,4.55,-1.42+j*.405,2.66,.048,.046,0x626274,g,0).rotation.z=-side*.51
+      box(side*1.14,4.47,1.56,2.72,.14,.086,lightOak,g).rotation.z=-side*.51
+    }
+    for(let j=0;j<10;j++)box(0,3.86+j*.122,0,4.28-j*.43,.128,2.61,plaster,g,0)
+    box(-1.27,4.92,-.61,.49,1.3,.48,0x975438,g)
+    box(-1.27,5.59,-.61,.57,.14,.55,walnut,g)
+    box(0,5.14,0,.189,.153,3.23,slate,g)
+    if(cut){
+      if(!homeInterior())for(let j=1;j<19;j++)box(2.2,j*.193,0,.024,.026,2.56,lightOak,g,0)
+      for(const side of [-1,1]){
+        box(side*1.087,1.82,1.36,2.24,.165,.14,walnut,g)
+        box(side*2.16,1.9,1.33,.117,3.8,.119,lightOak,g)
+      }
+      for(let j=0;j<3;j++)box(0,.049-j*.018,1.55+j*.19,1.5,.055,.19,lightOak,g)
+      if(C!==5&&C!==6)for(let j=0;j<3;j++)box(-.71,.405+j*.105,.51,1.48-j*.28,.11,.42,oak,g)
+      if(C!==5&&C!==6)for(const a of [-1,1])box(-.71+a*.51,.261,.51,.096,.39,.39,walnut,g)
+      if(C!==8)box(-.38,2.57,-.33,1.58,.171,.79,0x63899e,g,.082)
+      if(C!==8)ball(-1.25,2.63,-.31,.234,.152,.405,linen,g)
+    }
+    for(let j=0;j<3;j++)box(0,j*1.91,0,4.59,.17,2.84,oak,g)
+    if(!cut){
+      box(0,1.92,1.24,4.32,3.8,.12,plaster,g)
+      box(0,.81,1.34,.79,1.62,.1,green,g)
+      for(const a of [-1,1])for(const y of [1.08,2.94]){
+        box(a*1.29,y,1.32,1.01,1.12,.12,walnut,g)
+        windowPane(box(a*1.29,y,1.39,.86,.93,.04,linen,g),x,z)
+        box(a*1.29,y,1.43,.064,.95,.05,oak,g)
+        box(a*1.29,y,1.43,.88,.055,.05,oak,g)
+      }
+      return
+    }
+    // Downstairs, the green sofa. Above it, the cot and its five slats.
+    for(let j=0;j<2;j++){
+      if((j===0&&(C===5||C===6)) || (j===1&&C===8))continue
+      const y=j*1.91
+      box(0,y+.099,.19,2.93,.025,1.65,j?0xe7b562:0xad5742,g)
+      box(1.33,y+.36,-.37,.71,.63,.67,oak,g)
+      cyl(1.33,y+.839,-.37,.086,.38,walnut,g)
+      glowMat(cyl(1.33,y+1.1,-.37,.208,.31,milk,g),0xffdb83)
+      shine(1.33,y+1.1,-.33,2,.74,g)
+      box(-.62,y+1.38,-1.15,.87,.59,.08,walnut,g)
+      box(-.62,y+1.38,-1.09,.75,.48,.06,blue,g)
+      ball(-.49,y+1.44,-1.05,.11,.11,.02,milk,g)
+    }
+    if(C!==5&&C!==6){
+    box(-.63,.42,-.42,2.29,.61,1.05,green,g,.14)
+    box(-.63,.87,-.87,2.29,.75,.29,0x39746a,g,.12)
+    box(-1.22,.93,-.52,.56,.53,.21,rust,g,.1).rotation.z=.23
+    }
+    if(C!==8){
+    box(-.54,2.41,-.29,2.07,.28,.99,linen,g)
+    for(const a of [-1,1])box(-.54+a*1.02,2.56,-.29,.12,1.21,1.08,oak,g)
+    for(let j=0;j<5;j++)box(-1.31+j*.38,2.76,.22,.056,.73,.064,lightOak,g)
+    box(-.54,3.11,.22,2.07,.083,.09,oak,g)
+    }
+    for(let j=0;j<11;j++)box(-2.58,.33,-1.57+.32*j,.067,.66,.16,milk,g)
+    box(-2.58,.39,0,.055,.085,3.42,cream,g)
+    if(homeInterior()){
+      // Reveal the outer storey only after the camera clears the walls.
+      const finishes=new Map()
+      g.traverse(o=>{
+        if(!o.material)return
+        if(!finishes.has(o.material)){
+          const mat=o.material.clone()
+          finishes.set(o.material,{mat,base:mat.opacity})
+          mat.transparent=true
+          mat.depthWrite=!o.isSprite
+        }
+        o.material=finishes.get(o.material).mat
+        o.castShadow=false
+      })
+      world.userData.shell={g,finishes}
+    }
+  }
+  for(let j=0;j<Math.floor(w*3);j++){
+    const x=(random()-.5)*(w-1), z=back+.3+random()*.55
+    if(C===4 && Math.abs(x+6.24)<1.82)continue
+    leaf(land,x,.19,z,.24+random()*.26,.25,0x59783e)
+    if(j%2)daisy(land,x,.39,z+.18,j%3?milk:pink,j)
+  }
+  function border(x,z,count){
+    for(let j=0;j<count;j++){
+      const a=j*2.4, r=Math.sqrt(j/count)*.71
+      leaf(land,x+r*sin(a),.143,z+r*cos(a),.18+.1*random(),.147+random()*.23,j%2?0x819940:0x507846)
+      daisy(land,x+r*sin(a),.424,z+r*cos(a),[0xe48b71,cream,honey][j%3],j)
+    }
+  }
+  if(C===2){
+    for(let j=0;j<4;j++)tree(-5.45+j*3.42,-4.6,1.18+j*.09,j)
+    border(-5.42,1.78,11)
+    for(let j=0;j<15;j++)box(-5.82,.43,-2.51+.31*j,.083,.89,.172,cream,land,.021)
+    box(-5.86,.56,-.34,.113,.096,4.58,oak,land)
+    lamp(5.93,1.29)
+    bench(5.12,-4,.02)
+    lamp(-5.17,-2.85)
+    seed=saved
+    return
+  }
+  if(C<=4){
+    border(-w/2+.81,2.52,10)
+    border(w/2-.79,2.6,10)
+  }
+  cottage(address.x,address.z,1,true)
+  gardenCircuit(land)
+  border(-2.65,-5.94,12)
+  tree(-2.48,-7.18,.92,2)
+  border(-3.17,-7.72,8)
+  bench(-2.09,-5.24,-.19)
+  lamp(-3.51,-4.91)
+  border(-1.12,-6.22,7)
+  function vehicle(parent,x,z,angle,color,size){
+    const car=group(x,.08,z,parent)
+    car.rotation.y=angle
+    car.scale.setScalar(size)
+    box(0,.28,0,.65,.32,1.26,color,car,.11)
+    box(0,.5,0,.6,.34,.81,0x92b2b4,car,.11)
+    box(0,.656,0,.56,.066,.67,color,car)
+    for(const a of [-1,1])for(const b of [-1,1]){
+      cyl(.317*a,.139,.4*b,.14,.083,dark,car).rotation.z=pi/2
+      ball(a*.2,.29,b*.62,.077,.06,.027,b>0?milk:rust,car)
+    }
+  }
+  border(-7.96,-4.97,9)
+  if(C===3){
+    tree(-8.66,-8.35,.74,1)
+    tree(.59,-6.4,1.08,2)
+    bench(1.26,-7.78,1.32)
+    finishWindows()
+    seed=saved
+    return
+  }
+  border(8.89,-7.67,9)
+  // A continuous path, with its own bank and concentric ripples.
+  const curve=new T.CatmullRomCurve3([[1.39,-4.07],[2,-5.4],[6.6,-5],[8.1,-6.7],[6.52,-9.79],[2.09,-9.74],[.36,-8],[1.84,-5.33]].map(([x,z])=>new V(x,.029,z)))
+  const verts=[],ids=[]
+  for(let j=0;j<=96;j++){
+    const p=curve.getPoint(j/96), q=curve.getTangent(j/96)
+    for(const sign of [-1,1])verts.push(p.x+.389*sign*q.z,p.y,p.z-.389*sign*q.x)
+    const a=j*2
+    if(j)ids.push(a-2,a-1,a,a-1,a+1,a)
+  }
+  const pathGeo=new T.BufferGeometry()
+  pathGeo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+  pathGeo.setIndex(ids)
+  pathGeo.computeVertexNormals()
+  const path=add(land,new T.Mesh(pathGeo,new T.MeshLambertMaterial({color:0xd5ad75,side:T.DoubleSide})))
+  path.userData.facet=path.receiveShadow=true
+  const pond=group(address.pondX,0,address.pondZ,land)
+  pond.name='Pond'
+  pond.userData.moving=true
+  for(const [y,r,color] of [[.04,1.56,0xaf9d72],[.061,1.44,0x528889],[.078,1.31,0x73abb1]]){
+    const pool=cyl(0,y,0,r,.024,color,pond)
+    pool.scale.x*=1.52
+  }
+  for(let i=0;i<3;i++){
+    const wave=mesh(pond,geo.ripple??=new T.TorusGeometry(1,.024,4,32),0xb5e4d8,-.5+i*.41,.1,.26*cos(i*4),1,1,1)
+    wave.rotation.x=-pi/2
+    animateSet(wave,now=>{
+      const radius=.247+.131*sin(now*1.26+i*1.8)
+      wave.scale.set(1.7*radius,radius,radius)
+    })
+  }
+  for(let j=0;j<22;j++){
+    const a=j*2.4
+    leaf(pond,2.31*sin(a),.094,1.46*cos(a),.086+.137*random(),.167,j%2?0x887559:0xaaa27e)
+  }
+  bench(6.39,-5.83,-.13)
+  bench(1.26,-7.78,1.32)
+  for(const [i,[x,z]] of [[C>=5?-9.37:-8.8,-6.15],[-9.26,-4.93],[-.61,-9.54],[2.6,-10.28],[7.99,-9.56],[9.14,-6.16],[9.54,-2.42]].entries())
+    tree(x,z,.8+.33*random(),i)
+  if(C>=5){
+    // A garden walk links the open room to the same park seen on the first lap.
+    const paving=night?0x958681:0xd7b890
+    function walk(x1,z1,x2,z2,width=.57){
+      const count=Math.ceil(Math.hypot(x2-x1,z2-z1)/.439)
+      for(let j=0;j<count;j++){
+        const p=(j+.5)/count
+        box(mix(x1,x2,p),.024,mix(z1,z2,p),width,.043,.394,paving,land,.025).rotation.y=Math.atan2(x2-x1,z2-z1)
+      }
+    }
+    walk(-9.26,-10.26,9.52,-10.26,.65)
+    // Retain the bike lane, the white fence and the gate directly below the house.
+    for(let i=0;i<22;i++){
+      const x=i*.68-7
+      if(Math.abs(x-address.x)<1.1)continue
+      box(x,.59,-3.067,.115,1.07,.124,linen,land)
+      box(x,.714,-3.074,.695,.086,.097,cream,land)
+      leaf(land,x,.36,-1.85,.49,.46,0x728747)
+      if(i%3===0)daisy(land,x,.715,-1.55,cream,i)
+    }
+    for(const x of [-3.76,4.286])lamp(x,-1.086)
+    for(const x of [-3,0,6])tree(x,-2.45,.83,3)
+    for(let j=0;j<10;j++)border(-6.38+j*1.415,2.89,6)
+    for(const side of [-1,1])border(side*9.15,2.66,8)
+  }
+  // Each address is permanent. A timber frame on the next lot becomes a
+  // finished home between visits, even if a player resumes at a later chapter.
+  const lane=-11.38, asphalt=night?0x3e4653:0x77736d, paving=0xbfb6a6
+  const count=[0,0,0,0,0,2,4,9,17][C]
+  land.userData.homes=count
+  function street(x,z,length,angle){
+    const g=group(x,0,z,land)
+    g.rotation.y=angle
+    box(0,.026,0,length,.055,1.54,asphalt,g,.02)
+    for(const side of [-1,1]){
+      box(0,.039,side*.874,length,.077,.224,paving,g,.021)
+      box(0,.061,side*.762,length,.049,.051,linen,g,.01)
+    }
+    const n=Math.floor(length/.82)
+    for(let j=0;j<n;j++)box(length*((j+.5)/n-.5),.058,0,.386,.007,.047,cream,g,0)
+    return g
+  }
+  function crossing(x,z,angle){
+    const g=group(x,0,z,land)
+    g.rotation.y=angle
+    for(let j=-3;j<=3;j++)box(.162*j,.067,0,.087,.011,.61,milk,g,0)
+  }
+  const exit=C>=6?11.13:9.76
+  street(0,lane,exit*2,0)
+  for(const x of [-8.62,-4.48,.35,4.72,8.42])lamp(x,-10.31)
+  const lots=[[-6.24,-13.84],[-1.87,-13.84],[2.56,-13.84],[6.98,-13.84],
+    [-13.31,-8.18,1],[-13.31,-3.98,1],[-13.31,.26,1],[13.31,-8.18,-1],[13.31,-3.98,-1],
+    [13.31,.26,-1],[-12.6,-20.28],[-8.43,-20.28],[-4.22,-20.28],[0,-20.28],
+    [4.22,-20.28],[8.43,-20.28],[12.6,-20.28]]
+  if(C===6){
+    street(-10.85,-9.45,4.02,pi/2)
+    for(let i=0;i<3;i++)box(-11.37+i*.52,.244,-7.47,.27,.45,.27,rust,land)
+  }
+  if(C>=7)for(const side of [-1,1]){
+    const x=side*10.85
+    street(x,-4.95,12.92,pi/2)
+    cyl(x,.038,1.37,1.27,.055,asphalt,land)
+    cyl(x,.071,1.37,.46,.063,cream,land)
+    leaf(land,x,.202,1.37,.38,.29,green)
+    lamp(x-side*1.02,-7.63)
+    lamp(x-side*1.02,-.08)
+    crossing(x,-10.11,0)
+    if(C===8)street(x,-14.64,6.43,pi/2)
+  }
+  if(C===8){
+    street(0,-17.84,30.4,0)
+    for(let j=0;j<9;j++){
+      const x=-8.96+j*2.22
+      tree(x,-16.04,.61+.17*cos(j),j)
+      if(j%2)lamp(x,-16.77)
+    }
+  }
+  for(let i=0;i<Math.min(lots.length,count+1);i++){
+    const [x,z,side=0]=lots[i], angle=side*pi/2
+    const lot=group(x,0,z,land)
+    lot.rotation.y=angle
+    const frame=i===count
+    const size=.54+.046*sin(i*7.53)
+    if(frame){
+      box(0,.065,0,2.49,.102,1.55,0xb6a692,lot)
+      for(const sign of [-1,1]){
+        for(let j=-2;j<=2;j++)box(j*.577,.711,sign*.69,.057,1.28,.069,lightOak,lot)
+        box(0,1.34,sign*.69,2.41,.087,.074,oak,lot)
+        for(const pitch of [-1,1])
+          box(.59*pitch,1.68,sign*.69,1.43,.07,.079,lightOak,lot).rotation.z=-pitch*.54
+      }
+      for(let j=0;j<4;j++)box(1.55,.095+j*.08,0,.33,.075,1.72,lightOak,lot)
+      continue
+    }
+    cottage(x,z,size,false,i+1,angle)
+    box(1.049,.039,.818,.84,.065,1.42,paving,lot,.025)
+    box(0,.044,1.08,.424,.058,.86,paving,lot,.022)
+    box(-.497,.29,1.349,.055,.56,.062,walnut,lot)
+    box(-.497,.58,1.349,.187,.167,.279,i%2?rust:blue,lot,.045)
+    for(let j=0;j<8;j++)box(-1.91+j*.159,.224,1.23,.089,.434,.054,cream,lot,.026)
+    box(-1.364,.241,1.21,1.208,.063,.054,lightOak,lot)
+    for(let j=0;j<3;j++)leaf(lot,-1.54,.178,.87-j*.43,.279,.275,0x59864a)
+    if(i%3!==1)vehicle(lot,1.03,.936,0,[rust,green,0xe9cea3,blue][i%4],.74)
+  }
+  if(C>=6){
+    vehicle(land,4.67,lane+.35,pi/2,0xd9b478,.87)
+    vehicle(land,-7.16,lane-.36,-pi/2,green,.82)
+  }
+  if(C>=7)vehicle(land,-10.51,-6.46,0,0xe3b891,.89)
+  if(C===8)vehicle(land,10.52,-2.79,pi,rust,.91)
+  if(C>=5 && C<8)for(let j=-4;j<=4;j++)tree(j*2.38,back+.77,.64+.18*sin(j),j+4)
+  if(C===7)for(const side of [-1,1]){
+    tree(12.68*side,-14.03,.93,1)
+    tree(11.16*side,-16.02,1.18,2)
+    border(10.82*side,-13.29,8)
+    bench(11.47*side,-13.82,-side*.49)
+  }
+  if(C>=6 && C<8)for(let j=0;j<5;j++)tree(-8.7+4.26*j,-15.04,.8+.15*cos(j),j)
+  finishWindows()
+  seed=saved
+}
+
 function outdoors() {
   landscape()
   avenue()
@@ -3291,12 +3814,11 @@ function outdoors() {
     leaf.rotation.y=i*3.71
   }
   island(15, 7, true)
-  box(0, -0.24, 0, 15, 0.45, 7, 0x87955c)
-  box(0, 0, 0.66, 15, 0.09, 2.8, 0xd4aa7a)
+  // Only raise the planted beds. The former rectangular lawn covered the gate.
+  box(.88,-.152,-2.04,12.48,.26,2.44,0x79934d,world,.13)
   for (let i = -7; i <= 7; i++) {
-    box(i, 0.08, -0.78, 0.94, 0.18, 0.24, milk)
-    box(i, 0.08, 2.1, 0.94, 0.18, 0.24, milk)
-    if (i % 3 == 0 && (i < 2 || C == 4)) canopy(i + 0.34 * sin(1.54 * i + 1), -2.29 + 0.218 * cos(i * 1.32), 0.66 + 0.21 * random())
+    if ((C===3 && (i===-3 || i===0)) || (C===4 && [-3,0,6].includes(i)))
+      canopy(i + .24*sin(i), -2.45 + .19*cos(i), i===-3 ? .67 : .46+.073*random())
   }
   for (let i = 0; i < 23; i++) shade(7 * sin(i * 93), 2.82 + 0.46 * cos(i * 57), 1.36, 0.851, 0.52, 0.016)
   if (C == 3) {
@@ -3884,6 +4406,7 @@ function batchRoom() {
     ...doorParts.map((row) => row[0]),
     ...Object.values(props).flat(),
   ])
+  world.userData.stringSurfaces=stringSurfaces(exclude)
   let bins = new Map()
   world.updateMatrixWorld(true)
   function collect(o, owner = world) {
@@ -4391,7 +4914,7 @@ function openView(goal, size, birth, street) {
   if (C === 8 || reducedMotion.matches || !openness) return size
   // Keep the sheet of paper registered to the pointer during a stroke.
   if (C === 2 && (stage === 4 || stage === 5) && !visitName()) return size
-  const span = [7.38, 8.75, 9.24, 9.85, 9.92, 8.4, 8.92, 5.65][C]
+  const span = [7.38, 6.65, 6.78, 6.9, 6.8, 6.36, 6.9, 5.65][C]
   const aspect = W / H
   const wide = span * Math.max(1, 0.94 / aspect)
   const limit = mix(1.37, 1.68, ease((aspect - 0.6) / 0.9))
@@ -4440,10 +4963,11 @@ function cameraBeat(birth, street, fixed) {
     if (street) {
       x = fixed ? 0 : tx
       z = 0.422
-      height = fixed ? 14 : 9.93
+      height = fixed ? 14 : 7.35
       ty = 1.06
       tight = Math.max(6.14, spread + 0.8)
     } else if (C < 7) x = 0.42
+    if(!fixed && !street)height=C===7?7.1:7.55
     if (C === 2) {
       tx = 0.011
       tz = 0.7
@@ -4459,11 +4983,12 @@ function cameraBeat(birth, street, fixed) {
       tight = stage === 3 ? 4.4 : 5.99
     }
     if (C === 6 && (stage === 2 || stage === 3)) tight = 4.24
-    if (C === 6 && stage >= 4 && stage < 10) {
-      pull = 1 - ease(u / 3)
-      if (stage >= 5) pull = 0
-      tx = 2.5
-      tz = -1.2
+    if (C === 6 && stage === 4) {
+      // Stay at the door through the wave. Follow the parent once the door closes.
+      pull = 1
+      tight = mix(4.24,5.38,ease(u/4))
+      tx = p.x
+      tz = mix(p.z,k.z,.42*(1-ease((u-3)/3)))
     }
     if (C === 7) {
       ty = 1.24
@@ -4518,7 +5043,7 @@ function cameraBeat(birth, street, fixed) {
   if (!birth && !fixed)
     size = Math.max(
       size,
-      ...[p, k].map((o) => ((Math.abs(o.x - goal.x - o.z + goal.z) * 1.42 + 1.86) * H) / W),
+      ...(K.root.visible ? [p,k] : [p]).map((o) => ((Math.abs(o.x - goal.x - o.z + goal.z) * 1.42 + 1.86) * H) / W),
     )
   // A wall keepsake can sit beyond both actors. Frame it before the
   // invitation appears, leaving space for the pulse on portrait screens.
@@ -4560,14 +5085,42 @@ function cameraBeat(birth, street, fixed) {
     goal.lerp(new V(2.18,.97,.5),station)
     size = mix(size,Math.max(5.35,4.98*H/W),station)
   }
-  const shift = C === 8 ? ease((t - 16) / 5) : 0
-  const pan = portrait ? 0 : shift * size * 0.29
+  // Compose around the family in room units. The town can grow independently
+  // of the lens, even when a room uses two units per street unit.
+  let vista=0
+  if(C>0 && C<7)vista=1-ease((t-2.4)/4.8)
+  if(C===4 && visitName()==='returnRide')vista=ease(visit.age/5.6)*(1-ease((visit.age-11.6)/6.35))
+  if(C===5 && stage===3)vista=ease((u-6)/6.5)
+  if(C===6 && stage===6)vista=ease((u-9)/6.4)
+  if(C===8)vista=ease((t-22)/9)
+  if(fixed || reducedMotion.matches)vista=0
+  if(vista>0){
+    const focus=birth?new V(0,1.13,-.45):p.clone().lerp(k,K.root.visible ? .5 : 0)
+    if(!birth)focus.y=1
+    const room=[0,6.1,6.55,6.35,6.25,6.7,7.05,0,7.4][C]
+    const aspect=W/H
+    const radius=birth?0:K.root.visible?Math.hypot(k.x-p.x,k.z-p.z):0
+    const fit=Math.max(room,2.8+.54*radius,Math.max(room*.82,radius+2.2)/aspect)
+    goal.lerp(focus,vista)
+    size=mix(size,fit,vista)
+  }
+  // Reserve the full neighbourhood for the background of the closing menu.
+  const shift = C===8 && mode==='loop' ? (fixed || reducedMotion.matches ? 1 : ease((t-33)/7)) : 0
+  if(shift){
+    const [width,depth]=reachOfWorld[C]
+    const wide=2*Math.max(.51*depth+.26*width+4.3,(width*.92+depth*.51+1.3)*H/W)
+    size*=Math.pow(wide/size,shift)
+    goal.lerp(townPoint(0,.84,3.5-depth/2),shift*size/wide)
+    vista=Math.max(vista,shift)
+  }
+  const pan = portrait ? 0 : shift * size * 0.184
   goal.x -= pan * 0.707
   goal.z += pan * 0.707
   goal.y += portrait ? shift * 1.31 : 0
   if (portrait && shift) size += shift * 2.65
+  else if(shift)size*=1+.32*shift
   if (!lens) lens = { at: goal.clone(), size, up: 10.5 }
-  const rate = response(street ? 3.85 : 2.35)
+  const rate = C===8 && mode==='loop' && (fixed || reducedMotion.matches) ? 1 : response(street ? 3.85 : 2.35)
   lens.at.lerp(goal, rate)
   lens.size = mix(lens.size, size, rate)
   // Move around the action only on wide screens. Drawing stays registered to the pointer.
@@ -4579,7 +5132,7 @@ function cameraBeat(birth, street, fixed) {
     : C === 7 ? -0.104 * ease(u / 7)
     : C === 5 ? 0.098 * ease((stage + 1) / 3)
     : street ? 0.049 * Math.tanh(k.x * 0.55) : 0
-  let dir = pi / 4 + follow(lens, 'orbit', beat * orbit, 3)
+  let dir = pi / 4 - .12*vista - .20*shift + follow(lens, 'orbit', beat * orbit, 3)
   const intimacy = birth ? ease((t-8)/5) : C === 7 ? 0.84 : C === 5 ? 0.53 : 0
   lens.up = mix(lens.up, 10.5 + beat * (4.05 * cradleShot - 1.42 * intimacy), response(1.4))
   // Frame the fingers during the first squeeze, then return to the
@@ -4608,7 +5161,14 @@ function cameraBeat(birth, street, fixed) {
   cam.right = (cam.top * W) / H
   cam.left = -cam.right
   cam.updateProjectionMatrix()
-  cam.position.copy(center).add(new V(15 * sin(dir), mix(lens.up, 7.25, lens.gripShot), 15 * cos(dir)))
+  cam.position.copy(center).add(new V(15 * sin(dir), mix(lens.up-1.49*vista, 7.25, lens.gripShot), 15 * cos(dir)).multiplyScalar(1+vista*(homeInterior()?2.05:.7)))
+  lens.vista=vista
+  const shell=world.userData.shell
+  if(shell){
+    const reveal=ease((lens.size* Math.min(1,W/H)-13)/8)
+    shell.g.visible=reveal>0
+    for(const {mat,base} of shell.finishes.values())mat.opacity=base*reveal
+  }
   cam.lookAt(center)
 }
 // A drag is relative to the original press, so a thumb can start beside
@@ -5260,6 +5820,8 @@ function init(c) {
   C = c
   if (world.background && world.background !== horizon) world.background.dispose()
   world.clear()
+  delete world.userData.shell
+  delete world.userData.filament
   hint = release = false
   stage = progress = t = u = beat = fade = 0
   next = time + 0.5
@@ -5425,6 +5987,7 @@ function init(c) {
   decorate()
   propSet()
   sparks()
+  neighbourhood()
   batchRoom()
 }
 // A small sequence of one-off invitations for each room. The child acts
@@ -7517,7 +8080,7 @@ function stepStory() {
   } else if (C === 8) {
     if (t > 15.6) remember(7)
     if (t > 17.2) say('last')
-    if (t > 23 && !speaking && !pendingLine) finishStory()
+    if (t > 33 && !speaking && !pendingLine) finishStory()
     return
   }
   pose(P, yaw, walk, reach, wave, sit, 0, C == 1 ? 0.343 : C == 7 ? 0.19 : 0.076)
@@ -7586,6 +8149,11 @@ function stepStory() {
   }
   if (C === 4) {
     if (reach && stage <= 2) touch(P,1,saddlePoint(props.seatLift ?? 0))
+    // Keep the hand hovering for a beat after the seat slips away.
+    if(stage===2 && u<3.4) {
+      const hand=P.arms[1].userData.fore.localToWorld(new V(0,-.298,0))
+      touch(P,1,hand.lerp(saddlePoint(1),1-ease((u-.67)/2.73)))
+    }
     pedalPose(kv)
   }
   // The child takes their keepsake during "pick", never on the parent's
@@ -7681,6 +8249,7 @@ const film = (() => {
     span: { value: 7 },
     mood: { value: new T.Vector3() },
     power: { value: 1 },
+    nurseryPool: { value: -1 },
     shoulder: { value: 0 },
     warmth: { value: 0 },
     centre: { value: new T.Vector2() },
@@ -7703,7 +8272,7 @@ const film = (() => {
  uniform sampler2D frameTex,zTex,mistTex,clouds;
  uniform float wind;
  uniform vec2 px,centre;
- uniform float span,power,warmth,shoulder;
+ uniform float span,power,warmth,shoulder,nurseryPool;
  uniform vec3 mood,shaftTint;
  uniform mat4 cameraBasis;
  uniform float windowMode,focal,aperture;
@@ -7797,6 +8366,12 @@ const film = (() => {
  // Roll bright pavement and petals into the display range without dimming the figures.
  vec3 highlights=max(col-.55,vec3(0.));
  col-=shoulder*highlights*(1.-1./(1.+2.6*highlights));
+ if(nurseryPool>=0.){
+   vec3 surface=(cameraBasis*vec4(xy*span*vec2(px.y/px.x,1.),-(.1+99.9*z),1.)).xyz;
+   vec3 delta=(surface-vec3(.0,1.49,-.51))*vec3(.93,.79,1.);
+   float pool=1.-smoothstep(.64+nurseryPool*1.8,1.68+nurseryPool*2.8,length(delta));
+   col*=mix(vec3(.015,.024,.047)+.66*nurseryPool,vec3(1.),pool);
+ }
  col=pow(max(col,vec3(.0)),vec3(.455));
  col=col*1.079-.041;
  col+=(grain-.5)*.019;
@@ -7843,7 +8418,9 @@ const film = (() => {
       ][C === 8 ? 0 : C],
     )
     uniforms.shoulder.value = C === 3 ? 1 : C === 4 ? 0.76 : 0
-    uniforms.power.value = C === 5 ? 1.11 : C === 0 || C === 8 ? 1.07 : 1.02
+    uniforms.nurseryPool.value = C===0 ? cl(.61*discovered + .31*openness + .31*warmth + .14*ease(stage/2)) : -1
+    uniforms.aperture.value *= 1-lens.vista
+    uniforms.power.value = [1.04,.89,1.02,1.06,1.1,1.19,1.13,1.14,1.25][C]
     uniforms.centre.value.set(0.5, 0.49)
     if (birth) {
       hero.userData.syncFigure()
@@ -7853,6 +8430,7 @@ const film = (() => {
       K.root.userData.syncFigure()
       partner?.root.userData.syncFigure()
     }
+    connectingLight()
     R.setRenderTarget(target)
     R.render(world, cam)
     quad.material = collect
@@ -7863,6 +8441,254 @@ const film = (() => {
     R.render(quad, passCamera)
   }
 })()
+
+// World-space filament. The depth buffer lets hands, sleeves and handlebars
+// pass in front of it. A narrow core and softer halo share one strip.
+// Take furniture bounds before the static batches remove their source meshes.
+// Moving toys keep their own transforms. Ignore particles, the district outside
+// the room and the two people who own the ends of the string.
+function stringSurfaces(movingRoots){
+  const fixed=[], mobile=[]
+  const actors=new Set([P?.root,K?.root,grand?.root,partner?.root,hero,infant?.parent])
+  const wheels=new Set(bike?.userData.wheels||[])
+  function capture(o,moving=false){
+    if(actors.has(o)||o.name==='Neighbourhood'||o.isSprite||o.isInstancedMesh)return
+    moving=moving||movingRoots.has(o)||o.userData.moving
+    if(!moving&&!o.visible)return
+    const tyre=wheels.has(o)
+    if(o.isMesh && !o.material.transparent && (tyre||o.geometry.isBoxGeometry||
+        o.geometry instanceof T.BoxGeometry || o.geometry.type==='CylinderGeometry' || o.geometry===sphere)){
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+      const bounds=o.geometry.boundingBox
+      const box=bounds.clone().applyMatrix4(o.matrixWorld)
+      if(moving||box.max.y>.005 && box.min.y<2.4){
+        const shape={box,tyre,round:o.geometry===sphere}
+        if(moving)mobile.push({...shape,o,bounds,parent:o.parent})
+        else fixed.push(shape)
+      }
+    }
+    if(!tyre)for(const child of o.children)capture(child,moving)
+  }
+  world.updateMatrixWorld(true)
+  capture(world)
+  return ()=>{
+    const shapes=fixed.slice()
+    outer:for(const shape of mobile){
+      const {o,bounds,box}=shape
+      const parent=o.parent||shape.parent
+      for(let p=parent;p;p=p.parent)if(!p.visible)continue outer
+      if(!o.visible)continue
+      // Instancing detaches the source mesh but preserves its local pose.
+      if(o.parent)o.updateWorldMatrix(true,false)
+      else{
+        parent.updateWorldMatrix(true,false)
+        o.matrixWorld.multiplyMatrices(parent.matrixWorld,o.matrix)
+      }
+      box.copy(bounds).applyMatrix4(o.matrixWorld)
+      // A spinning wheel's square bounding box grows at 45 degrees. Use
+      // its axle and outside radius instead, independently of wheel phase.
+      if(shape.tyre){
+        const e=o.matrixWorld.elements
+        const r=.432
+        const dx=r*Math.hypot(e[0],e[4])+.057*Math.abs(e[8])
+        const dz=r*Math.hypot(e[2],e[6])+.057*Math.abs(e[10])
+        box.min.set(e[12]-dx,e[13]-r,e[14]-dz)
+        box.max.set(e[12]+dx,e[13]+r,e[14]+dz)
+      }
+      shapes.push(shape)
+    }
+    return shapes
+  }
+}
+
+// Solve a cable under gravity between pins. Subtracting the free-hanging
+// parabola turns the supported cable into the upper hull of the obstacles.
+// Each free section then sags independently between its two contacts.
+function hangingString(n){
+  const rest=new Float64Array(n+1), floor=new Float64Array(n+1)
+  const hull=new Int32Array(n+1), points=Array.from({length:n+1},()=>new V())
+  const previousA=new V(),previousB=new V()
+  let drop=0,speed=0,started=false
+  return (a,b,shapes,elapsed,quiet=false)=>{
+    const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)
+    const target=.47*(1-Math.exp(-d*.69))*ease(d/.48)
+    if(!started||quiet||elapsed>.22||previousA.distanceTo(a)+previousB.distanceTo(b)>1.22){
+      drop=target;speed=0
+    }else{
+      const steps=Math.ceil(elapsed*120)
+      for(let j=0;j<steps;j++){
+        const h=elapsed/steps
+        speed+=(151*(target-drop)-17*speed)*h
+        drop+=speed*h
+      }
+    }
+    previousA.copy(a);previousB.copy(b);started=true
+    floor.fill(.022)
+    // Clip the entire horizontal span to each footprint. Round out to the
+    // adjacent nodes so a narrow slat cannot pass between two samples.
+    const pad=.019
+    for(const {box,round,tyre} of shapes){
+      const {min,max}=box
+      if(max.y<.01||min.y>Math.max(a.y,b.y)+.06||max.y>Math.max(a.y,b.y)+.61)continue
+      let lo=0,hi=1
+      if(Math.abs(dx)<1e-7){
+        if(a.x<min.x-pad||a.x>max.x+pad)continue
+      }else{
+        const l=(min.x-pad-a.x)/dx,r=(max.x+pad-a.x)/dx
+        lo=Math.max(lo,Math.min(l,r));hi=Math.min(hi,Math.max(l,r))
+      }
+      if(lo>hi)continue
+      if(Math.abs(dz)<1e-7){
+        if(a.z<min.z-pad||a.z>max.z+pad)continue
+      }else{
+        const l=(min.z-pad-a.z)/dz,r=(max.z+pad-a.z)/dz
+        lo=Math.max(lo,Math.min(l,r));hi=Math.min(hi,Math.max(l,r))
+      }
+      if(lo>hi)continue
+      if(lo===0&&a.y<max.y-pad||hi===1&&b.y<max.y-pad)continue
+      for(let i=Math.max(1,Math.floor(lo*n));i<=Math.min(n-1,Math.ceil(hi*n));i++){
+        let height=max.y
+        if(round||tyre){
+          const rx=(max.x-min.x)/2,rz=(max.z-min.z)/2
+          const x=Math.max(0,Math.abs(a.x+dx*i/n-min.x-rx)-pad-Math.abs(dx)/n)
+          const z=Math.max(0,Math.abs(a.z+dz*i/n-min.z-rz)-pad-Math.abs(dz)/n)
+          const rr=tyre?(x*x+z*z)/(.432*.432):(x/rx)**2+(z/rz)**2
+          if(rr>1)continue
+          height-=(max.y-min.y)*.5*(1-Math.sqrt(1-rr))
+        }
+        floor[i]=Math.max(floor[i],height+pad)
+      }
+    }
+    floor[0]=a.y;floor[n]=b.y
+    let count=0
+    for(let i=0;i<=n;i++){
+      const q=i/n
+      rest[i]=floor[i]+4*drop*q*(1-q)
+      while(count>1){
+        const j=hull[count-2],k=hull[count-1]
+        if((rest[k]-rest[j])*(i-k)>(rest[i]-rest[k])*(k-j))break
+        count--
+      }
+      hull[count++]=i
+    }
+    for(let k=1;k<count;k++){
+      const l=hull[k-1],r=hull[k]
+      for(let i=l;i<=r;i++){
+        const q=i/n
+        points[i].set(a.x+q*dx,mix(rest[l],rest[r],(i-l)/(r-l))-4*drop*q*(1-q),a.z+q*dz)
+      }
+    }
+    return points
+  }
+}
+
+function makeFilament(){
+  const n=96, geometry=new T.BufferGeometry()
+  const solve=hangingString(n)
+  let last=-Infinity
+  const pos=new T.BufferAttribute(new Float32Array((n+1)*6),3)
+  pos.setUsage(T.DynamicDrawUsage)
+  const uv=[],tri=[]
+  for(let i=0;i<=n;i++){
+    uv.push(i/n,-1,i/n,1)
+    const a=i*2
+    if(i<n)tri.push(a,a+1,a+2,a+2,a+1,a+3)
+  }
+  geometry.setAttribute('position',pos)
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geometry.setIndex(tri)
+  const uniforms={strength:{value:0}, clock:{value:0}}
+  const material=new T.ShaderMaterial({
+    uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+    vertexShader:`varying vec2 st;
+      void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 st;
+      uniform float strength,clock;
+      void main(){
+        float edge=abs(st.y);
+        float dust=pow(max(0.,cos(35.*st.x-3.7*clock)),18.);
+        float spark=exp(-pow(abs(st.x-fract(.32*clock))*12.,2.))*sin(st.x*3.14159);
+        float core=1.-smoothstep(.024,.11,edge);
+        float veil=exp(-edge*5.4)*(1.-smoothstep(.69,1.,edge));
+        vec3 gold=vec3(1.,.38,.035)*veil*(1.21+spark+ dust*.4);
+        vec3 white=vec3(1.,.82,.29)*core*(2.25+spark);
+        gl_FragColor=vec4(gold+white,strength);
+      }`,
+  })
+  material.forceSinglePass=true
+  const strand=add(world,new T.Mesh(geometry,material))
+  strand.name="Family light"
+  strand.userData.facet=true
+  strand.frustumCulled=false
+  const ends=[0,1].map(()=>shine(0,0,0,.29,.65))
+  const fwd=new V(), lateral=new V(), p=new V(), span=new V()
+  return (a,b,alpha,now)=>{
+    const length=span.subVectors(b,a).length()
+    const scale=Math.max(.034,Math.min(.32,Math.max(.116,16*cam.top*2/H)))
+    const reach=ease(length/.54)
+    cam.getWorldDirection(fwd)
+
+    strand.visible=alpha>.001 && length>.056
+    uniforms.strength.value=alpha
+    uniforms.clock.value=now
+    for(let j=0;j<2;j++){
+      const dot=ends[j]
+      dot.visible=alpha>.001
+      dot.position.copy(j?b:a).addScaledVector(fwd,-.062)
+      dot.material.opacity=alpha*(.77-.21*reach)
+      dot.scale.setScalar(scale*(3.63-.88*reach))
+    }
+    if(!strand.visible)return
+    const points=solve(a,b,world.userData.stringSurfaces(),Math.max(0,time-last),$('still').checked||reducedMotion.matches)
+    last=time
+    for(let i=0;i<=n;i++){
+      p.copy(points[i])
+      const tangent=span.subVectors(points[Math.min(n,i+1)],points[Math.max(0,i-1)])
+      lateral.crossVectors(tangent,fwd).normalize().multiplyScalar(scale)
+      for(let j=0;j<2;j++){
+        const d=j*2-1
+        pos.setXYZ(i*2+j,p.x+lateral.x*d,p.y+lateral.y*d,p.z+lateral.z*d)
+      }
+    }
+    pos.needsUpdate=true
+  }
+}
+function connectingLight(){
+  const draw=world.userData.filament??=makeFilament()
+  const palm=(person,side)=>person.arms[side].userData.fore.localToWorld(new V(0,-.317,0))
+  const name=visitName()
+  let a,b,amount=0
+  if(C===0||C===8){
+    const index=hero.userData.sleeves.find(row=>row.side<0).palm.userData.digits[0]
+    a=index.localToWorld(new V(0,0,.078))
+    b=infant.localToWorld(new V(0,.319,.033))
+    amount=C===0 ? ease((cradleAge-15.7)/2)*(stage<2?1:1-ease(u/2))*(1-lens.gripShot)
+      : ease((t-14)/3)*(1-ease((t-22)/4))
+    if(C===8 && grand)a=palm(grand,1)
+  }else{
+    a=palm(P,1)
+    b=palm(K,0)
+    if(C===4){
+      const high=name==='highFive'
+      if(high)a=palm(P,0)
+      else b=bike.localToWorld(new V(-.177,1.115,.086))
+      amount=high ? ease(visit.age/1.8)*(1-ease((visit.age-4)/2))
+        : name==='returnRide' ? 1-ease((visit.age-15.4)/2.6)
+        : stage>=1 ? 1 : warmth
+    }else if(C===1||C===3){
+      amount=joined ? 1 : stage===2 || (C===3&&stage===4) ? 1-ease((u-5)/4) : warmth*.58
+    }else if(C===2){
+      amount=stage<3 ? warmth*.69 : 0
+    }else if(C===5){
+      amount=stage>=2 ? 1 : stage===1 ? ease(u/1.4) : 0
+    }else if(C===6){
+      amount=stage===3 ? 1 : stage===4 ? 1-ease(u/3.46) : 0
+    }else if(C===7)amount=stage?ease(u/1.5):0
+    if(!K.root.visible)amount=0
+  }
+  const quiet=$('still').checked||reducedMotion.matches
+  draw(a,b,amount*(1-ease(fade))*($('soft').checked ? .49 : .94),quiet?0:breezeTime)
+}
 
 function render() {
   let birth = C == 0 || C == 8,

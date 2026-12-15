@@ -135,6 +135,22 @@ window.transferCheck=()=>{
  if(info.maxSlip>.001||info.maxLength>.445)throw Error(JSON.stringify(info))
  return info
 }
+window.cordCheck=()=>{
+ const solve=hangingString(96),surfaces=world.userData.stringSurfaces()
+ const a=new V(.34,1.32,-1.07),b=new V(.34,1.32,-.08)
+ const free=solve(a,b,[],0,true)[48].y
+ const rail=solve(a,b,surfaces,0,true)[48].y
+ a.y=b.y=1.9
+ const raised=solve(a,b,surfaces,1/60)[48].y
+ if(!(free<1.15 && rail>1.22 && rail<1.26 && raised>1.6))throw Error('Cot contact '+[free,rail,raised])
+ a.set(-2,.23,0);b.set(2,.23,0)
+ const slat={box:new T.Box3(new V(.021,0,-.1),new V(.023,.34,.1))}
+ const line=solve(a,b,[slat],0,true)
+ if(line[48].y<.35||line[49].y<.35||line.some(p=>p.y<.0219))throw Error('Narrow slat or floor')
+ slat.box.translate(new V(0,0,1))
+ if(solve(a,b,[slat],1/60)[48].y>.03)throw Error('String stuck')
+ return {free,rail,raised}
+}
 window.lightCheck=()=>{
  const {sky,sun,top,bottom,strength}=lightRig
  $('hints').checked=false
@@ -346,6 +362,8 @@ window.run=(stop,wait=1)=>{
  let seen=new Set(),physical=false,walkGap=0,walkSamples=0
  const drags=new Set()
  let pourFrames=0,litNotes=0
+ const spans=Array(9).fill(0)
+ let litRide=false
  let left=Infinity,right=-Infinity,swayLeft=false, swayRight=false, trainLeft=false,trainReverse=false
  const cues=stop==='cues'
  if(cues){$('narrate').checked=false;hush();buttonDown=false}
@@ -478,6 +496,62 @@ window.run=(stop,wait=1)=>{
   if(C===5&&stage>=2&&P.motion.sit<.99)throw Error("Lost seated pose")
  }
  cameraBeat(!C||C===8,C===3||C===4,$('still').checked);if(!C||C===8)cradleMotion()
+ if(cues && (C===0 || (C===4 && stage===2 && !visitName() && u>1 && u<2))){
+   cam.updateMatrixWorld()
+   connectingLight()
+   if(C===4){
+     const light=world.getObjectByName('Family light')
+     if(!light?.visible || light.material.uniforms.strength.value<.4 ||
+        !light.geometry.attributes.position.array.every(Number.isFinite))throw Error('Lost light during solo ride')
+     if(!litRide){
+       const tyres=world.userData.stringSurfaces().filter(o=>o.tyre)
+       if(tyres.length!==2)throw Error('Wheel supports '+tyres.length)
+       for(const tyre of tyres){
+         const a=tyre.box.getCenter(new V())
+         a.x-=.65;a.y=tyre.box.max.y+.12
+         const b=a.clone();b.x+=1.3
+         const mid=hangingString(96)(a,b,[tyre],0,true)[48].y
+         if(Math.abs(mid-tyre.box.max.y-.019)>.001)throw Error('Wheel contact')
+       }
+     }
+     litRide=true
+   }
+ }
+ if(cues && C>=3 && C!==7 && !spans[C]){
+   const trail=world.getObjectByName('Garden circuit')
+   if(!trail)throw Error('Missing garden circuit '+C)
+   const points=trail.geometry.attributes.position
+   const at=i=>new V().fromBufferAttribute(points,i)
+   for(let i=0;i<2;i++){
+     if(at(i).distanceTo(at(points.count-2+i))>.0001)throw Error('Open footpath '+C)
+   }
+   for(let i=2;i<points.count;i+=2){
+     if(at(i).distanceTo(at(i+1))<.85 || at(i).distanceTo(at(i-2))>.35 ||
+        at(i+1).distanceTo(at(i-1))>.35)throw Error('Broken bend '+[C,i])
+   }
+   const house=world.getObjectByName('Family home')
+   if(!house || house.position.distanceTo(new V(-6.21,0,-6.36))>.001 ||
+      house.scale.distanceTo(new V(1,1,1))>.001)throw Error('Moved house '+C)
+   if(C>=5 && house.localToWorld(new V(0,C===8?2.01:.1,0)).length()>.001)throw Error('Detached interior')
+ }
+ if(C===7 && (lens.vista || world.children.some(o=>o.userData.homes!=null)))
+   throw Error('Hospital must stay isolated')
+ if(C===8 && !world.children.some(o=>o.userData.homes===17))
+   throw Error('Missing neighbourhood in the final nursery')
+ // Measure the opening on the short screen axis, independent of aspect ratio.
+ if(mode==='game' && !$('still').checked && (t>2 && t<2.8 || C===8&&t>29 || lens.vista>.98)){
+   const span=lens.size*Math.min(1,W/H)
+   spans[C]=Math.max(spans[C],span)
+   if(span>9)throw Error('Family too small '+[C,t,span])
+   if(C>0 && C<7){
+     cam.updateMatrixWorld()
+     for(const actor of [P,K]){
+       if(!actor.root.visible)continue
+       const point=actor.pos.clone().add(new V(0,.8,0)).project(cam)
+       if(Math.max(Math.abs(point.x),Math.abs(point.y))>.9)throw Error('Cropped family '+[C,t,point.x,point.y])
+     }
+   }
+ }
  if(cues && visitName()==='sway' && rockingPose()>.999){
    const child=infant.parent
    left=Math.min(left,child.position.x)
@@ -490,6 +564,11 @@ window.run=(stop,wait=1)=>{
  if(shot>=0){records.push(shot);if(!cues&&stop!=='skip')render();else shot=-1}
  if(fade){fade+=dt;if(fade>2.05){init(C+1)}}
  }
+ if(cues && !litRide)throw Error('No solo ride sampled')
+ if(cues && spans.some(span=>!span))throw Error('Missing chapter framing sample')
+ for(const i of [1,2,3,4,5,6,8]){
+   if(reachOfWorld[i][0]<=reachOfWorld[i===8?6:i-1][0])throw Error('World did not grow '+i)
+ }
  if(cues && (pourFrames<10 || litNotes<6))throw Error('Missing story detail '+JSON.stringify({pourFrames,litNotes}))
  if(cues && !(right-left>.25))throw Error('Insufficient rocking '+(right-left))
  if(cues&&(!trainReverse||!swayLeft||!swayRight||['sweep','pull','push','lift','sketch','pedal','lower'].some(action=>!drags.has(action))))
@@ -497,7 +576,7 @@ window.run=(stop,wait=1)=>{
  if(walkSamples<200)throw Error('Incomplete shared stride check')
  if(cycling.samples<85||cycling.saddle>.047||cycling.bar>.028||cycling.highFive>.092||
     cycling.contacts<1||cycling.contacts>7)throw Error('Bike contact '+JSON.stringify(cycling))
- return {mode,cycling,walkGap,walkSamples,cues:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
+ return {mode,spans,cycling,walkGap,walkSamples,cues:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
 }
 """
 temp=tempfile.TemporaryDirectory(dir='.')
@@ -522,6 +601,7 @@ with sync_playwright() as w:
    # Synchronous physics steps cannot wait for the audio clock.
    p.evaluate("document.getElementById('narrate').checked=false")
    p.evaluate("runStart('Mother')")
+   print('Cable',p.evaluate('cordCheck()'),flush=True)
    print('Light',p.evaluate('lightCheck()'),flush=True)
    p.evaluate("runStart('Mother')")
   export='export' in sys.argv and name=='Mother'
