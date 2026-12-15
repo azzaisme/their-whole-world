@@ -529,9 +529,25 @@ window.motionCheck=hz=>{
     if(C===3 && stage===4 && u===0){for(const key in old)delete old[key]}
     for(const [key,actor] of [['parent',P],['child',K]]){
       if(!actor.root.visible)continue
+      // Check the actual hip height and trunk angle over every stride.
+      // Exclude the toddler, the cyclist, seated poses and scene cuts.
+      const prev=old[key+'Position']
+      old[key+'Position']=actor.pos.clone()
+      const speed=prev ? Math.hypot(prev.x-actor.pos.x,prev.z-actor.pos.z)*hz : 0
+      if(C>0 && C<8 && !(actor===K && (C===1 || C===4)) &&
+         actor.motion.sit<.005 && speed>.008 && speed<4){
+        const hips=actor.legs.reduce((y,l)=>y+l.getWorldPosition(new V()).y,0)/(2*actor.s)
+        check('walkDrop',Math.max(0,.82-hips),.05)
+        check('walkTilt',Math.abs(actor.body.rotation.x),.28)
+        // The swing leg may fold freely. One leg must support the hips.
+        check('walkKnee',Math.min(...actor.legs.map(l=>
+          l.userData.knee.quaternion.angleTo(new T.Quaternion()))),.93)
+      }
       track(key+'Face',actor.head.localToWorld(new V(0,0,.2)),key==='parent'?5:3.5)
       for(const j of [0,1])track(key+j,palm(actor,j),5.4)
     }
+    if(C===1 && !action && stage===0 && progress>0)
+      check('turnGrip',palm(P,1).distanceTo(palm(K,0)),.075)
     // Watch the actual joint centers, including frames between holds.
     for(const actor of [P,K,...(C===7?[partner]:[])]){
       if(!actor.root.visible)continue
@@ -633,7 +649,7 @@ window.motionCheck=hz=>{
  }
  for(const key of ['baby','wrist','lunch','seatedCup','keepsake','bedside'])
    if(!(counts[key]>hz*10))throw Error('Missing motion samples '+key)
- for(const key of ['rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
+ for(const key of ['walkDrop','walkTilt','walkKnee','turnGrip','rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
    if(!(counts[key]>=hz*.25))throw Error('Missing pose samples '+key)
  return peak
 }

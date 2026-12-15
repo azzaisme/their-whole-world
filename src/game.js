@@ -2854,6 +2854,7 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   m.x = o.pos.x
   m.z = o.pos.z
   const traveling = walk && dist > 0.00001 && dist < 0.6
+  m.walking = dist > .00001 && dist < .6 && !sit
   // Follow the actual path, even when the child glances back.
   // Two short backward moves retain eye contact with the object.
   const backing = o===P && ((C===2 && visitName()==='admire') || (C===1 && visitName()==='roll'))
@@ -7335,10 +7336,13 @@ function interlude() {
         break
       }
       case 'stand':
-        walkTo(-0.57, 0.79)
+        // Clear the ball, then stand beside the toddler on the trailing side.
+        if (age < 1.18) walkTo(-1.64, .9)
+        else walkTo(-.09, .85)
         ks = 0
         kr = 1.34
-        tilt = 0.58 + 0.13 * ks
+        yaw = 1.72
+        tilt = .15
         grip = r > .934
         k.y = 0
         break
@@ -7439,7 +7443,7 @@ function interlude() {
         if (kw) ky = facing(k, new V(x, 0, z))
         yaw = pw ? facing(p, new V(x, 0, z)) : facing(p, k)
         if (!kw) ky = facing(k, p)
-        if (!kw && out) {
+        if (!kw && out && visit.running) {
           visit.atFlowers ??= age
           const gather = ease((age-visit.atFlowers)/.84)*(1-through(.89,1))
           ky = facing(k,new V(4.54,.34,1.76))
@@ -7570,12 +7574,12 @@ function interlude() {
         kr = 1.34
         ky = back ? -1.57 : 1.57
         k.y = 0.457
-        if (!back && !steady) walkTo(-4.71, 1.04, 0.76)
+        if (!back && !steady) walkTo(-4.61, 1.04, 0.76)
         if (bell) {
           if ((pressed && age > 0) || cross(2) || cross(3.6) || cross(6)) {
             here('bikeBell', 0.26, 1 + 0.022 * sin(time))
           }
-          tilt = 0.39
+          tilt = .15
           kn = 0.25
           if (pressed) props.ringTime = age
           const elapsed = age - Math.max(props.ringTime ?? -1, age>=6 ? 6 : age>=3.6 ? 3.6 : age>=2 ? 2 : -1)
@@ -7602,13 +7606,13 @@ function interlude() {
             if (cross(3.48)) here('cloth', 0.14, 1.3)
           }
         } else {
-          tilt = steady ? 0.39 * (1-through(0.14,0.52)) : 0.39
+          tilt = steady ? .15 * (1-through(0.14,0.52)) : .15
           kn = -0.1
         }
         yaw = facing(p, k)
         const bank = (name === 'practice' ? 0.14 : 0.034) * sin(time * 2.5) * (1 - q)
         alignCycle(bank)
-        if (!back && !pw && Math.abs(p.x-k.x+0.71)<0.06) {
+        if (!back && !pw && Math.abs(p.x-k.x+.61)<0.06) {
           const lift = steady ? mix(props.seatLift ?? 0, 1, through(0,0.47)) : 0
           if (lift < 1) pt = saddlePoint(lift)
         }
@@ -7772,10 +7776,10 @@ function interlude() {
     if (name === 'train' || name === 'pushBack') {
       const crouched =
         (name === 'train' ? through(0.164, 0.292) : 1) *
-        (name === 'pushBack' ? 1 - through(.814,.908) : 1)
+        (name === 'pushBack' ? 1 - through(.766,.84) : 1)
       childBend(crouched, 0.716 * crouched)
     }
-    if (name==='garden' && visit.atFlowers!=null) {
+    if (name==='garden' && !kw && visit.atFlowers!=null) {
       const gather = ease((age-visit.atFlowers)/.84)*(1-through(.89,1))
       childBend(gather,.64*gather)
     }
@@ -8361,8 +8365,13 @@ function crouch(bow) {
     (C === 3 && !stage)
   const gathering = C===1 && (stage===4 && visitName()!=='measure' || stage===3 && !visitName() && bow>0)
   const depth = gathering ? .348 : low ? ease((bow-.25)/.42)*(C===1 && stage>=0 ? .29 : .498) : 0
-  follow(m, 'drop', depth * (1 - m.lift * .82), 11.6)
-  follow(m, 'bow', bow + (C >= 6 ? .084 : 0), 11)
+  // The legs straighten over the planted feet before the first stride.
+  // Include scripted travel and the last short step onto a mark.
+  const stride = m.rising || m.walking
+  m.rising = false
+  const pitch = bow + (C >= 6 ? .084 : 0)
+  follow(m, 'drop', stride ? 0 : depth, stride ? 16 : 11.6)
+  follow(m, 'bow', stride ? Math.min(.15, pitch) : pitch, stride ? 15 : 11)
   const tilt = m.bow
   P.body.position.z = -0.82 * sin(tilt) * P.s
   P.body.rotation.x = tilt
@@ -8461,12 +8470,18 @@ function end() {
     held = false
   }
 }
+function standBeforeStep(o) {
+  if (o !== P || !(o.motion.drop > .01 || o.motion.bow > .21)) return false
+  o.motion.rising = true
+  return true
+}
 function move(o, x, z, speed = 1.53) {
   if (o === P && C >= 6) speed *= 0.76
   let a = x - o.pos.x,
     b = z - o.pos.z,
     d = Math.hypot(a, b),
     p = Math.min(1, (speed * dt) / (d || 1))
+  if (d > .00001 && standBeforeStep(o)) return true
   o.pos.x += a * p
   o.pos.z += b * p
   return d > 0.04
@@ -8612,7 +8627,8 @@ function join(i, j, ratio = 0.53) {
     const give = held && !release ? Math.tanh(-motion.y) * ease(motion.recent / .36) : 0
     pt.y += follow(props,'handLift',.065 * give + (held && !release ? .032 : 0),10)
   }
-  if ((C === 1 || C === 3) && stage <= 1 && !visitName()) {
+  if ((C === 1 && visitName() === 'stand') ||
+      ((C === 1 || C === 3) && stage <= 1 && !visitName())) {
     // Find a shared point in both reach spheres. Preserve the arc of the
     // joined hands perpendicular to the shoulder line as far as possible.
     const axis = childShoulder.clone().sub(parentShoulder)
@@ -8723,6 +8739,7 @@ function stepStory() {
     b = +(keys.KeyS || keys.ArrowDown || false) - +(keys.KeyW || keys.ArrowUp || false) + axis[1]
   function free() {
     if (Math.hypot(a, b) > 0.15) {
+      if (standBeforeStep(P)) return
       yaw = angle + Math.atan2(a, b)
       walk = 1
       let street = C === 3 || C === 4,
@@ -8767,7 +8784,10 @@ function stepStory() {
     hint = !h
     if (h) {
       sustaining = true
-      walk = +move(P, x, z)
+      // Finish even the last small step before starting the reach, so a
+      // second pickup on this mark never triggers another stand and step.
+      const approaching = move(P, x, z)
+      walk = +(approaching || Math.hypot(x - p.x, z - p.z) > .00001)
       yaw = walk ? Math.atan2(x - p.x, z - p.z) : face
       if (!walk) {
         reach = amount
@@ -8914,10 +8934,13 @@ function stepStory() {
         if (u > turn + 2) advance(0)
       }
     } else if (!stage) {
-      ky = mix(-1.13, pi/2, ease((progress-0.07)/0.75))
+      // Keep the inside hand clasped and the outside arm free for balance.
+      // Turn from the stance at the end of the rise, looking up first.
+      ky = pi/2 * ease((progress-.07)/.82)
+      kn = -.26*(1-ease(progress/.62))
       kr = 1.3
-      if (approach(-0.57, 0.79, 1.96)) {
-        bow = 0.58
+      if (approach(-.09, .85, 1.72)) {
+        bow = .15
         connected = true
         if (charge(1.7)) change(1)
       }
@@ -8929,12 +8952,12 @@ function stepStory() {
         kw = walk = 1
       }
       k.x = 0.14 + 1.66 * progress
-      p.x = k.x - 0.71 + 0.112 * ease(progress / 0.14)
+      p.x = k.x - .23
       ky = 1.47
-      yaw = 1.92
+      yaw = 1.72
       lean = .038*sin(time*5)
       kr = 1.16
-      bow = 0.543
+      bow = .15 + .29 * ease((3.4-recover)/.6) * ease(recover/1.05)
       connected = true
       if (progress >= 1) {
         release = h
@@ -9155,12 +9178,12 @@ function stepStory() {
     kr = 1.45
     k.y = 0.457
     if (!stage) {
-      if (approach(k.x - 0.71, k.z + 0.34, 1.68)) {
-        bow = 0.39
+      if (approach(k.x - .61, k.z + 0.34, 1.68)) {
+        bow = .15
         if (charge(1.76)) change(1)
       }
     } else if (stage === 1) {
-      bow = 0.39
+      bow = .15
       reach = 1.13
       if (progress < 1) {
         // Coast through a missed push. The parent slows the bike by
@@ -9177,7 +9200,7 @@ function stepStory() {
       }
       ride = progress * 6.61
       k.x = -4 + ride
-      p.x = k.x - 0.71
+      p.x = k.x - .61
       if (progress === 1) {
         release = h
         // Preserve the lift already shown during the invitation. Resetting
@@ -9415,11 +9438,6 @@ function stepStory() {
   if (C === 7) bedsideGrip()
   if (connected) {
     join(1, 0, C == 1 ? 0.67 : 0.53)
-    if (C == 1 && stage === 0 && progress < .52) {
-      const leading = joined
-      join(0, 1, 0.68)
-      joined = leading
-    }
     if (C == 6) {
       // The last hug settles with a small squeeze and gives again just
       // before the child turns. Keep the keepsake tucked in the other arm.
