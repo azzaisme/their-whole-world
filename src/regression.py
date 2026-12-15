@@ -427,6 +427,14 @@ window.motionCheck=hz=>{
  $('narrate').checked=$('toggle').checked=$('hints').checked=false
  $('role').value=hz===60?'Father':'Mother'
  const palm=(actor,i)=>actor.arms[i].userData.fore.localToWorld(new V(0,-.294,0))
+ // Measure world-space constraints, including the intervals in which
+ // nothing should move. A continuous but sliding foot can pass a speed test.
+ const check=(key,value,limit)=>{
+   if(!Number.isFinite(value) || value>limit)
+     throw Error('Pose outside bounds '+[hz,C,stage,visitName(),t,key,value,limit])
+   peak[key]=Math.max(peak[key]||0,value)
+   counts[key]=(counts[key]||0)+1
+ }
  for(let chapter=0;chapter<9;chapter++){
   mode='game';init(chapter);dt=1/hz
   if(C===6)save.keepsake=hz===60?'block':'bear'
@@ -452,6 +460,15 @@ window.motionCheck=hz=>{
       cradleMotion()
       track('baby',infant.parent.userData.head.getWorldPosition(new V()),1.15)
       track('wrist',infant.userData.wrist.getWorldPosition(new V()),1.15)
+      const joint=infant.userData.elbow
+      const at=joint.getWorldPosition(new V())
+      const arm=infant.getWorldPosition(new V()).distanceTo(at)
+      const fore=infant.userData.wrist.getWorldPosition(new V()).distanceTo(at)
+      check('newbornLinks',Math.abs(arm/fore-.107/.115),1e-4)
+      if(!C && stage===3 && u>3){
+        for(const {palm} of hero.userData.sleeves)
+          check('rail',Math.abs(palm.getWorldPosition(new V()).y-1.277),.025)
+      }
       if(C===8 && t>=30)break
       continue
     }
@@ -464,6 +481,28 @@ window.motionCheck=hz=>{
     }
     if(C===1 && stage===0 && visit.stage===-1 && K.legs[0].getWorldPosition(new V()).y>.29)
       throw Error('Standing frame before the ball pass')
+    if(C===1 && stage===2 && u>2.75 && u<4.12 && !action){
+      const foot=K.legs[1].userData.shoe.getWorldPosition(new V())
+      old.plant ??= foot.clone()
+      check('plant',foot.distanceTo(old.plant),.003)
+    }
+    if(C===1 && action==='nestle' && visit.age>2){
+      for(const j of [0,1]){
+        const shoulder=K.body.localToWorld(new V(j?-.224:.224,1.238,-.035))
+        check('embrace',palm(P,j).distanceTo(shoulder),.036)
+      }
+    }
+    if(C===2 && stage===5 && !action && props.pencil && u>1.4){
+      const edge=drawPad.localToWorld(new V(-.038,.444,.047))
+      check('paper',palm(K,0).distanceTo(edge),.024)
+    }
+    if(C===3 && stage===3 && u>.6 && u<3.8 && !action){
+      check('wave',Math.max(0,.05+K.arms[0].getWorldPosition(new V()).y-palm(K,0).y),.03)
+      check('carrying',Math.max(0,palm(K,1).y-K.arms[1].getWorldPosition(new V()).y+.15),.02)
+    }
+    if(C===4 && stage===2 && !action && u>.48 && u<.88){
+      check('hover',palm(P,1).distanceTo(props.releasedAt),.14)
+    }
     if(C===3 && stage<4)track('lunch',props.lunch.position,2.8)
     if(C===5){
       const cup=props.cup0
@@ -473,6 +512,26 @@ window.motionCheck=hz=>{
         const handle=cup.localToWorld(new V(.108,0,0))
         if(palm(K,1).distanceTo(handle)>.046)throw Error('Tea handle slipped '+[hz,t,stage])
       }
+    }
+    if(C===5 && stage===3 && u>.8){
+      const head=K.head.getWorldPosition(new V()),shoulder=P.arms[1].getWorldPosition(new V())
+      check('shoulder',Math.abs(head.distanceTo(shoulder)-.306),.056)
+      for(const actor of [P,K]){
+        const hips=actor.legs.map(j=>j.getWorldPosition(new V()).y)
+        check('seat',Math.abs((hips[0]+hips[1])/2-.803),.037)
+      }
+    }
+    if(C===6 && ((action==='album' && visit.age>3.1) || (action==='wrap' && visit.age<9.8))){
+      for(const j of [0,1]){
+        const edge=props.frame.localToWorld(new V(j?-.213:.213,-.043,.022))
+        check('photo',palm(P,j).distanceTo(edge),.04)
+      }
+    }
+    if(C===7 && stage && u>2 && u<23 && held && props.bedReach>.99){
+      const gap=palm(K,0).distanceTo(palm(P,1))
+      check('visitor',gap,.025)
+      const span=K.arms[0].getWorldPosition(new V()).distanceTo(palm(K,0))
+      check('extension',span/K.s,.556)
     }
     if(C===6 && props.taken && K.root.visible){
       const item=save.keepsake==='bear'?toy:blocks[1]
@@ -484,6 +543,8 @@ window.motionCheck=hz=>{
  }
  for(const key of ['baby','wrist','lunch','seatedCup','keepsake','bedside'])
    if(!(counts[key]>hz*10))throw Error('Missing motion samples '+key)
+ for(const key of ['newbornLinks','rail','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
+   if(!(counts[key]>=hz*.25))throw Error('Missing pose samples '+key)
  return peak
 }
 window.runStart=(r)=>{
