@@ -135,6 +135,41 @@ window.transferCheck=()=>{
  if(info.maxSlip>.001||info.maxLength>.445)throw Error(JSON.stringify(info))
  return info
 }
+window.checkRock=()=>{
+ dt=1/60
+ const report={samples:0,reach:0,flexMin:180,flexMax:0,maxDist:0,step:0,slip:0,speed:0}
+ const feet=hero.userData.feet.map(({foot})=>foot.getWorldPosition(new V()))
+ let elbows=[]
+ stage=2;held=false;t=cradleAge=30;reachAmt=0;u=4
+ visit={stage,list:[['listen',8],['sway',14]],age:3.7,index:0,running:true}
+ for(let f=0; f<=1116;f++){
+   t+=dt;time=t;u+=dt;rock+=dt*1.77
+   if(f===258){visit.index++;held=true}
+   visit.age=f<258?3.7+f*dt:(f-258)*dt
+   cradleMotion()
+   const child=infant.parent
+   if(f===0)hero.userData.feet.forEach(({foot},i)=>feet[i]=foot.getWorldPosition(new V()))
+   hero.userData.feet.forEach(({foot},i)=>report.step=Math.max(report.step,foot.getWorldPosition(new V()).distanceTo(feet[i])))
+   for(const {joint,palm,side,shoulder} of hero.userData.sleeves){
+    const elbow=joint.getWorldPosition(new V())
+    if(elbows[side])report.speed=Math.max(report.speed,elbow.distanceTo(elbows[side])/dt)
+    elbows[side]=elbow
+    if(rockingPose()<.999)continue
+    const a=shoulder.clone().sub(joint.position),b=palm.position.clone().sub(joint.position)
+    const angle=a.angleTo(b)*180/Math.PI
+    report.flexMin=Math.min(report.flexMin,angle);report.flexMax=Math.max(report.flexMax,angle)
+    report.reach=Math.max(report.reach,a.length(),b.length())
+    report.maxDist=Math.max(report.maxDist,child.position.distanceTo(hero.localToWorld(new V(0,1.535,0))))
+    const anchor=child.localToWorld(new V(side<0?-.401:.153,side<0?-.044:-.127,-.117))
+    report.slip=Math.max(report.slip,palm.localToWorld(new V(0,0,.084)).distanceTo(anchor))
+    report.samples++
+   }
+ }
+ if(!(report.samples>1100 && report.step<.001 && report.slip<.001 && report.reach<.445 &&
+    report.speed<1.55 && report.maxDist<.76 && report.flexMin>45 && report.flexMax<135))
+   throw Error('Unstable cradle '+JSON.stringify(report))
+ return report
+}
 window.cordCheck=()=>{
  const solve=hangingString(96),surfaces=world.userData.stringSurfaces()
  const a=new V(.34,1.32,-1.07),b=new V(.34,1.32,-.08)
@@ -633,6 +668,8 @@ with sync_playwright() as w:
    print('Transfer',p.evaluate('transferCheck()'),flush=True)
    # Synchronous physics steps cannot wait for the audio clock.
    p.evaluate("document.getElementById('narrate').checked=false")
+   p.evaluate("runStart('Mother')")
+   print('Cradle',p.evaluate('checkRock()'),flush=True)
    p.evaluate("runStart('Mother')")
    print('Cable',p.evaluate('cordCheck()'),flush=True)
    print('Light',p.evaluate('lightCheck()'),flush=True)

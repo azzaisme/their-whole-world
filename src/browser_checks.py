@@ -27,7 +27,12 @@ with sync_playwright() as pw:
   return buttons.every((a,i)=>a.width>=44&&a.height>=44&&a.x>=0&&a.right<=innerWidth&&a.y>=0&&a.bottom<=innerHeight&&buttons.slice(i+1).every(b=>a.right<=b.x||b.right<=a.x||a.bottom<=b.y||b.bottom<=a.y))}"""),(w,h)
   p.focus('#gear');p.keyboard.press('Space')
   p.wait_for_selector('#panel[open]')
-  assert p.evaluate('panel.scrollWidth<=panel.clientWidth')
+  assert p.evaluate('''()=>panel.scrollWidth<=panel.clientWidth && document.activeElement.id==='vol' &&
+    [...document.querySelectorAll('#bar button:not([hidden])')].every(el=>{
+      const r=el.getBoundingClientRect()
+      return r.top>=0 && r.bottom<=innerHeight && r.width>=44 && r.height>=44 &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    })'''),(w,h)
   p.keyboard.press('Escape')
   p.wait_for_selector('#panel',state='hidden')
  print('Menu and keyboard OK',flush=True)
@@ -44,6 +49,24 @@ with sync_playwright() as pw:
  button(13);button(13);button(1);assert not p.evaluate('panel.open')
  print('Gamepad settings and mute OK',flush=True)
  p.close()
+ p=load()
+ p.keyboard.press('Tab')
+ assert p.evaluate("document.activeElement.id==='play'")
+ p.click('#gear')
+ p.locator('#vol').press('Home')
+ p.locator('#speech').press('End')
+ for key in ['narrate','subtitles','hints','toggle','soft','still']:
+  p.locator('#'+key).press('Space')
+ p.select_option('#role',label='Father')
+ p.reload()
+ p.click('#gear')
+ assert p.evaluate('[vol.value,speech.value,narrate.checked,subtitles.checked,hints.checked,toggle.checked,soft.checked,still.checked,role.value]')==['0','100',False,True,False,True,True,True,'Father']
+ p.click('#restart');p.click('#cancel');assert p.is_visible('#back')
+ p.close()
+ p=load('''localStorage.world3=JSON.stringify({vol:'bad',speech:999,narrate:[],subtitles:'false',role:'unknown'})''')
+ assert p.evaluate('[vol.value,speech.value,narrate.checked,subtitles.checked,role.value]')==['65','78',True,False,'Mother']
+ p.close()
+ print('Settings persistence, restart cancellation and damaged preferences OK',flush=True)
  p=load("""Object.defineProperty(window,'localStorage',{get(){throw new Error('disabled')}})""")
  p.click('#gear');assert p.locator('#storage').is_visible()
  p.close()
@@ -67,12 +90,18 @@ with sync_playwright() as pw:
  p.click('#collection');p.click('#revisit')
  p.wait_for_function('__og.state.mode==="game" && __og.state.chapter===1 && !__og.state.paused',timeout=90000)
  p.wait_for_selector('#pause')
+ # Sample at input dispatch, before the automatic crawl can finish and
+ # clear the gesture between the keyboard event and the next browser call.
+ p.evaluate('''()=>{window.presses=[];addEventListener("keydown",e=>{
+   if(e.code==="Space")presses.push([e.isTrusted,panel.open,__og.state.held])
+ })}''')
  for i in range(3):
   p.click('#pause')
   if i==1:p.keyboard.press('Escape')
   else:p.click('#back')
   p.keyboard.down('Space')
-  assert p.evaluate('!panel.open && __og.state.held')
+  presses=p.evaluate('presses')
+  assert presses==[[True,False,True]]*(i+1),presses
   p.keyboard.up('Space')
   assert not p.evaluate('__og.state.held')
  print('Partial album export, nested replay and immediate Space after resume OK',flush=True)

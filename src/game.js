@@ -46,7 +46,13 @@ function persist() {
 for (let id of ['vol', 'hints', 'toggle', 'soft', 'still', 'role', 'narrate', 'subtitles', 'speech']) {
   let el = $(id),
     key = el.type == 'checkbox' ? 'checked' : 'value'
-  el[key] = save[id] ?? el[key]
+  const saved = save[id]
+  // Old saves store slider values as strings. Reject malformed values instead
+  // of letting HTML turn "false" into a checked box or junk volume into 50%.
+  if (el.type === 'range') {
+    if (/^(100|[1-9]?\d)$/.test(String(saved)) && ['number','string'].includes(typeof saved)) el.value = saved
+  } else if (typeof saved === 'boolean' && el.type === 'checkbox') el.checked = saved
+  else if (id === 'role' && saved) el.value = saved
   el.oninput = () => {
     save[id] = el[key]
     persist()
@@ -1877,7 +1883,8 @@ function cradleLife() {
     age = born ? 0 : pickup ? 16.3 - 4.3 * pickup : cradleAge
   const phase = (start, span) => ease((age - start) / span)
   const step = phase(10.12, 1.86),
-    extend = phase(11.35, 1.57),
+    // Finish the arm movement independently so the reverse step never starts.
+    extend = phase(11.35, 1.57) * (1 - ease((pickup - .72) / .28)),
     lower = phase(12.56, 1.87)
   const clear = phase(14.64, 0.65),
     rise = phase(14.97, 1.23)
@@ -4768,8 +4775,9 @@ function pause() {
   audio?.suspend().catch(() => {})
   // Native dialogs restore the opener synchronously. Space must return to gameplay.
   if (document.activeElement === $('pause')) $('pause').blur()
+  $('settingsTitle').textContent = mode === 'menu' ? 'Settings' : 'Paused'
   panel.showModal()
-  panel.scrollTop=0
+  $('options').scrollTop=0
 }
 $('leave').onclick = () => {
   panel.close()
@@ -5207,7 +5215,7 @@ function cameraBeat(birth, street, fixed) {
   if (!fixed) {
     const close = ease(rockingPose())
     const expanded = openView(goal, size, birth, street)
-    size = mix(expanded, size * .82, close)
+    size = mix(expanded, size * .69, close)
     goal.lerp(new V(.03,1.51,-.64),close)
   }
   // See both ends of the railway in profile, and leave the window in frame.
@@ -5483,7 +5491,10 @@ function guidePlacement(kind, x, y, size) {
   // without putting a thumb over a face or a pair of joined hands.
   const margin = Math.min(74, W*.23, H*.23)
   const clamp = T.MathUtils.clamp
-  if (kind === 'touch' && (coarse.matches || cue.touch) && (joined || (!C && (stage === 0 || visitName() === 'sway')))) {
+  // Leave the parent and child unobstructed even with a mouse or keyboard.
+  if (!C && visitName()==='sway' && kind!=='touch' && (!cue.touch || !buttonDown))
+    return {x: W>H ? W-margin : W*.5, y: W>H ? H*.52 : H-margin-12, size:Math.min(size,.94)}
+  if (kind === 'touch' && (coarse.matches || cue.touch || !C) && (joined || (!C && (stage === 0 || visitName() === 'sway')))) {
     return { x: clamp(x + (x < W-180 ? 1 : -1) * 97, margin, W-margin),
       y: clamp(y + 76, margin, H-margin), size, offset:true }
   }
@@ -8441,7 +8452,10 @@ const film = (() => {
  for(int i=0;i<12;i++){
  float a=float(i)*2.399963;
  vec3 tap=texture2D(frameTex,coord+vec2(cos(a),sin(a))*sqrt(float(i))*px*1.9).rgb;
- total+=max(min(tap,vec3(3.))-vec3(.48),vec3(0.));
+ // Keep reflected cloth and skin out of the halo. Fade into the
+ // emissive range smoothly, including the lower precision fallback.
+ float peak=max(tap.r,max(tap.g,tap.b));
+ total+=max(min(tap,vec3(3.))-vec3(.48),vec3(0.))*smoothstep(.58,1.10,peak);
  }
  gl_FragColor=vec4(total/12.,1.);
  }`)
@@ -8573,7 +8587,7 @@ const film = (() => {
         [1.06, 1.02, 1.01],
       ][C === 8 ? 0 : C],
     )
-    uniforms.shoulder.value = C === 3 ? 1 : C === 4 ? 0.76 : 0
+    uniforms.shoulder.value = C === 3 ? 1 : C === 4 ? 0.76 : !C ? .32 + .55 * lens.gripShot : 0
     uniforms.nurseryPool.value = C===0 ? cl(.61*discovered + .31*openness + .31*warmth + .14*ease(stage/2)) : -1
     uniforms.aperture.value *= 1-lens.vista
     uniforms.power.value = [1.04,.89,1.02,1.06,1.1,1.19,1.13,1.14,1.25][C]
