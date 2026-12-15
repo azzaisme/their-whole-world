@@ -278,6 +278,32 @@ window.contactCheck=()=>{
     stats.bedGap>.08||stats.turn>.25)throw Error(JSON.stringify(stats))
  return stats
 }
+window.interruptCheck=()=>{
+ init(4);mode='game';$('toggle').checked=false
+ const event={isPrimary:true,button:0,pointerId:71,pointerType:'touch',clientX:100,clientY:100}
+ veil.onpointerdown(event)
+ if(!held||!buttonDown)throw Error('No active gesture')
+ window.onpointercancel({...event,pointerId:72})
+ if(!held)throw Error('Secondary touch cancelled primary')
+ veil.onlostpointercapture(event)
+ if(held||buttonDown||pointer||motion.origin)throw Error('Capture loss left a gesture active')
+ veil.onpointerdown(event)
+ window.onpointercancel(event)
+ if(held||buttonDown||pointer)throw Error('Touch cancelled but still holding')
+ const pads=Object.getOwnPropertyDescriptor(navigator,'getGamepads')
+ try{
+   Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[null,{buttons:[{pressed:true}],axes:[.6,0]}]})
+   poll()
+   if(!held||!buttonDown||!axis[0])throw Error('No pad movement')
+   Object.defineProperty(navigator,'getGamepads',{value:()=>[]})
+   poll()
+   if(held||buttonDown||axis[0])throw Error('Pad stuck on disconnect')
+ }finally{
+   if(pads)Object.defineProperty(navigator,'getGamepads',pads)
+   else delete navigator.getGamepads
+ }
+ return true
+}
 window.sceneCheck=()=>{
   let steps=0
   for(const chapter of [1,2,5,6,7]){
@@ -518,6 +544,13 @@ window.run=(stop,wait=1)=>{
    }
  }
  if(cues && C>=3 && C!==7 && !spans[C]){
+   cam.updateMatrixWorld()
+   const bounds=new T.Box3().setFromObject(world.userData.district)
+   const corners=[bounds.min,bounds.max]
+   for(const x of corners)for(const y of corners)for(const z of corners){
+     const distance=-new V(x.x,y.y,z.z).applyMatrix4(cam.matrixWorldInverse).z
+     if(distance<=cam.near || distance>=cam.far)throw Error('Town outside camera depth '+[C,distance])
+   }
    const trail=world.getObjectByName('Garden circuit')
    if(!trail)throw Error('Missing garden circuit '+C)
    const points=trail.geometry.attributes.position
@@ -629,6 +662,7 @@ with sync_playwright() as w:
   packing=[p.evaluate('packingCheck',hz) for hz in (30,60,120)]
   print('Packing',packing,flush=True)
   assert max(m['seconds'] for m in packing)-min(m['seconds'] for m in packing)<.25
+ assert p.evaluate('interruptCheck()')
  print('Movement steps',p.evaluate('sceneCheck()'),flush=True)
  print('Contact',p.evaluate('contactCheck()'),flush=True)
  b.close()

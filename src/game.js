@@ -23,13 +23,25 @@ let save = { chapter: 0, done: false },
   W,
   H,
   portrait
+function storageWarning(message){
+  $('storage').hidden=false
+  $('storage').textContent=message
+}
+const noStorage="Saving is unavailable in this browser. Progress and photos may disappear when you close the game."
 try {
-  Object.assign(save, JSON.parse(localStorage.world3))
-} catch {}
+  const stored=JSON.parse(localStorage.getItem('world3')||'{}')
+  if(stored && typeof stored==='object' && !Array.isArray(stored))Object.assign(save,stored)
+  if(!Number.isInteger(save.chapter)||save.chapter<0||save.chapter>7)save.chapter=0
+  if(!['Mother','Father'].includes(save.role))delete save.role
+  for(const key of ['song','colors'])if(!Array.isArray(save[key]))delete save[key]
+  if(typeof save.sketch!=='string'||!save.sketch.startsWith('data:image/jpeg;base64,'))delete save.sketch
+  if(save.colors)save.colors=save.colors.slice(0,3).map((x,i)=>[0,1,2].includes(x)?x:i)
+  if(save.inherited && !Array.isArray(save.inherited.song))delete save.inherited
+} catch {storageWarning(noStorage)}
 function persist() {
   try {
     localStorage.world3 = JSON.stringify(save)
-  } catch {}
+  } catch {storageWarning(noStorage)}
 }
 for (let id of ['vol', 'hints', 'toggle', 'soft', 'still', 'role', 'narrate', 'subtitles', 'speech']) {
   let el = $(id),
@@ -80,7 +92,7 @@ function path(c, d, color, width) {
 }
 let scale, X, Y
 const cover = new Image()
-cover.onload = base
+cover.onload = () => { if(W && H)base() }
 cover.src = 'data:image/webp;base64,TITLE_WEBP'
 function base() {
   bg.width = art.width = W
@@ -316,7 +328,21 @@ function candle() {
   a.restore()
 }
 
-const R = new T.WebGLRenderer({ antialias: true }),
+let graphicsLost=false
+function graphicsNotice(message){
+  $('problemText').textContent=message
+  if(!$('problem').open)$('problem').showModal()
+}
+$('retry').onclick=()=>location.reload()
+function renderer(){
+  try{return new T.WebGLRenderer({antialias:false})}
+  catch {
+    graphicsLost=true
+    graphicsNotice('This game needs WebGL 2. Enable hardware acceleration or open the game in another browser.')
+    throw new Error('WebGL 2 unavailable')
+  }
+}
+const R = renderer(),
   cam = new T.OrthographicCamera(-5, 5, 5, -5, 0.1, 100),
   V = T.Vector3
 let world = new T.Scene()
@@ -324,17 +350,36 @@ const gl = R.getContext(),
   ext = gl.getExtension('WEBGL_debug_renderer_info'),
   low = ext && /swiftshader|llvmpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
 document.body.prepend(R.domElement)
+R.domElement.addEventListener('webglcontextlost',event=>{
+  event.preventDefault()
+  graphicsLost=true
+  cancelInput()
+  audio?.suspend().catch(()=>{})
+  graphicsNotice('Graphics paused. Waiting for the browser to restore the picture. If the picture stays blank, reload from your last save.')
+})
+R.domElement.addEventListener('webglcontextrestored',()=>{
+  graphicsLost=false
+  $('problem').close()
+  resize()
+  old=performance.now()
+  if(!panel.open && !album.open && !document.hidden)audio?.resume().catch(()=>{})
+})
 R.shadowMap.enabled = !low
 R.shadowMap.type = T.PCFSoftShadowMap
 let factor = 1,
   lag = 0
+const compactGPU=matchMedia('(pointer: coarse)').matches || navigator.deviceMemory<=4
+function renderRatio(){
+  const budget=low?1048576:compactGPU?1555200:2621440
+  return factor*Math.min(devicePixelRatio,1.65,Math.sqrt(budget/(W*H)),(low?1024:2560)/Math.max(W,H))
+}
 function resize() {
-  W = innerWidth
-  H = innerHeight
+  W = Math.max(1,innerWidth)
+  H = Math.max(1,innerHeight)
   portrait = W <= H
   veil.width = W
   veil.height = H
-  R.setPixelRatio(factor * Math.min(devicePixelRatio, 1.65, (low ? 1024 : 1920) / W))
+  R.setPixelRatio(renderRatio())
   R.setSize(W, H)
   base()
 }
@@ -595,9 +640,9 @@ function island(w, d, outside = false, district = false) {
       g.rotation.y = axis ? pi / 2 : 0
       for (let i of [-0.37, 0, 0.37]) {
         let x = span * i
-        box(x, -0.232, 0, 0.174, 0.18, depth + 0.47, 0x71452c, g, 0.012)
+        box(x, axis ? -0.413 : -0.233, 0, 0.174, 0.18, depth + 0.47, 0x71452c, g, 0.012)
         for (let j = 0; j < 3; j++)
-          box(x, -0.29 + 0.047 * j, depth * 0.5 + 0.236, 0.144, 0.009, 0.005, 0x462a20, g, 0)
+          box(x, -0.29 - .18*axis + 0.047 * j, depth * 0.5 + 0.236, 0.144, 0.009, 0.005, 0x462a20, g, 0)
       }
       if (w === 4) continue
       let count = Math.round(span * 4)
@@ -606,7 +651,7 @@ function island(w, d, outside = false, district = false) {
           len = 0.14 + random() * 0.106
         box(
           x,
-          -0.068,
+          -0.068 - .006*axis,
           depth / 2 + len * 0.5 - 0.119,
           span / count - 0.005,
           0.132,
@@ -828,7 +873,7 @@ function boards(x, z, w, d, nursery = false) {
       const end = 2.018 + 0.069 * sin(j * 4.38) - 0.036 * Math.max(0, j - 12) ** 2
       const edge = 1.875 - 0.25 * j
       const mid = -2 + (end + 2) / 2
-      box(mid, -0.074, -edge, end + 2, 0.147, 0.247, 0x895135, world, 0.005)
+      box(mid, -0.075, -edge, end + 2, 0.142, 0.247, 0x895135, world, 0.005)
       const z0 = -edge - 0.123,
         z1 = -edge + 0.123
       for (let [a, b] of [
@@ -2243,8 +2288,8 @@ function wardFloor() {
 }
 function headwall() {
   const white = 0xe3eeee, steel = 0x7c939e
-  box(-0.69, 1.838, -2.79, 4.72, 0.35, 0.172, white)
-  box(-0.69, 1.77, -2.692, 4.67, 0.039, 0.036, steel)
+  box(-1.275, 1.838, -2.79, 3.55, 0.35, 0.172, white)
+  box(-1.275, 1.77, -2.692, 3.5, 0.039, 0.036, steel)
   for (const x of [-2.78, -2.53, -0.69, -0.44, -0.19, 0.06]) {
     box(x, 1.893, -2.688, 0.178, 0.159, 0.052, steel, world, 0.014)
     cyl(x, 1.893, -2.652, 0.056, 0.047, x < -0.5 ? white : 0x4d8784).rotation.x = pi / 2
@@ -2315,6 +2360,8 @@ function adorn(n, hosp) {
       }
   } else {
     headwall()
+    // Fix the keepsake to the wall behind the clinical rail.
+    box(1.19,1.92,-2.837,.69,.49,save.sketch ? .452 : .206,walnut)
     if (save.sketch) {
       box(1.18,1.98,-2.59,1.016,0.704,0.079,0xe8e3cf)
       pictureOn(world,1.18,1.98,-2.547,0.932,save.sketch)
@@ -2453,7 +2500,7 @@ const lightOak = 0xbb8963
 // Thin folded blades share one silhouette, including the leaves that fall.
 function blade() {
   if (geo.blade) return geo.blade
-  const shape=new T.SphereGeometry(1,10,8)
+  const shape=geo.pollen ??= new T.SphereGeometry(1,10,8)
   const p=shape.attributes.position
   for(let i=0;i<p.count;i++){
     const x=p.getX(i), y=p.getY(i), z=p.getZ(i)
@@ -2722,6 +2769,28 @@ function settle(o) {
     a.stretch = mix(a.stretch, arm.scale.y, gain)
     arm.scale.y = 1 + (a.stretch - 1) * 0.9
     f.scale.y = 1 + (a.stretch - 1) * 0.12
+    // A turning torso can still whip the palm around even after the joint
+    // angles settle. Bound the visible swing in world space, without changing
+    // bone lengths. The school-day dissolve deliberately resets both poses.
+    if(C>=2 && C<=6 && C!==4 && dt>0){
+      const v=a.travel??={last:new V(),end:new V(),pivot:new V(),from:new V(),to:new V(),
+        turn:new T.Quaternion(),basis:new T.Quaternion(),ready:false}
+      const end=f.localToWorld(v.end.set(0,-.294,0))
+      const gap=v.last.distanceTo(end),limit=5.2*dt
+      if(v.ready && gap>limit && gap<1.6){
+        arm.getWorldPosition(v.pivot)
+        v.from.subVectors(end,v.pivot).normalize()
+        v.to.copy(v.last).lerp(end,limit/gap).sub(v.pivot).normalize()
+        o.body.getWorldQuaternion(v.basis)
+        v.turn.setFromUnitVectors(v.from,v.to)
+        v.turn.multiply(v.basis).premultiply(v.basis.invert())
+        arm.quaternion.premultiply(v.turn).normalize()
+        a.last.copy(arm.quaternion)
+        f.localToWorld(end.set(0,-.294,0))
+      }
+      v.last.copy(end)
+      v.ready=true
+    }
     const openPalm = C === 4 && visitName()==='highFive' && arm===o.arms[0]
     const gripping = C === 4 && o===K && a.aim && !openPalm
     const squeeze = follow(a, 'squeeze', gripping ? 1 : a.aim && !release && !openPalm ? (held ? 1 : 0.62) : 0, 14)
@@ -3382,7 +3451,7 @@ function gardenCircuit(land){
       daisy(land,x,.475,z,i%2?milk:honey,i)
     }
   }
-  box(gate,.032,-4.56,1.41,.05,.3,lightOak,land)
+  box(gate,.022,-4.47,1.41,.042,.112,lightOak,land)
 }
 
 function neighbourhood() {
@@ -3393,6 +3462,7 @@ function neighbourhood() {
   const night=C===5 || C===8
   const land=group(...townPoint(0,0,0).toArray())
   land.name='Neighbourhood'
+  world.userData.district=land
   if(homeInterior())land.scale.setScalar(2)
   land.userData.moving=true
   const turf=night ? 0x466259 : C===4 ? 0x99a04f : 0x8da661
@@ -3507,10 +3577,10 @@ function neighbourhood() {
       }
       box(side*1.14,4.47,0,2.69,.19,3.12,slate,g,.035).rotation.z=-side*.51
       for(let j=0;j<8;j++)
-        box(side*1.14,4.55,-1.42+j*.405,2.66,.048,.046,0x626274,g,0).rotation.z=-side*.51
+        box(side*1.14,4.588,-1.42+j*.405,2.62,.048,.046,0x626274,g,0).rotation.z=-side*.51
       box(side*1.14,4.47,1.56,2.72,.14,.086,lightOak,g).rotation.z=-side*.51
     }
-    for(let j=0;j<10;j++)box(0,3.86+j*.122,0,4.28-j*.43,.128,2.61,plaster,g,0)
+    for(let j=0;j<10;j++)box(0,3.86+j*.122,0,4.28-j*.43,.122,2.61,plaster,g,0)
     box(-1.27,4.92,-.61,.49,1.3,.48,0x975438,g)
     box(-1.27,5.59,-.61,.57,.14,.55,walnut,g)
     box(0,5.14,0,.189,.153,3.23,slate,g)
@@ -3584,7 +3654,7 @@ function neighbourhood() {
   for(let j=0;j<Math.floor(w*3);j++){
     const x=(random()-.5)*(w-1), z=back+.3+random()*.55
     if(C===4 && Math.abs(x+6.24)<1.82)continue
-    leaf(land,x,.19,z,.24+random()*.26,.25,0x59783e)
+    leaf(land,x,.19+.031*sin(j*1.32),z,.24+random()*.26,.25,0x59783e).rotation.y=j*.57
     if(j%2)daisy(land,x,.39,z+.18,j%3?milk:pink,j)
   }
   function border(x,z,count){
@@ -3710,10 +3780,23 @@ function neighbourhood() {
   function street(x,z,length,angle){
     const g=group(x,0,z,land)
     g.rotation.y=angle
-    box(0,.026,0,length,.055,1.54,asphalt,g,.02)
+    // Side streets meet the main carriageway flush at the junction.
+    box(0,.026,0,length,.055,1.54,asphalt,g,.012)
     for(const side of [-1,1]){
-      box(0,.039,side*.874,length,.077,.224,paving,g,.021)
-      box(0,.061,side*.762,length,.049,.051,linen,g,.01)
+      const gaps=[]
+      if(!angle && C>=6 && (z===lane || side===1)){
+        gaps.push(-10.85)
+        if(C===8)gaps.push(10.85)
+      }
+      let left=-length/2
+      for(const end of [...gaps,length/2+.99]){
+        const right=Math.min(length/2,end-.99)
+        if(right>left){
+          box((left+right)/2,.039,side*.874,right-left,.077,.224,paving,g,.021)
+          box((left+right)/2,.061,side*.762,right-left,.049,.051,linen,g,.01)
+        }
+        left=end+.99
+      }
     }
     const n=Math.floor(length/.82)
     for(let j=0;j<n;j++)box(length*((j+.5)/n-.5),.058,0,.386,.007,.047,cream,g,0)
@@ -3724,7 +3807,7 @@ function neighbourhood() {
     g.rotation.y=angle
     for(let j=-3;j<=3;j++)box(.162*j,.067,0,.087,.011,.61,milk,g,0)
   }
-  const exit=C>=6?11.13:9.76
+  const exit=C>=6?11.84:9.76
   street(0,lane,exit*2,0)
   for(const x of [-8.62,-4.48,.35,4.72,8.42])lamp(x,-10.31)
   const lots=[[-6.24,-13.84],[-1.87,-13.84],[2.56,-13.84],[6.98,-13.84],
@@ -3732,19 +3815,19 @@ function neighbourhood() {
     [13.31,.26,-1],[-12.6,-20.28],[-8.43,-20.28],[-4.22,-20.28],[0,-20.28],
     [4.22,-20.28],[8.43,-20.28],[12.6,-20.28]]
   if(C===6){
-    street(-10.85,-9.45,4.02,pi/2)
+    street(-10.85,-9.025,3.17,pi/2)
     for(let i=0;i<3;i++)box(-11.37+i*.52,.244,-7.47,.27,.45,.27,rust,land)
   }
   if(C>=7)for(const side of [-1,1]){
     const x=side*10.85
-    street(x,-4.95,12.92,pi/2)
-    cyl(x,.038,1.37,1.27,.055,asphalt,land)
-    cyl(x,.071,1.37,.46,.063,cream,land)
+    street(x,-4.62,11.98,pi/2)
+    cyl(x,.045,1.37,1.27,.053,asphalt,land)
+    cyl(x,.091,1.37,.46,.063,cream,land)
     leaf(land,x,.202,1.37,.38,.29,green)
     lamp(x-side*1.02,-7.63)
     lamp(x-side*1.02,-.08)
     crossing(x,-10.11,0)
-    if(C===8)street(x,-14.64,6.43,pi/2)
+    if(C===8)street(x,-14.61,4.92,pi/2)
   }
   if(C===8){
     street(0,-17.84,30.4,0)
@@ -3772,14 +3855,14 @@ function neighbourhood() {
       continue
     }
     cottage(x,z,size,false,i+1,angle)
-    box(1.049,.039,.818,.84,.065,1.42,paving,lot,.025)
+    box(1.63,.034,.68,.74,.057,1.52,paving,lot,.025)
     box(0,.044,1.08,.424,.058,.86,paving,lot,.022)
     box(-.497,.29,1.349,.055,.56,.062,walnut,lot)
     box(-.497,.58,1.349,.187,.167,.279,i%2?rust:blue,lot,.045)
     for(let j=0;j<8;j++)box(-1.91+j*.159,.224,1.23,.089,.434,.054,cream,lot,.026)
-    box(-1.364,.241,1.21,1.208,.063,.054,lightOak,lot)
+    box(-1.364,.241,1.18,1.208,.063,.054,lightOak,lot)
     for(let j=0;j<3;j++)leaf(lot,-1.54,.178,.87-j*.43,.279,.275,0x59864a)
-    if(i%3!==1)vehicle(lot,1.03,.936,0,[rust,green,0xe9cea3,blue][i%4],.74)
+    if(i%3!==1)vehicle(lot,1.63,.86,0,[rust,green,0xe9cea3,blue][i%4],.74)
   }
   if(C>=6){
     vehicle(land,4.67,lane+.35,pi/2,0xd9b478,.87)
@@ -3861,7 +3944,7 @@ function outdoors() {
     bike = group(-4, 0, 0.7)
     bike.userData.wheels = []
     lastClick = 0
-    const rim = new T.TorusGeometry(0.328, 0.014, 6, 40)
+    const rim = geo.bikeRim ??= new T.TorusGeometry(0.328, 0.014, 6, 40)
     bike.userData.pedals = []
     const crank = (bike.userData.crank = group(0.088, 0.58, 0, bike))
     for (let i of [1, -1]) {
@@ -3872,7 +3955,7 @@ function outdoors() {
       let wheel = add(
         bike,
         new T.Mesh(
-          new T.TorusGeometry(0.375, 0.057, 10, 40),
+          geo.bikeTyre ??= new T.TorusGeometry(0.375, 0.057, 10, 40),
           (mats[dark] ??= new T.MeshStandardMaterial({ color: dark })),
         ),
         i * 0.58,
@@ -3974,7 +4057,10 @@ const heard = new Set(),
   loads = {}
 function unlock() {
   if (!audio) {
-    audio = new AudioContext()
+    try{audio = new AudioContext()}catch{
+      graphicsNotice('The browser could not start audio. Allow audio playback and reload, or open the game in another browser.')
+      return
+    }
     master = audio.createGain()
     duck = audio.createGain()
     voice = audio.createGain()
@@ -4255,6 +4341,7 @@ function volume() {
     if (!$('subtitles').checked) $('words').textContent = ''
   }
   if (master) master.gain.value = $('vol').value / 100
+  $('sound').setAttribute('aria-label',+$('vol').value?'Mute sound':'Unmute sound')
   $('waves').style.opacity = +$('vol').value ? 1 : 0
 }
 const captions = [
@@ -4379,6 +4466,41 @@ function batchFigure(root) {
   }
 }
 // Static scenery can share a draw call without coupling the character rigs.
+// Repack large static batches only after the camera moves. Offscreen trees
+// and buildings otherwise submit every triangle in the suburb for a close-up.
+function indexScenery(owner,inst,parts){
+  const cache=owner.userData.culling??={batches:[],view:new T.Matrix4(),frustum:new T.Frustum(),last:new T.Matrix4()}
+  if(!inst.geometry.boundingSphere)inst.geometry.computeBoundingSphere()
+  inst.computeBoundingSphere()
+  const bounds=parts.map(o=>inst.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld))
+  cache.batches.push({inst,bounds,matrices:inst.instanceMatrix.array.slice(),colors:inst.instanceColor.array.slice()})
+}
+function cullScenery(){
+  const c=world.userData.district?.userData.culling
+  if(!c)return
+  c.view.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+  if(c.view.elements.every((n,i)=>Math.abs(n-c.last.elements[i])<.0001))return
+  c.last.copy(c.view)
+  c.frustum.setFromProjectionMatrix(c.view)
+  for(const plane of c.frustum.planes)plane.constant+=R.shadowMap.enabled?3.5:.6
+  for(const batch of c.batches){
+    const {inst,bounds,matrices,colors}=batch
+    let count=0,changed=false
+    const indices=batch.indices??=new Int32Array(bounds.length).fill(-1)
+    for(let i=0;i<bounds.length;i++){
+      if(!c.frustum.intersectsSphere(bounds[i]))continue
+      if(indices[count]!==i){
+        indices[count]=i
+        for(let k=0;k<16;k++)inst.instanceMatrix.array[count*16+k]=matrices[i*16+k]
+        for(let k=0;k<3;k++)inst.instanceColor.array[count*3+k]=colors[i*3+k]
+        changed=true
+      }
+      count++
+    }
+    inst.count=count
+    if(changed)inst.instanceMatrix.needsUpdate=inst.instanceColor.needsUpdate=true
+  }
+}
 function batchRoom() {
   if (C === 0 || C === 8) {
     batchFigure(hero)
@@ -4433,6 +4555,7 @@ function batchRoom() {
       o.removeFromParent()
     })
     owner.add(inst)
+    if(owner.name==='Neighbourhood' && parts.length>32)indexScenery(owner,inst,parts)
   }
 }
 
@@ -4461,8 +4584,10 @@ let freshSketch,
   childhood,
   activeTime = 0
 try {
-  moments = JSON.parse(localStorage.worldPhotos || '[]')
-} catch {}
+  const savedPhotos=JSON.parse(localStorage.worldPhotos || '[]')
+  if(Array.isArray(savedPhotos))moments=savedPhotos.slice(0,8).map(x=>
+    typeof x==='string' && x.startsWith('data:image/jpeg;base64,') ? x : null)
+} catch {storageWarning(noStorage)}
 function remember(i) {
   if (!marked && mode === 'game') {
     marked = true
@@ -4491,12 +4616,11 @@ function photograph() {
   moments[i] = sheet.toDataURL('image/jpeg', 0.88)
   try {
     localStorage.worldPhotos = JSON.stringify(moments)
-  } catch {}
+  } catch {storageWarning('The browser could not store your latest photo. Save the album before leaving.')}
 }
 function showAlbum(i = moments.findLastIndex(Boolean)) {
   if (!album.open) audio?.suspend().catch(() => {})
-  held = false
-  keys = {}
+  cancelInput()
   page = i
   $('spread').innerHTML = ''
   if (i < 0) {
@@ -4515,6 +4639,7 @@ function showAlbum(i = moments.findLastIndex(Boolean)) {
     b.style.backgroundImage = 'url(' + url + ')'
     b.ariaLabel = captions[j]
     b.className = i === j ? 'selected' : ''
+    b.setAttribute('aria-pressed',String(i===j))
     b.onclick = () => showAlbum(j)
     $('strip').append(b)
   })
@@ -4524,6 +4649,7 @@ function showAlbum(i = moments.findLastIndex(Boolean)) {
   $('booklet').hidden = i < 0
   $('revisit').hidden = i < 0 || !save.completed || mode !== 'menu'
   if (!album.open) album.showModal()
+  else $('strip').querySelector('.selected')?.focus()
 }
 $('revisit').onclick = () => {
   if (page < 0 || mode !== 'menu') return
@@ -4614,11 +4740,8 @@ function browse(sign) {
 }
 $('spread').onclick = () => browse(1)
 function pause() {
-  if (mode === 'loop') return
   if (panel.open || album.open || mode === 'out') return
-  held = false
-  keys = {}
-  pointer = null
+  cancelInput()
   $('leave').hidden = mode === 'menu'
   $('back').innerText = mode === 'menu' ? 'Back' : 'Resume'
   $('role').disabled = mode === 'game' && C >= 7
@@ -4627,6 +4750,7 @@ function pause() {
   buttonDown = false
   audio?.suspend().catch(() => {})
   panel.showModal()
+  panel.scrollTop=0
 }
 $('leave').onclick = () => {
   panel.close()
@@ -4651,6 +4775,7 @@ $('again').onclick = () => {
 $('cancel').onclick = () => {
   $('confirm').hidden = true
   $('restart').hidden = false
+  $('restart').focus()
 }
 $('pause').onclick = pause
 function menuControls() {
@@ -5162,6 +5287,9 @@ function cameraBeat(birth, street, fixed) {
   cam.left = -cam.right
   cam.updateProjectionMatrix()
   cam.position.copy(center).add(new V(15 * sin(dir), mix(lens.up-1.49*vista, 7.25, lens.gripShot), 15 * cos(dir)).multiplyScalar(1+vista*(homeInterior()?2.05:.7)))
+  // Orthographic scale is independent of distance. Keep the whole expanded
+  // district inside the depth range even when framing a single room.
+  if(world.userData.district)cam.position.sub(center).setLength(54).add(center)
   lens.vista=vista
   const shell=world.userData.shell
   if(shell){
@@ -5808,18 +5936,27 @@ function init(c) {
       : []
   if (c === 2) save.colors = []
 
+  const sharedMaterials=new Set(Object.values(mats))
+  const sharedShapes=new Set([cube,sphere,cylinder,...Object.values(geo)])
+  const disposed=new Set()
   world.traverse((o) => {
-    if (o.material && !Object.values(mats).includes(o.material)) {
+    if (o.material && !sharedMaterials.has(o.material) && !disposed.has(o.material)) {
+      disposed.add(o.material)
       if (o.material.map && ![halo, penumbra].includes(o.material.map)) o.material.map.dispose()
       o.material.dispose()
     }
-    if (o.userData.facet) o.geometry.dispose()
+    if(o.geometry && !o.isSprite && !sharedShapes.has(o.geometry) && !disposed.has(o.geometry)){
+      disposed.add(o.geometry)
+      o.geometry.dispose()
+    }
     if (o.shadow) o.shadow.dispose()
     if (o.isInstancedMesh) o.dispose()
   })
   C = c
   if (world.background && world.background !== horizon) world.background.dispose()
   world.clear()
+  delete world.userData.district
+  delete world.userData.gravel
   delete world.userData.shell
   delete world.userData.filament
   hint = release = false
@@ -5911,7 +6048,7 @@ function init(c) {
   const extent = street ? 9 : C === 0 ? 3.55 : 5.55
   Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, far: 24 })
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.mapSize.setScalar(compactGPU?1024:2048)
   sun.shadow.bias = -0.00014
   sun.shadow.normalBias = 0.023
   L = add(world, new T.PointLight(0xffcb80, 6, 6), 0, 2, 1)
@@ -8232,7 +8369,7 @@ const film = (() => {
   const depth = new T.DepthTexture(1, 1, T.UnsignedIntType)
   const target = new T.WebGLRenderTarget(1, 1, {
     depthTexture: depth,
-    samples: Math.min(4, R.capabilities.maxSamples),
+    samples: Math.min(compactGPU?2:4, R.capabilities.maxSamples),
     type: gl.getExtension('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType,
   })
   const bloom = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
@@ -8431,6 +8568,7 @@ const film = (() => {
       partner?.root.userData.syncFigure()
     }
     connectingLight()
+    cullScenery()
     R.setRenderTarget(target)
     R.render(world, cam)
     quad.material = collect
@@ -8876,7 +9014,7 @@ function start() {
   }
   if (mode != 'menu') return
   unlock()
-  audio.resume()
+  if(!audio)return
   volume()
   if (save.done) {
     init(8)
@@ -8902,13 +9040,15 @@ art.onclick = () => {
 }
 $('gear').onclick = pause
 $('sound').onclick = () => {
-  $('vol').value = +$('vol').value ? 0 : 65
+  if(+$('vol').value)save.unmuted=+$('vol').value
+  $('vol').value = +$('vol').value ? 0 : save.unmuted||65
   $('vol').oninput()
 }
 $('back').onclick = () => panel.close()
 $('restart').onclick = () => {
   $('confirm').hidden = false
   $('restart').hidden = true
+  $('cancel').focus()
 }
 function down() {
   if (mode !== 'game' || panel.open || album.open || fade || C === 8) return
@@ -8933,8 +9073,9 @@ function up() {
   previous = null
 }
 veil.onpointerdown = (e) => {
-  if (!e.isPrimary || e.button !== 0) return
-  veil.setPointerCapture(e.pointerId)
+  if (!e.isPrimary || e.button !== 0 || activeTouch!==null) return
+  activeTouch=e.pointerId
+  try{veil.setPointerCapture(e.pointerId)}catch{}
   cue.side = cue.edge = 0
   cue.touch = e.pointerType === 'touch' || e.pointerType === 'pen'
   pointer = { x: e.clientX, y: e.clientY }
@@ -8949,21 +9090,31 @@ veil.onpointermove = (e) => {
     pointer = { x: e.clientX, y: e.clientY }
   }
 }
+let activeTouch=null
+function cancelInput(){
+  activeTouch=null
+  pointer=null
+  pointerSpeed=0
+  keys={}
+  previous=null
+  held=buttonDown=false
+  motion.origin=null
+  axis=[0,0]
+}
 window.onpointerup = (e) => {
-  if (e.isPrimary) {
+  if (e.pointerId===activeTouch) {
+    activeTouch=null
     up()
     pointer = null
   }
 }
-window.onpointercancel = () => {
-  buttonDown = false
-  held = false
-  pointer = null
+window.onpointercancel = veil.onlostpointercapture = e=>{
+  if(activeTouch!==null && e.pointerId===activeTouch)cancelInput()
 }
 onkeydown = (e) => {
-  if (e.repeat) return
+  if (e.repeat || graphicsLost || $('problem').open) return
   if (album.open) {
-    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') browse(e.code === 'ArrowLeft' ? -1 : 1)
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); browse(e.code === 'ArrowLeft' ? -1 : 1) }
     return
   }
   if (panel.open) return
@@ -8976,7 +9127,7 @@ onkeydown = (e) => {
   if (e.code === 'KeyM') $('sound').click()
   if (e.code === 'KeyQ' || e.code === 'KeyE') cycle(e.code === 'KeyQ' ? -1 : 1)
   if (e.code === 'Space' || e.code === 'Enter') {
-    if (mode === 'menu' && document.activeElement.tagName === 'BUTTON' && e.code === 'Enter') return
+    if (document.activeElement?.matches('button:not([hidden])') && document.activeElement.getClientRects().length) return
     e.preventDefault()
     if (mode === 'story') {
       if (story.ready || document.activeElement === $('skip')) extinguish()
@@ -8989,46 +9140,64 @@ onkeyup = (e) => {
   keys[e.code] = false
   if (e.code === 'Space' || e.code === 'Enter') up()
 }
-onblur = () => {
-  buttonDown = false
-  keys = {}
-  held = false
-  pointer = null
-}
+onblur = cancelInput
 document.onvisibilitychange = () => {
-  if (document.hidden && mode === 'game') pause()
-  if (document.hidden) audio?.suspend().catch(()=>{})
+  cancelInput()
+  if (document.hidden && (mode==='game'||mode==='story')) pause()
+  old=performance.now()
+  if (document.hidden || graphicsLost) audio?.suspend().catch(()=>{})
   else if (!panel.open && !album.open) audio?.resume().catch(()=>{})
 }
-let buttonA = false,
+let padEdges=0, buttonA = false,
   buttonStart = false
 function poll() {
   let pad
   try {
-    pad = navigator.getGamepads?.()?.[0]
-  } catch {
-    return
-  }
+    pad = Array.from(navigator.getGamepads?.()||[]).find(Boolean)
+  } catch {}
   if (!pad) {
-    axis = [0, 0]
+    if(buttonA)cancelInput()
+    buttonA=buttonStart=false
+    padEdges=0
+    axis[0]=axis[1]=0
     return
   }
   axis = [0, 1].map((i) => (Math.abs(pad.axes[i]) > 0.2 ? pad.axes[i] : 0))
   let press = pad.buttons[0]?.pressed,
     esc = pad.buttons[9]?.pressed
-  if (esc && !buttonStart) {
-    if (album.open) album.close()
-    else if (panel.open) panel.close()
+  const mask=[1,12,13,14,15,4,5].reduce((m,k,j)=>m|(pad.buttons[k]?.pressed?1<<j:0),0)
+  const taps=mask&~padEdges
+  padEdges=mask
+  const modal=album.open?album:panel.open?panel:null
+  const root=modal || (mode==='menu'||mode==='loop'?menu:null)
+  if((esc && !buttonStart) || (taps&1)){
+    if(modal)modal.close()
     else pause()
-  }
-  if (press && !buttonA) {
-    if (album.open) browse(1)
-    else if (panel.open) panel.close()
-    else if (mode === 'menu' || mode === 'loop') start()
-    else if (mode === 'story' && story.ready) extinguish()
+  }else if(root){
+    const controls=[...root.querySelectorAll('button,input,select,summary,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length)
+    const active=document.activeElement
+    let idx=controls.indexOf(active)
+    const horizontal=taps&8?-1:taps&16?1:0
+    if(horizontal && idx>=0 && (active.type==='range'||active.tagName==='SELECT')){
+      if(active.type==='range')active.value=+active.value+horizontal*5
+      else active.selectedIndex=Math.max(0,Math.min(active.length-1,active.selectedIndex+horizontal))
+      active.dispatchEvent(new Event('input',{bubbles:true}))
+    }else if(album.open && (taps&96))browse(taps&32?-1:1)
+    else if(taps&30){
+      const step=taps&10?-1:1
+      controls[(idx<0?(step>0?0:controls.length-1):(idx+step+controls.length)%controls.length)]?.focus()
+    }else if(press&&!buttonA){
+      if(idx<0&&!modal)start()
+      else if(idx<0)controls[0]?.focus()
+      else if(active.tagName==='SELECT')active.focus()
+      else active.click()
+    }
+  }else if(mode==='game' && (taps&96))cycle(taps&32?-1:1)
+  else if(press&&!buttonA){
+    if(mode==='story')extinguish()
     else down()
   }
-  if (!press && buttonA) up()
+  if(!press&&buttonA&&buttonDown)up()
   buttonA = press
   buttonStart = esc
 }
@@ -9037,6 +9206,7 @@ function frame(now) {
   requestAnimationFrame(frame)
   let elapsed = Math.max(0.001, (now - old) / 1000)
   old = now
+  if(graphicsLost || $('problem').open || document.hidden)return
   poll()
   menuControls()
   dt = Math.min(0.33, elapsed)
@@ -9044,11 +9214,11 @@ function frame(now) {
     lag = Math.max(0, lag + (elapsed > 0.088 ? 1 : -0.3))
     if (lag > 8 && factor === 1) {
       factor = low ? 0.6 : 0.79
-      R.setPixelRatio(factor * Math.min(devicePixelRatio, 1.65, (low ? 1024 : 1920) / W))
+      R.setPixelRatio(renderRatio())
       lag = 0
     }
   }
-  if (panel.open || album.open || document.hidden) return
+  if (panel.open || album.open || document.hidden || graphicsLost) return
   time += dt
   clock += dt
   if (mode === 'menu' || mode === 'story' || mode === 'out') {
