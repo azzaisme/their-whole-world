@@ -1672,9 +1672,20 @@ function hinge(a, b, length1, length2, bend) {
     .addScaledVector(axis, along)
     .addScaledVector(bend, Math.sqrt(Math.max(0, length1 ** 2 - along ** 2)))
 }
+// Follow the original two-handed transfer path in reverse to pick up the
+// newborn. Stop before the step, so both feet stay planted by the rail.
+function rockingPose() {
+  if (C || stage !== 2) return 0
+  const name = visitName()
+  if (name !== 'listen' && name !== 'sway') return 0
+  const left = visit.list[visit.index][1] - visit.age
+  const travel = cl(left / 4.3)
+  return name === 'listen' ? 1 - travel : travel
+}
 function cradleLife() {
   const born = C === 8,
-    age = born ? 0 : cradleAge
+    pickup = rockingPose(),
+    age = born ? 0 : pickup ? 16.3 - 4.3 * pickup : cradleAge
   const phase = (start, span) => ease((age - start) / span)
   const step = phase(10.12, 1.86),
     extend = phase(11.35, 1.57),
@@ -1694,7 +1705,12 @@ function cradleLife() {
 
   const bow =
     0.008 * breath + 0.216 * extend + 0.794 * lower - 0.64 * phase(14.64, 1.53) + 0.185 * reach + 0.028 * sin(rock) * rise
-  const swayByHand = motion.sway * rise
+  const cradle = ease((pickup - .84) / .16)
+  const swayByHand = motion.sway * cradle
+  // Shift weight through the hips. The hands below solve against the
+  // moving blanket rather than oscillating independently of the baby.
+  hero.position.x += .057 * swayByHand
+  hero.position.z -= .036 * swayByHand
   rig.pivot.rotation.z = 0.097 * swayByHand
   rig.pivot.rotation.x = bow
   rig.pivot.position.y = 1.14 - 0.037 * (lower - rise) - 0.026 * sin(pi * step) ** 2
@@ -1727,13 +1743,17 @@ function cradleLife() {
     pi + (-0.46 + sway) * (1 - extend),
     -0.163 * (1 - lower) - 0.014 * lower,
   )
-  child.rotation.z -= 0.048 * swayByHand
+  child.position.x += .15 * swayByHand
+  child.position.z -= .071 * swayByHand
+  child.position.y += .048 * swayByHand ** 2
+  child.rotation.z -= .116 * swayByHand
+  child.rotation.y += .068 * swayByHand
   child.scale.setScalar(0.91)
   rig.contact.material.opacity = 0.45 * ease((lower - 0.78) / 0.22)
   const asleep = born || stage < 2 ? 0 : stage === 2 ? ease(progress * 1.4) : 1
   const blink = sin(pi * cl(((t + 1.1) % 3.35) / 0.21)) ** 2
   child.userData.head.rotation.x = -0.19 - 0.19 * sin(extend * pi) + 0.084 * asleep + 0.033 * breath
-  const yawn = phase(13.94,0.65)*(1-phase(14.72,0.77))
+  const yawn = pickup ? 0 : phase(13.94,0.65)*(1-phase(14.72,0.77))
   child.userData.head.rotation.z = 0.08 * (1 - lower) + 0.024 * sin(1.12 * t) + 0.06 * yawn
   child.userData.lip.scale.set(0.007+0.015*yawn,0.009,0.024-0.006*yawn)
   child.userData.lip.position.x = 0.062+0.006*yawn
@@ -1763,8 +1783,6 @@ function cradleLife() {
       idle.lerp(target, reach)
       idle.y += 0.062 * opening
     }
-    idle.x += (head ? 0.124 : 0.082) * swayByHand * (1 - reach)
-    idle.y -= 0.044 * Math.abs(swayByHand) * (1 - reach)
     anchor.lerp(idle, rise)
     anchor.y += 0.105 * sin(pi * rise)
     const pitch = mix(-0.23, 0.24, lower) + 0.17 * rise + 0.15 * reach
@@ -1865,9 +1883,11 @@ function cradleMotion() {
   reachAmt +=
     ((C === 0 && held && !fade && (stage < 2 || (stage === 2 && !visitName())) ? 1 : 0) - reachAmt) *
     response(held ? 4.35 : 3.35)
-  const caress = !C && visitName() === 'sway' && visit.running
-  const direction = motion.reach > 0.08 && held ? Math.max(-1, Math.min(1, motion.x)) : 0.64 * sin(rock)
-  follow(motion, 'sway', caress ? direction : 0, 10)
+  const caress = !C && visitName() === 'sway'
+  const manual = held ? ease(motion.recent / .34) * ease(motion.reach / .12) : 0
+  const rhythm = sin(rock) * (visit.running ? .85 : .18)
+  const direction = mix(rhythm, Math.tanh(1.5 * motion.x), manual)
+  follow(motion, 'sway', caress ? direction : 0, 13)
   const pulse = sin(time * 3.4)
   // Keep the hand open through the release. A new sweep should never
   // reset the grip, even if the player lifts before the fingers uncurl.
@@ -4242,7 +4262,12 @@ function cameraBeat(birth, street, fixed) {
     goal.x += slide
     goal.z -= slide
   }
-  if (!fixed) size = openView(goal, size, birth, street)
+  if (!fixed) {
+    const close = ease(rockingPose())
+    const expanded = openView(goal, size, birth, street)
+    size = mix(expanded, size * .82, close)
+    goal.lerp(new V(.03,1.51,-.64),close)
+  }
   const shift = C === 8 ? ease((t - 16) / 5) : 0
   const pan = portrait ? 0 : shift * size * 0.29
   goal.x -= pan * 0.707
@@ -4348,12 +4373,18 @@ function visitName() {
   return visit.stage === stage ? visit.list?.[visit.index]?.[0] : null
 }
 // Track the whole gesture, including walks that lead straight into a hold.
+function releasePoint(name, duration) {
+  return duration - (name === 'sway' ? 4.3 : .95)
+}
 function heldFraction() {
-  if (visitName() === 'sway' || visitName() === 'train') return cl(visit.age / 12)
+  if (visitName() === 'sway' || visitName() === 'train') return cl(visit.age / releasePoint(visitName(), visit.list[visit.index][1]))
+  if (C === 1 && stage === -2) return Math.max(cl(u / 2.4),cl(motion.pull / .76))
   if ([1, 3, 4].includes(C) && (stage === 0 || stage === 1))
     return stage === 0 ? progress * 0.13 : 0.13 + 0.87 * progress
   if (C === 6 && (stage < 2 || stage >= 10)) return (stage >= 10 ? 0.5 : 0) + 0.5 * progress
   if (C === 7 && stage === 1) return cl(u / 24)
+  if (C === 1 && stage === 3) return cl(1 - Math.abs(K.pos.x - P.pos.x - .39) / 1.23)
+  if (C === 5 && stage === 1) return cl(u / 6.2)
   return progress
 }
 function updateLight() {
@@ -4382,8 +4413,9 @@ function updateCue() {
     const toggle = $('toggle').checked
     const lifting = buttonDown && !toggle && !held && hint
     const tapped = held && !sustaining && visitName() && visit.running && holdTime > 0.42 && !toggle
-    const finished = buttonDown && !toggle && !sustaining && ['drag', 'hold', 'release'].includes(cue.kind)
+    const finished = buttonDown && !toggle && (!held || !sustaining) && ['drag', 'hold', 'release'].includes(cue.kind)
     if (release || lifting || tapped || finished) kind = 'release'
+    else if (buttonDown && held && visitName() && visit.running && !sustaining && !toggle) kind = 'tap'
     else if (sustaining && held) kind = dragAction() ? 'drag' : 'hold'
     else if (hint && !held && ((!speaking && !pendingLine) || (!C && (stage === 0 || visitName()==='sway')))) kind = 'touch'
   }
@@ -4391,6 +4423,8 @@ function updateCue() {
     cue.age = 0
     cue.lift = kind === 'release' && !release ? cue.last : null
     cue.kind = kind
+    if (kind === 'release' && cue.touch && buttonDown && !$('toggle').checked && navigator.vibrate && !reducedMotion.matches && !$('still').checked)
+      navigator.vibrate([22, 55, 28])
     if (kind === 'release' && C !== 7 && (C || stage !== 1) && !speaking && !visitName()) piano(783.99, 1.2, 0.04)
   }
   cue.age += dt
@@ -4421,18 +4455,30 @@ function cuePoint() {
   return { x: ((pt.x + 1) * W) / 2, y: ((1 - pt.y) * H) / 2 }
 }
 // On glass the fingertip can hide the entire prompt. Float a smaller
-// copy above the contact, with a fine line back to the actual target.
+// guide clear of the contact. Only the invitation needs a leader line.
 // The world-space target and hit tests stay independent of the drawing.
 function guidePlacement(kind, x, y, size) {
-  if (!pointer || !buttonDown || !cue.touch || kind === 'touch') return { x, y, size }
-  const r = Math.hypot(pointer.x - x, pointer.y - y)
-  if (r > (cue.raised ? 135 : 95)) cue.raised = false
-  else cue.raised = true
-  if (!cue.raised) return { x, y, size }
-  const scale = Math.min(size * 0.83, 0.78, W / 190, H / 180)
+  // Offset the demonstration on phones so the player can follow it
+  // without putting a thumb over a face or a pair of joined hands.
+  const margin = Math.min(74, W*.23, H*.23)
+  const clamp = T.MathUtils.clamp
+  if (kind === 'touch' && (coarse.matches || cue.touch) && (joined || (!C && (stage === 0 || visitName() === 'sway')))) {
+    return { x: clamp(x + (x < W-180 ? 1 : -1) * 97, margin, W-margin),
+      y: clamp(y + 76, margin, H-margin), size, offset:true }
+  }
+  if (!pointer || !buttonDown || !cue.touch || kind === 'touch')
+    return { x:clamp(x, margin, W-margin), y:clamp(y, margin, H-margin), size }
+  const scale = Math.min(size, .96, W / 190, H / 180)
   const pad = 88 * scale + 4
   const offset = 48 + 83 * scale
+  // In landscape use the spare room beside the action. Keep the hand
+  // on one side for the whole gesture rather than chasing a moving thumb.
   const px = T.MathUtils.clamp(x, pad, W - pad)
+  if (W >= 1.28 * H) {
+    if (!cue.edge) cue.edge = pointer.x > W*.55 ? -1 : 1
+    if (Math.abs((cue.edge > 0 ? W-pad : pad)-pointer.x) < 94) cue.edge *= -1
+    return {x:cue.edge > 0 ? W-pad : pad,y:clamp(y,pad,H-pad),size:scale,raised:true}
+  }
   // Leave some slack so a small reversal cannot flip the guide.
   const above = pointer.y - pad
   const below = H - pad - pointer.y
@@ -4448,18 +4494,18 @@ function drawCue() {
   if (!kind) return
   const target = cuePoint()
   const still = $('soft').checked || $('still').checked || reducedMotion.matches
-  const base = Math.max(0.84, Math.min(1.26, Math.min(W, H) / 710))
-  const { x, y, size, raised } = guidePlacement(kind, target.x, target.y, base)
+  const base = Math.max(cue.touch || coarse.matches ? 1 : .84, Math.min(1.26, Math.min(W, H) / 710))
+  const { x, y, size, offset } = guidePlacement(kind, target.x, target.y, base)
   const radius = coarse.matches ? 38 : 25
   const ink = '#422330df',
     gold = '#ffcf76',
     ivory = '#fff8d9'
   v.save()
-  if (raised) {
+  if (offset) {
     const dx = target.x - x, dy = target.y - y
     const length = Math.hypot(dx, dy)
     if (length > 55) {
-      const start = (kind === 'drag' ? 17 : 34) * size / length
+      const start = (kind === 'drag' ? 40 : 34) * size / length
       v.beginPath()
       v.moveTo(x + dx * start, y + dy * start)
       v.lineTo(target.x, target.y)
@@ -4481,6 +4527,76 @@ function drawCue() {
     v.arc(0, 0, r, 0, pi * 2)
     stroke(width + 2.6, ink)
     stroke(width, color)
+  }
+  // A filled amber arc follows actual gesture progress. The same mark
+  // appears on holds and drags, away from the fingertip on touch screens.
+  function progressArc(cy, r) {
+    const amount = cl(heldFraction())
+    v.beginPath()
+    v.arc(0,cy,r,0,2*pi)
+    stroke(6,ink)
+    stroke(2,'#fff0c582')
+    if (amount > .001) {
+      v.beginPath()
+      v.arc(0,cy,r,-pi/2,2*pi*amount-pi/2)
+      stroke(4.5,gold)
+      oval(v,r*sin(2*pi*amount),cy-r*cos(2*pi*amount),3,3,ivory)
+    }
+  }
+  if (kind === 'release') {
+    // The silhouette stays visible even between waves. A flattened
+    // contact mark remains on the glass as the palm peels away.
+    const tapAgain = $('toggle').checked
+    const q = still ? .6 : (age % 1.22) / 1.22
+    const lift = still ? 1 : ease(q / .44) * (1 - ease((q-.78)/.22))
+    const mint = '#a4ffdf'
+    v.translate(0, 15)
+    v.save()
+    v.scale(1,.48)
+    if (!still) {
+      v.globalAlpha = 1-ease(q)
+      ring(17 + 39*ease(q),3,mint)
+    }
+    v.globalAlpha = 1
+    ring(17,3,mint)
+    v.restore()
+    const side = x > W - 80 ? -1 : 1
+    v.scale(side,1)
+    const height = tapAgain ? 25*(1-lift) : 9+31*lift
+    v.translate(0,-height)
+    v.rotate(tapAgain ? -.48 : -.35-.22*lift)
+    if (!tapAgain) v.translate(-5,-24)
+    v.scale(1.18,1.18)
+    const hand = tapAgain ? pointing : openingHand
+    v.lineWidth = 4
+    v.lineJoin = 'round'
+    v.strokeStyle = ink
+    v.stroke(hand)
+    v.fillStyle = mint
+    v.fill(hand)
+    for (const angle of [-.85,0,.85]) {
+      v.save()
+      v.translate(4,0)
+      v.rotate(angle)
+      v.beginPath()
+      v.moveTo(0,-9)
+      v.lineTo(0,-14-4*lift)
+      stroke(4.5,ink)
+      stroke(2.3,ivory)
+      v.restore()
+    }
+    v.restore()
+    return
+  }
+  if (kind === 'tap') {
+    // A short action has registered. Flash a contact ripple before the lift.
+    ring(12, 3, gold)
+    if (!still) {
+      v.globalAlpha = 1 - ease(age/.42)
+      ring(14 + 26 * ease(age/.42), 2.5, ivory)
+    }
+    v.restore()
+    return
   }
   if (kind === 'drag') {
     const action = dragAction()
@@ -4508,7 +4624,8 @@ function drawCue() {
     const curve = (q) => (sketch ? 10 * sin(q * pi) : oneWay ? 0 : -9 * q * q)
     // Step back as soon as the player starts moving. The actual hand,
     // wheels or crayon take over from the demonstration.
-    v.globalAlpha = motion.reach > 0.12 ? 1 - 0.56 * ease(motion.recent / 0.35) : 1
+    v.globalAlpha = motion.reach > 0.12 ? 1 - 0.28 * ease(motion.recent / 0.35) : 1
+    progressArc(0, 39)
     v.rotate(angle)
     v.beginPath()
     for (let j = -16; j <= (oneWay ? 0 : 16); j++) v.lineTo((distance * j) / 16, curve(j / 16))
@@ -4555,32 +4672,18 @@ function drawCue() {
     }
     stroke(5, ink)
     stroke(2.7, ivory)
-  } else if (kind === 'hold') {
-    // Keep the rim constant. The light change belongs to the room.
-    v.shadowColor = '#ffa428'
-    v.shadowBlur = 15
-    ring(radius, 4, gold)
-    v.shadowBlur = 0
-    stroke(1.65, ivory)
   } else {
-    const q = still ? 0.56 : (age / 1.21) % 1
-    const r = radius - 8 + ease(q) * 30
-    // A stable open rim reads immediately, even at the wave boundary.
-    ring(radius - 10, 2.1, ivory)
-    v.globalAlpha = still ? 1 : ease((1 - q) / 0.28) * ease(q / 0.1)
-    ring(r, 2.5, ivory)
-    ring(r + 8 + q * 6, 1.65, gold)
+    ring(radius - 6, 2.5, gold)
+    progressArc(0, radius)
   }
-  // Repeat one small gesture at the edge, clear of the object itself.
-  const lift = kind === 'release'
-  const phase = still ? 0.5 : (age / (lift ? 1.21 : 1.38)) % 1
-  const travel = lift ? radius + 9 + 23 * ($('toggle').checked ? 1 - phase : phase) : kind === 'hold' ? radius - 2 : 12 + 28 * (1 - ease(phase))
+  const phase = still ? .5 : (age / 1.38) % 1
+  const travel = kind === 'hold' ? radius - 6 : 7 + 27 * (1 - ease(phase))
   const side = x > W - 80 ? -1 : 1
-  v.globalAlpha = still || kind === 'hold' ? 1 : ease(phase / 0.11) * ease((1 - phase) / 0.14)
-  v.translate(side * travel * 0.71, travel * 0.71)
-  v.scale(side * 0.84, 0.84)
-  v.rotate(-0.5)
-  const symbol = lift && !$('toggle').checked ? openingHand : pointing
+  v.globalAlpha = 1
+  v.translate(side * travel * .71, travel * .71)
+  v.scale(side, 1)
+  v.rotate(-.5)
+  const symbol = pointing
   v.lineWidth = 3.8
   v.lineJoin = 'round'
   v.strokeStyle = ink
@@ -5398,7 +5501,7 @@ function interlude() {
       visit.lastSide = Math.sign(motion.x)
       visit.swings++
     }
-    if (visit.age >= duration - 0.95) release = true
+
   }
   if (visit.running) {
     // Movement shapes the action. A short touch commits the gesture, and
@@ -5408,8 +5511,14 @@ function interlude() {
       (visit.revealed && visit.age < duration * 0.54
         ? 3.5
         : name === 'sway'
-          ? 1 + Math.min(0.95, visit.swings * 0.22)
+          ? 1 + Math.min(.85, visit.swings * .22) * (1 - ease((before - 8) / 1.6))
           : 1 + (held && !automatic ? 0.23 * cl(pointerSpeed + Math.abs(axisInput())) : 0))
+    // Keep the child in both arms until the player lifts. A short tap
+    // still completes the movement without needing a sustained hold.
+    if (held && (name === 'sway' || name === 'train') && visit.age >= releasePoint(name, duration)) {
+      release = true
+      visit.age = releasePoint(name, duration)
+    }
     if (name === 'train' && before >= duration * 0.304 && before < duration * 0.808) {
       // Drive the story clock along the rail. Keep arm, axle and sound
       // positions in sync when a player pulls the train backwards.
@@ -6251,10 +6360,14 @@ function join(i, j, ratio = 0.53) {
   pt.y += C === 4 ? 0.105 : C === 5 ? -0.253 : -0.155
   pt.z += C === 5 ? 0.197 : 0.14
   if (C === 7) {
-    const stroke = held && motion.recent > 0 ? Math.tanh(motion.x - motion.y) : 0
+    const stroke = held ? Math.tanh(motion.x - motion.y) * ease(motion.recent / .38) : 0
     const rub = follow(props, 'rub', stroke, 8)
-    pt.y += 0.032 * rub + 0.014 * sin(u * 2.2) * warmth
-    pt.z += 0.049 * rub
+    pt.y += .054 * rub + .019 * sin(u * 2.2) * warmth
+    pt.z += .074 * rub
+  }
+  if ((C === 1 || C === 3 || C === 5 || C === 6) && !visitName()) {
+    const give = held && !release ? Math.tanh(-motion.y) * ease(motion.recent / .36) : 0
+    pt.y += follow(props,'handLift',.065 * give + (held && !release ? .032 : 0),10)
   }
   if ((C === 1 || C === 3) && stage <= 1 && !visitName()) {
     // Find a shared point in both reach spheres. Preserve the arc of the
@@ -6332,7 +6445,7 @@ function stepStory() {
     kn = 0,
     connected = false
   waiting = held && release ? waiting + dt : 0
-  if (waiting > 5) {
+  if (waiting > 5 && (!buttonDown || !$('hints').checked)) {
     h = held = false
     waiting = 0
   }
@@ -6546,7 +6659,8 @@ function stepStory() {
     } else if (stage === 1) {
       let moving = h && progress < 1
       if (moving) {
-        charge(10.2)
+        const stride = follow(props,'stride',Math.tanh(motion.x) * ease(motion.recent/.45),6)
+        charge(10.2 / (1 + .19 * stride))
         kw = walk = 1
       }
       k.x = 0.14 + 1.66 * progress
@@ -6720,7 +6834,8 @@ function stepStory() {
       yaw = 1.39
       ky = 1.47
       if (h && progress < 1) {
-        charge(13.3)
+        const stride = follow(props,'stride',Math.tanh(motion.x) * ease(motion.recent/.45),6)
+        charge(13.3 / (1 + .19 * stride))
         walk = kw = 1
       }
       k.x = mix(props.schoolX ?? -4, 1.27, progress)
@@ -7598,9 +7713,8 @@ function up() {
 veil.onpointerdown = (e) => {
   if (!e.isPrimary || e.button !== 0) return
   veil.setPointerCapture(e.pointerId)
-  cue.side = 0
+  cue.side = cue.edge = 0
   cue.touch = e.pointerType === 'touch' || e.pointerType === 'pen'
-  cue.raised = false
   pointer = { x: e.clientX, y: e.clientY }
   down()
 }
