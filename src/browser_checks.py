@@ -159,7 +159,7 @@ with sync_playwright() as pw:
   wait("s.action==='lullaby'")
   # Taps within a beat should carry into the next note, even when
   # down and up both occur between two draws.
-  points=[(346,76),(361,173),(378,73),(423,125),(453,216)]
+  points=[(351,72),(361,173),(383,110),(423,125),(453,216)]
   tune=[0,1,2,4,3,2,1,0]
   for i,n in enumerate(tune):
    if i==3:
@@ -179,4 +179,73 @@ with sync_playwright() as pw:
   assert not p.evaluate("JSON.parse(localStorage.world3).nursery")
   assert not errors,errors
   print('Keyboard skip, live captions, saved grip, rapid notes, mid-song resume and restart OK')
+ if '--feel' in sys.argv:
+  # Start the packaged page with a real click. Listen only to trusted
+  # presses and sample game state after the next rendered frame.
+  p.close()
+  def night(mark,toggle=False,still=False):
+   p=load(f"""localStorage.world3=JSON.stringify({{chapter:0,nursery:'{mark}',instant:true,
+     narrate:false,toggle:{str(toggle).lower()},still:{str(still).lower()}}})""",True)
+   p.set_viewport_size({'width':844,'height':390})
+   p.click('#play')
+   p.wait_for_function("()=>__og.state.cue==='touch'",timeout=60000)
+   p.evaluate("""()=>{
+    window.samples=[]
+    for(const name of ['keydown','pointerdown'])addEventListener(name,e=>{
+      if(!e.isTrusted||e.repeat)return
+      const before=__og.state
+      requestAnimationFrame(()=>{
+        const after=__og.state
+        const save=JSON.parse(localStorage.world3)
+        samples.push({event:e.code||e.pointerType,before:before.frames,after:after.frames,
+          ms:Math.round(performance.now()-e.timeStamp),cue:after.cue,held:after.held,
+          beat:save.nursery==='settle'?8:save.windowBeat||0})
+      })
+    })
+   }""")
+   return p
+  p=night('grip')
+  p.mouse.move(338,165)
+  for i in range(12):
+   if i%2:p.keyboard.down('Space')
+   else:p.mouse.down()
+   p.wait_for_function(f'()=>samples.length>{i}',timeout=5000)
+   if i%2:p.keyboard.up('Space')
+   else:p.mouse.up()
+  samples=p.evaluate('samples')
+  assert all(e['after']>e['before'] and e['cue']=='hold' and e['held'] for e in samples),samples
+  print('First frame responses',samples,flush=True)
+  p.mouse.down()
+  p.keyboard.press('Space')
+  assert p.evaluate('__og.state.held')
+  p.mouse.move(-10,212);p.mouse.up()
+  assert not p.evaluate('__og.state.held')
+  p.keyboard.down('Space')
+  p.keyboard.press('Enter')
+  assert p.evaluate('__og.state.held')
+  p.keyboard.up('Space')
+  assert not p.evaluate('__og.state.held')
+  p.close()
+  tune=[0,1,2,4,3,2,1,0]
+  points=[(365,76),(375,178),(398,115),(440,131),(471,226)]
+  for scheme in ['Space','Toggle touch','Mouse swipe']:
+   p=night('window',scheme=='Toggle touch',scheme=='Toggle touch')
+   p.wait_for_function("()=>__og.state.starsReady",timeout=60000)
+   for j,n in enumerate(tune):
+    if scheme=='Space':p.keyboard.press('Space')
+    elif scheme=='Toggle touch':p.touchscreen.tap(*points[n])
+    else:
+     p.mouse.move(*points[n])
+     if not j:p.mouse.down()
+    if scheme!='Mouse swipe':p.wait_for_timeout(110)
+   if scheme=='Mouse swipe':p.mouse.up()
+   p.wait_for_function("()=>__og.state.stage===3",timeout=16000)
+   samples=p.evaluate('samples')
+   assert len(samples)==(1 if scheme=='Mouse swipe' else 8),samples
+   assert p.evaluate("JSON.parse(localStorage.world3).song")==tune
+   assert not p.evaluate('__og.state.held')
+   print(scheme,'eight notes',samples,flush=True)
+   p.close()
+  assert not errors,errors
+  print('First frame, shared holds, outside release, keys, Toggle Hold and swipe OK',flush=True)
  b.close()

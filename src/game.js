@@ -2450,23 +2450,25 @@ function cradleMotion() {
   const time = t
   // An interrupted hold opens the fingers before the hand draws back.
   const offering = C===0 && !fade && stage<2 && (held || motion.squeeze>.06 || motion.cup>.06)
-  reachAmt = follow(hero.userData,'offer',offering ? 1 : 0,offering ? 8.4 : 5.4)
+  const hello = !C && stage===0 && !fade ? .32*ease((props.tapEcho || 0)/.42) : 0
+  reachAmt = follow(hero.userData,'offer',offering ? 1 : hello,offering ? 8.4 : 5.4)
   const caress = !C && visitName() === 'sway'
-  const manual = held ? ease(motion.recent / .34) * ease(motion.reach / .12) : 0
+  // A thumb held to one side still supports the baby there. Only a
+  // release returns control to the parent's unassisted sway.
+  const manual = held ? ease(motion.reach / .28) : 0
   const cadence = caress ? ease(visit.age/.93) : 0
   const rhythm = sin(rock)*mix(.18,.85,cadence)
   const direction = mix(rhythm, Math.tanh(1.5 * motion.x), manual)
   // Smooth rapid reversals and keep automatic rocking in phase.
   const goal = caress ? direction*ease((visit.wait ?? visit.age)/.54) : 0
-  // Damp the weight of both arms. Even a fast swipe reverses through
-  // zero velocity, with no one-frame kick to the baby's head.
-  const count = Math.ceil(dt*120)
-  for(let i=0;i<count;i++){
-    const h=dt/count
-    const force=121*(goal-motion.sway)-22*motion.swaySpeed
-    motion.swaySpeed=T.MathUtils.clamp(motion.swaySpeed+h*T.MathUtils.clamp(force,-15,15),-3,3)
-    motion.sway+=h*motion.swaySpeed
-  }
+  // Lead with the parent's weight, then bring both forearms through
+  // together. Feed the second spring the midpoint of this interval.
+  const oldWeight = motion.weight
+  // Weight shifts at most 3.1 sway units per second, easing down as
+  // it arrives. Exact integral of dx/dt = 3.1 tanh((goal - x) / .31).
+  const gap = (oldWeight-goal)/.31
+  motion.weight = goal + .31*Math.asinh(Math.sinh(gap)*Math.exp(-10*dt))
+  follow(motion, 'sway', (oldWeight + motion.weight) * .5, 13.5)
   // Keep a continuous breathing phase across the lift and settling.
   const rig = hero.userData
   rig.breathPhase = (rig.breathPhase || 0) + dt * (3.4 - .72*(rig.sleep || 0))
@@ -4930,9 +4932,9 @@ function sparkleWindow() {
   // Star centres in the four clear panes, behind the wooden cross bars.
   const mount = group(-0.035, 2.101, -1.828)
   for (const [x, y] of [
-    [-0.454, 0.326],
+    [-0.418, 0.361],
     [-0.349, -0.224],
-    [-0.218, 0.441],
+    [-0.184, 0.233],
     [0.116, 0.271],
     [0.332, -0.195],
   ]) {
@@ -4942,7 +4944,7 @@ function sparkleWindow() {
     bells.push({ star, shinePoint, gold, life: 0 })
   }
 }
-function inSong(){return !C && stage===2 && !visitName() && bells.length===5}
+function inSong(){return !C && stage===2 && visit.stage===2 && !visitName() && bells.length===5}
 function songNote(i){return save.inherited?.song?.[i] ?? phrase[i]}
 function windowPoint(i){
   const point=bells[i].star.getWorldPosition(new V()).project(cam)
@@ -4960,17 +4962,26 @@ function nearestStar(point) {
   }
   return over
 }
+// Pick the pane against the displayed camera at event time. A fast
+// brush may enter and leave a pane before the next animation frame.
+function queueNote(note,stamp) {
+  const taps=props.starTaps ??= []
+  if (taps.length<8) taps.push({note,stamp})
+}
 function lullaby() {
   let n = -1
   if (inSong()) {
     n=Math.min(7,Math.floor(progress*8))
     const taps=props.starTaps
-    const tapped=taps?.length ? taps.shift() : null
+    const tap=taps?.shift()
+    // On the keyboard or pad each deliberate press plays one beat. A
+    // sustained hold still plays the rest for anyone who needs assistance.
+    const tapped=tap?.note==='beat' ? songNote(Math.min(7,n+Number(props.struck===n))) : tap?.note
     const over=tapped ?? (held && pointer ? nearestStar(pointer) : -1)
     // The next note may arrive before this one's ring has finished.
     // Advance only for a deliberate hit on the neighbouring note. A
     // stationary fingertip must not re-trigger a repeated family note.
-    if(props.struck===n && n<7 && over===songNote(n+1) && (tapped!==null || over!==songNote(n))){
+    if(props.struck===n && n<7 && over===songNote(n+1) && (tap || over!==songNote(n))){
       n++
       progress=n/8
     }
@@ -4981,23 +4992,31 @@ function lullaby() {
     }
     // Keep the player's variations. A fingertip resting on the last
     // note cannot accidentally overwrite the next note in the melody.
-    const crossed=over!==-1 && over!==props.lastStar && time-motion.noteAt>.16
+    const crossed=over!==-1 && (tap || (over!==props.lastStar && time-motion.noteAt>.16))
+    const replay=tap && props.playedAt!=null && tap.stamp-props.playedAt<80 &&
+      props.lastStar===over && melodyStep===n
     if((held || over!==-1) && n>=2)say('stars')
-    if((held || over!==-1) && (n!==melodyStep || crossed)){
+    if(!replay && (held || over!==-1) && (n!==melodyStep || crossed)){
       if(!crossed && over!==-1)pick=target
+      if(tap)props.playedAt=tap.stamp
       save.song[n]=pick
+      if(props.struck===n && tap)persist()
       melodyStep=n
       bells[pick].life=1
       motion.noteAt=time
       piano(523.25*2**(pentatonic[pick]/12),3.5,.081)
     }
     if(over===-1 || crossed)props.lastStar=over
-    if(over===target && props.struck!==n){
+    if(over===target && props.struck!==n && crossed){
       props.struck=n
       bells[target].life=1
-      if(n<7 && save.nursery==='window'){
-        save.windowBeat=n+1
-        persist()
+      bells[target].answered=time
+      if(save.nursery==='window'){
+        if(n===7) nurseryMark('settle')
+        else {
+          save.windowBeat=n+1
+          persist()
+        }
       }
     }
   } else if ((C === 5 && stage === 3) || (C === 8 && t >= familyAt)) {
@@ -5931,10 +5950,22 @@ function cameraBeat(birth, street, fixed) {
     }
   }
   // Settle on the panes before the first note and keep them still under a thumb.
-  if(!C && stage===2 && !visitName() && !fixed && !reducedMotion.matches){
-    const close=ease(u/1.75)
+  // Reduced motion uses a stationary cut. Keeping the wide view here
+  // left adjacent panes only ten pixels apart on a phone.
+  const stillWindow=inSong() && (fixed || reducedMotion.matches)
+  const returning=!C && stage===3 && lens?.sawPanes && !fixed && !reducedMotion.matches && u<1.5
+  if(inSong() || returning){
+    const paneSize=Math.max(1.96,1.75*H/W)
+    let close=stillWindow ? 1 : ease(u/1.75)
+    if(returning){
+      // Ease magnification as well as position. A linear span change
+      // travels fastest on the very first frame of the pullback.
+      const q=ease(u/1.5)
+      const span=paneSize*(size/paneSize)**q
+      close=Math.abs(size-paneSize)<.001 ? 1-q : (size-span)/(size-paneSize)
+    }
     goal.lerp(new V(-.05,1.93,-1.83),close)
-    size=mix(size,Math.max(1.96,1.75*H/W),close)
+    size=mix(size,paneSize,close)
   }
   // Look down with the parent at the warning, then let the cot come
   // back into frame before the parent turns to check on the baby.
@@ -5955,8 +5986,18 @@ function cameraBeat(birth, street, fixed) {
     size=mix(size,Math.max(1.58+1.91*tall,1.786*H/W),detail)
   }
   if (!lens) lens = { at: goal.clone(), size, up: 10.5 }
-  const lockWindow=inSong() && !fixed && !reducedMotion.matches ? ease((u-2.12)/.53) : 0
-  const rate = C===8 && mode==='loop' && (fixed || reducedMotion.matches) ? 1 : mix(response(street ? 3.85 : 2.35),1,lockWindow)
+  const lockWindow=stillWindow ? 1 : inSong() ? ease((u-2.12)/.53) : 0
+  if(inSong())lens.sawPanes=lockWindow===1 && !stillWindow
+  const rate = returning || (C===8 && mode==='loop' && (fixed || reducedMotion.matches)) ? 1 : mix(response(street ? 3.85 : 2.35),1,lockWindow)
+  // Hold the same viewing angle on every pane and cut back to the
+  // room once. No zoom or orbit when reduced motion is enabled.
+  if (stillWindow || lens.stillWindow) {
+    lens.at.copy(goal)
+    lens.size=size
+    lens.up=10.5
+    lens.orbit=lens.orbitSpeed=0
+  }
+  lens.stillWindow=stillWindow
   lens.at.lerp(goal, rate)
   lens.size = mix(lens.size, size, rate)
   // Move around the action only on wide screens. Drawing stays registered to the pointer.
@@ -6040,6 +6081,9 @@ function trackMotion() {
   if (pointer && motion.origin) {
     x = (pointer.x - motion.origin.x) / span
     y = (pointer.y - motion.origin.y) / span
+  } else if (visitName()==='sway') {
+    // An arrow or stick sets a side directly. No accumulated travel to undo.
+    x = T.MathUtils.clamp(stick,-1,1)
   } else if (Math.abs(stick) > 0.12) x += stick * dt * 1.6
   x = Math.max(-2, Math.min(2, x))
   y = Math.max(-2, Math.min(2, y))
@@ -6137,7 +6181,7 @@ function guideDevice(keys){
   keyboardGuide=keys
   $('skip').classList.toggle('keyboard',keys)
 }
-document.addEventListener('pointerdown',()=>guideDevice(false),true)
+document.addEventListener('pointerdown',()=>{if(!contacts.size)guideDevice(false)},true)
 const cue = { kind: '', age: 0, last: null, lift: null }
 const pointing = new Path2D(
   'M-3 14V2C-3 -2 3 -2 3 2V10C4 7 8 8 9 11C10 9 14 10 14 13C17 11 20 13 20 16V20Q20 26 16 30H1L-10 18Q-12 14 -8 13Q-6 13 -3 17Z',
@@ -6241,8 +6285,11 @@ function updateCue() {
     if (release || lifting || tapped || finished) kind = 'release'
     else if (buttonDown && held && visitName() && visit.running && !sustaining && !toggle) kind = 'tap'
     else if (sustaining && held) kind = dragAction() ? 'drag' : 'hold'
-    else if (hint && !held && ((!speaking && !pendingLine) || (!C && (stage === 0 || visitName()==='sway')))) kind = 'touch'
+    else if (hint && !held && ((!speaking && !pendingLine) || recover>0 || (!C && (stage === 0 || visitName()==='sway')))) kind = 'touch'
   }
+  // An early touch is valid throughout the pan. Wait for the cot
+  // to be in view before pointing at the baby's hand.
+  if(kind==='touch' && !C && stage===3 && lens?.sawPanes && u<1.32)kind=''
   if (!invitation(kind==='touch') && kind==='touch') kind=''
   if (kind !== cue.kind) {
     cue.age = 0
@@ -6305,6 +6352,16 @@ function guidePlacement(kind, x, y, size) {
     return {x:clamp(x,margin,W-margin),y:clamp(y+Math.max(98,H*.18),margin,H-margin),size,offset:true}
   if (!C && visitName()==='sway' && kind!=='touch' && (!cue.touch || !buttonDown))
     return {x: W>H ? W-margin : W*.5, y: W>H ? H*.52 : H-margin-12, size:Math.min(size,.94)}
+  // The wobble is the cue to catch them. Keep the invitation and
+  // the keyboard or mouse progress ring off the child and saddle.
+  if ((C===1 || C===4) && stage===1 && !visitName() &&
+      (kind==='touch' || !pointer || !buttonDown || !cue.touch)) {
+    const wide=W>=H
+    const dx=wide ? Math.min(132,W*.26) : 0
+    return {x:clamp(x+(x<W-margin-dx ? dx : -dx),margin,W-margin),
+      y:clamp(y+(wide ? 78 : 138),margin,H-margin),
+      size:Math.min(size,.94),offset:kind==='touch'}
+  }
   if (kind === 'touch' && (coarse.matches || cue.touch || !C) && (joined || (!C && (stage === 0 || visitName() === 'sway')))) {
     return { x: clamp(x + (x < W-180 ? 1 : -1) * 97, margin, W-margin),
       y: clamp(y + 76, margin, H-margin), size, offset:true }
@@ -6495,7 +6552,10 @@ function drawCue() {
       Math.max(22, (W - x - 12) / size),
     )
     const phase = still ? 0.58 : (age / (oneWay ? 1.65 : 2.68)) % 1
-    const along = oneWay ? -ease(phase / 0.76) : sin(phase * 2 * pi)
+    const demonstration = oneWay ? -ease(phase / .76) : sin(phase * 2 * pi)
+    const tracking = !invite && held && (action==='rub' ? visit.eyeStroke.manual :
+      action==='sweep' && motion.reach>.12)
+    const along = !tracking ? demonstration : action==='rub' ? visit.eyeStroke.y : Math.tanh(1.5*motion.x)
     const curve = (q) => (sketch ? 10 * sin(q * pi) : oneWay ? 0 : -guideArc(q))
     // Step back as soon as the player starts moving. The actual hand,
     // wheels or crayon take over from the demonstration.
@@ -6520,6 +6580,15 @@ function drawCue() {
       stroke(3, ivory)
     }
     if (oneWay && !still) v.globalAlpha *= ease(phase / 0.12) * ease((1 - phase) / 0.18)
+    if (tracking) {
+      // A small contact follows the actual stroke. The pointing hand
+      // is only a demonstration, never a competing metronome.
+      v.translate(distance*along,curve(along))
+      oval(v,0,0,9,9,ink)
+      oval(v,0,0,6,6,ivory)
+      v.restore()
+      return
+    }
     v.translate(distance * along * 0.85, curve(along * 0.85))
     v.rotate(-angle)
     ring(7.5, 3, gold)
@@ -6650,12 +6719,14 @@ function drawMelody(){
     v.lineTo(to.x,to.y)
     path(4,ink)
     path(1.7,glow)
-    const f=ease(phase)
+    const f=quiet ? .5 : ease(struck ? (time-bells[active].answered)/.84 : phase)
     star(mix(from.x,to.x,f),mix(from.y,to.y,f),6*scale,'white')
     v.globalAlpha=1
   }
   pts.forEach(({x,y},i)=>{
-    if(i!==active)star(x,y,(i===next && struck?10:6)*scale,i===next && struck?glow:'#e5e7ff')
+    const remain=1-ease((time-(bells[i].answered??-1))/.62)
+    if(i!==active)star(x,y,((i===next && struck?10:6)+4*remain)*scale,
+      remain>.3?'#a4ffdf':i===next && struck?glow:'#e5e7ff')
   })
   v.beginPath()
   v.arc(from.x,from.y,(quiet?26:33-11*ease(phase))*scale,0,2*pi)
@@ -6675,8 +6746,10 @@ function drawMelody(){
   }
   if(keyboardGuide && !struck)spaceKey(cx,Math.min(H-20,y+30),held,held?glow:lit)
   if(!held && hint && !struck && !keyboardGuide){
-    v.translate(from.x+10*scale,from.y+(quiet?17:23-9*ease(phase))*scale)
-    v.scale(scale,scale)
+    // Keep the pointing fingertip outside the neighbouring pane.
+    const side=active===0 ? -1 : 1
+    v.translate(from.x+side*10*scale,from.y+(quiet?17:23-9*ease(phase))*scale)
+    v.scale(side*scale,scale)
     v.rotate(-.41)
     v.strokeStyle=ink
     v.lineWidth=4
@@ -6915,6 +6988,8 @@ function init(c, keepSong=false) {
   melodyStep = -1
   if (!c && !finalRoom && mode !== 'loop' && !keepSong) save.song = []
   lens = null
+  contacts.clear()
+  activeTouch = null
   pointer = null
   props = {}
   visit = {}
@@ -6927,6 +7002,7 @@ function init(c, keepSong=false) {
   startMotion()
   motion.armRest = motion.armRestSpeed = motion.relax = motion.relaxSpeed = 0
   motion.squeeze = motion.squeezeSpeed = motion.cup = motion.cupSpeed = 0
+  motion.weight = 0
   motion.sway = motion.pull = motion.open = 0
   motion.swaySpeed = motion.pullSpeed = motion.openSpeed = 0
   motion.pack = null
@@ -7587,6 +7663,8 @@ function interlude() {
     if (name === 'returnRide') visit.waveEnd = K.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
     visit.eyeStroke=null
     visit.running = automatic
+    visit.tapped = !automatic && visit.buffered===visit.index
+    visit.buffered = null
     visit.wait = 0
     visit.wasHeld = false
     visit.steer = visit.steerSpeed = 0
@@ -8476,6 +8554,8 @@ function interlude() {
     held = false
     previous = null
     visit.index++
+    visit.wait = 0
+    visit.running = visit.tapped = false
     visit.age = 0
     visit.start = null
     visit.from = null
@@ -8764,7 +8844,7 @@ function toddlerBalance(risen = 1) {
   b.last.copy(K.pos)
   b.speed=mix(b.speed,moving,response(12))
   const first=stage===2 && (u<=4.85 || u-dt<4.83)
-  const catching=recover>0 ? ease((3.4-recover)/.6)*ease(recover/1.05) : 0
+  const catching=catchWeight()
   const helped=stage<=1 || action==='nestle' || stage===4 && !action
   const support=follow(b,'support',helped ? 1 : 0,7)
   const active=follow(b,'free',action==='nestle' || stage===4 && !action ? 0 : 1,6)
@@ -8813,7 +8893,7 @@ function toddlerBalance(risen = 1) {
   } else {
     // A short, wide gait. Reposition the outside foot first during a
     // turn, keeping the other foot down until the moving one lands.
-    if(!b.swing && risen>=1 && !catching) {
+    if(!b.swing && risen>=1 && (moving>.01 || catching<.02)) {
       const pivot=Math.abs(m.yawSpeed)>.6
       const fast=cl((Math.max(b.speed,moving)-.17)/.31)
       const span=mix(pivot?.31:.53,.255,fast)*(1+.094*sin(3.9*b.count))
@@ -9380,6 +9460,9 @@ function rollOnRug(x,z) {
   if(angle>0)marble.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis.normalize(),angle)).normalize()
   marble.position.set(x,.22,z)
 }
+function catchWeight() {
+  return (1 - (props.support ?? 1)) * ease((3.4-recover)/.6) * ease(recover/1.05)
+}
 function stepStory() {
   guideAge = hint || release ? guideAge + dt : 0
   t += dt
@@ -9510,10 +9593,10 @@ function stepStory() {
       recover = 3.4
       here('cloth', 0.14)
     }
-    if (recover > 0) {
-      recover = Math.max(0, recover - dt)
-      h = false
-    }
+    // A stumble can finish under a supporting hand. Rejoining is
+    // immediate, even while the child is finding their balance.
+    if (recover > 0) recover = Math.max(0, recover - dt)
+    if (stage===1) props.support = mix(props.support ?? 1, h ? 1 : 0, response(h ? 8 : 6))
     pressedLast = h
   }
 
@@ -9574,6 +9657,7 @@ function stepStory() {
       } else if(h) charge(25.6)
       if(progress>=1){
         nurseryMark('settle')
+        held=false
         change(3)
       }
     } else if (u > 3.8) end()
@@ -9635,7 +9719,7 @@ function stepStory() {
       let moving = h && progress < 1
       if (moving) {
         const stride = follow(props,'stride',Math.tanh(motion.x) * ease(motion.recent/.45),6)
-        charge(10.2 / (1 + .19 * stride))
+        charge(10.2 / ((1 + .19 * stride) * (recover ? .28+.72*props.support : 1)))
         kw = walk = 1
       }
       k.x = 0.14 + 1.66 * progress
@@ -9644,7 +9728,7 @@ function stepStory() {
       yaw = 1.72
       lean = .038*sin(time*5)
       kr = 1.16
-      bow = .15 + .29 * ease((3.4-recover)/.6) * ease(recover/1.05)
+      bow = .15 + .29 * catchWeight()
       connected = true
       if (progress >= 1) {
         release = h
@@ -9942,7 +10026,7 @@ function stepStory() {
       }
     }
     const wobble = 0.127*(1-progress)*(stage<2 ? 1 : 0)*sin(t*4)
-    const catchBike = ease((3.4-recover)/0.6)*ease(recover/0.83)
+    const catchBike = catchWeight()
     alignCycle(mix(wobble,0.18,catchBike))
   } else if (C === 5) {
     if (stage === -1) {
@@ -10325,11 +10409,7 @@ function stepStory() {
       eye.scale.y *= 1 - 0.83 * (0.5 + 0.5 * sin(t * 0.71)) ** 3
   }
   if (recover > 0) {
-    const wobble = 1 - ease((recover - 2.8) / 0.6)
-    const sitDown = wobble * ease(recover / 0.83)
-    K.head.rotation.z += (C===1?.087:.16) * sin(recover * 6) * sitDown
-
-    hint = recover < 0.48 && !held
+    K.head.rotation.z += (C===1?.087:.16) * sin(recover * 6) * catchWeight()
   }
   settle(P)
   settle(K)
@@ -11012,30 +11092,58 @@ $('restart').onclick = () => {
   $('restart').hidden = true
   $('cancel').focus()
 }
-function down() {
+// A simultaneous press joins the existing hold. Releasing any one
+// device cannot let go for the player still holding another.
+const contacts = new Set()
+function pressContact(source, stamp) {
+  if (contacts.has(source)) return
+  contacts.add(source)
+  if (contacts.size===1) down(stamp)
+}
+function liftContact(source, cancelled=false) {
+  if (!contacts.delete(source) || contacts.size) return
+  if (cancelled) cancelInput()
+  else up()
+}
+function down(stamp=performance.now()) {
   if (mode !== 'game' || panel.open || album.open || fade || C === 8 || (C===7 && props.restAt)) return
-  if (!held && hint && !visitName()) props.tapEcho = 0.64
+  if (!held && hint && !inSong()) props.tapEcho = 0.64
+  // A discrete tap can end between two draws, including just before
+  // an automatic action hands control back to the player.
+  if(!held && visitName()){
+    const next=visit.list[visit.index+1]
+    if(visit.running && next && visit.list[visit.index][1]-visit.age<=.16)
+      visit.buffered=visit.index+1
+    if(visit.running && !visit.eyeStroke && ['surprise','rain'].includes(visitName())){
+      const until=(visitName()==='rain'?5.78:2.13)-visit.age
+      if(until>=0 && until<=.16) visit.tapped=true
+    }
+  }
   buttonDown = true
+  if(inSong()){
+    props.touchedNote=pointer ? nearestStar(pointer) : -1
+    props.playingByTouch=props.touchedNote>=0
+    if(props.touchedNote>=0) queueNote(props.touchedNote,stamp)
+    else if(!pointer && Math.abs(axisInput())<.25) queueNote('beat',stamp)
+  }
   if (!held) {
     motion.pack = null
     startMotion()
-    if(inSong() && pointer){
-      const note=nearestStar(pointer)
-      if(note>=0)(props.starTaps??=[]).push(note)
+    if (visitName() && (!visit.running || (hint && visit.eyeStroke))) {
+      if (visit.start) visit.tapped = true
+      else visit.buffered = visit.index
     }
-    if (visit.stage === stage && visit.start && (!visit.running || (hint && visit.eyeStroke)) && visit.list?.[visit.index])
-      visit.tapped = true
     if (selectObject()) {
       buttonDown = false
       return
     }
   }
   // A gesture can begin while the narrator finishes the current thought.
-  held = $('toggle').checked ? !held : true
+  held = $('toggle').checked && !(inSong() && props.touchedNote>=0) ? !held : true
 }
 function up() {
   buttonDown = false
-  if (!$('toggle').checked) held = false
+  if (!$('toggle').checked || (inSong() && props.playingByTouch)) held = false
   previous = null
 }
 veil.onpointerdown = (e) => {
@@ -11045,19 +11153,31 @@ veil.onpointerdown = (e) => {
   cue.side = cue.edge = 0
   cue.touch = e.pointerType === 'touch' || e.pointerType === 'pen'
   pointer = { x: e.clientX, y: e.clientY }
-  down()
+  pressContact('pointer',e.timeStamp)
 }
 veil.onpointermove = (e) => {
-  if (pointer && e.isPrimary) {
+  if (pointer && e.pointerId===activeTouch) {
     pointerSpeed = Math.min(
       2.1,
       pointerSpeed + Math.hypot(pointer.x - e.clientX, pointer.y - e.clientY) / 115,
     )
     pointer = { x: e.clientX, y: e.clientY }
+    if (inSong() && held) {
+      const note=nearestStar(pointer)
+      if(note>=0)props.playingByTouch=true
+      if (note>=0 && note!==props.touchedNote) queueNote(note,e.timeStamp)
+      props.touchedNote=note
+    }
   }
 }
 let activeTouch=null
 function cancelInput(){
+  contacts.clear()
+  if (visit) {
+    visit.tapped = false
+    visit.buffered = null
+  }
+  if (props) props.starTaps = null
   activeTouch=null
   pointer=null
   pointerSpeed=0
@@ -11070,16 +11190,20 @@ function cancelInput(){
 window.onpointerup = (e) => {
   if (e.pointerId===activeTouch) {
     activeTouch=null
-    up()
+    liftContact('pointer')
     pointer = null
   }
 }
 window.onpointercancel = veil.onlostpointercapture = e=>{
-  if(activeTouch!==null && e.pointerId===activeTouch)cancelInput()
+  if (e.pointerId!==activeTouch) return
+  activeTouch=null
+  pointer=null
+  pointerSpeed=0
+  liftContact('pointer',true)
 }
 onkeydown = (e) => {
   if (e.repeat || graphicsLost || $('problem').open) return
-  if (['Space','Enter','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)) guideDevice(true)
+  if (!contacts.size && ['Space','Enter','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)) guideDevice(true)
   if (album.open) {
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); browse(e.code === 'ArrowLeft' ? -1 : 1) }
     return
@@ -11100,12 +11224,12 @@ onkeydown = (e) => {
       if (e.code==='Enter' || story.ready || document.activeElement === $('skip')) extinguish()
       else if (document.activeElement === $('pause')) pause()
     } else if (mode === 'menu' || mode === 'loop') start()
-    else down()
+    else pressContact(e.code,e.timeStamp)
   }
 }
 onkeyup = (e) => {
   keys[e.code] = false
-  if (e.code === 'Space' || e.code === 'Enter') up()
+  if (e.code === 'Space' || e.code === 'Enter') liftContact(e.code)
 }
 onblur = cancelInput
 document.onvisibilitychange = () => {
@@ -11123,14 +11247,14 @@ function poll() {
     pad = Array.from(navigator.getGamepads?.()||[]).find(Boolean)
   } catch {}
   if (!pad) {
-    if(buttonA)cancelInput()
+    if(buttonA)liftContact('pad',true)
     buttonA=buttonStart=false
     padEdges=0
     axis[0]=axis[1]=0
     return
   }
   axis = [0, 1].map((i) => (Math.abs(pad.axes[i]) > 0.2 ? pad.axes[i] : 0))
-  if (keyboardGuide && pad.buttons.some(b=>b?.pressed)) guideDevice(false)
+  if (!contacts.size && keyboardGuide && pad.buttons.some(b=>b?.pressed)) guideDevice(false)
   let press = pad.buttons[0]?.pressed,
     esc = pad.buttons[9]?.pressed
   const mask=[1,12,13,14,15,4,5].reduce((m,k,j)=>m|(pad.buttons[k]?.pressed?1<<j:0),0)
@@ -11163,9 +11287,9 @@ function poll() {
   }else if(mode==='game' && (taps&96))cycle(taps&32?-1:1)
   else if(press&&!buttonA){
     if(mode==='story')extinguish()
-    else down()
+    else pressContact('pad',performance.now())
   }
-  if(!press&&buttonA&&buttonDown)up()
+  if(!press&&buttonA)liftContact('pad')
   buttonA = press
   buttonStart = esc
 }

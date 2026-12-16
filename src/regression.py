@@ -1054,6 +1054,120 @@ window.initiative=()=>{
     report.teenStart-report.offer>.08 && report.adultGap>.14 && report.goodbye<.03 && report.returned<.03))throw Error('Child initiative '+JSON.stringify(report))
  return report
 }
+// Gesture follow-through under uneven draws, using actual wrist and
+// foot positions. The standalone browser checks supply the input events.
+window.feelCheck=()=>{
+ mode='game'
+ $('toggle').checked=$('narrate').checked=$('still').checked=false
+ const result={sway:[],retry:[],spacing:Infinity}
+ const tick=h=>{dt=h;time+=dt;playScene();shot=-1}
+ for(const hz of [30,60,144]){
+   resumeNursery('sway')
+   for(let i=0;i<hz;i++){tick(1/hz);cradleMotion()}
+   pointer={x:100,y:100}
+   down()
+   let speed=0,drift=0,slip=0
+   const span=Math.max(48,Math.min(125,Math.min(W,H)*.154))
+   for(let i=0;i<4*hz;i++){
+     const x=i<2*hz?1:-1
+     pointer={x:100+span*x,y:100}
+     tick(i===hz?.1:1/hz)
+     cradleMotion()
+     speed=Math.max(speed,Math.abs(motion.swaySpeed))
+     if(i% (2*hz)>hz)drift=Math.max(drift,Math.abs(motion.sway-x*Math.tanh(1.5)))
+     for(const {palm,side} of hero.userData.sleeves){
+       const seat=infant.parent.localToWorld(new V(side<0?-.401:.153,side<0?-.044:-.127,-.117))
+       slip=Math.max(slip,seat.distanceTo(palm.localToWorld(new V(0,0,.084))))
+     }
+   }
+   if(drift>.025 || speed>3.2 || slip>.001)throw Error('Sway '+[hz,drift,speed,slip])
+   result.sway.push({hz,drift,speed,slip})
+   up();pointer=null
+ }
+ for(const chapter of [1,4]){
+   init(chapter)
+   for(let i=0;i<5000 && !(stage===1&&progress>.35);i++){
+     if(release&&held)up()
+     else if(hint&&!held)down()
+     tick(1/30)
+   }
+   if(stage!==1 || !held)throw Error('No support phase')
+   let gap=0
+   for(const rest of [3,10,26]){
+     up()
+     for(let i=0;i<rest;i++)tick(1/30)
+     if(!hint || !recover)throw Error('No prompt after early lift')
+     const retry=guidePlacement('touch',W/2,H/2,1)
+     if(!retry.offset || Math.hypot(retry.x-W/2,retry.y-H/2)<85)throw Error('Prompt over child')
+     down()
+     const start=progress
+     tick(1/30)
+     if(!sustaining || progress<=start)throw Error('Unresponsive retry '+chapter)
+     for(let i=0;i<40;i++){
+       tick(1/30)
+       const point=(o,j)=>o.arms[j].userData.fore.localToWorld(new V(0,-.294,0))
+       gap=Math.max(gap,point(P,1).distanceTo(chapter===1?point(K,0):saddlePoint()))
+     }
+   }
+   if(gap>.08)throw Error('Detached hand during recovery '+[chapter,gap])
+   result.retry.push({chapter,gap})
+   up()
+ }
+ // A brief tap just before the eyes are covered belongs to the rub.
+ init(5)
+ for(let i=0;i<169;i++)tick(1/30)
+ down();up()
+ for(let i=0;i<9;i++)tick(1/30)
+ if(!visit.eyeStroke?.started)throw Error('Missed early eye stroke')
+ // Preserve playable spacing in the static window and check each beat
+ // of an inherited tune even when two consecutive notes are identical.
+ $('still').checked=true
+ const original=save.inherited
+ const song=[0,0,1,2,2,1,3,4]
+ save.inherited={song}
+ save.song=[]
+ save.nursery='window'
+ resumeNursery('window')
+ tick(1/30)
+ cameraBeat(true,false,true)
+ cam.updateMatrixWorld()
+ const points=bells.map((b,i)=>windowPoint(i))
+ for(const [i,a] of points.entries())for(const b of points.slice(i+1))
+   result.spacing=Math.min(result.spacing,Math.hypot(a.x-b.x,a.y-b.y))
+ if(result.spacing<44)throw Error('Crowded panes '+result.spacing)
+ for(let i=0;i<8;i++){
+   pointer=points[song[i]]
+   down(i*130);up()
+   tick(1/30)
+   if(props.struck!==i)throw Error('Lost note '+i)
+ }
+ if(save.nursery!=='settle'||String(save.song)!==String(song))throw Error('Incomplete song')
+ pointer=null
+ save.inherited=original
+ $('still').checked=false
+ // Return to the cot without a single large change in magnification.
+ save.song=[]
+ save.nursery='window'
+ resumeNursery('window')
+ const draw=()=>{tick(1/30);cameraBeat(true,false,false);cam.updateMatrixWorld()}
+ for(let i=0;i<96;i++)draw()
+ for(let i=0;i<8;i++){
+   pointer=windowPoint(songNote(i))
+   down(i*130);up();draw()
+ }
+ pointer=null
+ let previous=lens.size
+ result.zoomStep=0
+ for(let i=0;i<90;i++){
+   draw()
+   result.zoomStep=Math.max(result.zoomStep,Math.abs(lens.size/previous-1))
+   previous=lens.size
+ }
+ if(stage!==3 || result.zoomStep>.065 || result.zoomStep<.005)
+   throw Error('Return to cot '+[stage,result.zoomStep])
+ return result
+}
+
 window.cueTrial=()=>{
  const out=[]
  $('narrate').checked=false
@@ -1247,6 +1361,8 @@ window.run=(stop,wait=1)=>{
      const pt=cuePoint()
      cue.touch=true
      const guide=guidePlacement(cue.kind,pt.x,pt.y,.84)
+     if((C===1 || C===4) && stage===1 && !visitName() && cue.kind==='touch' &&
+         Math.hypot(guide.x-pt.x,guide.y-pt.y)<85)throw Error('Covered recovery '+id)
      if(guide.raised){
        const margin=guide.size*88
        if(guide.x<margin||guide.x>W-margin||guide.y<margin||guide.y>H-margin)
@@ -1607,6 +1723,7 @@ with sync_playwright() as w:
   assert result['mode']=='loop' and len(result['cues'])>35
   assert {'touch','tap','hold','drag','release'}=={label.split('/')[-1] for label in result['cues']}
   assert {'0/2/sway/release','2/0/train/release','2/1//release','2/2//release','2/3//release','7/1//release'} <= set(result['cues'])
+  print('Game feel',p.evaluate('feelCheck()'),flush=True)
   packing=[p.evaluate('packingCheck',hz) for hz in (30,60,120)]
   print('Packing',packing,flush=True)
   assert max(m['seconds'] for m in packing)-min(m['seconds'] for m in packing)<.25
