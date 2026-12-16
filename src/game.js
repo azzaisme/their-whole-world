@@ -2865,6 +2865,8 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
     if(C===1)body.rotation.z = 0
     body.position.z = 0
   }
+  // Clear the compound lean after the embrace, including the turn around Y.
+  if(C===6) body.rotation.set(0,0,0)
   const rider = C === 4 && o === K,
     young = s < 0.6,
     offset = o === P ? 0 : o === K ? 2.34 : 4.15
@@ -2878,8 +2880,9 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   const traveling = walk && dist > 0.00001 && dist < 0.6
   m.walking = dist > .00001 && dist < .6 && !sit
   // Follow the actual path, even when the child glances back.
-  // Two short backward moves retain eye contact with the object.
-  const backing = o===P && ((C===2 && visitName()==='admire') || (C===1 && visitName()==='roll'))
+  // Backward steps let the actor keep looking where they started.
+  const backing = o===P && ((C===2 && visitName()==='admire') || (C===1 && visitName()==='roll')) ||
+    o===K && C===6 && stage===3
   // Short side steps keep both hands facing the tower, even on the
   // way back for another block. Project the stride into the feet's frame.
   const shuffle = o===K && visitName()==='rebuild'
@@ -3043,7 +3046,7 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
       leg.rotation.x -= dash*.19*swing
       leg.userData.knee.rotation.x += dash*.65*swing
     }
-    arm.userData.aim = arm.userData.clasp = false
+    arm.userData.open = arm.userData.aim = arm.userData.clasp = false
   }
   if (C===3 && o===K) {
     const angle=.19*dash
@@ -3167,7 +3170,7 @@ function settle(o) {
       v.last.copy(end)
       v.ready=true
     }
-    const openPalm = C === 4 && freeHand
+    const openPalm = a.open || (C === 4 && freeHand) || !!a.wrist
     const gripping = C === 4 && o===K && a.aim && !openPalm
     const lettingGo = C===3 && visitName()==='courage' && visit.age>(o===K?6.42:7.36)
     const squeeze = follow(a, 'squeeze', gripping ? 1 : a.aim && !release && !openPalm && !lettingGo ? (held ? 1 : .62) : 0,14)
@@ -5718,7 +5721,8 @@ function cameraBeat(birth, street, fixed) {
       detail = name==='lastLook' ? ease(visit.age/3.6)
         : stage===4 ? 1-ease(u/3.48)
         : stage===3 || (stage===2 && visit.stage===2 && visit.index>=3) ? 1 : 0
-      span = 2.98
+      span = 2.59
+      height = 1.096
     }
     if (C===7 && stage) {
       detail = ease(u/3.25)*(1-ease((u-23)/5.4))
@@ -6037,6 +6041,8 @@ function cueAnchor() {
   if (C === 4 && stage < 2)
     return bike.localToWorld(name === 'chime' ? new V(0.405, 1.315, 0.113) : new V(-0.17, 0.958, 0.074))
   if (joined) return joined.clone()
+  if (C===7 && !name) return role==='Father' ? K.body.localToWorld(new V(-.096,1.22,-.223))
+    : K.arms[0].userData.fore.localToWorld(new V(0,-.294,0))
   const m = focus || K
   if (m.root) return m.pos.clone().add(new V(0, m.s * 1.08, 0))
   const p = m.getWorldPosition(new V())
@@ -6802,7 +6808,7 @@ function init(c) {
         [-4, 0.7],
         [0.77, -1.39],
         [1.2, 0.19],
-        [father ? -0.34 : 0.656, father ? 0.143 : -0.13],
+        [father ? -.468 : .656, father ? .015 : -.13],
         [0.25, 0.34],
       ][C],
       [0, 0.45, 0.55, 0.65, 0.76, 0.88, 1, 1, 1][C],
@@ -6815,7 +6821,7 @@ function init(c) {
     if (C === 3) box(0, 0.91, -0.29, 0.56, 0.7, 0.32, rust, K.body, 0.14)
     if (C === 7) {
       // The couple trade places. The father stands beside the mother on either route.
-      partner = actor(father ? 0.763 : 1.961, father ? -0.22 : -0.31, 1, false, oak, 0x8099a2, father, !father)
+      partner = actor(father ? .763 : 2.164, father ? -.22 : -.19, 1, false, oak, 0x8099a2, father, !father)
       let patient = father ? partner : K
       patient.pos.y = 0.45
       // The quilt supplies the contour of the covered legs.
@@ -6824,6 +6830,7 @@ function init(c) {
     }
     fitParent(P,currentParent(),{years:parentYears[C]})
     if(C>=6)fitParent(K,role,{bed:C===7 && !father})
+    if(C===7 && father)prepareSupportHand()
   }
   if (C == 2 || C == 5 || C == 6) {
     blocks = [rust, green, honey].map((c, i) => box(-0.37 + i * 0.47, 0.22, 1.42, 0.38, 0.38, 0.38, c))
@@ -7853,21 +7860,23 @@ function interlude() {
         if (!save.keepsake) save.keepsake = save.colors?.[0] === 1 ? 'block' : 'bear'
         const m = save.keepsake === 'bear' ? toy : blocks[1]
         if (!visit.from) visit.from = m.position.clone()
-        childTo(name === 'pick' ? 0.67 : 2.91, name === 'pick' ? 0.781 : -1.81, 0.53)
+        // Let the child take the last step back from the doorway.
+        if(name==='pick') childTo(.67,.781,.53)
+        else if(name==='carry' || r<.33)childTo(3.036,-1.955,.56)
+        else childTo(2.873,-1.767,.32)
         walkTo(name === 'pick' ? -0.46 : 2.56, name === 'pick' ? 1.06 : -1.405, 0.51)
         // Resolve the keepsake after posing the child, including the
         // turn at the door. One arm stays wrapped around it in the hug.
         kn = 0.24
-        tilt = 0.15
+        tilt = name==='pick' ? .15 : 0
         if (name === 'lastLook') {
           // Look back from the door and open the free arm around the
           // parent before the embrace. The keepsake stays in arm zero.
           ky = facing(k,p)
           yaw = facing(p,k)
-          kr = .24 + 1.12*through(.29,.49)
-          reach = .88*through(.59,.79)
-          kn -= .28*through(.18,.32)
-          lean = .16*through(.46,.72)
+          kr=.16
+          reach=.12
+          kn-=.21*through(.18,.32)
         }
         break
       }
@@ -7911,13 +7920,13 @@ function interlude() {
       case 'breath': {
         const father = role === 'Father',
           strain = sin(pi * r) ** 2
-        if (name === 'enter') walkTo(k.x - 1.22, k.z + 0.66, 0.28)
-        yaw = 1.92
-        ky = father ? 0.19 : -0.34
+        if (name === 'enter') walkTo(father ? -1.69 : -.95, father ? .78 : .45, .28)
+        yaw = 2.03
+        ky = father ? 1.58 : -.2
         ks = father ? 0 : 1
-        kr = 0.77 + 0.44 * q
+        kr = .08
         kn = 0.31 * strain
-        pose(partner, father ? 0.13 : -1.51, 0, 0.84, 0, father ? 1 : 0, 0, 0.27 * strain)
+        pose(partner, father ? 0.13 : -1.38, 0, .08, 0, father ? 1 : 0, 0, 0.27 * strain)
         break
       }
     }
@@ -8047,14 +8056,8 @@ function interlude() {
         const stoop = through(.17,.35)*(1-through(.45,.71))
         childBend(stoop,.73*stoop)
       }
+      if(name==='lastLook')goodbyeHug(through(.27,.55),through(.425,.697),0)
       carryKeepsake(visit.from,name==='pick' ? through(.39,.67) : 1)
-    }
-    if (name==='lastLook') {
-      const offer = through(.39,.68)
-      const palm = K.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
-      const shoulder = P.body.localToWorld(new V(-.24,1.15,.055))
-      touch(K,1,palm.lerp(shoulder,offer))
-      K.head.rotation.z -= .18*offer
     }
     if (name==='rebuild') rebuildTower(age)
     if (name==='nestle') embraceToddler()
@@ -8240,6 +8243,50 @@ function pendulum(state,anchor,axis,length,damping,limit) {
   }
   return d.angle
 }
+// The child reaches first with the free arm. The parent's near arm
+// passes below it, and the other comes around the shoulder blades.
+function goodbyeHug(offer,answer,squeeze){
+  const close=answer*(.97+.03*sin(2.1*time))
+  // The heads pass cheek to cheek. Start shifting sideways before the
+  // last step and let the shoulders separate before straightening.
+  const side=ease((.70-P.pos.distanceTo(K.pos))/.17)
+  const tuck=(person,amount,pitch)=>{
+    // Roll from the pelvis, keeping the shoes planted. Each head comes
+    // to a different side of the embrace before the chests meet.
+    const body=person.body
+    const pivot=new V(0,.82*person.s,0)
+    const before=body.quaternion.clone()
+    const roll=(.139+.055*amount)*side
+    const delta=new T.Quaternion().setFromEuler(new T.Euler(pitch*amount,0,-roll,'ZXY'))
+    body.quaternion.premultiply(delta)
+    body.position.add(pivot.clone().applyQuaternion(before).sub(pivot.applyQuaternion(body.quaternion)))
+    const undo=body.quaternion.clone().invert().multiply(before)
+    for(const leg of person.legs)leg.quaternion.premultiply(undo)
+    person.head.rotation.z-=.064*amount
+    person.head.rotation.x=mix(person.head.rotation.x,.136,amount)
+    person.head.rotation.y=mix(person.head.rotation.y,-.29,amount)
+    for(const eye of person.eyes)eye.scale.y*=1-.94*amount
+  }
+  tuck(K,offer,.085+.013*squeeze)
+  tuck(P,close,.067+.016*squeeze)
+  function wrap(o,j,to,weight,high){
+    if(!weight)return
+    const arm=o.arms[j], fore=arm.userData.fore, sign=j?1:-1
+    const start=fore.localToWorld(new V(0,-.294,0))
+    const target=start.lerp(to,weight)
+    const arc=sin(pi*weight)
+    const rise=o===K ? .197 : high ? .088 : .012
+    target.add(new V(sign*.175*arc,rise*arc,.024*arc).applyQuaternion(o.root.quaternion))
+    const lift=o===K ? .18 : high ? -.48 : -.91
+    touch(o,j,target,new V(sign,mix(-.85,lift,ease((weight-.44)/.46)),.14))
+    arm.userData.open=true
+  }
+  wrap(K,1,P.body.localToWorld(new V(-.179,1.292+.014*squeeze,-.115)),offer,true)
+  wrap(P,0,K.body.localToWorld(new V(.202,1.147+.03*squeeze,-.081)),answer,false)
+  wrap(P,1,K.body.localToWorld(new V(-.167,1.216+.028*squeeze,-.121)),answer,true)
+  if(offer>.85) joined=P.body.localToWorld(new V(-.237,1.29,.013))
+}
+
 function carryKeepsake(origin,weight) {
   const bear = save.keepsake==='bear'
   const obj = bear ? toy : blocks[1]
@@ -8734,7 +8781,7 @@ function rubEyes(seconds,duration) {
   }
 }
 
-function touch(o, i, target) {
+function touch(o, i, target, elbowPole) {
   const arm = o.arms[i],
     fore = arm.userData.fore
   const d = o.body.worldToLocal(target.clone()).sub(arm.position)
@@ -8742,7 +8789,7 @@ function touch(o, i, target) {
   const len = d.length(),
     axis = d.normalize(),
     down = new V(0, -1, 0)
-  const pole = new V(i ? 0.54 : -0.54, -1, -0.32)
+  const pole = elbowPole || new V(i ? 0.54 : -0.54, -1, -0.32)
   // During the near pickup the hand passes across the outward
   // direction of the elbow. Sweep the elbow back to clear the block.
   if(C===2 && stage<3 && !visitName() && o===P && !i && blocks[stage]?.userData.from?.x<0)
@@ -8767,49 +8814,108 @@ function touch(o, i, target) {
   arm.scale.y = Math.min(1.105, Math.max(1, len / r))
   arm.userData.aim = true
 }
-// Keep the couple in contact from the entrance through the last breath.
-// The standing partner leans from the hips while both shoes stay planted.
+// Both standing adults stay outside the rail. A natural elbow follows the
+// outside of the arm and stays low while the forearm crosses above the rail.
 function bedsideGrip() {
-  const standing = role === 'Mother'
-  const patient = standing ? K : partner
-  // Rotate around the seated hips so each breath keeps the pelvis on the mattress.
+  const visitingDad=role==='Father'
+  const patient=visitingDad?partner:K
+  const dad=visitingDad?K:partner
   const strain = (0.5 + 0.5 * sin(t * .71)) ** 3 *
     (stage ? (.42 + .58*ease(u/1.57))*(1-ease((u-16)/11)) : .42)
-  // The last effort resolves into a longer exhale and a small answering
-  // squeeze. Both hands below share the same target through the breath.
   const exhale = stage ? ease((u - 21.8) / 2.2) : 0
   const lap=follow(props,'lapBreath',strain,6)
   for(const panel of props.quilt)panel.morphTargetInfluences[0]=lap
   const recline = -0.39 + 0.17 * strain + 0.014 * sin(time * 2.2) - 0.048 * exhale
   patient.body.rotation.x = recline
   patient.body.position.y = 1.12 - patient.pos.y - 0.82 * cos(recline)
-  patient.body.position.z = -0.82 * sin(recline) - (standing ? 0.186 : 0.095)
-  // An absolute target prevents the recline correction accumulating every frame.
+  patient.body.position.z = -0.82 * sin(recline) - (visitingDad ? 0.095 : 0.186)
   patient.head.rotation.x = 0.39 + 0.29 * strain - 0.071 * ease(u / 12)
-  if (!standing) touch(patient, 1, new V(1.14, 1.39+.014*lap, -0.14))
-  if (standing) {
-    // Let the free hand rest on the quilt between squeezes.
-    touch(K,0,new V(.46,1.37+.023*lap,-.165))
-    const tilt = .245 + .044*strain + .061*exhale
-    partner.body.rotation.x = tilt
-    partner.body.position.z = -0.82 * sin(tilt)
-    partner.body.position.y += 0.82 * (1 - cos(tilt))
-    for (const leg of partner.legs) leg.rotation.x -= tilt
-  }
-  const comfort = K.arms[1].getWorldPosition(new V()).lerp(partner.arms[0].getWorldPosition(new V()), 0.5)
-  comfort.y += 0.036 * sin(pi * exhale) - (standing ? 0.035 : 0.07)
-  comfort.z += standing ? 0.04 : 0.12
-  const answer = follow(props,'answerGrip',stage && held && u<24 ? 1 : 0,4.5)
-  // Look up in response to the visitor, then follow the hands back
-  // to the quilt. The standing partner checks on the patient first.
+
+  // Pivot at the hips. Keep Dad looking at Mum, his spare arm hanging
+  // clear of the bed, and let his shoulders yield to the reassuring hand.
+  const answering=follow(props,'answerGrip',stage && held && u<24 ? 1 : 0,4.5)
+  const tilt=(visitingDad ? .207 : .265)+.036*strain+.036*exhale-.035*answering
+  dad.body.rotation.x=tilt
+  dad.body.position.z=-.82*sin(tilt)
+  dad.body.position.y+=.82*(1-cos(tilt))
+  for(const leg of dad.legs)leg.rotation.x-=tilt
+  const free=dad.arms[visitingDad?0:1]
+  free.rotation.x=-tilt+.09
+  free.rotation.z=(visitingDad?-.12:.12)
+  free.userData.fore.rotation.x=-.21
+  dad.head.rotation.x=.19+.083*strain+.065*exhale
+  dad.head.rotation.y+=visitingDad ? .41 : -.32
   const look=stage ? ease((u-.49)/1.49)*(1-ease((u-3.83)/2.42)) : 0
-  K.head.rotation.y -= .32*look
-  K.head.rotation.x -= .112*look
-  if(standing)partner.head.rotation.x += .048*strain+.065*exhale
-  comfort.y += .018*answer*sin(2.2*time-.62)
-  comfort.x += .024*sin(pi*exhale)*answer
-  touch(K, 1, comfort)
-  touch(partner, 0, comfort)
+  if(visitingDad){
+    dad.head.rotation.x+=.091*look
+    dad.head.rotation.z-=.114*answering
+    touch(patient,1,new V(1.14,1.39+.014*lap,-.14))
+  }else{
+    patient.head.rotation.y-=.32*look
+    patient.head.rotation.x-=.112*look
+    touch(patient,0,new V(.25,1.36+.023*lap,-.19))
+  }
+  // Hold hands throughout, even when the visitor releases.
+  const side=visitingDad ? 1 : -1
+  const a=dad.arms[visitingDad?1:0].getWorldPosition(new V())
+  const b=patient.arms[visitingDad?0:1].getWorldPosition(new V())
+  const grip=a.clone().lerp(b,.49)
+  grip.y+=.028*sin(pi*exhale)+.013*answering*sin(2.2*time-.62)-.014
+  grip.z+=.065
+  touch(dad,visitingDad?1:0,grip,new V(side,-.74,.17))
+  touch(patient,visitingDad?0:1,grip,new V(-side,-1,.15))
+}
+
+// Keep the palm centre at the solved point while the fingers turn up the
+// jumper. The original finger controls still work in their own coordinates.
+function prepareSupportHand(){
+  const arm=P.arms[0].userData, fore=arm.fore
+  const pivot=arm.wrist=group(0,-.294,0,fore)
+  const palm=group(0,.294,0,pivot)
+  for(const mesh of [...fore.children])if(mesh.isMesh && mesh.position.y<-.26)palm.add(mesh)
+}
+function restPalm(){
+  const {fore,wrist}=P.arms[0].userData
+  const up=new V(-.16,1,.045).normalize().applyQuaternion(K.body.getWorldQuaternion(new T.Quaternion()))
+  up.applyQuaternion(fore.getWorldQuaternion(new T.Quaternion()).invert())
+  const bend=new T.Quaternion().setFromUnitVectors(new V(0,-1,0),up)
+  wrist.quaternion.identity().rotateTowards(bend,1.04*ease(((props.bedReach||0)-.34)/.56))
+}
+
+// Solve the two gestures separately. The back contact lives in Dad's
+// moving torso frame, so it follows his breathing even during a pause.
+function bedsideVisit(){
+  const dad=role==='Father'
+  const contact=follow(props,'bedReach',held?1:0,held?5.8:4.5)
+  const stroke=held ? Math.tanh(motion.x-motion.y)*ease(motion.recent/.38) : 0
+  const rub=follow(props,'rub',stroke,8)
+  const hand=(o,j)=>o.arms[j].userData.fore.localToWorld(new V(0,-.294,0))
+  if(dad){
+    const settle=.048*sin(pi*ease((u-.44)/2.07))-.027*ease((u-20)/3)
+    const y=1.217+settle+.076*rub+.012*sin(u*1.6)
+    // Match the slight taper of his jumper near the shoulder blade.
+    const point=K.body.localToWorld(new V(-.096,y,-.223+.021*ease((y-1.28)/.085)))
+    const palm=hand(P,0).lerp(point,ease(contact))
+    palm.y+=.088*sin(pi*contact)
+    palm.z+=.078*sin(pi*contact)
+    touch(P,0,palm,new V(-.42,-1,-.1))
+    if(held)joined=point
+    return
+  }
+  const a=P.arms[1].getWorldPosition(new V())
+  const b=K.arms[0].getWorldPosition(new V())
+  const pt=a.clone().lerp(b,.49)
+  pt.y+=.031*rub+.012*sin(u*2.2)*warmth-.017
+  pt.z+=.04+.034*rub
+  // Lift first, then cross the rail. Retrace that arc when letting go.
+  const arrival=follow(props,'bedArrival',1,7)
+  const ready=P.body.localToWorld(new V(.315,1.324,.236))
+  ready.lerp(new V(-.148,1.251,-.353),arrival)
+  const palm=ready.lerp(pt,ease(contact))
+  palm.y+=.07*sin(pi*contact)
+  touch(P,1,palm,new V(1,mix(-.26,-1,arrival*(1-contact)),.03))
+  touch(K,0,hand(K,0).lerp(pt,ease(contact)),new V(-.73,-1,.16))
+  if(held)joined=pt
 }
 function join(i, j, ratio = 0.53) {
   const parentShoulder = P.arms[i].getWorldPosition(new V())
@@ -8817,15 +8923,6 @@ function join(i, j, ratio = 0.53) {
   let pt = parentShoulder.clone().lerp(childShoulder, ratio)
   pt.y += C === 4 ? 0.105 : C === 5 ? -0.253 : -0.155
   pt.z += C === 5 ? .238 : .14
-  if (C === 7) {
-    // The patient is higher and farther back than the visitor. Keep
-    // the clasp over the quilt so neither elbow has to straighten fully.
-    if(role==='Mother') pt.lerp(childShoulder,.17)
-    const stroke = held ? Math.tanh(motion.x - motion.y) * ease(motion.recent / .38) : 0
-    const rub = follow(props, 'rub', stroke, 8)
-    pt.y += .054 * rub + .019 * sin(u * 2.2) * warmth
-    pt.z += .074 * rub
-  }
   if (C===5 && visitName()==='shoulder') {
     // The teenager searches for a hand first. The parent answers
     // a beat later without dislodging the cup in the other hand.
@@ -8858,17 +8955,6 @@ function join(i, j, ratio = 0.53) {
   }
   joined = pt.clone()
   const open = (C === 1 || C === 3) && stage === 1 && release ? ease(waiting / 0.52) : 0
-  if (C===7) {
-    // A returning touch picks up from the current reach, including a
-    // brief interruption. Ease back out after the final exhale.
-    const contact = follow(props,'bedReach',held ? 1 : 0,held ? 7.4 : 4.5)
-    for (const [actor,side] of [[P,i],[K,j]]) {
-      const hand = actor.arms[side].userData.fore.localToWorld(new V(0,-.298,0))
-      touch(actor,side,hand.lerp(pt,ease(contact)))
-    }
-    if (!held) joined = null
-    return
-  }
   touch(P, i, pt.clone().add(new V(-0.113 * open, 0.086 * open, 0)))
   touch(K, j, pt.add(new V(0.136 * open, -0.044 * open, 0)))
 }
@@ -8978,7 +9064,10 @@ function stepStory() {
       }
       if (C === 5 || C === 6) avoid(-3.35, -1.28, 1.42, 2.58)
       if (C === 7) {
-        avoid(-0.35, 2.07, -1.72, 1.03) // bed
+        // Leave the visitor's swinging arms outside the side rails.
+        avoid(-.61,2.34,-1.72,1.23)
+        if(role==='Father')avoid(-1.07,.07,-1,.68)
+        else avoid(1.6,2.73,-1,.44)
         avoid(-2.34, -0.62, 1.29, 2.96) // chair at (-1.48, 2.143), including walking clearance
       }
       if (C === 1 || C === 2) {
@@ -9567,22 +9656,22 @@ function stepStory() {
         }
       }
     } else if (stage === 2) {
-      kw = +move(K, 2.91, -1.81, 0.96)
-      ky = kw ? 2.54 : -0.53
-      kr = kw ? 0 : 1.42
-      if (!kw && !h && Math.hypot(p.x-k.x,p.z-k.z)<.61) yaw=facing(p,k)
-      if (approach(2.56, -1.405, 2.54) && !kw) {
-        connected = true
-        if (charge(3.02)) change(3)
+      kw = +move(K, 2.873, -1.767, 0.96)
+      ky=kw ? 2.54 : facing(k,p)
+      kr=.16
+      if(approach(2.56,-1.405,facing(p,k),.12) && !kw){
+        if(charge(3.02))change(3)
       }
+      if(!walk && p.distanceTo(k)<.61)yaw=facing(p,k)
     } else if (stage === 3) {
-      yaw = 2.54
-      ky = -0.53
-      kr = 1.28
-      connected = true
+      if(props.unwind!=null && u-props.unwind>.83)kw=+move(K,3.036,-1.955,.48)
+      yaw=facing(p,k)
+      ky=facing(k,p)
+      kr=.16
+      reach=.12
       if (u > 1.04) remember(6)
       release = h
-      if (!h && u > 1.51) change(4)
+      if (!h && u-(props.unwind??u) > 1.51) change(4)
     } else if (stage === 4) {
       openDoor = ease(u / 1.03) * (1 - ease((u - 3.2) / 1.21))
       if (u > 0.9) kw = +move(K, 3.15, -3.32, 0.67)
@@ -9606,22 +9695,36 @@ function stepStory() {
     }
   } else if (C === 7) {
     let father = role === 'Father'
-    ky = father ? 0.19 : -0.34
-    kr = 1.32*(1-ease((u-24)/2))
+    ky = father ? 1.58 : -.2
+    kr = .08
     ks = father ? 0 : 1
     const strain = (0.5 + 0.5 * sin(t * 0.71)) ** 3 * (1 - ease((u - 16) / 11))
-    let patient = father ? partner : K
     nod = 0.21 + 0.32 * strain + 0.05 * sin(time * 2.7)
-    pose(partner, father ? 0.13 : -1.51, 0, 0.86, 0, father ? 1 : 0, 0, nod)
-    if (!stage && approach(k.x - (father ? 0.734 : 0.88), k.z + 0.23, 1.79)) change(1)
+    pose(partner, father ? 0.13 : -1.38, 0, .08, 0, father ? 1 : 0, 0, nod)
+    const face=father ? 2.24 : 1.48
+    if(!stage){
+      // A player can walk to the far side while waiting. Route the
+      // assisted return around the footboard before the last step.
+      if(!h && Math.hypot(a,b)>.15)props.beside=false
+      if(p.x>=2.34 && p.z<1.23)approach(p.x,1.255,face,0)
+      else if(p.x>-.61 && p.z>=1.23)approach(-.61,1.255,face,0)
+      else if(p.z>1.29)approach(p.x,1.255,face,0)
+      else if(father && p.x> -1.07 && p.z>=.68)approach(-1.16,.99,face,0)
+      else if(!father && !props.beside && Math.hypot(p.x+.95,p.z-.45)>.001)
+        approach(-.95,.45,2.55,0)
+      else{
+        if(h)props.beside=true
+        if(approach(father ? -1.21 : -.56, father ? .32 : -.13,face,.07))change(1)
+      }
+    }
     if (stage) {
       // Accumulate contact time. An early release keeps credit and offers the hand again.
       if (u < 24 && !h) hint = true
-      yaw = 1.79
-      reach = 0.23
-      lean = 0.21
+      yaw = face
+      reach = .065
+      lean = .08
       nod *= 1 - 0.71 * ease(u / 24)
-      connected = h || props.bedReach>.001
+      bow = father ? .018 : .048
       sustaining = h && u < 24
       // The invitation to let go can go unanswered. Their hands rest
       // either way, then the room stays still for a few more breaths.
@@ -9651,29 +9754,24 @@ function stepStory() {
     if (held && u > 2 && u < 22 && Math.floor(u / 5) !== Math.floor((u - dt) / 5)) here('cloth', 0.045, 0.83)
     const effort = (0.5 + 0.5 * sin(t * 0.71)) ** 3 * (1 - ease((u - 16) / 11))
     const enter = ease(u/1.24)
-    P.head.rotation.x = mix(P.head.rotation.x,-.157+.071*effort,enter)
+    P.head.rotation.x = mix(P.head.rotation.x,(role==='Father' ? .13 : -.157)+.071*effort,enter)
     P.body.rotation.x += .042*effort*enter
     K.head.rotation.z = mix(K.head.rotation.z,.113*effort,enter)
     K.head.rotation.x = mix(K.head.rotation.x,nod+.13,enter)
   }
-  if (C === 7) bedsideGrip()
+  if (C === 7) {
+    bedsideGrip()
+    if(stage)bedsideVisit()
+    else if(role==='Mother' && props.beside){
+      // Let the elbow fold while approaching, well before the bed edge.
+      const prepare=ease((P.pos.x+.99)/.34)
+      const palm=P.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
+      const ready=P.body.localToWorld(new V(.315,1.324,.236))
+      if(prepare)touch(P,1,palm.lerp(ready,prepare),new V(1,-.23,-.22))
+    }
+  }
   if (connected) {
     join(1, 0, C == 1 ? 0.67 : 0.53)
-    if (C == 6) {
-      // The last hug settles with a small squeeze and gives again just
-      // before the child turns. Keep the keepsake tucked in the other arm.
-      const squeeze=stage===2 ? ease((progress-.19)/.43) : 1-ease((u-.76)/.68)
-      for (let i of [-1, 1]) {
-        const side = (i + 1) / 2
-        touch(P, side, K.body.localToWorld(new V(-i*(.248-.039*squeeze),1.23+.062*squeeze,-.048-.043*squeeze)))
-        touch(K, side, P.body.localToWorld(new V(-i*(.241-.034*squeeze),1.073+.053*squeeze,-.06-.034*squeeze)))
-      }
-      const soften = ease(stage>=3 ? 1 : progress*3)
-      P.head.rotation.z = mix(P.head.rotation.z,-.17,soften)
-      K.head.rotation.z = mix(K.head.rotation.z,-.15,soften)
-      P.motion.roll = P.head.rotation.z
-      K.motion.roll = K.head.rotation.z
-    }
   }
   if (C === 3 && stage < 4) carryLunch(1)
   if (C === 1 && stage < 0 && bow > 0.46)
@@ -9757,8 +9855,16 @@ function stepStory() {
   }
   // The child takes their keepsake during "pick", never on the parent's
   // final frame of packing. Before that beat both objects stay in the box.
-  if (C===6 && stage===2 && !connected && !kw && k.distanceTo(p)<.61)
-    touch(K,1,P.body.localToWorld(new V(-.24,1.15,.055)))
+  if(C===6 && (stage===2 || stage===3) && props.taken){
+    // A held goodbye lingers. Open the arms in sequence after release,
+    // allowing the hands to clear the body before turning for the door.
+    const letGo=stage===3 && !held
+    if(letGo)props.unwind??=u
+    const part=props.unwind==null ? 0 : u-props.unwind
+    const near=1-ease((p.distanceTo(k)-.55)/.24)
+    const squeeze=stage===2 ? ease((progress-.18)/.55) : 1-ease(part/.64)
+    goodbyeHug(near*(1-ease((part-.32)/1.05)),near*(1-ease(part/1.15)),squeeze)
+  }
   if (C === 6 && stage >= 2 && stage <= 4 && props.taken) {
     carryKeepsake(null,1)
   }
@@ -9825,6 +9931,7 @@ function stepStory() {
   settle(P)
   settle(K)
   if (partner) settle(partner)
+  if(C===7 && role==='Father')restPalm()
 }
 // The light belongs to the person and the places they touch. Keep this
 // separate from global exposure, which responds to the player's fingers.
@@ -9927,11 +10034,10 @@ function illuminateFamily(){
     mid.set(-.39,.25,.78)
     spill(detail,mid,3.28,2.5,.15+.28*leaving)
   }else if(C===7){
-    // Both routes use the same hand as the visitor. Keep the room cool.
+    // Follow the real supporting hand until it leaves the back or palm.
     const touch=props.bedReach||0
     spill(carried,child,.77,1.06,.09+.078*given)
-    const hand=K.arms[0].userData.fore.localToWorld(mid.set(0,-.294,0))
-    if(joined)hand.lerp(joined,touch)
+    const hand=P.arms[role==='Father'?0:1].userData.fore.localToWorld(mid.set(0,-.294,0))
     spill(reflected,hand,.51,.44,.23*touch)
     spill(detail,hand,.19,.18,.56*touch)
   }
@@ -10216,7 +10322,7 @@ function render() {
     F.position.y += 0.13
   }
   if (C === 7 && stage) {
-    let mid = K.arms[0].getWorldPosition(new V()).lerp(P.arms[1].getWorldPosition(new V()), 0.5)
+    const mid=joined?.clone() || cueAnchor()
     L.position.lerp(mid.add(new V(0.11, 0.66, 0.94)), ease(u / 2.23))
     L.intensity = 0.88 + sin(u * 1.83) * 0.067
     F.intensity *= 0.46

@@ -656,16 +656,18 @@ window.motionCheck=hz=>{
       }
     }
     if(C===7 && stage && u>2 && u<23 && held && props.bedReach>.99){
-      const gap=palm(K,0).distanceTo(palm(P,1))
+      const dad=role==='Father', side=dad?0:1
+      const gap=dad ? palm(P,side).distanceTo(joined) : palm(K,0).distanceTo(palm(P,side))
       check('visitor',gap,.025)
-      const span=K.arms[0].getWorldPosition(new V()).distanceTo(palm(K,0))
-      check('extension',span/K.s,.556)
+      const arm=dad ? P : K
+      const span=arm.arms[0].getWorldPosition(new V()).distanceTo(palm(arm,0))
+      check('extension',span/arm.s,.556)
     }
     if(C===6 && props.taken && K.root.visible){
       const item=save.keepsake==='bear'?toy:blocks[1]
       track('keepsake',item.position,3.2)
     }
-    if(C===7&&stage)track('bedside',palm(P,1),2.8)
+    if(C===7&&stage)track('bedside',palm(P,role==='Father'?0:1),2.8)
   }
   if(C<8 && !fade)throw Error('Incomplete chapter '+[chapter,stage,visitName()])
  }
@@ -802,11 +804,18 @@ window.initiative=()=>{
      report.teenStart??=gap
      report.offer=gap
    }
-   if(name==='lastLook'&&Math.abs(visit.age-8)<.02)report.goodbye=palm(K,1).distanceTo(P.body.localToWorld(new V(-.24,1.15,.055)))
+   if(name==='lastLook'&&Math.abs(visit.age-8)<.02){
+     report.goodbye=palm(K,1).distanceTo(P.body.localToWorld(new V(-.179,1.292,-.115)))
+     report.returned=palm(P,0).distanceTo(K.body.localToWorld(new V(.202,1.147,-.081)))
+     const cheeks=K.head.getWorldPosition(new V()).distanceTo(P.head.getWorldPosition(new V()))
+     if(cheeks<.33 || cheeks>.443 || palm(K,1).y-palm(P,0).y<.13 ||
+        Math.max(K.eyes[0].scale.y,P.eyes[0].scale.y)>.006)
+       throw Error('Unsettled embrace '+cheeks)
+   }
   }
  }
  if(!report.hug || !(report.start-report.return>.16 && report.raised>.12 &&
-    report.teenStart-report.offer>.08 && report.adultGap>.14 && report.goodbye<.03))throw Error('Child initiative '+JSON.stringify(report))
+    report.teenStart-report.offer>.08 && report.adultGap>.14 && report.goodbye<.03 && report.returned<.03))throw Error('Child initiative '+JSON.stringify(report))
  return report
 }
 window.cueTrial=()=>{
@@ -877,8 +886,25 @@ window.bedCheck=(route,wait)=>{
  $('narrate').checked=$('toggle').checked=false
  $('hints').checked=true
  mode='game';init(7);dt=1/30
- let pauseAt,credit,offer,part
+ let pauseAt,credit,offer,part,contacts=0,detour=false
+ const father=route==='Father'
+ const point=new V()
+ // The hands can pass over the bed, never through the rail or mattress.
+ const bed=new T.Box3(new V(-.115,.6,-1.4),new V(1.835,1.181,.8))
+ const clearance=(bone,offset,radius)=>{
+   bone.localToWorld(point.set(0,-offset,0))
+   // Use the distance to the corner when a round elbow clears the lip.
+   if(bed.distanceToPoint(point)<radius+.002)
+     throw Error('Rail contact '+[route,t,point.toArray()])
+ }
  for(let i=0;i<30*210&&!fade&&C===7;i++){
+   // Repeat with the visitor on the far side of the footboard.
+   if(wait && !detour && !stage && visit.index===2 && !visitName()){
+     P.pos.set(3,0,-.32)
+     P.motion.x=3
+     P.motion.z=-.32
+     detour=true
+   }
    if(!pauseAt && stage===1 && u>7){pauseAt=t;credit=u;up()}
    else if(pauseAt && t-pauseAt<1.6){
      if(u!==credit)throw Error('Lost contact credit')
@@ -888,7 +914,32 @@ window.bedCheck=(route,wait)=>{
    }else if(hint&&!held)down()
    if(props.restAt && !part){part=t;down();if(held)throw Error('Hand reclaimed')}
    time+=dt;playScene();shot=-1
+   if(t<18 || fade)continue
+   if(P.pos.x>-.35 && P.pos.x<2.08 && P.pos.z<1.03)
+     throw Error('Crossed the bed on approach '+[route,t,P.pos.toArray()])
+   for(const actor of [P,father?K:partner]){
+     for(const arm of actor.arms){
+       const fore=arm.userData.fore
+       for(let j=0;j<=4;j++){
+         clearance(arm,.265*j/4,.09-.01*j/4)
+         clearance(fore,.294*j/4,.08-.026*j/4)
+       }
+       clearance(fore,.342,.05)
+     }
+   }
+   if(stage && held && u<24 && props.bedReach>.99){
+     contacts++
+     const hand=actor=>actor.arms[actor===P&&!father?1:0].userData.fore.localToWorld(new V(0,-.294,0))
+     if(father){
+       const back=K.body.worldToLocal(hand(P))
+       const tips=K.body.worldToLocal(P.arms[0].userData.fingers[1].getWorldPosition(new V()))
+       if(Math.abs(back.x+.096)>.033 || back.y<1.12 || back.y>1.32 || Math.abs(back.z+.223)>.024 ||
+          tips.y<back.y+.025 || tips.z>-.169 || hand(K).y>1.02)throw Error('Lost back contact '+[t,back.toArray(),tips.toArray()])
+     }else if(hand(P).distanceTo(hand(K))>.025)throw Error('Lost bedside hand '+t)
+   }
  }
+ if(wait&&!detour)throw Error("Missing approach from footboard")
+ if(contacts<590)throw Error('Too few bedside samples '+contacts)
  if(!fade || !offer || !part || t-part<11.95 || wait && part-offer<4.7 || !wait && part-offer>.1)
    throw Error('Failed bedside '+[offer,part,fade,t])
  return [route,wait,part-offer,t-part]

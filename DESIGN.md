@@ -22,8 +22,8 @@ The original parent is 25 in the nursery, 26 at the first steps, 28 in the playr
 | School | Prepare for the walk, stop for a flower and offer a hand at the gate. On another morning the child runs ahead. |
 | Cycling | Help steady the seat. Let the rider find their balance and come back to offer a high five. Early releases allow recovery. |
 | Teen years | Rain, tea and a familiar shoulder. The teenager reaches out first, balancing the cup in the other hand. |
-| Leaving | Handle the family photograph, pack belongings and return a hug. The grown child takes a keepsake, turns back and reaches around the parent. Walk through a house that still holds the past. |
-| Hospital | Support a daughter in labour or a son beside his labouring partner. The hand from the first scene returns. A pause in the hold preserves contact time. After 24 seconds together, the player can let go or stay. The hands relax either way, with another 12 seconds together before the fade. Darkness hides the swap to a prepared nursery. |
+| Leaving | Handle the family photograph, pack belongings and return a hug. The grown child keeps Teddy or a block in one arm, turns back and takes a step into the hug. The parent wraps both arms around them. They close their eyes, squeeze and part before the child turns to go. Walk through a house that still holds the past. |
+| Hospital | Take a daughter’s hand over the rail or rest an open palm on a son’s upper back as he holds his partner’s hand. A small stroke follows their breathing. A pause in the hold preserves contact time. After 24 seconds together, the player can let go or stay. The hands relax either way, with another 12 seconds together before the fade. Darkness hides the swap to a prepared nursery. |
 
 The same reveal, camera marks and first notes return around the grown child holding a newborn. A second pool of light widens the scene to include the older parent. After 28 seconds the camera begins a 12-second pullback. The title arrives at 43 seconds and the windows light up across town. The title appears beside the neighbourhood. Continue keeps the room in place, passes control to the new parent and begins another generation.
 
