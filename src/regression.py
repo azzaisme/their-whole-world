@@ -12,6 +12,9 @@ for key, line in dialogue.items():
  lengths.extend(len(sentence.split()) for sentence in re.split(r"[.!?]+", line) if sentence.strip())
 assert min(lengths) == 1 and max(lengths) >= 16, "Check the rhythm of the candle dialogue"
 src=Path('game.js').read_text().replace("from './","from '../").replace('requestAnimationFrame(frame)','void 0')
+# Observe actual score calls without changing the shipping audio graph.
+src=src.replace('function piano(f, d, amp) {',
+ 'function piano(f, d, amp) { window.noteTrace?.push([t,f,d,amp]);')
 src+="""
 let released=new Set(),history=[],duration=0,paused=0,records=[],lastId,stuck=0
 window.levelCheck=async()=>{
@@ -170,21 +173,35 @@ window.checkRock=()=>{
    throw Error('Unstable cradle '+JSON.stringify(report))
  return report
 }
-window.cordCheck=()=>{
- const solve=hangingString(96),surfaces=world.userData.stringSurfaces()
- const a=new V(.34,1.32,-1.07),b=new V(.34,1.32,-.08)
- const free=solve(a,b,[],0,true)[48].y
- const rail=solve(a,b,surfaces,0,true)[48].y
- a.y=b.y=1.9
- const raised=solve(a,b,surfaces,1/60)[48].y
- if(!(free<1.15 && rail>1.22 && rail<1.26 && raised>1.6))throw Error('Cot contact '+[free,rail,raised])
- a.set(-2,.23,0);b.set(2,.23,0)
- const slat={box:new T.Box3(new V(.021,0,-.1),new V(.023,.34,.1))}
- const line=solve(a,b,[slat],0,true)
- if(line[48].y<.35||line[49].y<.35||line.some(p=>p.y<.0219))throw Error('Narrow slat or floor')
- slat.box.translate(new V(0,0,1))
- if(solve(a,b,[slat],1/60)[48].y>.03)throw Error('String stuck')
- return {free,rail,raised}
+// Probe real pixels with a white backlight and white albedo. Thin skin
+// should pass more red, thick skin less, and darkness should stay black.
+window.skinCheck=()=>{
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,4)
+ camera.position.z=2
+ const target=new T.WebGLRenderTarget(8,8),prior=R.getRenderTarget()
+ const lamp=new T.DirectionalLight(0xffffff,3)
+ lamp.position.set(0,0,-1)
+ const thin=skinMaterial(0xffffff,.34),thick=skinMaterial(0xffffff,2.28)
+ const swatch=new T.Mesh(new T.PlaneGeometry(2,2),thin)
+ scene.add(swatch,lamp)
+ const read=(mat,brightness)=>{
+   lamp.intensity=brightness
+   swatch.material=mat
+   R.setRenderTarget(target)
+   R.render(scene,camera)
+   const rgba=new Uint8Array(4)
+   R.readRenderTargetPixels(target,4,4,1,1,rgba)
+   return Array.from(rgba.slice(0,3))
+ }
+ try{
+   const a=read(thin,3),b=read(thick,3),dark=read(thin,0)
+   if(!(a[0]>a[1] && a[1]>a[2] && a[0]>b[0]+30 && dark.every(c=>c===0)))
+     throw Error('Unexpected skin transmission '+JSON.stringify({a,b,dark}))
+   return {thin:a,thick:b,dark}
+ }finally{
+   R.setRenderTarget(prior)
+   for(const o of [swatch.geometry,thin,thick,target])o.dispose()
+ }
 }
 window.lightCheck=()=>{
  const {sky,sun,top,bottom,strength}=lightRig
@@ -231,6 +248,8 @@ window.lightCheck=()=>{
  if(reachAmt>.01)throw Error('Hand did not withdraw')
  if(!reducedMotion.matches && !(previousSize>startSize*1.25 && lens.size>startSize && lens.size<previousSize))
    throw Error('Camera lost the wider nursery framing')
+ illuminateFamily()
+ if(lightRig.family.carried.strength<.38)throw Error('Baby lost the warmth of the first grip')
  if(last<.95||warmth>.005||sky.color.r-top.r>.005)throw Error('Invalid release')
  $('hints').checked=true
  return {peak:last,rest:warmth,startSize,peakSize:previousSize,restSize:lens.size}
@@ -240,6 +259,9 @@ window.continuity=()=>{
  const past=JSON.stringify([save.colors,save.song,save.keepsake,save.sketch])
  start()
  const legacy=save.inherited
+ illuminateFamily()
+ if(hero.userData.portrait.name!==role || currentParent()!==role ||
+    lightRig.family.carried.strength<.4)throw Error('Lost the new parent or the light in the next generation')
  if(past!==JSON.stringify([legacy.colors,legacy.song,legacy.keepsake,legacy.sketch]))throw Error('Lost inherited keepsake')
  return lightRig.sky.parent===world&&lightRig.sun.parent===world&&C===0&&mode==='game'&&hero===current&&save.parentRole===role&&save.generation>0&&cradleAge>9&&menu.hidden
 }
@@ -634,16 +656,18 @@ window.motionCheck=hz=>{
       }
     }
     if(C===7 && stage && u>2 && u<23 && held && props.bedReach>.99){
-      const gap=palm(K,0).distanceTo(palm(P,1))
+      const dad=role==='Father', side=dad?0:1
+      const gap=dad ? palm(P,side).distanceTo(joined) : palm(K,0).distanceTo(palm(P,side))
       check('visitor',gap,.025)
-      const span=K.arms[0].getWorldPosition(new V()).distanceTo(palm(K,0))
-      check('extension',span/K.s,.556)
+      const arm=dad ? P : K
+      const span=arm.arms[0].getWorldPosition(new V()).distanceTo(palm(arm,0))
+      check('extension',span/arm.s,.556)
     }
     if(C===6 && props.taken && K.root.visible){
       const item=save.keepsake==='bear'?toy:blocks[1]
       track('keepsake',item.position,3.2)
     }
-    if(C===7&&stage)track('bedside',palm(P,1),2.8)
+    if(C===7&&stage)track('bedside',palm(P,role==='Father'?0:1),2.8)
   }
   if(C<8 && !fade)throw Error('Incomplete chapter '+[chapter,stage,visitName()])
  }
@@ -755,7 +779,211 @@ window.physicsCheck=()=>{
   return results
 }
 
+window.initiative=()=>{
+ $('narrate').checked=$('toggle').checked=false
+ const report={}
+ for(const chapter of [1,4,5,6]){
+  mode='game';init(chapter);dt=1/30
+  const palm=(o,j)=>o.arms[j].userData.fore.localToWorld(new V(0,-.294,0))
+  for(let i=0;i<30*210&&!fade;i++){
+   let name=visitName()
+   if(release&&held)up()
+   else if(hint&&!held && !(C===1 && stage===3 && !name) && !(name==='highFive'&&visit.wait<2.2))down()
+   time+=dt;playScene();shot=-1
+   if(name==='beckon' && name===visitName()){
+    report.start??=K.pos.distanceTo(P.pos)
+    report.return=K.pos.distanceTo(P.pos)
+   }
+   if(name==='nestle' && visit.age>1)report.hug=true
+   if(name==='highFive'&&visit.wait>1.4&&!visit.running)report.raised=palm(K,0).y-K.arms[0].getWorldPosition(new V()).y
+   if(name==='shoulder' && visit.age>2.8 && visit.age<5.05){
+     const target=P.arms[1].getWorldPosition(new V()).lerp(K.arms[0].getWorldPosition(new V()),.53)
+     target.y-=.253;target.z+=.238
+     const gap=palm(K,0).distanceTo(target)
+     report.adultGap=palm(P,1).distanceTo(target)
+     report.teenStart??=gap
+     report.offer=gap
+   }
+   if(name==='lastLook'&&Math.abs(visit.age-8)<.02){
+     report.goodbye=palm(K,1).distanceTo(P.body.localToWorld(new V(-.179,1.292,-.115)))
+     report.returned=palm(P,0).distanceTo(K.body.localToWorld(new V(.202,1.147,-.081)))
+     const cheeks=K.head.getWorldPosition(new V()).distanceTo(P.head.getWorldPosition(new V()))
+     if(cheeks<.33 || cheeks>.443 || palm(K,1).y-palm(P,0).y<.13 ||
+        Math.max(K.eyes[0].scale.y,P.eyes[0].scale.y)>.006)
+       throw Error('Unsettled embrace '+cheeks)
+   }
+  }
+ }
+ if(!report.hug || !(report.start-report.return>.16 && report.raised>.12 &&
+    report.teenStart-report.offer>.08 && report.adultGap>.14 && report.goodbye<.03 && report.returned<.03))throw Error('Child initiative '+JSON.stringify(report))
+ return report
+}
+window.cueTrial=()=>{
+ const out=[]
+ $('narrate').checked=false
+ $('hints').checked=true
+ $('still').checked=false
+ for(const [confidence,instant] of [[0,false],[1,false],[-1,false],[0,true]]){
+   $('instant').checked=instant
+   mode='game';init(0);dt=1/30;guidance.confidence=confidence
+   let ready,light,full,reply,releaseAt
+   for(let i=0;i<40*30;i++){
+     time+=dt;playScene();shot=-1
+     if(hint)ready??=t
+     if(guidance.gleam)light??=t
+     if(cue.kind==='touch' && !full){full=t;down()}
+     if(cue.kind==='hold')reply??=t
+     if(release){if(cue.kind!=='release')throw Error('Missing release');releaseAt=t;up();break}
+   }
+   if(!releaseAt||reply-full>.04||!instant&&!(ready<light&&light<full))throw Error('Hint sequence '+[ready,light,full,reply])
+   out.push([confidence,instant,full-ready,reply-full,guidance.confidence])
+ }
+ $('instant').checked=false
+ if(!(out[1][2]>out[0][2] && out[0][2]>out[2][2] && !out[3][2]))throw Error('Adaptive hint timing '+out)
+ return out
+}
+window.rebuildCheck=({hz,colors})=>{
+ $('narrate').checked=$('toggle').checked=false
+ pointer=null;mode='game';init(2);dt=1/hz
+ const row=blocks.slice()
+ let order,prev,speed=0,miss=0,heldAt,frames=0
+ for(let i=0;i<hz*180;i++){
+  if(visitName()!=='rebuild'){
+    if(release&&held)up()
+    else if(hint&&!held){
+      if(!visitName()&&stage<3)choice=blocks.indexOf(row[+colors[stage]])-stage
+      down()
+    }
+  }
+  time+=dt;playScene();shot=-1
+  if(visitName()==='mess')order=blocks.slice()
+  if(visitName()==='garden')break
+  if(visitName()!=='rebuild'||!visit.pieces)continue
+  if(held||hint)throw Error('Rebuild needs input')
+  frames++
+  let j=Math.min(2,Math.floor(visit.age/10)),beat=visit.age-j*10
+  if(prev)for(let n=0;n<3;n++)speed=Math.max(speed,prev[n].distanceTo(blocks[n].position)*hz)
+  prev=blocks.map(b=>b.position.clone())
+  if(beat>=3.45 && beat<8.66){
+    const block=blocks[j]
+    for(let n=0;n<j;n++) {
+      const d=block.position.clone().sub(blocks[n].position)
+      if(Math.max(Math.abs(d.x),Math.abs(d.y),Math.abs(d.z))<.379)throw Error('Overlap '+visit.age)
+    }
+    for(const arm of K.arms){
+      const local=block.worldToLocal(arm.userData.fore.localToWorld(new V(0,-.294,0)))
+      let gap=Math.abs(Math.max(...local.toArray().map(Math.abs))-.19)
+      if(gap>miss){miss=gap;heldAt=[visit.age,local.toArray()]}
+    }
+  }
+ }
+ for(let j=0;j<3;j++)if(blocks[j]!==row[+colors[j]]||blocks[j]!==order[j]||blocks[j].position.distanceTo(new V(-.7,.22+j*.38,.26))>.001)throw Error('Tower incomplete')
+ if(speed>1.32 || miss>.047 || frames<hz*33)throw Error('Pickup '+[hz,speed,miss,heldAt,frames])
+ return {hz,colors,speed,miss,frames}
+}
+window.bedCheck=(route,wait)=>{
+ $('role').value=route
+ $('narrate').checked=$('toggle').checked=false
+ $('hints').checked=true
+ mode='game';init(7);dt=1/30
+ let pauseAt,credit,offer,part,contacts=0,detour=false
+ const father=route==='Father'
+ const point=new V()
+ // The hands can pass over the bed, never through the rail or mattress.
+ const bed=new T.Box3(new V(-.115,.6,-1.4),new V(1.835,1.181,.8))
+ const clearance=(bone,offset,radius)=>{
+   bone.localToWorld(point.set(0,-offset,0))
+   // Use the distance to the corner when a round elbow clears the lip.
+   if(bed.distanceToPoint(point)<radius+.002)
+     throw Error('Rail contact '+[route,t,point.toArray()])
+ }
+ for(let i=0;i<30*210&&!fade&&C===7;i++){
+   // Repeat with the visitor on the far side of the footboard.
+   if(wait && !detour && !stage && visit.index===2 && !visitName()){
+     P.pos.set(3,0,-.32)
+     P.motion.x=3
+     P.motion.z=-.32
+     detour=true
+   }
+   if(!pauseAt && stage===1 && u>7){pauseAt=t;credit=u;up()}
+   else if(pauseAt && t-pauseAt<1.6){
+     if(u!==credit)throw Error('Lost contact credit')
+   }else if(release&&held){
+      if(stage===1)offer??=t
+      if(!wait||!stage)up()
+   }else if(hint&&!held)down()
+   if(props.restAt && !part){part=t;down();if(held)throw Error('Hand reclaimed')}
+   time+=dt;playScene();shot=-1
+   if(t<18 || fade)continue
+   if(P.pos.x>-.35 && P.pos.x<2.08 && P.pos.z<1.03)
+     throw Error('Crossed the bed on approach '+[route,t,P.pos.toArray()])
+   for(const actor of [P,father?K:partner]){
+     for(const arm of actor.arms){
+       const fore=arm.userData.fore
+       for(let j=0;j<=4;j++){
+         clearance(arm,.265*j/4,.09-.01*j/4)
+         clearance(fore,.294*j/4,.08-.026*j/4)
+       }
+       clearance(fore,.342,.05)
+     }
+   }
+   if(stage && held && u<24 && props.bedReach>.99){
+     contacts++
+     const hand=actor=>actor.arms[actor===P&&!father?1:0].userData.fore.localToWorld(new V(0,-.294,0))
+     if(father){
+       const back=K.body.worldToLocal(hand(P))
+       const tips=K.body.worldToLocal(P.arms[0].userData.fingers[1].getWorldPosition(new V()))
+       if(Math.abs(back.x+.096)>.033 || back.y<1.12 || back.y>1.32 || Math.abs(back.z+.223)>.024 ||
+          tips.y<back.y+.025 || tips.z>-.169 || hand(K).y>1.02)throw Error('Lost back contact '+[t,back.toArray(),tips.toArray()])
+     }else if(hand(P).distanceTo(hand(K))>.025)throw Error('Lost bedside hand '+t)
+   }
+ }
+ if(wait&&!detour)throw Error("Missing approach from footboard")
+ if(contacts<590)throw Error('Too few bedside samples '+contacts)
+ if(!fade || !offer || !part || t-part<11.95 || wait && part-offer<4.7 || !wait && part-offer>.1)
+   throw Error('Failed bedside '+[offer,part,fade,t])
+ return [route,wait,part-offer,t-part]
+}
+window.finalCheck=()=>{
+ mode='game';init(8);dt=1/30
+ $('narrate').checked=false
+ for(let i=0;i<30*50&&mode==='game';i++){
+  time+=dt;playScene();cameraBeat(true,false,false);cradleMotion()
+  if(t<28&&lens.vista>.01)throw Error('Early wide shot')
+ }
+ if(t<43||t>43.1||mode!=='loop'||!save.done)throw Error('Finale '+[mode,t])
+ return [mode,t]
+}
+
+window.nurseryCheck=()=>{
+ const family=[4,3,2,1,0,4,2,0]
+ const takes=[]
+ for(const chapter of [0,8]){
+   mode='game';init(chapter);dt=1/30
+   save.song=family.slice()
+   window.noteTrace=[]
+   let start
+   for(let i=0;i<19*30;i++){
+     time+=dt;playScene();shot=-1
+     if(musicStarted)start??=t
+   }
+   takes.push({notes:window.noteTrace,start})
+   delete window.noteTrace
+ }
+ const [first,last]=takes
+ if(first.notes.length!==4 || last.notes.length!==12 ||
+    JSON.stringify(first.notes)!==JSON.stringify(last.notes.slice(0,4)) ||
+    !(first.start>first.notes[3][0] && last.start>last.notes[11][0]))
+   throw Error('Unmatched nursery music '+JSON.stringify(takes))
+ for(let i=0;i<8;i++){
+   if(Math.abs(last.notes[i+4][1]-523.25*2**(pentatonic[family[i]]/12))>.01)
+      throw Error('Lost family note '+i)
+ }
+ return takes.map(({notes,start})=>[notes.length,start])
+}
 window.runStart=(r)=>{
+ save.generation=0;save.done=false;save.parentRole=null
+ $('firstParent').value=r==='Mother'?'Father':'Mother'
  $('role').value=r;mode='menu';start();menu.hidden=true;mode='game';init(0)
  released.clear();duration=0;paused=0;history=[];records=[];lastId='';stuck=0
 }
@@ -765,7 +993,8 @@ window.run=(stop,wait=1)=>{
  const drags=new Set()
  let pourFrames=0,litNotes=0
  const spans=Array(9).fill(0)
- let litRide=false
+ const lit=new Set(),fitted=new Set()
+ let lastRadius=0
  let left=Infinity,right=-Infinity,swayLeft=false, swayRight=false, trainLeft=false,trainReverse=false
  const rubRange=new Map()
  let rose=false,walked=false,notes=new Set()
@@ -934,27 +1163,71 @@ window.run=(stop,wait=1)=>{
   if(C===5&&stage>=2&&P.motion.sit<.99)throw Error("Lost seated pose")
  }
  cameraBeat(!C||C===8,C===3||C===4,$('still').checked);if(!C||C===8)cradleMotion()
- if(cues && (C===0 || (C===4 && stage===2 && !visitName() && u>1 && u<2))){
-   cam.updateMatrixWorld()
-   connectingLight()
-   if(C===4){
-     const light=world.getObjectByName('Family light')
-     if(!light?.visible || light.material.uniforms.strength.value<.4 ||
-        !light.geometry.attributes.position.array.every(Number.isFinite))throw Error('Lost light during solo ride')
-     if(!litRide){
-       const tyres=world.userData.stringSurfaces().filter(o=>o.tyre)
-       if(tyres.length!==2)throw Error('Wheel supports '+tyres.length)
-       for(const tyre of tyres){
-         const a=tyre.box.getCenter(new V())
-         a.x-=.65;a.y=tyre.box.max.y+.12
-         const b=a.clone();b.x+=1.3
-         const mid=hangingString(96)(a,b,[tyre],0,true)[48].y
-         if(Math.abs(mid-tyre.box.max.y-.019)>.001)throw Error('Wheel contact')
+ if(!fitted.has(C)){
+   const check=(root,expected)=>{
+     const rig=root.userData
+     rig.fit()
+     const mesh=rig.portrait
+     if(!mesh.isSkinnedMesh || mesh.name!==expected || !mesh.visible ||
+       mesh.skeleton.bones.some(b=>!b.matrixWorld.elements.every(Number.isFinite)))
+       throw Error('Missing parent or invalid pose '+[C,expected])
+     if(root.userData.portrait.parent!==root)throw Error('Detached parent model')
+     const {skinIndex,skinWeight,position,faceMask,tissueDepth}=mesh.geometry.attributes
+     if(!tissueDepth || !tissueDepth.array.some(d=>d===0) || faceMask.array.some((m,i)=>m && !(tissueDepth.array[i]>0)))
+       throw Error('Invalid face or clothing skin mask '+expected)
+     if(!faceMask.array.some(v=>v===1))throw Error('Missing face surface')
+     const point=new V()
+     for(let i=0;i<position.count;i++){
+       let sum=0
+       for(let j=0;j<4;j++){
+         if(skinIndex.array[4*i+j]>=mesh.skeleton.bones.length)throw Error('Unknown parent joint')
+         sum+=skinWeight.array[4*i+j]
        }
+       if(Math.abs(sum-1)>1e-5 || !Number.isFinite(mesh.getVertexPosition(i,point).lengthSq()))
+         throw Error('Invalid parent vertex '+[expected,C,i])
      }
-     litRide=true
    }
+   if(C===0 || C===8)check(hero,C===0?$('firstParent').value:role)
+   else check(P.root,currentParent())
+   if(C===6 || C===7)check(K.root,role)
+   if(C===7){
+     check(partner.root,role==='Father'?'Mother':'Father')
+     const standing=role==='Father'?K:partner
+     if(standing.root.userData.portrait.name!=='Father' || !standing.legs[0].visible)throw Error('Missing bedside father')
+   }
+   if(C===8)check(grand.root,currentParent())
+   const original=C===8?grand.root:C===0?hero:P.root
+   if(original.userData.years!==[25,26,28,30,32,39,46,55,55][C])throw Error('Parent age '+C)
+   if(C===8 && hero.userData.years!==25)throw Error('New parent age')
+   if(C>0 && C<8 && !(P.motion.curve>0 && P.motion.curve<=1))throw Error('Spine curve '+C)
+   if(world.getObjectByName('Family light'))throw Error('Unexpected connecting strand')
+   fitted.add(C)
  }
+ illuminateFamily()
+ const {carried,reflected,detail,steps,play}=lightRig.family
+ for(const source of [carried,reflected,detail]){
+   if(!Number.isFinite(source.strength+source.centre.length()+source.scale.length()))
+     throw Error('Invalid family light '+[C,stage,t])
+ }
+ if(C===0 && motion.squeeze>.95 && detail.strength>.5)lit.add(C)
+ if(C===1 && steps){
+   const radius=1/reflected.scale.x
+   if(radius<lastRadius-.0001 || steps>4)throw Error('Incorrect footfall lighting')
+   lastRadius=radius
+   if(steps===4 && radius>3.35)lit.add(C)
+ }
+ if(C===2 && play===1 && reflected.scale.x<.3)lit.add(C)
+ if((C===3||C===4) && stage===2 && !held && u>1 && !fade){
+   const centre=K.body.localToWorld(new V(0,1.22,.018))
+   if(carried.strength<.45 || carried.centre.distanceTo(centre)>.001 ||
+     Math.hypot(reflected.centre.x-K.pos.x,reflected.centre.z-K.pos.z)>.001)
+     throw Error('Lost light after release '+[C,u,carried.strength])
+   lit.add(C)
+ }
+ if(C===5 && visitName()==='shoulder' && visit.age>10 && reflected.centre.distanceTo(carried.centre)<.01)lit.add(C)
+ if(C===6 && visitName()==='empty' && !K.root.visible && reflected.strength>.45 && detail.strength>.4)lit.add(C)
+ if(C===7 && detail.strength>.4)lit.add(C)
+ if(C===8 && t>18 && carried.strength>.4 && detail.strength>.3)lit.add(C)
  if(cues && C>=3 && C!==7 && !spans[C]){
    cam.updateMatrixWorld()
    const bounds=new T.Box3().setFromObject(world.userData.district)
@@ -1023,7 +1296,7 @@ window.run=(stop,wait=1)=>{
  if(shot>=0){records.push(shot);if(!cues&&stop!=='skip')render();else shot=-1}
  if(fade){fade+=dt;if(fade>2.05){init(C+1)}}
  }
- if(cues && !litRide)throw Error('No solo ride sampled')
+ if(lit.size!==9 || fitted.size!==9)throw Error('Missing chapter coverage '+JSON.stringify({lit:[...lit],fitted:[...fitted]}))
  if(cues && spans.some(span=>!span))throw Error('Missing chapter framing sample')
  for(const i of [1,2,3,4,5,6,8]){
    if(reachOfWorld[i][0]<=reachOfWorld[i===8?6:i-1][0])throw Error('World did not grow '+i)
@@ -1038,7 +1311,7 @@ window.run=(stop,wait=1)=>{
  if(walkSamples<200)throw Error('Incomplete shared stride check')
  if(cycling.samples<85||cycling.saddle>.047||cycling.bar>.028||cycling.highFive>.092||
     cycling.contacts<1||cycling.contacts>7)throw Error('Bike contact '+JSON.stringify(cycling))
- return {mode,spans,cycling,walkGap,walkSamples,cues:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
+ return {mode,lit:[...lit],fitted:[...fitted],spans,cycling,walkGap,walkSamples,cues:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
 }
 """
 temp=tempfile.TemporaryDirectory(dir='.')
@@ -1065,7 +1338,7 @@ with sync_playwright() as w:
    p.evaluate("runStart('Mother')")
    print('Cradle',p.evaluate('checkRock()'),flush=True)
    p.evaluate("runStart('Mother')")
-   print('Cable',p.evaluate('cordCheck()'),flush=True)
+   print('Skin',p.evaluate('skinCheck()'),flush=True)
    print('Light',p.evaluate('lightCheck()'),flush=True)
    p.evaluate("runStart('Mother')")
   export='export' in sys.argv and name=='Mother'
@@ -1100,5 +1373,14 @@ with sync_playwright() as w:
   print('Physics',p.evaluate('physicsCheck()'),flush=True)
   print('Tower',p.evaluate('towerCheck()'),flush=True)
   for hz in (30,60):print('Motion',hz,p.evaluate('motionCheck',hz),flush=True)
+  print('Initiative',p.evaluate('initiative()'),flush=True)
+  print('Hint delay',p.evaluate('cueTrial()'),flush=True)
+  for i,colors in enumerate(['012','021','102','120','201','210']):
+   print('Rebuild',p.evaluate('rebuildCheck',dict(hz=(30,60,120)[i%3],colors=colors)),flush=True)
+  for route in ('Mother','Father'):
+   for wait in ('true','false'):
+    print('Bedside',p.evaluate(f"bedCheck('{route}',{wait})"),flush=True)
+  print('Music',p.evaluate('nurseryCheck()'),flush=True)
+  print('Ending',p.evaluate('finalCheck()'),flush=True)
  b.close()
 temp.cleanup()

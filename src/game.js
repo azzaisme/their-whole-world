@@ -1,6 +1,8 @@
 let seed = 54,
   random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 import * as T from 'three'
+import { fitParent, parentYears } from './parents.js'
+import { skinMaterial } from './skin.js'
 import { topple } from './tower.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 const $ = (id) => document.getElementById(id),
@@ -33,7 +35,8 @@ try {
   const stored=JSON.parse(localStorage.getItem('world3')||'{}')
   if(stored && typeof stored==='object' && !Array.isArray(stored))Object.assign(save,stored)
   if(!Number.isInteger(save.chapter)||save.chapter<0||save.chapter>7)save.chapter=0
-  if(!['Mother','Father'].includes(save.role))delete save.role
+  for(const key of ['role','firstParent','parentRole'])
+    if(!['Mother','Father'].includes(save[key]))delete save[key]
   for(const key of ['song','colors'])if(!Array.isArray(save[key]))delete save[key]
   if(typeof save.sketch!=='string'||!save.sketch.startsWith('data:image/jpeg;base64,'))delete save.sketch
   if(save.colors)save.colors=save.colors.slice(0,3).map((x,i)=>[0,1,2].includes(x)?x:i)
@@ -44,7 +47,7 @@ function persist() {
     localStorage.world3 = JSON.stringify(save)
   } catch {storageWarning(noStorage)}
 }
-for (let id of ['vol', 'hints', 'toggle', 'soft', 'still', 'role', 'narrate', 'subtitles', 'speech']) {
+for (let id of ['vol', 'hints', 'toggle', 'soft', 'still', 'role', 'narrate', 'subtitles', 'speech', 'instant', 'extras', 'firstParent']) {
   let el = $(id),
     key = el.type == 'checkbox' ? 'checked' : 'value'
   const saved = save[id]
@@ -53,7 +56,7 @@ for (let id of ['vol', 'hints', 'toggle', 'soft', 'still', 'role', 'narrate', 's
   if (el.type === 'range') {
     if (/^(100|[1-9]?\d)$/.test(String(saved)) && ['number','string'].includes(typeof saved)) el.value = saved
   } else if (typeof saved === 'boolean' && el.type === 'checkbox') el.checked = saved
-  else if (id === 'role' && saved) el.value = saved
+  else if ((id==='role' || id==='firstParent') && saved) el.value = saved
   el.oninput = () => {
     save[id] = el[key]
     persist()
@@ -1308,11 +1311,6 @@ function airlight() {
     v.globalAlpha = (0.51 + 0.39 * sin(i * 45 + lightTime * 0.716)) * (C ? 0.4 : 0.61)
     oval(v, x, y, r, r, '#ffd998')
   }
-  let pt = (C === 0 || C === 8 ? hand : K.head).getWorldPosition(new V()).project(cam)
-  let px = ((pt.x + 1) * W) / 2,
-    py = ((1 - pt.y) * H) / 2
-  v.globalAlpha = (C === 0 || C === 8 ? 0.42 : 0.12) * (C === 8 ? 1 : warmth)
-  lightwash(v, px, py, size * 0.183, size * 0.183, '#ffce7459', '#ffb45229', '#ffae3e00')
   v.restore()
 }
 
@@ -1388,8 +1386,7 @@ function face(g, hair, bun = false, bedsideMan = false) {
   g.userData.brows = []
   g.userData.smile = []
   const skinMesh = ball(0, 0, 0, 0.228, 0.271, 0.226, peach, g)
-  skinMesh.material = skinMesh.material.clone()
-  skinMesh.material.flatShading = false
+  skinMesh.material = skinMaterial(peach,2.3)
   const hairMesh = mesh(g,crown(bedsideMan),hair,0,0,0,1,1,1)
   hairMesh.material = hairMesh.material.clone()
   hairMesh.material.vertexColors = true
@@ -1411,23 +1408,25 @@ function face(g, hair, bun = false, bedsideMan = false) {
       const tuck = ball(i*0.178, -0.019,-0.127,0.067,0.14,0.124,hair,g)
       tuck.rotation.x = 0.48
     }
-    ball(i * 0.225, -0.041, 0.015, 0.039, 0.066, 0.049, peach, g)
+    ball(i * 0.225, -0.041, 0.015, 0.039, 0.066, 0.049, peach, g).material=skinMaterial(peach,.38)
     const eye = ball(i * 0.087, -0.045, 0.206, 0.016, 0.022, 0.012, 0x39242a, g)
     g.userData.eyes.push(eye)
     const glint = ball(i * 0.087 - 0.004, -0.039, 0.218, 0.004, 0.005, 0.003, cream, g)
     eye.userData.glint = glint
-    ball(i * 0.246, -0.045, 0.036, 0.016, 0.032, 0.017, pink, g)
+    ball(i * 0.246, -0.045, 0.036, 0.016, 0.032, 0.017, pink, g).material=skinMaterial(pink,.78)
     if (bedsideMan) {
       ball(i * 0.208, 0.055, 0.057, 0.032, 0.12, 0.053, hair, g)
     } else {
       const lock = ball(i * 0.205, 0.082, 0.087, 0.048, 0.113, 0.078, hair, g)
       lock.rotation.z = i * 0.29
       g.userData.locks.push(lock)
-      ball(i * 0.126, -0.099, 0.181, 0.035, 0.019, 0.008, pink, g).rotation.y = i * 0.66
+      const cheek=ball(i * 0.126, -0.099, 0.181, 0.035, 0.019, 0.008, pink, g)
+      cheek.material=skinMaterial(pink,1.8)
+      cheek.rotation.y=i*.66
     }
     g.userData.brows.push(ball(i * 0.091, 0.008, 0.213, 0.041, 0.008, 0.01, hair, g))
   }
-  ball(0, -0.083, 0.219, 0.027, 0.031, 0.042, peach, g)
+  ball(0, -0.083, 0.219, 0.027, 0.031, 0.042, peach, g).material=skinMaterial(peach,.86)
   for (const side of [-1, 1]) {
     const lip = ball(side * 0.022, -0.143, 0.193, 0.026, 0.006, 0.007, 0x974c40, g)
     lip.rotation.z = side * 0.19
@@ -1469,6 +1468,10 @@ function expression(head, blink, smile, concern, gaze = 0, downcast = 0) {
       lip = features.smile[j]
     const dx = follow(eye.userData, 'look', 0.012 * gaze, 28)
     eye.position.set(i * 0.087 + dx, -0.045 - 0.009 * downcast, 0.206 - i * dx * 0.4 - 0.002 * downcast)
+    if(features.lidDepth){
+      const x=i*.079+dx
+      eye.position.set(x,-.045-.009*downcast,features.lidDepth(x))
+    }
     eye.userData.glint.position.copy(eye.position)
     eye.userData.glint.position.x -= 0.004
     eye.userData.glint.position.y += 0.006
@@ -1558,6 +1561,7 @@ function palmSurface(root,baby){
   shape.setIndex(indices)
   shape.computeVertexNormals()
   const surface=mesh(root,shape,baby?skin:peach,0,0,0,1,1,1)
+  surface.material=skinMaterial(baby?skin:peach,.91)
   if(baby)surface.rotation.x=-pi/2
 }
 // One continuous skin per digit. Integrate the bend along its length,
@@ -1572,6 +1576,7 @@ function fingerSurface(root,length,width,baby){
   }
   geometry.setIndex(indices)
   const digit=mesh(root,geometry,baby?skin:peach,0,0,0,1,1,1)
+  digit.material=skinMaterial(baby?skin:peach,baby?.34:.48)
   digit.frustumCulled=false
   if(baby)digit.rotation.x=-pi/2
   let previous
@@ -1878,21 +1883,21 @@ function nursery() {
   kid.userData.head = newbornHead
   kid.userData.eyes = []
   kid.userData.moving = true
-  ball(-0.045, 0.007, 0, 0.185, 0.174, 0.176, skin, newbornHead)
+  ball(-0.045, 0.007, 0, 0.185, 0.174, 0.176, skin, newbornHead).material=skinMaterial(skin,1.89)
   ball(-0.123, -0.004, 0, 0.155, 0.18, 0.18, cream, newbornHead)
   const brim = mesh(newbornHead,(geo.bonnet ??= new T.TorusGeometry(0.17,0.016,8,36)),
     0xffe9c3,-0.101,0,0,1,1,1)
   brim.rotation.y = pi/2
   brim.rotation.x = 0.13
   for (const side of [-1,1]) {
-    ball(-0.046,0.023,side*0.17,0.035,0.038,0.02,peach,newbornHead)
+    ball(-0.046,0.023,side*0.17,0.035,0.038,0.02,peach,newbornHead).material=skinMaterial(peach,.46)
     ball(-0.047,0.025,side*0.184,0.019,0.023,0.01,0xe98e74,newbornHead)
   }
   for (let i of [-1, 1]) {
     kid.userData.eyes.push(ball(0.001, 0.174, 0.061 * i, 0.016, 0.01, 0.014, dark, newbornHead))
-    ball(0.050, 0.143, 0.09 * i, 0.026, 0.013, 0.024, pink, newbornHead)
+    ball(0.050, 0.143, 0.09 * i, 0.026, 0.013, 0.024, pink, newbornHead).material=skinMaterial(pink,.46)
   }
-  ball(0.037, 0.159, 0, 0.016, 0.021, 0.014, peach, newbornHead)
+  ball(0.037, 0.159, 0, 0.016, 0.021, 0.014, peach, newbornHead).material=skinMaterial(peach,.46)
   const sleepsuit = 0x9abeb2
   kid.userData.blanket = ball(-.012, 0, 0, .326, .176, .198, sleepsuit, kid)
   kid.userData.legs = []
@@ -1913,7 +1918,7 @@ function nursery() {
     const x=-.119+.075*i
     ball(x,.175*Math.sqrt(1-((x+.012)/.326)**2),.01,.013,.012,.013,cream,kid)
   }
-  ball(-0.029, 0.156, 0, 0.013, 0.015, 0.016, peach, newbornHead)
+  ball(-0.029, 0.156, 0, 0.013, 0.015, 0.016, peach, newbornHead).material=skinMaterial(peach,.46)
   kid.userData.lip = ball(0.062, 0.148, 0, 0.006, 0.007, 0.023, 0x95534c, newbornHead)
   const other = group(-0.16, 0.08, -0.106, kid)
   cyl(0, 0.064, 0, 0.049, 0.128, sleepsuit, other)
@@ -1942,6 +1947,9 @@ let grand,
   cradleAge = 0,
   heir = false,
   prepared = null
+function currentParent(){
+  return save.generation && save.parentRole || $('firstParent').value
+}
 function crownedRole() {
   return C === 0 && save.generation && !nextBirth ? save.parentRole : role
 }
@@ -1951,6 +1959,7 @@ function bookend(c) {
   heir = c === 8 || !!save.generation
   C = 0
   nursery()
+  fitParent({root:hero,head:hero.userData.head},c===8 ? role : currentParent(),{cradle:true})
   sparkleWindow()
   P = K = { pos: new V(), head: hand }
   sparks()
@@ -1958,6 +1967,7 @@ function bookend(c) {
   grand = null
   if (c === 8) {
     grand = actor(0.98, 0.45, 0.91, false, 0xdbc8af, green)
+    fitParent(grand,currentParent(),{years:parentYears[8]})
     grand.root.visible = false
   }
   neighbourhood()
@@ -2208,7 +2218,7 @@ function cradleLife() {
     const fold = warm*ease((t-15.6)/2.8)
     if (fold>0) {
       const palm = grand.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
-      const heart = grand.body.localToWorld(new V(-.027,1.25+.014*breath,.216))
+      const heart = grand.body.localToWorld(new V(-.027,1.25+.014*breath,.246))
       touch(grand,1,palm.lerp(heart,fold))
     }
     settle(grand)
@@ -2218,7 +2228,13 @@ function cradleLife() {
       if (!o.material || (o.material.transparent && !o.userData.reveal)) return
       if (!o.userData.reveal) {
         o.userData.reveal = true
-        o.material = o.material.clone()
+        // The fitted skin has its own material and animated face uniforms.
+        if(o!==grand.root.userData.portrait){
+          const original=o.material
+          o.material=original.clone()
+          o.material.onBeforeCompile=original.onBeforeCompile
+          o.material.customProgramCacheKey=original.customProgramCacheKey
+        }
         o.material.transparent = true
       }
       o.material.opacity = warm
@@ -2226,6 +2242,8 @@ function cradleLife() {
     })
   }
 }
+// Stay with the three generations, then widen to the whole street.
+const finalVistaAt=28, finalMenuAt=43
 function finishStory() {
   if (mode !== 'game') return
   save.completed = save.done = true
@@ -2342,7 +2360,7 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
   ball(0, 1.345, 0, 0.234, 0.111, 0.167, shirt, body)
   if (sleeper) ball(0,.853,0,.254,.244,.202,shirt,body)
   else cyl(0, 0.822, 0, 0.243, 0.083, shirt, body).scale.z = 0.197
-  cyl(0, 1.455, 0, 0.094, 0.151, peach, body)
+  cyl(0, 1.455, 0, 0.094, 0.151, peach, body).material=skinMaterial(peach,2.)
   cyl(0, 1.416, 0, 0.122, 0.083, shirt, body)
   face(head, hair, bun, bedsideMan)
   for (let j = 0; j < 3; j++)
@@ -2437,6 +2455,10 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
     ball(0, -0.289, 0, 0.057, 0.081, 0.055, peach, fore)
     arm.userData.fingers = [-0.029, 0, 0.029].map(z => ball(0,-0.344,z,0.036,0.042,0.017,peach,fore))
     ball(-i * 0.043, -0.285, 0.03, 0.023, 0.053, 0.027, peach, fore)
+    if(child && C<6){
+      const palm=skinMaterial(peach,.81)
+      for(const part of fore.children)if(part.position.y<-.26)part.material=palm
+    }
     let pants = sleeper ? shirt : child ? 0x495363 : slacks
     taper(leg, [0, 0, 0], [0, -0.369, 0], 0.116, 0.093, pants)
     let knee = group(0, -0.365, 0, leg)
@@ -2843,6 +2865,8 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
     if(C===1)body.rotation.z = 0
     body.position.z = 0
   }
+  // Clear the compound lean after the embrace, including the turn around Y.
+  if(C===6) body.rotation.set(0,0,0)
   const rider = C === 4 && o === K,
     young = s < 0.6,
     offset = o === P ? 0 : o === K ? 2.34 : 4.15
@@ -2856,9 +2880,17 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   const traveling = walk && dist > 0.00001 && dist < 0.6
   m.walking = dist > .00001 && dist < .6 && !sit
   // Follow the actual path, even when the child glances back.
-  // Two short backward moves retain eye contact with the object.
-  const backing = o===P && ((C===2 && visitName()==='admire') || (C===1 && visitName()==='roll'))
-  if (traveling && !rider && !backing) yaw = Math.atan2(dx, dz)
+  // Backward steps let the actor keep looking where they started.
+  const backing = o===P && ((C===2 && visitName()==='admire') || (C===1 && visitName()==='roll')) ||
+    o===K && C===6 && stage===3
+  // Short side steps keep both hands facing the tower, even on the
+  // way back for another block. Project the stride into the feet's frame.
+  const shuffle = o===K && visitName()==='rebuild'
+  if (traveling && !rider && !backing && !shuffle) yaw = Math.atan2(dx, dz)
+  if (shuffle && traveling) {
+    m.across = dz/(dist*s)
+    m.ahead = -dx/(dist*s)
+  }
   // On the second morning a run has a flight phase and a longer
   // stride. Build up from a walk and take shorter steps at the gate.
   const dash = C===3 && o===K && stage===4 && !visitName()
@@ -2867,6 +2899,7 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   const stride = young ? .62 : C>=6 && o===P ? .765 : .937+.32*dash,
     prev = m.phase
   m.stride=backing ? -stride : stride
+  m.shuffle=shuffle
   if (traveling) m.phase += dist / stride
   // Ease the first push and decelerate the swing foot before both
   // feet return to rest. Keep the toddler's separate crawl cadence.
@@ -2919,7 +2952,7 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   const reply = o === P ? 0.16 * nodBeat : -0.17 * answer
   // Additive gestures (the mirrored frown, wobble, chime and lean)
   // belong to this frame only. Never feed them back into the resting pose.
-  const basePitch = nod + .032 * breath + reply
+  const basePitch = nod + .032 * breath + reply + .074*(m.curve||0)
   m.pitch = mix(m.pitch ?? basePitch, basePitch, response(8))
   m.roll = mix(m.roll ?? lean, lean - .038*sway, response(9))
   head.rotation.set(
@@ -2989,10 +3022,11 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
     bendLeg(
       leg,
       0.747 - 0.041 * m.lift + 0.034 * bounce + 0.006 * breath - (young ? 0.164 : 0.13) * swing * m.lift - 0.108 * liftFoot,
-      z - i * 0.085 * liftFoot,
+      z * (shuffle ? m.ahead ?? 1 : 1) - i * 0.085 * liftFoot,
       0.32 * sin(2 * pi * q) * m.lift + 0.17 * liftFoot,
       m.sit,
     )
+    if(shuffle && m.across)leg.rotation.z = m.across*z*1.07
     // The schoolchild has a lunchbox in the right hand. Wave with the
     // free arm, the elbow just below shoulder height and the wrist leading.
     const waveHand = C===3 && o===K && stage<4 ? 0 : 1
@@ -3012,7 +3046,7 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
       leg.rotation.x -= dash*.19*swing
       leg.userData.knee.rotation.x += dash*.65*swing
     }
-    arm.userData.aim = arm.userData.clasp = false
+    arm.userData.open = arm.userData.aim = arm.userData.clasp = false
   }
   if (C===3 && o===K) {
     const angle=.19*dash
@@ -3062,7 +3096,12 @@ function walkingContacts(o) {
       // Plan the whole stance at touchdown, even on the first step.
       // Scaling the landing by the current blend shortens the first
       // stride at higher frame rates and drags the rear foot forward.
-      const point=new V(leg.position.x,.093,(.5*stance-f)*m.stride)
+      const stepSize=(.5*stance-f)*m.stride
+      const point=new V(leg.position.x,.093,stepSize)
+      if(m.shuffle){
+        point.x+=stepSize*(m.across || 0)
+        point.z*=m.ahead ?? 1
+      }
       plant=leg.userData.plant={step:Math.floor(step),point:o.root.localToWorld(point.multiplyScalar(o.s))}
     }
     const target=o.root.worldToLocal(plant.point.clone()).divideScalar(o.s)
@@ -3098,7 +3137,8 @@ function settle(o) {
     const arc = Math.max(a.last.angleTo(arm.quaternion), a.lower.angleTo(f.quaternion), 0.001)
     // The two hands on the bars must track the front wheel through a
     // tight turn. Give the rider's wave and the parent's reach time to land.
-    const followingBar = C===4 && o===K && a.aim && a.wasAiming && arc<.24
+    const freeHand = visitName()==='highFive' && arm===o.arms[0]
+    const followingBar = C===4 && o===K && !freeHand && a.aim && a.wasAiming && arc<.24
     const speed = followingBar ? 13 : C===7 ? 3.5 : C===5 ? 4.7 : 6.2
     const gain = Math.min(response(a.aim ? (a.wasAiming ? (a.clasp ? 40 : 24) : 10) : 8), dt*speed/arc)
     a.last.slerp(arm.quaternion, gain)
@@ -3130,7 +3170,7 @@ function settle(o) {
       v.last.copy(end)
       v.ready=true
     }
-    const openPalm = C === 4 && visitName()==='highFive' && arm===o.arms[0]
+    const openPalm = a.open || (C === 4 && freeHand) || !!a.wrist
     const gripping = C === 4 && o===K && a.aim && !openPalm
     const lettingGo = C===3 && visitName()==='courage' && visit.age>(o===K?6.42:7.36)
     const squeeze = follow(a, 'squeeze', gripping ? 1 : a.aim && !release && !openPalm && !lettingGo ? (held ? 1 : .62) : 0,14)
@@ -3149,11 +3189,11 @@ function cradle(o) {
   baby.scale.setScalar(0.877)
   baby.rotation.z = 1.12
   ball(0, -0.074, 0, 0.202, 0.38, 0.193, milk, baby)
-  ball(0, 0.174, 0, 0.198, 0.204, 0.199, skin, baby)
+  ball(0, 0.174, 0, 0.198, 0.204, 0.199, skin, baby).material=skinMaterial(skin,1.89)
   ball(0, 0.273, -0.016, 0.208, 0.139, 0.216, 0xffd88e, baby)
   for (let i of [-1, 1]) {
     ball(i * 0.071, 0.18, 0.186, 0.017, 0.011, 0.012, dark, baby)
-    ball(i * 0.164, 0.032, 0.124, 0.052, 0.067, 0.055, skin, baby)
+    ball(i * 0.164, 0.032, 0.124, 0.052, 0.067, 0.055, skin, baby).material=skinMaterial(skin,.46)
   }
 }
 function plant(x, y, z, s = 1) {
@@ -3883,7 +3923,7 @@ function neighbourhood() {
       glowMat(o,0xffcf88)
       return
     }
-    panes.push({o,start:36.1+Math.hypot(x-address.x,z-address.z)*.23+.43*sin(x*3+z)})
+    panes.push({o,start:finalMenuAt+3.1+Math.hypot(x-address.x,z-address.z)*.23+.43*sin(x*3+z)})
   }
   function finishWindows(){
     world.updateMatrixWorld(true)
@@ -4502,7 +4542,11 @@ function hush() {
   $('words').textContent = ''
   if (duck) duck.gain.setTargetAtTime(1, audio.currentTime, 0.16)
 }
+// Leave the teenager's answer, the goodbye and the recognition at
+// the cot to the actors. Keep the fuller reading available in Settings.
+const extraLines = new Set(['noHurry','bear','door','last'])
 function say(id, force = false) {
+  if (extraLines.has(id) && !$('extras').checked) return
   if (!audio || !$('narrate').checked || (!force && heard.has(id))) return
   if (!force && (speaking || pendingLine)) return
   if (force) hush()
@@ -4767,8 +4811,8 @@ function lullaby() {
       props.struck=n
       bells[target].life=1
     }
-  } else if ((C === 5 && stage === 3) || (C === 8 && t >= 8.7)) {
-    n = Math.floor((C === 8 ? t - 8.7 : u) / 0.861)
+  } else if ((C === 5 && stage === 3) || (C === 8 && t >= familyAt)) {
+    n = Math.floor((C === 8 ? t - familyAt : u) / 0.861)
     if (n !== melodyStep && n < 8) {
       let key = save.song?.[n] ?? phrase[n]
       melodyStep = n
@@ -4818,6 +4862,7 @@ function batchFigure(root) {
   const inverse = new T.Matrix4(), matrix = new T.Matrix4()
   root.userData.syncFigure = () => {
     if (!root.visible) return
+    root.userData.fit?.()
     root.updateWorldMatrix(true,true)
     inverse.copy(root.matrixWorld).invert()
     for (const {parts,draw} of batches) {
@@ -4896,7 +4941,6 @@ function batchRoom() {
     ...doorParts.map((row) => row[0]),
     ...Object.values(props).flat(),
   ])
-  world.userData.stringSurfaces=stringSurfaces(exclude)
   let bins = new Map()
   world.updateMatrixWorld(true)
   function collect(o, owner = world) {
@@ -5130,6 +5174,7 @@ function pause() {
   $('leave').hidden = mode === 'menu'
   $('back').innerText = mode === 'menu' ? 'Back' : 'Resume'
   $('role').disabled = mode === 'game' && C >= 7
+  $('firstParent').disabled = mode!=='menu' || !!save.chapter || !!save.generation || !!save.done
   $('confirm').hidden = true
   $('restart').hidden = false
   buttonDown = false
@@ -5611,7 +5656,7 @@ function cameraBeat(birth, street, fixed) {
   if(C===4 && visitName()==='returnRide')vista=ease(visit.age/5.6)*(1-ease((visit.age-11.6)/6.35))
   if(C===5 && stage===3)vista=ease((u-6)/6.5)
   if(C===6 && stage===6)vista=ease((u-9)/6.4)
-  if(C===8)vista=ease((t-22)/9)
+  if(C===8)vista=ease((t-finalVistaAt)/12)
   if(fixed || reducedMotion.matches)vista=0
   if(vista>0){
     const focus=birth?new V(0,1.13,-.45):p.clone().lerp(k,K.root.visible ? .5 : 0)
@@ -5624,7 +5669,7 @@ function cameraBeat(birth, street, fixed) {
     size=mix(size,fit,vista)
   }
   // Reserve the full neighbourhood for the background of the closing menu.
-  const shift = C===8 && mode==='loop' ? (fixed || reducedMotion.matches ? 1 : ease((t-33)/7)) : 0
+  const shift = C===8 && mode==='loop' ? (fixed || reducedMotion.matches ? 1 : ease((t-finalMenuAt)/7)) : 0
   if(shift){
     const [width,depth]=reachOfWorld[C]
     const wide=2*Math.max(.51*depth+.26*width+4.3,(width*.92+depth*.51+1.3)*H/W)
@@ -5676,7 +5721,8 @@ function cameraBeat(birth, street, fixed) {
       detail = name==='lastLook' ? ease(visit.age/3.6)
         : stage===4 ? 1-ease(u/3.48)
         : stage===3 || (stage===2 && visit.stage===2 && visit.index>=3) ? 1 : 0
-      span = 2.98
+      span = 2.59
+      height = 1.096
     }
     if (C===7 && stage) {
       detail = ease(u/3.25)*(1-ease((u-23)/5.4))
@@ -5816,7 +5862,7 @@ function eyeStroke(name,before) {
   visit.tapped=false
   rub.started=true
   if(!held) {
-    // A tap or an early lift lets the child finish the motion on their own.
+    // A tap or an early lift lets the parent finish the motion on their own.
     rub.done=true
     visit.age=mix(start,end,rub.distance)
     rub.liftAt=visit.age
@@ -5908,12 +5954,54 @@ function updateLight() {
     : 0.46 * props.tapEcho
   const gentle = $('soft').checked
   if (!on || target > warmth) warmth = mix(warmth, target, response(gentle ? 1.65 : on ? 6 : 2.25))
+  // Global exposure can settle without taking the child's light away.
+  const light=lightRig.family
+  light.given=Math.max(light.given,on && sustaining ? warmth : 0)
+  if((C===3 || C===4) && stage>=2)light.soloAt ??= t
+  if(C===2) {
+    const name=visitName()
+    if(name==='train' || name==='pushBack') {
+      const travel=cl(visit.age/visit.list[visit.index][1])
+      light.play=Math.max(light.play,name==='train' ? .58*travel : .58+.42*travel)
+    } else if(stage>0 || visit.index>=2)light.play=1
+  }
   // Restore from authored colours each tick. Never accumulate exposure.
   const { sky, sun, top, bottom, strength, amber, bounce } = lightRig
   const amount = warmth * (gentle ? 0.46 : 1)
   sky.color.copy(amber).multiplyScalar(amount).add(top)
   sky.groundColor.copy(bounce).multiplyScalar(amount).add(bottom)
   sun.intensity = strength * (1 + 0.24 * amount)
+}
+// Wait before demonstrating a new touch. A player who regularly finds
+// it unaided gets longer to watch, while a missed invitation brings the
+// next one forward. Do not delay feedback after a press or a retry.
+const guidance = { key:null, elapsed:0, confidence:0, gleam:0, delay:0 }
+function invitation(pending) {
+  const g=guidance
+  g.gleam=0
+  if (!pending) {
+    if (g.key && held && g.delay>0) {
+      const early=g.elapsed<g.delay
+      g.confidence=T.MathUtils.clamp(g.confidence+(early ? .35 : -.45),-1,1)
+    }
+    g.key=null
+    return false
+  }
+  const action=visitName()
+  const key=C+'/'+stage+'/'+(action||'')
+  if (g.key!==key) {
+    g.key=key
+    g.elapsed=0
+    const retry=progress>0 || recover>0 || (C===7 && stage===1 && u>0)
+    // The hands are already at the eyelids after the long lead-in.
+    const guided=retry || inSong() || action==='rain' || action==='surprise'
+    g.delay=guided ? 0 : (C===1 && stage===3 && !action ? 1.04 : 1.74+.82*g.confidence)
+  }
+  g.elapsed+=dt
+  if ($('instant').checked || reducedMotion.matches || $('still').checked) g.delay=0
+  if (g.elapsed>=g.delay) return true
+  g.gleam=ease((g.elapsed/g.delay-.49)/.41)
+  return false
 }
 function updateCue() {
   let kind = ''
@@ -5927,6 +6015,7 @@ function updateCue() {
     else if (sustaining && held) kind = dragAction() ? 'drag' : 'hold'
     else if (hint && !held && ((!speaking && !pendingLine) || (!C && (stage === 0 || visitName()==='sway')))) kind = 'touch'
   }
+  if (!invitation(kind==='touch') && kind==='touch') kind=''
   if (kind !== cue.kind) {
     cue.age = 0
     cue.lift = kind === 'release' && !release ? cue.last : null
@@ -5942,6 +6031,8 @@ function cueAnchor() {
   if(inSong()) return bells[songNote(Math.min(7,Math.floor(progress*8)))].star.getWorldPosition(new V())
   if (!C) return gripCenter()
   if (name === 'rain' || name === 'surprise') return P.head.getWorldPosition(new V())
+  if (name==='highFive') return K.arms[0].userData.fore.localToWorld(new V(0,-.294,0))
+  if (C===6 && stage===2 && !name) return K.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
   if (name === 'measure') return new V(2.28, 1.08, -2.69)
   if (name === 'garden') return new V(4.54, 0.34, 1.76)
   if (name === 'picture' && props.picture) return props.picture.getWorldPosition(new V())
@@ -5950,6 +6041,8 @@ function cueAnchor() {
   if (C === 4 && stage < 2)
     return bike.localToWorld(name === 'chime' ? new V(0.405, 1.315, 0.113) : new V(-0.17, 0.958, 0.074))
   if (joined) return joined.clone()
+  if (C===7 && !name) return role==='Father' ? K.body.localToWorld(new V(-.096,1.22,-.223))
+    : K.arms[0].userData.fore.localToWorld(new V(0,-.294,0))
   const m = focus || K
   if (m.root) return m.pos.clone().add(new V(0, m.s * 1.08, 0))
   const p = m.getWorldPosition(new V())
@@ -6297,6 +6390,15 @@ function drawMelody(){
 
 function guiding() {
   if (mode !== 'game' || fade || C === 8) return
+  if (guidance.gleam && $('hints').checked) {
+    // A pool of light at the actual contact, before the full hand demo.
+    const pt=cuePoint()
+    v.save()
+    v.globalAlpha=.56*guidance.gleam
+    v.globalCompositeOperation='screen'
+    oval(v,pt.x,pt.y,27,27,glow(v,pt.x,pt.y,27,'#ffeaa4','#ffba4200'))
+    v.restore()
+  }
   if(inSong() && $('hints').checked) drawMelody()
   else drawCue()
   if (ghost > 0) {
@@ -6323,7 +6425,11 @@ function guiding() {
 // Let each miniature play once. Leave breathing room between the recorded
 // performance, the live star song and the quieter, touch-responsive reprise.
 const pieces = ['cradle', 'playroom', 'playroom', 'avenue', 'avenue', 'home', 'home', null, 'theme']
-const entrances = [5, 4, 32, 5, 28, 6, 36, 0, 16.2]
+// Give both nurseries exactly the same opening phrase. The family
+// answers it on the return, before the closing arrangement comes in.
+const nurseryNotes = [5, 6.03, 7.06, 8.35]
+const familyAt = 10.3
+const entrances = [familyAt, 4, 32, 5, 28, 6, 36, 0, familyAt+7.7]
 const tempos = [0.93, 0.56, 0.437, 0.526, 0.42, 1.064, 0.873, 0.94, 0.93]
 const reprise = [
   4,
@@ -6366,8 +6472,16 @@ function score() {
   }
   music?.shape(warmth)
   beatGlow *= Math.exp(-dt * 4)
-  if (C === 7 || mode === 'loop' || fade || ((!C || C === 8) && t < 5)) return
-  const singing = (!C && stage === 2 && !visitName()) || (C === 5 && stage === 3) || (C === 8 && t < 16.2)
+  if (C === 7 || mode === 'loop' || fade) return
+  if ((!C || C === 8) && t < familyAt) {
+    const n = props.nurseryStep ?? 0
+    if (n < nurseryNotes.length && t >= nurseryNotes[n]) {
+      piano(523.25*2**(pentatonic[phrase[n]]/12), 2.85, .067)
+      props.nurseryStep = n+1
+    }
+    return
+  }
+  const singing = (!C && stage === 2 && !visitName()) || (C === 5 && stage === 3) || (C === 8 && t < entrances[8])
   if (singing && music) {
     music.fade(1)
     music = null
@@ -6499,6 +6613,9 @@ function init(c) {
   props = {}
   visit = {}
   cue.kind = ''
+  guidance.key=null
+  guidance.gleam=0
+  if (c===0) guidance.confidence=0
   cue.last = cue.lift = null
   openness = discovered = 0
   startMotion()
@@ -6544,6 +6661,7 @@ function init(c) {
       if (o.material.map && ![halo, penumbra].includes(o.material.map)) o.material.map.dispose()
       o.material.dispose()
     }
+    if(o.isSkinnedMesh)o.skeleton.dispose()
     if(o.geometry && !o.isSprite && !sharedShapes.has(o.geometry) && !disposed.has(o.geometry)){
       disposed.add(o.geometry)
       o.geometry.dispose()
@@ -6557,7 +6675,6 @@ function init(c) {
   delete world.userData.district
   delete world.userData.gravel
   delete world.userData.shell
-  delete world.userData.filament
   hint = release = false
   stage = progress = t = u = beat = fade = 0
   next = time + 0.5
@@ -6642,6 +6759,7 @@ function init(c) {
     strength: sun.intensity,
     amber: new T.Color(1.02, 0.62, 0.24),
     bounce: new T.Color(0.82, 0.4, 0.15),
+    family: familyLights(),
   }
   sun.castShadow = true
   const extent = street ? 9 : C === 0 ? 3.55 : 5.55
@@ -6690,7 +6808,7 @@ function init(c) {
         [-4, 0.7],
         [0.77, -1.39],
         [1.2, 0.19],
-        [father ? -0.34 : 0.656, father ? 0.143 : -0.13],
+        [father ? -.468 : .656, father ? .015 : -.13],
         [0.25, 0.34],
       ][C],
       [0, 0.45, 0.55, 0.65, 0.76, 0.88, 1, 1, 1][C],
@@ -6702,13 +6820,17 @@ function init(c) {
     )
     if (C === 3) box(0, 0.91, -0.29, 0.56, 0.7, 0.32, rust, K.body, 0.14)
     if (C === 7) {
-      // The adult child and partner trade places. Both standing visitors are men.
-      partner = actor(father ? 0.763 : 1.961, father ? -0.22 : -0.31, 1, false, oak, 0x8099a2, father, !father)
+      // The couple trade places. The father stands beside the mother on either route.
+      partner = actor(father ? .763 : 2.164, father ? -.22 : -.19, 1, false, oak, 0x8099a2, father, !father)
       let patient = father ? partner : K
       patient.pos.y = 0.45
       // The quilt supplies the contour of the covered legs.
       for (const leg of patient.legs) leg.visible = false
+      fitParent(partner,father?'Mother':'Father',{bed:father})
     }
+    fitParent(P,currentParent(),{years:parentYears[C]})
+    if(C>=6)fitParent(K,role,{bed:C===7 && !father})
+    if(C===7 && father)prepareSupportHand()
   }
   if (C == 2 || C == 5 || C == 6) {
     blocks = [rust, green, honey].map((c, i) => box(-0.37 + i * 0.47, 0.22, 1.42, 0.38, 0.38, 0.38, c))
@@ -7054,6 +7176,7 @@ function actList() {
     ],
     '2/4': [
       ['mess', 9, 'copy', 1.25],
+      ['rebuild', 34],
       ['garden', 15],
       ['petals', 12],
     ],
@@ -7098,7 +7221,7 @@ function actList() {
       ['lastLook', 10],
     ],
     '6/5': [
-      ['empty', 10, 'tidy', 2.55],
+      ['empty', 15, 'tidy', 7.55],
       ['marks', 11, 'door', 2.6],
       ['picture', 12],
       ['chair', 11],
@@ -7135,6 +7258,7 @@ function interlude() {
     'listen',
     'sleeping',
     'mess',
+    'rebuild',
     'beckon',
     'nestle',
   ].includes(name)
@@ -7347,11 +7471,17 @@ function interlude() {
         k.y = 0
         break
       case 'beckon':
-        reach = 1.35 * (0.6 + 0.4 * sin(age * 2))
-        tilt = 0.38
-        kr = 1.13
-        kWave = +(r < 0.38)
-        lean = 0.14 * sin(age * 2)
+        // The toddler spots the parent, offers both arms and takes the
+        // first uncertain step back before the adult can reach for them.
+        ky = facing(k,p)
+        yaw = facing(p,k)
+        kWave = +(r < .21)
+        kr = .54 + .99 * through(.16,.42)
+        kn = -.29 * through(.13,.39)
+        lean = .12 * sin(age * 2)
+        reach = 1.15 * through(.53,.85)
+        tilt = .38 * through(.49,.86)
+        if (age > 2.62) childTo(p.x+.39,p.z,.16*ease((age-2.62)/.53))
         break
       case 'nestle':
         tilt = .43+.058*arc
@@ -7433,6 +7563,34 @@ function interlude() {
         kWave = 1
         kn = -0.24
         break
+      case 'rebuild': {
+        // Keep the actual landing positions and the player's colour order.
+        visit.pieces ??= blocks.map(block=>({
+          start:block.position.clone(), spin:block.quaternion.clone(),
+          // Preserve the face that landed on the rug. Turn only about up.
+          square:squareBlock(block)
+        }))
+        const j=Math.min(2,Math.floor(age/10))
+        const {start}=visit.pieces[j], beat=age-10*j
+        const from=j ? new V(-.39,0,.26) : b
+        const along=(a,d)=>ease((beat-a)/(d-a))
+        // Back away first, find the next block, then come in square.
+        k.x=mix(from.x,.36,along(0,.97))
+        k.z=mix(from.z,start.z,along(j ? .89 : 0,2.17))
+        k.x=mix(k.x,start.x+.31,along(1.92,2.48))
+        k.z=mix(k.z,.26,along(4.68,6.53))
+        k.x=mix(k.x,-.39,along(6.41,7.68))
+        k.x=mix(k.x,.56,along(10,11.65))
+        kw=1
+        ky=mix(-pi/2,facing(k,p),along(11.1,12.35))
+        yaw=facing(p,k)
+        nod=.41-.17*along(3.41,4.95)+.09*sin(3*age)*along(11,14)
+        kn=.46*(1-along(3.1,4.7))-.23*along(11,12.3)
+        kWave=beat>12.22 && beat<13.58
+        if(cross(10*j+8.65))here('clack',.069,1+.08*j,false,blocks[j].position)
+        if(cross(32.25))here('giggle',.062)
+        break
+      }
       case 'garden':
       case 'petals': {
         const out = name === 'garden'
@@ -7674,7 +7832,7 @@ function interlude() {
         K.body.rotation.z = .27*q
         // Meet over the lap. Start both reaches during the lean and
         // carry the same clasp through the cut to the playable hold.
-        grip = r>.42
+        grip = r>.19
         break
       case 'album':
       case 'wrap': {
@@ -7702,17 +7860,23 @@ function interlude() {
         if (!save.keepsake) save.keepsake = save.colors?.[0] === 1 ? 'block' : 'bear'
         const m = save.keepsake === 'bear' ? toy : blocks[1]
         if (!visit.from) visit.from = m.position.clone()
-        childTo(name === 'pick' ? 0.67 : 2.91, name === 'pick' ? 0.781 : -1.81, 0.53)
+        // Let the child take the last step back from the doorway.
+        if(name==='pick') childTo(.67,.781,.53)
+        else if(name==='carry' || r<.33)childTo(3.036,-1.955,.56)
+        else childTo(2.873,-1.767,.32)
         walkTo(name === 'pick' ? -0.46 : 2.56, name === 'pick' ? 1.06 : -1.405, 0.51)
         // Resolve the keepsake after posing the child, including the
         // turn at the door. One arm stays wrapped around it in the hug.
         kn = 0.24
-        tilt = 0.15
+        tilt = name==='pick' ? .15 : 0
         if (name === 'lastLook') {
-          kr = 1.17
-          reach = 0.88
-          lean = 0.16
-          grip = r > 0.66
+          // Look back from the door and open the free arm around the
+          // parent before the embrace. The keepsake stays in arm zero.
+          ky = facing(k,p)
+          yaw = facing(p,k)
+          kr=.16
+          reach=.12
+          kn-=.21*through(.18,.32)
         }
         break
       }
@@ -7756,13 +7920,13 @@ function interlude() {
       case 'breath': {
         const father = role === 'Father',
           strain = sin(pi * r) ** 2
-        if (name === 'enter') walkTo(k.x - 1.22, k.z + 0.66, 0.28)
-        yaw = 1.92
-        ky = father ? 0.19 : -0.34
+        if (name === 'enter') walkTo(father ? -1.69 : -.95, father ? .78 : .45, .28)
+        yaw = 2.03
+        ky = father ? 1.58 : -.2
         ks = father ? 0 : 1
-        kr = 0.77 + 0.44 * q
+        kr = .08
         kn = 0.31 * strain
-        pose(partner, father ? 0.13 : -1.51, 0, 0.84, 0, father ? 1 : 0, 0, 0.27 * strain)
+        pose(partner, father ? 0.13 : -1.38, 0, .08, 0, father ? 1 : 0, 0, 0.27 * strain)
         break
       }
     }
@@ -7892,8 +8056,10 @@ function interlude() {
         const stoop = through(.17,.35)*(1-through(.45,.71))
         childBend(stoop,.73*stoop)
       }
+      if(name==='lastLook')goodbyeHug(through(.27,.55),through(.425,.697),0)
       carryKeepsake(visit.from,name==='pick' ? through(.39,.67) : 1)
     }
+    if (name==='rebuild') rebuildTower(age)
     if (name==='nestle') embraceToddler()
     if (name==='rain') rubEyes(age-4.92,4.42)
     if (name==='surprise') {
@@ -7939,6 +8105,13 @@ function interlude() {
         K.head.rotation.x = mix(K.head.rotation.x,-.12+.14*sin(pi*through(.37,.58)),look)
       }
       if(name==='steady') K.head.rotation.y = mix(K.head.rotation.y,-.52,ease(visit.wait/.42)*(1-q))
+      // Offer the high five while waiting. Keep the other palm on the bar.
+      if (name==='highFive' && r <= .12) {
+        const offer = ease((visit.wait-.12)/.54)
+        const bar = bike.localToWorld(new V(.391,1.26,.211))
+        const raised = K.body.localToWorld(new V(-.52,1.61,.21))
+        touch(K,0,bar.lerp(raised,offer))
+      }
       if (name === 'highFive' && grip) {
         const meet = through(0.284,0.346) * (1-through(0.356,0.425))
         const rebound = sin(pi*through(0.37,0.55))
@@ -7947,7 +8120,10 @@ function interlude() {
         point.y += 0.154 + 0.059*meet
         const gap = 0.033 + 0.121*(1-meet) + 0.048*rebound
         const rise = through(0.12,0.25)*(1-through(0.47,0.61))
-        const free = bike.localToWorld(new V(0.391,1.26,0.211))
+        // Return to the grip as the hands separate. Ending the gesture
+        // on the raised target would snap the wrist back in one frame.
+        const free = K.body.localToWorld(new V(-.52,1.61,.21))
+        free.lerp(bike.localToWorld(new V(.391,1.26,.211)),through(.42,.58))
         touch(K,0,free.lerp(point.clone().add(new V(0,0,-gap)),rise))
         const offer = P.arms[0].userData.fore.localToWorld(new V(0,-.298,0))
         touch(P,0,offer.lerp(point.add(new V(0,0,gap)),rise))
@@ -8067,6 +8243,50 @@ function pendulum(state,anchor,axis,length,damping,limit) {
   }
   return d.angle
 }
+// The child reaches first with the free arm. The parent's near arm
+// passes below it, and the other comes around the shoulder blades.
+function goodbyeHug(offer,answer,squeeze){
+  const close=answer*(.97+.03*sin(2.1*time))
+  // The heads pass cheek to cheek. Start shifting sideways before the
+  // last step and let the shoulders separate before straightening.
+  const side=ease((.70-P.pos.distanceTo(K.pos))/.17)
+  const tuck=(person,amount,pitch)=>{
+    // Roll from the pelvis, keeping the shoes planted. Each head comes
+    // to a different side of the embrace before the chests meet.
+    const body=person.body
+    const pivot=new V(0,.82*person.s,0)
+    const before=body.quaternion.clone()
+    const roll=(.139+.055*amount)*side
+    const delta=new T.Quaternion().setFromEuler(new T.Euler(pitch*amount,0,-roll,'ZXY'))
+    body.quaternion.premultiply(delta)
+    body.position.add(pivot.clone().applyQuaternion(before).sub(pivot.applyQuaternion(body.quaternion)))
+    const undo=body.quaternion.clone().invert().multiply(before)
+    for(const leg of person.legs)leg.quaternion.premultiply(undo)
+    person.head.rotation.z-=.064*amount
+    person.head.rotation.x=mix(person.head.rotation.x,.136,amount)
+    person.head.rotation.y=mix(person.head.rotation.y,-.29,amount)
+    for(const eye of person.eyes)eye.scale.y*=1-.94*amount
+  }
+  tuck(K,offer,.085+.013*squeeze)
+  tuck(P,close,.067+.016*squeeze)
+  function wrap(o,j,to,weight,high){
+    if(!weight)return
+    const arm=o.arms[j], fore=arm.userData.fore, sign=j?1:-1
+    const start=fore.localToWorld(new V(0,-.294,0))
+    const target=start.lerp(to,weight)
+    const arc=sin(pi*weight)
+    const rise=o===K ? .197 : high ? .088 : .012
+    target.add(new V(sign*.175*arc,rise*arc,.024*arc).applyQuaternion(o.root.quaternion))
+    const lift=o===K ? .18 : high ? -.48 : -.91
+    touch(o,j,target,new V(sign,mix(-.85,lift,ease((weight-.44)/.46)),.14))
+    arm.userData.open=true
+  }
+  wrap(K,1,P.body.localToWorld(new V(-.179,1.292+.014*squeeze,-.115)),offer,true)
+  wrap(P,0,K.body.localToWorld(new V(.202,1.147+.03*squeeze,-.081)),answer,false)
+  wrap(P,1,K.body.localToWorld(new V(-.167,1.216+.028*squeeze,-.121)),answer,true)
+  if(offer>.85) joined=P.body.localToWorld(new V(-.237,1.29,.013))
+}
+
 function carryKeepsake(origin,weight) {
   const bear = save.keepsake==='bear'
   const obj = bear ? toy : blocks[1]
@@ -8200,7 +8420,7 @@ function toddlerBalance(risen = 1) {
   const moving=velocity.length()
   b.last.copy(K.pos)
   b.speed=mix(b.speed,moving,response(12))
-  const first=stage===2 && u<=4.85
+  const first=stage===2 && (u<=4.85 || u-dt<4.83)
   const catching=recover>0 ? ease((3.4-recover)/.6)*ease(recover/1.05) : 0
   const helped=stage<=1 || action==='nestle' || stage===4 && !action
   const support=follow(b,'support',helped ? 1 : 0,7)
@@ -8236,6 +8456,15 @@ function toddlerBalance(risen = 1) {
         f.yaw=yaw+(1-step)*angle((start<3?b.plan[j].yaw:pi/2)-yaw)
       }
       weight+=(j?-1:1)*sin(pi*cl((u-start+.2)/(span+.23)))**2
+      // Only a planted foot lights the rug. Store the world position so
+      // the reflected light stays put when the shoe lifts again.
+      const light=lightRig.family
+      if(phase===1 && start>light.lastStep) {
+        light.lastStep=start
+        light.landedAt=t
+        light.sole.copy(f.point)
+        light.steps++
+      }
       landing+=sin(pi*cl((u-start-span+.09)/.44))**2
     }
   } else {
@@ -8339,6 +8568,34 @@ function toddlerBalance(risen = 1) {
   }
 }
 
+function squareBlock(block) {
+  // Pick whichever horizontal edge points closest to the positive X axis.
+  const axes=[new V(1,0,0),new V(0,1,0),new V(0,0,1)]
+  const edge=axes.map(v=>v.applyQuaternion(block.quaternion)).sort((a,b)=>Math.abs(b.x)-Math.abs(a.x))[0]
+  return new T.Quaternion().setFromAxisAngle(new V(0,1,0),Math.atan(edge.z/edge.x)).multiply(block.quaternion)
+}
+function rebuildTower(age) {
+  const j=Math.min(2,Math.floor(age/10)), beat=age-j*10
+  const block=blocks[j], {start,spin,square}=visit.pieces[j]
+  const lift=ease((beat-3.45)/1.18), lower=ease((beat-7.77)/.88)
+  const grasp=ease((beat-2.56)/.73)*(1-ease((beat-8.82)/.62))
+  const stoop=ease((beat-2.5)/.76)*(1-lift) + (j ? 0 : lower*(1-ease((beat-8.97)/.91)))
+  childBend(.96*stoop,.68*stoop)
+  if(beat>=3.45 && beat<10){
+    const carry=[.576,.697,1.045][j]
+    // Move sideways before stepping over the base. The top block
+    // is supported low down, with the thumbs resting under the rim.
+    block.position.set(K.pos.x-.31,mix(mix(start.y,carry,lift),.22+j*.38,lower),K.pos.z)
+    block.quaternion.copy(spin).slerp(square,ease((beat-3.82)/.74))
+  }
+  if(!grasp)return
+  const offset=mix(.095,[.073,-.016,-.147][j],lift)
+  for(let i=0;i<2;i++){
+    const palm=K.arms[i].userData.fore.localToWorld(new V(0,-.294,0))
+    const target=block.position.clone().add(new V(.082,offset,(i?1:-1)*.198))
+    touch(K,i,palm.lerp(target,grasp))
+  }
+}
 function childBend(weight, angle) {
   if(!weight && !angle)return
   const drop = (C===2 && stage>=5 ? .422 : .29)*weight
@@ -8490,7 +8747,9 @@ function move(o, x, z, speed = 1.53) {
 // keeping the elbow forward so the sleeve clears the cheek.
 function rubEyes(seconds,duration) {
   const actor=P
-  const lift=ease(seconds/.8)*(1-ease((seconds-duration+.92)/.92))
+  // Leave time for the limited shoulder and wrist speeds to settle
+  // before the touch invitation, especially with the older seated pose.
+  const lift=ease((seconds+.26)/.9)*(1-ease((seconds-duration+.92)/.92))
   if (!lift) return
   const seal=ease((seconds-.43)/.29)*(1-ease((seconds-duration+.82)/.46))
   const beat=cl((seconds-.83)/(duration-1.8))
@@ -8508,9 +8767,9 @@ function rubEyes(seconds,duration) {
     const point=eye.position.clone()
     point.x+=sign*(.006+.019*stroke*stroke)
     point.y-=.046*stroke+.004+.018*(1-lift)
-    point.z=.226*Math.sqrt(1-(point.x/.228)**2-(point.y/.271)**2)
+    point.z=actor.head.userData.lidDepth(point.x)
     const normal=new V(point.x,point.y*.70,point.z).normalize()
-    point.addScaledVector(normal,(.064+.055*(1-lift))/actor.head.scale.x)
+    point.addScaledVector(normal,(.054+.045*(1-lift))/actor.head.scale.x)
     const target=actor.body.worldToLocal(actor.head.localToWorld(point))
     const elbow=hinge(arm.position,target,.265,.289,new V(sign*.55,-1,.92))
     const down=new V(0,-1,0)
@@ -8522,7 +8781,7 @@ function rubEyes(seconds,duration) {
   }
 }
 
-function touch(o, i, target) {
+function touch(o, i, target, elbowPole) {
   const arm = o.arms[i],
     fore = arm.userData.fore
   const d = o.body.worldToLocal(target.clone()).sub(arm.position)
@@ -8530,7 +8789,7 @@ function touch(o, i, target) {
   const len = d.length(),
     axis = d.normalize(),
     down = new V(0, -1, 0)
-  const pole = new V(i ? 0.54 : -0.54, -1, -0.32)
+  const pole = elbowPole || new V(i ? 0.54 : -0.54, -1, -0.32)
   // During the near pickup the hand passes across the outward
   // direction of the elbow. Sweep the elbow back to clear the block.
   if(C===2 && stage<3 && !visitName() && o===P && !i && blocks[stage]?.userData.from?.x<0)
@@ -8555,49 +8814,108 @@ function touch(o, i, target) {
   arm.scale.y = Math.min(1.105, Math.max(1, len / r))
   arm.userData.aim = true
 }
-// Keep the couple in contact from the entrance through the last breath.
-// The standing partner leans from the hips while both shoes stay planted.
+// Both standing adults stay outside the rail. A natural elbow follows the
+// outside of the arm and stays low while the forearm crosses above the rail.
 function bedsideGrip() {
-  const standing = role === 'Mother'
-  const patient = standing ? K : partner
-  // Rotate around the seated hips so each breath keeps the pelvis on the mattress.
+  const visitingDad=role==='Father'
+  const patient=visitingDad?partner:K
+  const dad=visitingDad?K:partner
   const strain = (0.5 + 0.5 * sin(t * .71)) ** 3 *
     (stage ? (.42 + .58*ease(u/1.57))*(1-ease((u-16)/11)) : .42)
-  // The last effort resolves into a longer exhale and a small answering
-  // squeeze. Both hands below share the same target through the breath.
   const exhale = stage ? ease((u - 21.8) / 2.2) : 0
   const lap=follow(props,'lapBreath',strain,6)
   for(const panel of props.quilt)panel.morphTargetInfluences[0]=lap
   const recline = -0.39 + 0.17 * strain + 0.014 * sin(time * 2.2) - 0.048 * exhale
   patient.body.rotation.x = recline
   patient.body.position.y = 1.12 - patient.pos.y - 0.82 * cos(recline)
-  patient.body.position.z = -0.82 * sin(recline) - (standing ? 0.186 : 0.095)
-  // An absolute target prevents the recline correction accumulating every frame.
+  patient.body.position.z = -0.82 * sin(recline) - (visitingDad ? 0.095 : 0.186)
   patient.head.rotation.x = 0.39 + 0.29 * strain - 0.071 * ease(u / 12)
-  if (!standing) touch(patient, 1, new V(1.14, 1.39+.014*lap, -0.14))
-  if (standing) {
-    // Let the free hand rest on the quilt between squeezes.
-    touch(K,0,new V(.46,1.37+.023*lap,-.165))
-    const tilt = .245 + .044*strain + .061*exhale
-    partner.body.rotation.x = tilt
-    partner.body.position.z = -0.82 * sin(tilt)
-    partner.body.position.y += 0.82 * (1 - cos(tilt))
-    for (const leg of partner.legs) leg.rotation.x -= tilt
-  }
-  const comfort = K.arms[1].getWorldPosition(new V()).lerp(partner.arms[0].getWorldPosition(new V()), 0.5)
-  comfort.y += 0.036 * sin(pi * exhale) - (standing ? 0.035 : 0.07)
-  comfort.z += standing ? 0.04 : 0.12
-  const answer = follow(props,'answerGrip',stage && held && u<24 ? 1 : 0,4.5)
-  // Look up in response to the visitor, then follow the hands back
-  // to the quilt. The standing partner checks on the patient first.
+
+  // Pivot at the hips. Keep Dad looking at Mum, his spare arm hanging
+  // clear of the bed, and let his shoulders yield to the reassuring hand.
+  const answering=follow(props,'answerGrip',stage && held && u<24 ? 1 : 0,4.5)
+  const tilt=(visitingDad ? .207 : .265)+.036*strain+.036*exhale-.035*answering
+  dad.body.rotation.x=tilt
+  dad.body.position.z=-.82*sin(tilt)
+  dad.body.position.y+=.82*(1-cos(tilt))
+  for(const leg of dad.legs)leg.rotation.x-=tilt
+  const free=dad.arms[visitingDad?0:1]
+  free.rotation.x=-tilt+.09
+  free.rotation.z=(visitingDad?-.12:.12)
+  free.userData.fore.rotation.x=-.21
+  dad.head.rotation.x=.19+.083*strain+.065*exhale
+  dad.head.rotation.y+=visitingDad ? .41 : -.32
   const look=stage ? ease((u-.49)/1.49)*(1-ease((u-3.83)/2.42)) : 0
-  K.head.rotation.y -= .32*look
-  K.head.rotation.x -= .112*look
-  if(standing)partner.head.rotation.x += .048*strain+.065*exhale
-  comfort.y += .018*answer*sin(2.2*time-.62)
-  comfort.x += .024*sin(pi*exhale)*answer
-  touch(K, 1, comfort)
-  touch(partner, 0, comfort)
+  if(visitingDad){
+    dad.head.rotation.x+=.091*look
+    dad.head.rotation.z-=.114*answering
+    touch(patient,1,new V(1.14,1.39+.014*lap,-.14))
+  }else{
+    patient.head.rotation.y-=.32*look
+    patient.head.rotation.x-=.112*look
+    touch(patient,0,new V(.25,1.36+.023*lap,-.19))
+  }
+  // Hold hands throughout, even when the visitor releases.
+  const side=visitingDad ? 1 : -1
+  const a=dad.arms[visitingDad?1:0].getWorldPosition(new V())
+  const b=patient.arms[visitingDad?0:1].getWorldPosition(new V())
+  const grip=a.clone().lerp(b,.49)
+  grip.y+=.028*sin(pi*exhale)+.013*answering*sin(2.2*time-.62)-.014
+  grip.z+=.065
+  touch(dad,visitingDad?1:0,grip,new V(side,-.74,.17))
+  touch(patient,visitingDad?0:1,grip,new V(-side,-1,.15))
+}
+
+// Keep the palm centre at the solved point while the fingers turn up the
+// jumper. The original finger controls still work in their own coordinates.
+function prepareSupportHand(){
+  const arm=P.arms[0].userData, fore=arm.fore
+  const pivot=arm.wrist=group(0,-.294,0,fore)
+  const palm=group(0,.294,0,pivot)
+  for(const mesh of [...fore.children])if(mesh.isMesh && mesh.position.y<-.26)palm.add(mesh)
+}
+function restPalm(){
+  const {fore,wrist}=P.arms[0].userData
+  const up=new V(-.16,1,.045).normalize().applyQuaternion(K.body.getWorldQuaternion(new T.Quaternion()))
+  up.applyQuaternion(fore.getWorldQuaternion(new T.Quaternion()).invert())
+  const bend=new T.Quaternion().setFromUnitVectors(new V(0,-1,0),up)
+  wrist.quaternion.identity().rotateTowards(bend,1.04*ease(((props.bedReach||0)-.34)/.56))
+}
+
+// Solve the two gestures separately. The back contact lives in Dad's
+// moving torso frame, so it follows his breathing even during a pause.
+function bedsideVisit(){
+  const dad=role==='Father'
+  const contact=follow(props,'bedReach',held?1:0,held?5.8:4.5)
+  const stroke=held ? Math.tanh(motion.x-motion.y)*ease(motion.recent/.38) : 0
+  const rub=follow(props,'rub',stroke,8)
+  const hand=(o,j)=>o.arms[j].userData.fore.localToWorld(new V(0,-.294,0))
+  if(dad){
+    const settle=.048*sin(pi*ease((u-.44)/2.07))-.027*ease((u-20)/3)
+    const y=1.217+settle+.076*rub+.012*sin(u*1.6)
+    // Match the slight taper of his jumper near the shoulder blade.
+    const point=K.body.localToWorld(new V(-.096,y,-.223+.021*ease((y-1.28)/.085)))
+    const palm=hand(P,0).lerp(point,ease(contact))
+    palm.y+=.088*sin(pi*contact)
+    palm.z+=.078*sin(pi*contact)
+    touch(P,0,palm,new V(-.42,-1,-.1))
+    if(held)joined=point
+    return
+  }
+  const a=P.arms[1].getWorldPosition(new V())
+  const b=K.arms[0].getWorldPosition(new V())
+  const pt=a.clone().lerp(b,.49)
+  pt.y+=.031*rub+.012*sin(u*2.2)*warmth-.017
+  pt.z+=.04+.034*rub
+  // Lift first, then cross the rail. Retrace that arc when letting go.
+  const arrival=follow(props,'bedArrival',1,7)
+  const ready=P.body.localToWorld(new V(.315,1.324,.236))
+  ready.lerp(new V(-.148,1.251,-.353),arrival)
+  const palm=ready.lerp(pt,ease(contact))
+  palm.y+=.07*sin(pi*contact)
+  touch(P,1,palm,new V(1,mix(-.26,-1,arrival*(1-contact)),.03))
+  touch(K,0,hand(K,0).lerp(pt,ease(contact)),new V(-.73,-1,.16))
+  if(held)joined=pt
 }
 function join(i, j, ratio = 0.53) {
   const parentShoulder = P.arms[i].getWorldPosition(new V())
@@ -8605,22 +8923,15 @@ function join(i, j, ratio = 0.53) {
   let pt = parentShoulder.clone().lerp(childShoulder, ratio)
   pt.y += C === 4 ? 0.105 : C === 5 ? -0.253 : -0.155
   pt.z += C === 5 ? .238 : .14
-  if (C === 7) {
-    // The patient is higher and farther back than the visitor. Keep
-    // the clasp over the quilt so neither elbow has to straighten fully.
-    if(role==='Mother') pt.lerp(childShoulder,.17)
-    const stroke = held ? Math.tanh(motion.x - motion.y) * ease(motion.recent / .38) : 0
-    const rub = follow(props, 'rub', stroke, 8)
-    pt.y += .054 * rub + .019 * sin(u * 2.2) * warmth
-    pt.z += .074 * rub
-  }
   if (C===5 && visitName()==='shoulder') {
-    const reach=ease((visit.age-5.5)/2.23)
+    // The teenager searches for a hand first. The parent answers
+    // a beat later without dislodging the cup in the other hand.
     for (const [actor,side] of [[P,i],[K,j]]) {
+      const reach = actor===K ? ease((visit.age-2.8)/2.24) : ease((visit.age-5)/2.35)
       const hand=actor.arms[side].userData.fore.localToWorld(new V(0,-.298,0))
       touch(actor,side,hand.lerp(pt,reach))
     }
-    joined=reach>.92 ? pt : null
+    joined=visit.age>7.1 ? pt : null
     return
   }
   if ((C === 1 || C === 3 || C === 5 || C === 6) && !visitName()) {
@@ -8644,17 +8955,6 @@ function join(i, j, ratio = 0.53) {
   }
   joined = pt.clone()
   const open = (C === 1 || C === 3) && stage === 1 && release ? ease(waiting / 0.52) : 0
-  if (C===7) {
-    // A returning touch picks up from the current reach, including a
-    // brief interruption. Ease back out after the final exhale.
-    const contact = follow(props,'bedReach',held ? 1 : 0,held ? 7.4 : 4.5)
-    for (const [actor,side] of [[P,i],[K,j]]) {
-      const hand = actor.arms[side].userData.fore.localToWorld(new V(0,-.298,0))
-      touch(actor,side,hand.lerp(pt,ease(contact)))
-    }
-    if (!held) joined = null
-    return
-  }
   touch(P, i, pt.clone().add(new V(-0.113 * open, 0.086 * open, 0)))
   touch(K, j, pt.add(new V(0.136 * open, -0.044 * open, 0)))
 }
@@ -8764,7 +9064,10 @@ function stepStory() {
       }
       if (C === 5 || C === 6) avoid(-3.35, -1.28, 1.42, 2.58)
       if (C === 7) {
-        avoid(-0.35, 2.07, -1.72, 1.03) // bed
+        // Leave the visitor's swinging arms outside the side rails.
+        avoid(-.61,2.34,-1.72,1.23)
+        if(role==='Father')avoid(-1.07,.07,-1,.68)
+        else avoid(1.6,2.73,-1,.44)
         avoid(-2.34, -0.62, 1.29, 2.96) // chair at (-1.48, 2.143), including walking clearance
       }
       if (C === 1 || C === 2) {
@@ -8979,18 +9282,20 @@ function stepStory() {
       }
       if (u > 5.22) advance(3)
     } else if (stage === 3) {
+      // A welcoming hand quickens the reunion. Let the child finish
+      // the approach even when the player simply watches.
       ky = -1.34
-      kr = 1.18
-      hint = !h
-      if (h || u > 7) {
-        sustaining = h
-        reach = 1.1
-        bow = 0.38
-        yaw = 1.72
-        const speed = follow(props,'toddle',.47,10)
-        kw = +move(K, p.x + .39, p.z, speed)
-        if (!kw) change(4)
-      }
+      kr = 1.48
+      kn = -.22
+      if (h) props.welcomed = true
+      hint = !props.welcomed && u < 1.9
+      sustaining = h
+      reach = 1.13
+      bow = .38
+      yaw = 1.72
+      const speed = follow(props,'toddle',props.welcomed ? .43 : .18,8)
+      kw = +move(K, p.x + .39, p.z, speed)
+      if (!kw) change(4)
     } else {
       yaw = 1.53
       ky = -1.55
@@ -9351,21 +9656,22 @@ function stepStory() {
         }
       }
     } else if (stage === 2) {
-      kw = +move(K, 2.91, -1.81, 0.96)
-      ky = kw ? 2.54 : -0.53
-      kr = kw ? 0 : 1.42
-      if (approach(2.56, -1.405, 2.54) && !kw) {
-        connected = true
-        if (charge(3.02)) change(3)
+      kw = +move(K, 2.873, -1.767, 0.96)
+      ky=kw ? 2.54 : facing(k,p)
+      kr=.16
+      if(approach(2.56,-1.405,facing(p,k),.12) && !kw){
+        if(charge(3.02))change(3)
       }
+      if(!walk && p.distanceTo(k)<.61)yaw=facing(p,k)
     } else if (stage === 3) {
-      yaw = 2.54
-      ky = -0.53
-      kr = 1.28
-      connected = true
+      if(props.unwind!=null && u-props.unwind>.83)kw=+move(K,3.036,-1.955,.48)
+      yaw=facing(p,k)
+      ky=facing(k,p)
+      kr=.16
+      reach=.12
       if (u > 1.04) remember(6)
       release = h
-      if (!h && u > 1.51) change(4)
+      if (!h && u-(props.unwind??u) > 1.51) change(4)
     } else if (stage === 4) {
       openDoor = ease(u / 1.03) * (1 - ease((u - 3.2) / 1.21))
       if (u > 0.9) kw = +move(K, 3.15, -3.32, 0.67)
@@ -9389,33 +9695,51 @@ function stepStory() {
     }
   } else if (C === 7) {
     let father = role === 'Father'
-    ky = father ? 0.19 : -0.34
-    kr = 1.32*(1-ease((u-24)/2))
+    ky = father ? 1.58 : -.2
+    kr = .08
     ks = father ? 0 : 1
     const strain = (0.5 + 0.5 * sin(t * 0.71)) ** 3 * (1 - ease((u - 16) / 11))
-    let patient = father ? partner : K
     nod = 0.21 + 0.32 * strain + 0.05 * sin(time * 2.7)
-    pose(partner, father ? 0.13 : -1.51, 0, 0.86, 0, father ? 1 : 0, 0, nod)
-    if (!stage && approach(k.x - (father ? 0.734 : 0.88), k.z + 0.23, 1.79)) change(1)
+    pose(partner, father ? 0.13 : -1.38, 0, .08, 0, father ? 1 : 0, 0, nod)
+    const face=father ? 2.24 : 1.48
+    if(!stage){
+      // A player can walk to the far side while waiting. Route the
+      // assisted return around the footboard before the last step.
+      if(!h && Math.hypot(a,b)>.15)props.beside=false
+      if(p.x>=2.34 && p.z<1.23)approach(p.x,1.255,face,0)
+      else if(p.x>-.61 && p.z>=1.23)approach(-.61,1.255,face,0)
+      else if(p.z>1.29)approach(p.x,1.255,face,0)
+      else if(father && p.x> -1.07 && p.z>=.68)approach(-1.16,.99,face,0)
+      else if(!father && !props.beside && Math.hypot(p.x+.95,p.z-.45)>.001)
+        approach(-.95,.45,2.55,0)
+      else{
+        if(h)props.beside=true
+        if(approach(father ? -1.21 : -.56, father ? .32 : -.13,face,.07))change(1)
+      }
+    }
     if (stage) {
       // Accumulate contact time. An early release keeps credit and offers the hand again.
       if (u < 24 && !h) hint = true
-      yaw = 1.79
-      reach = 0.23
-      lean = 0.21
+      yaw = face
+      reach = .065
+      lean = .08
       nod *= 1 - 0.71 * ease(u / 24)
-      connected = h || props.bedReach>.001
+      bow = father ? .018 : .048
       sustaining = h && u < 24
+      // The invitation to let go can go unanswered. Their hands rest
+      // either way, then the room stays still for a few more breaths.
       if (u >= 24) {
-        release = h
-        if (h) u = 24
-        if (u > 28.6) end()
+        if (!h || u >= 28.8) {
+          props.restAt ??= u
+          h = held = buttonDown = false
+        } else release = true
+        if (props.restAt && u-props.restAt >= 12) end()
       }
     }
   } else if (C === 8) {
     if (t > 15.6) remember(7)
     if (t > 17.2) say('last')
-    if (t > 33 && !speaking && !pendingLine) finishStory()
+    if (t > finalMenuAt && !speaking && !pendingLine) finishStory()
     return
   }
   pose(P, yaw, walk, reach, wave, sit, 0, C == 1 ? 0.343 : C == 7 ? 0.19 : 0.076)
@@ -9430,29 +9754,24 @@ function stepStory() {
     if (held && u > 2 && u < 22 && Math.floor(u / 5) !== Math.floor((u - dt) / 5)) here('cloth', 0.045, 0.83)
     const effort = (0.5 + 0.5 * sin(t * 0.71)) ** 3 * (1 - ease((u - 16) / 11))
     const enter = ease(u/1.24)
-    P.head.rotation.x = mix(P.head.rotation.x,-.157+.071*effort,enter)
+    P.head.rotation.x = mix(P.head.rotation.x,(role==='Father' ? .13 : -.157)+.071*effort,enter)
     P.body.rotation.x += .042*effort*enter
     K.head.rotation.z = mix(K.head.rotation.z,.113*effort,enter)
     K.head.rotation.x = mix(K.head.rotation.x,nod+.13,enter)
   }
-  if (C === 7) bedsideGrip()
+  if (C === 7) {
+    bedsideGrip()
+    if(stage)bedsideVisit()
+    else if(role==='Mother' && props.beside){
+      // Let the elbow fold while approaching, well before the bed edge.
+      const prepare=ease((P.pos.x+.99)/.34)
+      const palm=P.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
+      const ready=P.body.localToWorld(new V(.315,1.324,.236))
+      if(prepare)touch(P,1,palm.lerp(ready,prepare),new V(1,-.23,-.22))
+    }
+  }
   if (connected) {
     join(1, 0, C == 1 ? 0.67 : 0.53)
-    if (C == 6) {
-      // The last hug settles with a small squeeze and gives again just
-      // before the child turns. Keep the keepsake tucked in the other arm.
-      const squeeze=stage===2 ? ease((progress-.19)/.43) : 1-ease((u-.76)/.68)
-      for (let i of [-1, 1]) {
-        const side = (i + 1) / 2
-        touch(P, side, K.body.localToWorld(new V(-i*(.248-.039*squeeze),1.23+.062*squeeze,-.048-.043*squeeze)))
-        touch(K, side, P.body.localToWorld(new V(-i*(.241-.034*squeeze),1.073+.053*squeeze,-.06-.034*squeeze)))
-      }
-      const soften = ease(stage>=3 ? 1 : progress*3)
-      P.head.rotation.z = mix(P.head.rotation.z,-.17,soften)
-      K.head.rotation.z = mix(K.head.rotation.z,-.15,soften)
-      P.motion.roll = P.head.rotation.z
-      K.motion.roll = K.head.rotation.z
-    }
   }
   if (C === 3 && stage < 4) carryLunch(1)
   if (C === 1 && stage < 0 && bow > 0.46)
@@ -9536,6 +9855,16 @@ function stepStory() {
   }
   // The child takes their keepsake during "pick", never on the parent's
   // final frame of packing. Before that beat both objects stay in the box.
+  if(C===6 && (stage===2 || stage===3) && props.taken){
+    // A held goodbye lingers. Open the arms in sequence after release,
+    // allowing the hands to clear the body before turning for the door.
+    const letGo=stage===3 && !held
+    if(letGo)props.unwind??=u
+    const part=props.unwind==null ? 0 : u-props.unwind
+    const near=1-ease((p.distanceTo(k)-.55)/.24)
+    const squeeze=stage===2 ? ease((progress-.18)/.55) : 1-ease(part/.64)
+    goodbyeHug(near*(1-ease((part-.32)/1.05)),near*(1-ease(part/1.15)),squeeze)
+  }
   if (C === 6 && stage >= 2 && stage <= 4 && props.taken) {
     carryKeepsake(null,1)
   }
@@ -9602,7 +9931,118 @@ function stepStory() {
   settle(P)
   settle(K)
   if (partner) settle(partner)
+  if(C===7 && role==='Father')restPalm()
 }
+// The light belongs to the person and the places they touch. Keep this
+// separate from global exposure, which responds to the player's fingers.
+function familyLights(){
+  const pool=()=>({centre:new V(),scale:new V(1,1,1),strength:0})
+  return {
+    carried:pool(), reflected:pool(), detail:pool(),
+    given:0,play:0,steps:0,sole:new V(),lastStep:-1,landedAt:-10,
+    child:new V(),parent:new V(),mid:new V(),
+  }
+}
+function spill(light,point,radius,height,power,depth=radius) {
+  light.centre.copy(point)
+  light.scale.set(1/radius,1/height,1/depth)
+  light.strength=power
+}
+function illuminateFamily(){
+  const light=lightRig.family
+  const {carried,reflected,detail,child,parent,mid,given}=light
+  const quiet=$('soft').checked || $('still').checked || reducedMotion.matches
+  const name=visitName()
+  carried.strength=reflected.strength=detail.strength=0
+  if(C===0 || C===8){
+    const baby=infant.parent
+    baby.getWorldPosition(child).lerp(baby.userData.head.getWorldPosition(mid),.45)
+    const next=C===8
+    const handoff=next ? ease((t-9.5)/7.2) : save.generation ? 1 : 0
+    // The two nurseries begin identically. The warmth on the new
+    // parent's chest gathers around the swaddle as the older parent appears.
+    const heldLight=Math.max(handoff,given)
+    spill(carried,child,.55+.22*heldLight,.58+.25*heldLight,.08+.36*heldLight)
+    if(next){
+      hero.userData.head.getWorldPosition(parent)
+      parent.y-=.41
+      spill(reflected,parent,1.25,1.44,.11+.26*ease((t-7.8)/2.8)*(1-handoff))
+      grand.head.getWorldPosition(mid)
+      mid.y-=.37
+      spill(detail,mid,1.09,1.55,.32*ease((t-10)/6))
+    }else{
+      const palm=gripCenter()
+      const clasp=stage<2 ? reachAmt : 1-ease((t-(props.liftTime??0))/2.3)
+      spill(reflected,child,1.38,1.03,.12*heldLight)
+      spill(detail,palm,.145,.145,(.27+.42*motion.squeeze)*clasp)
+    }
+    return
+  }
+  // Body-space centres follow the actual seated lean, turn and bicycle bank.
+  K.body.localToWorld(child.set(0,1.22,.018))
+  P.body.localToWorld(parent.set(0,1.19,.018))
+  const visible=K.root.visible
+  const feet=mid.copy(K.pos)
+  feet.y=.06
+  if(C===1){
+    const age=t-light.landedAt
+    const steps=light.steps ? (light.steps-1+ease(age/.68))/4 : 0
+    spill(carried,child,.62,.73,.21+.17*given)
+    spill(reflected,feet,1.04+2.52*steps,.63+1.13*steps,.23+.2*steps)
+    if(light.steps && !quiet){
+      const rise=ease(age/.19)*(1-ease((age-.19)/.61))
+      spill(detail,light.sole,.25+.72*ease(age/.82),.22,.66*rise)
+    }
+  }else if(C===2){
+    // Open the rug from the train track to the blocks and drawing paper.
+    const play=ease(light.play)
+    spill(carried,child,.78,.91,.21+.13*given)
+    mid.set(.16,.06,2.29-1.64*play)
+    spill(reflected,mid,1.08+2.56*play,.91+.44*play,.23+.19*play,.72+1.9*play)
+    if(name==='rebuild'){
+      const index=Math.min(2,Math.floor(visit.age/10))
+      const age=visit.age-10*index
+      spill(detail,blocks[index].position,.67,.66,.22*ease((age-2)/1.4)*(1-ease((age-8.7)/1.2)))
+    }
+  }else if(C===3 || C===4){
+    // A small source follows the child all the way through the gate,
+    // round both bends of the path and back to the waiting parent.
+    const bikeRide=C===4
+    const solo=stage>=2 ? ease((t-light.soloAt)/1.9) : 0
+    spill(carried,child,bikeRide?.98:.79,1.22,.27+.21*given+.32*solo)
+    spill(reflected,feet,1.05+.58*solo,.74,.32+.24*given+.86*solo,1.02+.32*solo)
+    if(joined && !solo)spill(detail,joined,.34,.4,.24*warmth)
+  }else if(C===5){
+    // Two islands of lamplight on the upholstery. As the teenager leans
+    // in, the two centres and radii converge, without doubling exposure.
+    const lean=stage<2 ? 0 : name==='shoulder' ? ease((visit.age-2.8)/6.4) : 1
+    mid.lerpVectors(parent,child,.5)
+    const centre=child.lerp(mid,lean)
+    parent.lerp(mid,lean)
+    const size=.57+.93*lean
+    spill(carried,centre,size,.95+.44*lean,.29+.036*given)
+    spill(reflected,parent,size,.95+.44*lean,.285)
+    if(lean)spill(detail,mid,1.95,1.82,.16*lean)
+  }else if(C===6){
+    // The doorway keeps its light after the adult leaves. The second
+    // pool stays behind on the keepsakes, never following an invisible actor.
+    const leaving=stage===4 ? ease((u-.86)/2.1) : !visible ? 1 : 0
+    if(visible)spill(carried,child,.99,1.41,.31)
+    const home=stage===3 ? ease(u/1.5) : (stage>=4 && stage<10) ? 1 : 0
+    mid.set(2.8,.83,-1.96)
+    spill(reflected,mid,1.86,2.34,.12+.38*home)
+    mid.set(-.39,.25,.78)
+    spill(detail,mid,3.28,2.5,.15+.28*leaving)
+  }else if(C===7){
+    // Follow the real supporting hand until it leaves the back or palm.
+    const touch=props.bedReach||0
+    spill(carried,child,.77,1.06,.09+.078*given)
+    const hand=P.arms[role==='Father'?0:1].userData.fore.localToWorld(mid.set(0,-.294,0))
+    spill(reflected,hand,.51,.44,.23*touch)
+    spill(detail,hand,.19,.18,.56*touch)
+  }
+}
+
 // Render in linear light, then shade contact edges and scatter bright light.
 // Opposite samples cancel on slopes. All depth differences are in world units.
 const film = (() => {
@@ -9627,6 +10067,8 @@ const film = (() => {
     mood: { value: new T.Vector3() },
     power: { value: 1 },
     nurseryPool: { value: -1 },
+    softLight: { value: 1 },
+    carried: { value: null }, reflected: { value: null }, detail: { value: null },
     shoulder: { value: 0 },
     warmth: { value: 0 },
     centre: { value: new T.Vector2() },
@@ -9689,6 +10131,27 @@ const film = (() => {
    }
    return beam*travel*.125;
  }
+ // Distances are measured at the visible surface, so a foreground
+ // railing or a person passing the camera never gets a painted halo.
+ struct Pool { vec3 centre; vec3 scale; float strength; };
+ uniform Pool carried,reflected,detail;
+ uniform float softLight;
+ float radiance(Pool p,vec3 surface){
+   vec3 local=(surface-p.centre)*p.scale;
+   float d=max(0.,1.-dot(local,local));
+   return softLight*p.strength*d*d;
+ }
+ vec3 familyBounce(vec3 colour,vec3 surface){
+   float pool=radiance(reflected,surface);
+   float source=radiance(carried,surface);
+   float touch=radiance(detail,surface);
+   // Protect the whites on the quilt and the eyes, retain cloth and floor grain.
+   vec3 amber=vec3(1.,.535,.146);
+   vec3 flame=vec3(1.,.738,.306);
+   vec3 incoming=pool*amber+source*mix(amber,flame,.26)+touch*flame;
+   vec3 headroom=max(vec3(.0),vec3(1.14,1.075,1.02)-colour);
+   return colour+headroom*(1.-exp(-incoming*(.064+colour*1.79)));
+ }
  float randomPixel(vec2 st){return fract(52.982*fract(dot(st,vec2(.06711056,.00583715))));}
  float diff(vec2 pos,float z){return (z-texture2D(zTex,pos).r)*99.9;}
  float shelter(vec2 offset,float z,float radius){
@@ -9746,11 +10209,14 @@ const film = (() => {
  // Roll bright pavement and petals into the display range without dimming the figures.
  vec3 highlights=max(col-.55,vec3(0.));
  col-=shoulder*highlights*(1.-1./(1.+2.6*highlights));
- if(nurseryPool>=0.){
+ if(z<.9999 || nurseryPool>=0.){
    vec3 surface=(cameraBasis*vec4(xy*span*vec2(px.y/px.x,1.),-(.1+99.9*z),1.)).xyz;
+   if(z<.9999)col=familyBounce(col,surface);
+   if(nurseryPool>=0.){
    vec3 delta=(surface-vec3(.0,1.49,-.51))*vec3(.93,.79,1.);
    float pool=1.-smoothstep(.64+nurseryPool*1.8,1.68+nurseryPool*2.8,length(delta));
    col*=mix(vec3(.015,.024,.047)+.66*nurseryPool,vec3(1.),pool);
+   }
  }
  col=pow(max(col,vec3(.0)),vec3(.455));
  col=col*1.079-.041;
@@ -9783,6 +10249,11 @@ const film = (() => {
     uniforms.shaftTint.value.setHex(night ? 0x96c5ff : 0xffdc9e).multiplyScalar(night ? 0.052 : 0.115)
     uniforms.wind.value = breezeTime
     uniforms.warmth.value = warmth * ($('soft').checked ? 0.46 : 1)
+    const family=lightRig.family
+    uniforms.softLight.value=$('soft').checked?.62:1
+    uniforms.carried.value=family.carried
+    uniforms.reflected.value=family.reflected
+    uniforms.detail.value=family.detail
     uniforms.span.value = cam.top * 2
     uniforms.mood.value.set(
       ...[
@@ -9804,13 +10275,14 @@ const film = (() => {
     uniforms.centre.value.set(0.5, 0.49)
     if (birth) {
       hero.userData.syncFigure()
+      if(grand?.root.visible && grand.root.parent===world)grand.root.userData.fit()
       infant.parent.userData.syncFigure()
     } else {
       P.root.userData.syncFigure()
       K.root.userData.syncFigure()
       partner?.root.userData.syncFigure()
     }
-    connectingLight()
+    illuminateFamily()
     cullScenery()
     R.setRenderTarget(target)
     R.render(world, cam)
@@ -9822,254 +10294,6 @@ const film = (() => {
     R.render(quad, passCamera)
   }
 })()
-
-// World-space filament. The depth buffer lets hands, sleeves and handlebars
-// pass in front of it. A narrow core and softer halo share one strip.
-// Take furniture bounds before the static batches remove their source meshes.
-// Moving toys keep their own transforms. Ignore particles, the district outside
-// the room and the two people who own the ends of the string.
-function stringSurfaces(movingRoots){
-  const fixed=[], mobile=[]
-  const actors=new Set([P?.root,K?.root,grand?.root,partner?.root,hero,infant?.parent])
-  const wheels=new Set(bike?.userData.wheels||[])
-  function capture(o,moving=false){
-    if(actors.has(o)||o.name==='Neighbourhood'||o.isSprite||o.isInstancedMesh)return
-    moving=moving||movingRoots.has(o)||o.userData.moving
-    if(!moving&&!o.visible)return
-    const tyre=wheels.has(o)
-    if(o.isMesh && !o.material.transparent && (tyre||o.geometry.isBoxGeometry||
-        o.geometry instanceof T.BoxGeometry || o.geometry.type==='CylinderGeometry' || o.geometry===sphere)){
-      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
-      const bounds=o.geometry.boundingBox
-      const box=bounds.clone().applyMatrix4(o.matrixWorld)
-      if(moving||box.max.y>.005 && box.min.y<2.4){
-        const shape={box,tyre,round:o.geometry===sphere}
-        if(moving)mobile.push({...shape,o,bounds,parent:o.parent})
-        else fixed.push(shape)
-      }
-    }
-    if(!tyre)for(const child of o.children)capture(child,moving)
-  }
-  world.updateMatrixWorld(true)
-  capture(world)
-  return ()=>{
-    const shapes=fixed.slice()
-    outer:for(const shape of mobile){
-      const {o,bounds,box}=shape
-      const parent=o.parent||shape.parent
-      for(let p=parent;p;p=p.parent)if(!p.visible)continue outer
-      if(!o.visible)continue
-      // Instancing detaches the source mesh but preserves its local pose.
-      if(o.parent)o.updateWorldMatrix(true,false)
-      else{
-        parent.updateWorldMatrix(true,false)
-        o.matrixWorld.multiplyMatrices(parent.matrixWorld,o.matrix)
-      }
-      box.copy(bounds).applyMatrix4(o.matrixWorld)
-      // A spinning wheel's square bounding box grows at 45 degrees. Use
-      // its axle and outside radius instead, independently of wheel phase.
-      if(shape.tyre){
-        const e=o.matrixWorld.elements
-        const r=.432
-        const dx=r*Math.hypot(e[0],e[4])+.057*Math.abs(e[8])
-        const dz=r*Math.hypot(e[2],e[6])+.057*Math.abs(e[10])
-        box.min.set(e[12]-dx,e[13]-r,e[14]-dz)
-        box.max.set(e[12]+dx,e[13]+r,e[14]+dz)
-      }
-      shapes.push(shape)
-    }
-    return shapes
-  }
-}
-
-// Solve a cable under gravity between pins. Subtracting the free-hanging
-// parabola turns the supported cable into the upper hull of the obstacles.
-// Each free section then sags independently between its two contacts.
-function hangingString(n){
-  const rest=new Float64Array(n+1), floor=new Float64Array(n+1)
-  const hull=new Int32Array(n+1), points=Array.from({length:n+1},()=>new V())
-  const previousA=new V(),previousB=new V()
-  let drop=0,speed=0,started=false
-  return (a,b,shapes,elapsed,quiet=false)=>{
-    const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz)
-    const target=.47*(1-Math.exp(-d*.69))*ease(d/.48)
-    if(!started||quiet||elapsed>.22||previousA.distanceTo(a)+previousB.distanceTo(b)>1.22){
-      drop=target;speed=0
-    }else{
-      const steps=Math.ceil(elapsed*120)
-      for(let j=0;j<steps;j++){
-        const h=elapsed/steps
-        speed+=(151*(target-drop)-17*speed)*h
-        drop+=speed*h
-      }
-    }
-    previousA.copy(a);previousB.copy(b);started=true
-    floor.fill(.022)
-    // Clip the entire horizontal span to each footprint. Round out to the
-    // adjacent nodes so a narrow slat cannot pass between two samples.
-    const pad=.019
-    for(const {box,round,tyre} of shapes){
-      const {min,max}=box
-      if(max.y<.01||min.y>Math.max(a.y,b.y)+.06||max.y>Math.max(a.y,b.y)+.61)continue
-      let lo=0,hi=1
-      if(Math.abs(dx)<1e-7){
-        if(a.x<min.x-pad||a.x>max.x+pad)continue
-      }else{
-        const l=(min.x-pad-a.x)/dx,r=(max.x+pad-a.x)/dx
-        lo=Math.max(lo,Math.min(l,r));hi=Math.min(hi,Math.max(l,r))
-      }
-      if(lo>hi)continue
-      if(Math.abs(dz)<1e-7){
-        if(a.z<min.z-pad||a.z>max.z+pad)continue
-      }else{
-        const l=(min.z-pad-a.z)/dz,r=(max.z+pad-a.z)/dz
-        lo=Math.max(lo,Math.min(l,r));hi=Math.min(hi,Math.max(l,r))
-      }
-      if(lo>hi)continue
-      if(lo===0&&a.y<max.y-pad||hi===1&&b.y<max.y-pad)continue
-      for(let i=Math.max(1,Math.floor(lo*n));i<=Math.min(n-1,Math.ceil(hi*n));i++){
-        let height=max.y
-        if(round||tyre){
-          const rx=(max.x-min.x)/2,rz=(max.z-min.z)/2
-          const x=Math.max(0,Math.abs(a.x+dx*i/n-min.x-rx)-pad-Math.abs(dx)/n)
-          const z=Math.max(0,Math.abs(a.z+dz*i/n-min.z-rz)-pad-Math.abs(dz)/n)
-          const rr=tyre?(x*x+z*z)/(.432*.432):(x/rx)**2+(z/rz)**2
-          if(rr>1)continue
-          height-=(max.y-min.y)*.5*(1-Math.sqrt(1-rr))
-        }
-        floor[i]=Math.max(floor[i],height+pad)
-      }
-    }
-    floor[0]=a.y;floor[n]=b.y
-    let count=0
-    for(let i=0;i<=n;i++){
-      const q=i/n
-      rest[i]=floor[i]+4*drop*q*(1-q)
-      while(count>1){
-        const j=hull[count-2],k=hull[count-1]
-        if((rest[k]-rest[j])*(i-k)>(rest[i]-rest[k])*(k-j))break
-        count--
-      }
-      hull[count++]=i
-    }
-    for(let k=1;k<count;k++){
-      const l=hull[k-1],r=hull[k]
-      for(let i=l;i<=r;i++){
-        const q=i/n
-        points[i].set(a.x+q*dx,mix(rest[l],rest[r],(i-l)/(r-l))-4*drop*q*(1-q),a.z+q*dz)
-      }
-    }
-    return points
-  }
-}
-
-function makeFilament(){
-  const n=96, geometry=new T.BufferGeometry()
-  const solve=hangingString(n)
-  let last=-Infinity
-  const pos=new T.BufferAttribute(new Float32Array((n+1)*6),3)
-  pos.setUsage(T.DynamicDrawUsage)
-  const uv=[],tri=[]
-  for(let i=0;i<=n;i++){
-    uv.push(i/n,-1,i/n,1)
-    const a=i*2
-    if(i<n)tri.push(a,a+1,a+2,a+2,a+1,a+3)
-  }
-  geometry.setAttribute('position',pos)
-  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geometry.setIndex(tri)
-  const uniforms={strength:{value:0}, clock:{value:0}}
-  const material=new T.ShaderMaterial({
-    uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
-    vertexShader:`varying vec2 st;
-      void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 st;
-      uniform float strength,clock;
-      void main(){
-        float edge=abs(st.y);
-        float dust=pow(max(0.,cos(35.*st.x-3.7*clock)),18.);
-        float spark=exp(-pow(abs(st.x-fract(.32*clock))*12.,2.))*sin(st.x*3.14159);
-        float core=1.-smoothstep(.024,.11,edge);
-        float veil=exp(-edge*5.4)*(1.-smoothstep(.69,1.,edge));
-        vec3 gold=vec3(1.,.38,.035)*veil*(1.21+spark+ dust*.4);
-        vec3 white=vec3(1.,.82,.29)*core*(2.25+spark);
-        gl_FragColor=vec4(gold+white,strength);
-      }`,
-  })
-  material.forceSinglePass=true
-  const strand=add(world,new T.Mesh(geometry,material))
-  strand.name="Family light"
-  strand.userData.facet=true
-  strand.frustumCulled=false
-  const ends=[0,1].map(()=>shine(0,0,0,.29,.65))
-  const fwd=new V(), lateral=new V(), p=new V(), span=new V()
-  return (a,b,alpha,now)=>{
-    const length=span.subVectors(b,a).length()
-    const scale=Math.max(.034,Math.min(.32,Math.max(.116,16*cam.top*2/H)))
-    const reach=ease(length/.54)
-    cam.getWorldDirection(fwd)
-
-    strand.visible=alpha>.001 && length>.056
-    uniforms.strength.value=alpha
-    uniforms.clock.value=now
-    for(let j=0;j<2;j++){
-      const dot=ends[j]
-      dot.visible=alpha>.001
-      dot.position.copy(j?b:a).addScaledVector(fwd,-.062)
-      dot.material.opacity=alpha*(.77-.21*reach)
-      dot.scale.setScalar(scale*(3.63-.88*reach))
-    }
-    if(!strand.visible)return
-    const points=solve(a,b,world.userData.stringSurfaces(),Math.max(0,time-last),$('still').checked||reducedMotion.matches)
-    last=time
-    for(let i=0;i<=n;i++){
-      p.copy(points[i])
-      const tangent=span.subVectors(points[Math.min(n,i+1)],points[Math.max(0,i-1)])
-      lateral.crossVectors(tangent,fwd).normalize().multiplyScalar(scale)
-      for(let j=0;j<2;j++){
-        const d=j*2-1
-        pos.setXYZ(i*2+j,p.x+lateral.x*d,p.y+lateral.y*d,p.z+lateral.z*d)
-      }
-    }
-    pos.needsUpdate=true
-  }
-}
-function connectingLight(){
-  const draw=world.userData.filament??=makeFilament()
-  const palm=(person,side)=>person.arms[side].userData.fore.localToWorld(new V(0,-.317,0))
-  const name=visitName()
-  let a,b,amount=0
-  if(C===0||C===8){
-    const index=hero.userData.sleeves.find(row=>row.side<0).palm.userData.digits[0]
-    a=index.localToWorld(new V(0,0,.098))
-    b=gripCenter()
-    amount=C===0 ? ease((cradleAge-15.7)/2)*(stage<2?1:1-ease(u/2))*(1-lens.gripShot)
-      : ease((t-14)/3)*(1-ease((t-22)/4))
-    if(C===8 && grand)a=palm(grand,1)
-  }else{
-    a=palm(P,1)
-    b=palm(K,0)
-    if(C===4){
-      const high=name==='highFive'
-      if(high)a=palm(P,0)
-      else b=bike.localToWorld(new V(-.177,1.115,.086))
-      amount=high ? ease(visit.age/1.8)*(1-ease((visit.age-4)/2))
-        : name==='returnRide' ? 1-ease((visit.age-15.4)/2.6)
-        : stage>=1 ? 1 : warmth
-    }else if(C===1||C===3){
-      amount=joined ? 1 : stage===2 || (C===3&&stage===4) ? 1-ease((u-5)/4) : warmth*.58
-    }else if(C===2){
-      amount=stage<3 ? warmth*.69 : 0
-    }else if(C===5){
-      amount=stage>=2 ? 1 : stage===1 ? ease(u/1.4) : 0
-    }else if(C===6){
-      amount=stage===3 ? 1 : stage===4 ? 1-ease(u/3.46) : 0
-    }else if(C===7)amount=stage?ease(u/1.5):0
-    if(!K.root.visible)amount=0
-  }
-  const quiet=$('still').checked||reducedMotion.matches
-  draw(a,b,amount*(1-ease(fade))*($('soft').checked ? .49 : .94),quiet?0:breezeTime)
-}
 
 function render() {
   let birth = C == 0 || C == 8,
@@ -10098,7 +10322,7 @@ function render() {
     F.position.y += 0.13
   }
   if (C === 7 && stage) {
-    let mid = K.arms[0].getWorldPosition(new V()).lerp(P.arms[1].getWorldPosition(new V()), 0.5)
+    const mid=joined?.clone() || cueAnchor()
     L.position.lerp(mid.add(new V(0.11, 0.66, 0.94)), ease(u / 2.23))
     L.intensity = 0.88 + sin(u * 1.83) * 0.067
     F.intensity *= 0.46
@@ -10114,23 +10338,6 @@ function render() {
   v.fillStyle = glow(v, W / 2, H / 2, r, '#180a1000', '#180a1000', '#100d2138')
   v.fillRect(0, 0, W, H)
   airlight()
-  if (C === 8 && t > 10) {
-    let haloPoint = grand.head.getWorldPosition(new V()).project(cam)
-    v.save()
-    v.globalCompositeOperation = 'screen'
-    v.globalAlpha = ease((t - 7.1) / 5.6) * 0.46
-    lightwash(
-      v,
-      (1 + haloPoint.x) * W * 0.5,
-      (1 - haloPoint.y) * H * 0.5,
-      H * 0.33,
-      H * 0.33,
-      '#ffc65e7d',
-      '#ffb45330',
-      '#ff943400',
-    )
-    v.restore()
-  }
   // A brief dissolve hides the cut to the second school morning.
   if (C === 3 && (stage === 3 || (stage === 4 && (visit.stage !== 4 || visit.index === 0)))) {
     v.fillStyle = 'rgba(255,225,184,' + (stage === 3 ? ease((u - 4.04) / 0.6) : 1 - ease(u / 0.86)) + ')'
@@ -10296,7 +10503,7 @@ $('restart').onclick = () => {
   $('cancel').focus()
 }
 function down() {
-  if (mode !== 'game' || panel.open || album.open || fade || C === 8) return
+  if (mode !== 'game' || panel.open || album.open || fade || C === 8 || (C===7 && props.restAt)) return
   if (!held && hint && !visitName()) props.tapEcho = 0.64
   buttonDown = true
   if (!held) {
