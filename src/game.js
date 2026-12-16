@@ -2,6 +2,7 @@ let seed = 54,
   random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 import * as T from 'three'
 import { fitParent, parentYears, infantSkin } from './parents.js'
+import { departure, placeShoe, releaseRail, looseBoard, warning, settleTime } from './quiet-step.js'
 import { babyPortrait, babySleeve, sleepsuit } from './newborn.js'
 import { skinMaterial } from './skin.js'
 import { topple } from './tower.js'
@@ -1116,7 +1117,8 @@ function bear(x, y, z, s, rot = 0.25, parent = world) {
 function rocking(x, z, s = 1) {
   let g = group(x, 0, z)
   animateSet(g, (t) => {
-    const a = 0.047 * sin(2.23 * t) * (0.53 + 0.47 * cos(0.43 * t))
+    const still=!C ? ease((hero.userData.exitTime||0)/4) : 0
+    const a = 0.047 * sin(2.23 * t) * (0.53 + 0.47 * cos(0.43 * t)) * (1-still)
     g.rotation.order = 'YXZ'
     g.rotation.x = a
     g.position.y = 0.86 * a * a
@@ -1719,6 +1721,72 @@ function knittedSleeve(parent) {
   }
   return cloth
 }
+// The loose end catches a sliver of window light. Match the surrounding
+// grain so the dark gap, worn lip and old nails identify a real board.
+function raisedBoard() {
+  const {left,right,back,front,rise}=looseBoard
+  const span=right-left, depth=front-back-.009
+  const g=group((left+right)/2,.006+rise/2,(front+back)/2)
+  g.rotation.z=-Math.atan(rise/span)
+  shade(left+.18,g.position.z+.026,.81,.46,.93,.0035)
+  box(g.position.x,.004,g.position.z,span+.014,.004,.249,0x43222a,world,0)
+  box(0,-.033,0,span,.064,depth,0x935836,g,.008)
+  const tex=paint(512,128,(c,w,h)=>{
+    c.fillStyle='#b57650'
+    c.fillRect(0,0,w,h)
+    for(let i=0;i<155;i++){
+      const y=64+64*sin(i*17.411)
+      c.lineWidth=.54+.87*(1+cos(i*21.37))
+      c.strokeStyle=i%3?'#662a2441':'#ffcc9b57'
+      c.beginPath()
+      c.moveTo(46+96*sin(i),y)
+      c.bezierCurveTo(128,y+11*sin(i*.34),327,y+6*cos(i*.25),w-22+120*sin(i*3.3),y-3)
+      c.stroke()
+    }
+    c.fillStyle='#edb076'
+    c.fillRect(0,0,w,3)
+    c.fillRect(0,h-4,w,4)
+    c.fillRect(0,0,4,h)
+    for(const y of [24,97]){
+      c.fillStyle='#76442d'
+      c.beginPath()
+      c.moveTo(0,y-4);c.lineTo(59,y);c.lineTo(0,y+3);c.fill()
+    }
+  })
+  const strip=add(g,new T.Mesh(plane,new T.MeshLambertMaterial({map:tex})),0,0,0)
+  strip.scale.set(span-.009,depth-.009,1)
+  strip.rotation.x=-pi/2
+  strip.receiveShadow=true
+  // The small gap under the toe reads best against its own shadow.
+  // Project it in board space, so the dark patch stops at the seam.
+  const shoes=[new T.Vector3(),new T.Vector3()]
+  const inverse=new T.Matrix4()
+  g.updateWorldMatrix(true,false)
+  inverse.copy(g.matrixWorld).invert()
+  strip.material.onBeforeCompile=shader=>{
+    shader.uniforms.soles={value:shoes}
+    shader.fragmentShader='uniform vec3 soles[2];\n'+shader.fragmentShader.replace(
+      '#include <map_fragment>',`#include <map_fragment>
+      for(int i=0;i<2;i++){
+        vec3 p=soles[i];
+        vec2 delta=(vMapUv-p.xy)*vec2(1.055,.231);
+        float stretch=1.+p.z*1.6;
+        delta/=vec2(.19,.306)*stretch;
+        float penumbra=1.-smoothstep(.02,1.,dot(delta,delta));
+        diffuseColor.rgb*=1.-.62*penumbra/(1.+4.*p.z);
+      }`)
+  }
+  strip.onBeforeRender=()=>{
+    for(const [i,{foot}] of hero.userData.feet.entries()){
+      const v=shoes[i].set(0,0,.114).applyMatrix4(foot.matrixWorld).applyMatrix4(inverse)
+      v.set(.5+v.x/(span-.009),.5-v.z/(depth-.009),Math.max(0,v.y))
+    }
+  }
+  for(const z of [-.067,.067]){
+    cyl(-span/2+.075,.004,z,.018,.008,0x583638,g)
+    cyl(-span/2+.075,.009,z,.01,.003,0xa97f57,g)
+  }
+}
 function nursery() {
   seed = 623
   reachAmt = 0
@@ -1752,12 +1820,13 @@ function nursery() {
     pictureOn(frame,0,0,0.034,0.803,legacy.sketch)
   }
   for (let i=-8;i<=8;i++) cyl(i*0.055,-0.493,0.012,0.014,0.114+0.022*cos(i*3),linen,hanging)
-  woven(0.458, 0.46, 0.916)
+  woven(.621,.292,.837)
+  raisedBoard()
   for (let i = 0; i < 5; i++) {
     box(1.08, 0.958, -1.07 + i * 0.176, 0.049, 0.021, 0.141, 0xe0b882, world, 0.009)
   }
   shade(0.37, 0.415, 2.06, 2.06, 0.82, 0.013)
-  rocking(-1.299, 1.126, 0.96)
+  rocking(-1.372,1.103,.884)
   lamp(-1.54, 0.013)
   surface(world, -1.899, 1.205, 0, 2.42, 2.37, halo, pi / 2, 0.59)
   surface(world, 0.075, 1.075, -1.897, 3.92, 2.95, halo, 0, 0.484)
@@ -1781,7 +1850,7 @@ function nursery() {
     [1.66, -0.387, -0.41, oat, 0.12],
     [1.493, -0.27, 0.36, green, 0.334],
     [1.47, 0.013, 0.27, oat, 0.106],
-    [0.16, 1.611, -0.56, rust, 0.062],
+    [1.179, 1.375, -0.56, rust, 0.062],
   ]) {
     box(x, h, z, 0.211, h < 0.1 ? 0.11 : 0.214, 0.207, c, world, 0.018).rotation.y = r
     shade(x, z, 0.53, 0.51, 0.72)
@@ -1804,13 +1873,13 @@ function nursery() {
     1,
   ).rotation.y = 0.785
   shade(1.387, 0.68, 0.82, 0.55)
-  let toy = group(-0.138, 0, 1.57)
+  let toy = group(.779, 0, 1.631)
   toy.rotation.y = -0.64
   box(0, 0.164, 0, 0.36, 0.17, 0.159, oat, toy)
   box(0.108, 0.297, 0, 0.148, 0.181, 0.14, timber, toy).rotation.z = 0.25
   for (let i of [-1, 1])
     for (let j of [-1, 1]) cyl(0.115 * i, 0.084, 0.106 * j, 0.074, 0.06, walnut, toy).rotation.x = pi / 2
-  shade(-0.14, 1.57, 0.8, 0.52)
+  shade(.779, 1.631, 0.8, 0.52)
   let g = (hero = group(-0.617, 0, 0.226))
   hero.userData.sleeves = []
   g.rotation.y = 2.257
@@ -1819,7 +1888,7 @@ function nursery() {
   shade(0, 0, 1.32, 0.85, 0.52, 0.026, g)
   for (const side of [-1, 1]) {
     const foot = group(0, 0, 0, g)
-    shade(0, 0.07, 0.34, 0.63, 0.81, 0.033, foot)
+    const shadow=shade(0, 0.07, 0.34, 0.63, 0.81, 0.033, foot)
     ball(0, 0.094, 0.07, 0.102, 0.079, 0.201, 0x8d563b, foot)
     ball(0, 0.055, 0.07, 0.105, 0.041, 0.203, walnut, foot)
     cyl(0, 0.168, 0, 0.079, 0.154, cream, foot)
@@ -1827,7 +1896,7 @@ function nursery() {
     const shin = taper(g, [0, 0, 0], [0, 1, 0], 0.089, 0.111, slacks)
     const thigh = taper(g, [0, 0, 0], [0, 1, 0], 0.111, 0.129, slacks)
     const knee = ball(0, 0, 0, 0.113, 0.115, 0.115, slacks, g)
-    rig.feet.push({ side, foot, shin, thigh, knee })
+    rig.feet.push({ side, foot, shin, thigh, knee, shadow })
   }
   ball(0, 1.076, -0.041, 0.268, 0.194, 0.21, slacks, g)
   let pivot = (rig.pivot = group(0, 1.14, 0, g))
@@ -1956,7 +2025,10 @@ function bookend(c) {
   heir = c === 8 || !!save.generation
   C = 0
   nursery()
-  fitParent({root:hero,head:hero.userData.head},c===8 ? role : currentParent(),{cradle:true})
+  const parent=c===8 ? role : currentParent()
+  // Front contact of each fitted shoe, measured from the ankle.
+  hero.userData.toeLength=parent==='Mother'?.253:.263
+  fitParent({root:hero,head:hero.userData.head},parent,{cradle:true})
   sparkleWindow()
   P = K = { pos: new V(), head: hand }
   sparks()
@@ -2015,6 +2087,7 @@ function cradleLife() {
     rise = phase(14.97, 1.23)
   const rig = hero.userData,
     child = infant.parent
+  const exit=rig.exitTime>0 ? departure(rig.exitTime,rig.toeLength) : null
   // The rail takes the weight after the second transfer. Rest the hands
   // one at a time while the player follows the notes in the window.
   if(!C && stage===2 && visit.stage===2 && visit.index>=2) rig.restAt ??= t
@@ -2047,18 +2120,32 @@ function cradleLife() {
   rig.pivot.rotation.z = .084 * swayByHand
   rig.pivot.rotation.x = bow
   rig.pivot.position.y = 1.14 + bounce - 0.037 * (lower - rise) - 0.026 * sin(pi * step) ** 2
-  for (const { side, foot, shin, thigh, knee } of rig.feet) {
-    const f = phase(side < 0 ? 10.07 : 10.99, 1.01)
-    const start = new V(side * 0.144, 0, -side * 0.061)
-      .applyAxisAngle(new V(0, 1, 0), 2.17)
-      .add(new V(-0.57, 0, 0.195))
-    const end = new V(-0.217 - side * 0.154, 0, -0.167 - side * 0.073)
-    foot.position.copy(hero.worldToLocal(start.lerp(end, f)))
-    foot.position.y = 0.087 * sin(pi * f)
-    foot.rotation.y = mix(2.17, 2.67, f) - turn - side * 0.09
-    const ankle = foot.position.clone().add(new V(0, 0.226, 0)),
+  if(exit){
+    const {leave,watch,balance,listen,relief}=exit
+    hero.rotation.y=exit.yaw
+    hero.position.set(exit.x,0,exit.z)
+    rig.pivot.position.y=exit.height
+    rig.pivot.rotation.x=mix(bow,-.146+.119*watch-.024*relief,leave)
+    rig.pivot.rotation.z=.067*balance-.024*exit.arms
+    rig.pivot.rotation.y=-.205*sin(pi*ease((exit.t-3.41)/2.84))+.73*listen
+  }
+  for (const leg of rig.feet) {
+    const { side, foot, shin, thigh, knee }=leg
+    if(exit)placeShoe(hero,leg,exit)
+    else {
+      const f = phase(side < 0 ? 10.07 : 10.99, 1.01)
+      const start = new V(side * 0.144, 0, -side * 0.061)
+        .applyAxisAngle(new V(0, 1, 0), 2.17)
+        .add(new V(-0.57, 0, 0.195))
+      const end = new V(-0.217 - side * 0.154, 0, -0.167 - side * 0.073)
+      foot.position.copy(hero.worldToLocal(start.lerp(end, f)))
+      foot.position.y = 0.087 * sin(pi * f) + .023*f
+      foot.rotation.y = mix(2.17, 2.67, f) - turn - side * 0.09
+    }
+    const standing=exit?.leave||0
+    const ankle = foot.position.clone().add(new V(0, mix(.226,.104,standing), 0)),
       hip = new V(side * 0.134, rig.pivot.position.y + 0.026, -0.042)
-    knee.position.copy(hinge(ankle, hip, 0.475, 0.511, new V(side * 0.19, 0, 1)))
+    knee.position.copy(hinge(ankle,hip,mix(.475,.545,standing),mix(.511,.535,standing),new V(side*.19,0,1)))
     spanLink(shin, ankle, knee.position)
     spanLink(thigh, knee.position, hip)
   }
@@ -2066,7 +2153,7 @@ function cradleLife() {
   const gaze = follow(rig,'windowLook',windowLook,2.7)
   rig.head.rotation.x = .42-.36*lower+.24*rise+.044*sin(t*1.6)-.41*gaze
   const fondness = follow(rig, 'fondness', 0.42 + 0.46 * reach + 0.11 * lower, 3.6)
-  expression(rig.head, eyelids(t + 0.52), fondness, 0.36 * sin(pi * lower), -0.32, 0.89)
+  if(!exit)expression(rig.head, eyelids(t + 0.52), fondness, 0.36 * sin(pi * lower), -0.32, 0.89)
   rig.head.rotation.y = -.25-.2*extend-.12*reach+.35*gaze
   rig.head.rotation.z = 0.071 + 0.033 * sin(t * 1.21) - 0.055 * swayByHand
   const start = hero.localToWorld(new V(.007-.142*swayByHand, 1.535 + sway + .009*breath + bounce, .598))
@@ -2082,6 +2169,21 @@ function cradleLife() {
   child.rotation.y += .32 * cradle
   child.scale.setScalar(0.91)
   rig.contact.material.opacity = 0.45 * ease((lower - 0.78) / 0.22)
+  if(exit){
+    const {t:age,leave,watch,listen,relief,balance}=exit
+    const scan=ease((age-3.8)/1.48)*(1-ease((age-6.24)/1.24))
+    rig.head.rotation.x=mix(rig.head.rotation.x,.191+.427*watch-.139*listen+.075*relief,leave)
+    rig.head.rotation.y+=leave*(.42-.52*scan+.12*watch+1.205*listen)
+    rig.head.rotation.z=-.041*balance+.053*listen
+    // Turn first, then lower the chin towards the sleeping face.
+    // Pitching in the old forward direction would look above the cot.
+    if(listen){
+      const look=new T.Quaternion().setFromEuler(new T.Euler(.426+.047*relief,1.20,.034,'YXZ'))
+      rig.head.quaternion.slerp(look,listen)
+    }
+    expression(rig.head,eyelids(t+.52),mix(fondness,.31+.38*relief,leave),.22*leave+.57*watch,
+      mix(-.32,-.3*scan+.54*listen,leave),mix(.89,.63+.29*watch,leave))
+  }
   // Leave the crown supported. Only the cheek and chin follow the
   // change of direction, a fraction after the crook of the elbow.
   const still = reducedMotion.matches || $('still').checked
@@ -2151,7 +2253,8 @@ function cradleLife() {
   } else if (reach > 0) {
     target.add(new V(0,0,.021*ease((1-reach)/.16)).applyQuaternion(wrist.getWorldQuaternion(new T.Quaternion())))
   }
-  for (const { palm, upper, joint, shoulder, sleeve, cloth, side } of rig.sleeves) {
+  for (const arm of rig.sleeves) {
+    const {palm,upper,joint,shoulder,sleeve,cloth,side}=arm
     const head = side < 0,
       parent = palm.parent
     // Keep the base of each palm against the swaddle until the mattress takes the weight.
@@ -2212,7 +2315,15 @@ function cradleLife() {
       .applyQuaternion(parent.getWorldQuaternion(new T.Quaternion()).invert())
     bend.lerp(pole, over)
     if(onRail) bend.lerp(new V(side*.46,-.37,-1),onRail)
+    const off=exit ? releaseRail(arm,exit) : 0
+    if(off)bend.lerp(new V(side*.53,-.16,-1),off)
     const mid = hinge(shoulder, palm.position, 0.43, 0.403, bend)
+    if(off){
+      const forward=new V(0,0,1).applyQuaternion(palm.quaternion)
+      const axis=palm.position.clone().sub(mid).normalize()
+      const align=new T.Quaternion().setFromUnitVectors(forward,axis)
+      palm.quaternion.premultiply(new T.Quaternion().slerp(align,.71*off))
+    }
     joint.position.copy(mid)
     spanLink(upper, shoulder, mid)
     spanLink(sleeve, mid, palm.position)
@@ -5774,6 +5885,24 @@ function cameraBeat(birth, street, fixed) {
     goal.lerp(new V(-.05,1.93,-1.83),close)
     size=mix(size,Math.max(1.96,1.75*H/W),close)
   }
+  // Look down with the parent at the warning, then let the cot come
+  // back into frame before the parent turns to check on the baby.
+  const leaving=!C && hero.userData.exitTime || 0
+  const detail=!fixed && !reducedMotion.matches
+    ? ease((leaving-6.18)/2.78)*(1-ease((leaving-12.26)/3.56)) : 0
+  if(leaving && !fixed && !reducedMotion.matches){
+    const crossing=ease((leaving-2.26)/4.75)*(1-ease((leaving-12.1)/3.8))
+    const returnView=ease((leaving-12.83)/3.42)
+    goal.lerp(new V(-.26,1.04,.24),ease(leaving/3.4))
+    size=mix(size,Math.max(4.29,3.75*H/W),returnView)
+    goal.lerp(new V(-.29,1.09,.79),crossing)
+    size=mix(size,Math.max(3.62,2.84*H/W),crossing)
+    // On a phone in portrait keep the face and the foot in frame.
+    // Leave the lower strip of the landscape shot clear for captions.
+    const tall=ease((H/W-.93)/.56)
+    goal.lerp(new V(-.258,mix(.198,.974,tall),1.05),detail)
+    size=mix(size,Math.max(1.58+1.91*tall,1.786*H/W),detail)
+  }
   if (!lens) lens = { at: goal.clone(), size, up: 10.5 }
   const rate = C===8 && mode==='loop' && (fixed || reducedMotion.matches) ? 1 : response(street ? 3.85 : 2.35)
   lens.at.lerp(goal, rate)
@@ -5782,14 +5911,15 @@ function cameraBeat(birth, street, fixed) {
   const moving = !fixed && !portrait && !reducedMotion.matches
   const beat = moving ? ease((t - 2) / 5) * (1 - ease(fade / 1.8)) : 0
   const cradleShot = C === 0 ? ease((cradleAge-8.1)/5.4) * (1 - ease((cradleAge-17)/6)) : 0
-  const orbit = birth ? 0.064 * (1 - ease((t - 9) / 6)) - 0.23 * cradleShot
+  const orbit = birth ? 0.064 * (1 - ease((t - 9) / 6)) - 0.23 * cradleShot + .595*detail
     : railway ? -.39 * (visitName()==='train' ? ease(visit.age/4) : 1-ease((visit.age-8)/3))
     : C === 7 ? -0.104 * ease(u / 7)
     : C === 5 ? 0.098 * ease((stage + 1) / 3)
     : street ? 0.049 * Math.tanh(k.x * 0.55) : 0
   let dir = pi / 4 - .12*vista - .20*shift + follow(lens, 'orbit', beat * orbit, 3)
+  if(leaving && !fixed && !reducedMotion.matches)dir-=.267*ease((leaving-12.37)/3.9)
   const intimacy = birth ? ease((t-8)/5) : C === 7 ? 0.84 : C === 5 ? 0.53 : 0
-  lens.up = mix(lens.up, 10.5 + beat * (4.05 * cradleShot - 1.42 * intimacy), response(1.4))
+  lens.up = mix(lens.up, 10.5 + beat * (4.05 * cradleShot - 1.42 * intimacy - 1.71*detail), response(1.4))
   // Frame the fingers during the first squeeze, then return to the
   // continuously widening nursery as the two hands part.
   let framing = lens.size
@@ -7205,7 +7335,7 @@ function actList() {
       ['sway', 14],
     ],
     '0/3': [
-      ['settle', 12, 'sleep', 8.7],
+      ['settle', settleTime, 'sleep', warning],
       ['sleeping', 7],
     ],
     '1/-3': [
@@ -7372,7 +7502,7 @@ function interlude() {
       dt *
       (name === 'sway'
           ? 1 + Math.min(.85, visit.swings * .22) * (1 - ease((before - 8) / 1.6))
-          : 1 + (held && !automatic ? 0.23 * cl(pointerSpeed + Math.abs(axisInput())) : 0))
+          : 1 + (held && !automatic && name!=='settle' ? 0.23 * cl(pointerSpeed + Math.abs(axisInput())) : 0))
     // Keep the child in both arms until the player lifts. A short tap
     // still completes the movement without needing a sustained hold.
     if (held && (name === 'sway' || name === 'train') && visit.age >= releasePoint(name, duration)) {
@@ -7448,12 +7578,15 @@ function interlude() {
   if (!C) {
     focus = hand
     rock += dt * (1.16 + pointerSpeed * 0.34)
-    if (name === 'sway' || name === 'settle') {
-      if (visit.running) {
-        if (cross(1) || cross(6) || cross(11)) here('creak', 0.046, 1 + 0.2 * sin(time))
-        if (name === 'sway') rock += dt * 0.61
-        if (name === 'settle') progress = q
-      }
+    if (name==='sway' && visit.running) {
+      if (cross(1) || cross(6) || cross(11)) here('creak', .046, 1+.2*sin(time))
+      rock+=dt*.61
+    }
+    // A successful step makes no creak. Stay in the last pose through
+    // the quiet interval and fade, even after the visits have ended.
+    if(name==='settle' || name==='sleeping'){
+      hero.userData.exitTime=name==='settle'?Math.min(age,settleTime):settleTime+age
+      if(name==='settle')progress=q
     }
   } else {
     faceEach()
@@ -10446,7 +10579,11 @@ const film = (() => {
     uniforms.cameraBasis.value.copy(cam.matrixWorld)
     const birth = !C || C === 8
     const subject = birth ? infant.parent.getWorldPosition(new V()) : joined?.clone() ?? lens.at.clone()
-    if (!C) subject.lerp(gripCenter(), lens.gripShot || 0)
+    if (!C){
+      subject.lerp(gripCenter(),lens.gripShot||0)
+      const age=hero.userData.exitTime||0
+      if(age>5.7)subject.lerp(hero.userData.feet[1].foot.getWorldPosition(new V()),ease((age-5.7)/2.88)*(1-ease((age-13)/3.42)))
+    }
     if (C === 8 && grand) subject.lerp(grand.head.getWorldPosition(new V()),ease((t-9)/5))
     if ((C===3 || C===4) && stage===2) subject.lerp(K.head.getWorldPosition(new V()),ease(u/2))
     if (C===2 && stage===5 && crayon) subject.copy(crayon.position)

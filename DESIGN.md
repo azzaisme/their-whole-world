@@ -43,6 +43,8 @@ On a fresh start the candle remembers a parent who stayed after a sleeping child
 
 The first nursery keeps the transfer quiet. In both control modes the baby searches for a finger, then the grip softens as the room warms. “And sometimes… well, you just have to let go.” begins at the first release cue. The candle remembers how parents keep swaying even with empty arms. These memories follow the visual hints setting.
 
+After the lullaby, the parent lingers at the rail. One hand lets go, then the other. At “Ooh” a shoe stops just above the raised floorboard. The parent draws the foot back, steps over the board and turns to check the cot. The board stays silent. The same hesitation plays with narration off. With reduced motion, the camera holds the wider view.
+
 The two nurseries open with the same four sampled piano notes, at the same pace and volume. On the first night the cradle music follows. When the family returns the player’s own eight-note song takes its place. The player chooses notes on the five stars. That melody returns an octave lower during the rainy evening, then at its original pitch in the final nursery. The closing music waits for it to finish.
 
 The toddler and play chapters share a playful theme. A second arrangement accompanies the two trips outdoors. A slower piece connects the rainy evening with packing up. Between pieces the sampled piano responds to touch, leaving space for footsteps, the room and the candle. The music and effects dip together under each line of dialogue.

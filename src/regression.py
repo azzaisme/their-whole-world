@@ -680,9 +680,68 @@ window.motionCheck=hz=>{
       const arm=infant.getWorldPosition(new V()).distanceTo(at)
       const fore=infant.userData.wrist.getWorldPosition(new V()).distanceTo(at)
       check('newbornLinks',Math.abs(arm/fore-.107/.115),1e-4)
-      if(!C && stage===3 && u>3){
-        for(const {palm} of hero.userData.sleeves)
-          check('rail',Math.abs(palm.getWorldPosition(new V()).y-1.277),.025)
+      if(!C && stage===3){
+        const rig=hero.userData, age=rig.exitTime||0
+        if(u>1 && age<2.1){
+          for(const {palm} of rig.sleeves)
+            check('rail',Math.abs(palm.getWorldPosition(new V()).y-1.277),.025)
+        }
+        if(age>0){
+          for(const [j,{joint,shoulder,palm}] of rig.sleeves.entries()){
+            track('quietElbow'+j,joint.getWorldPosition(new V()),1.65)
+            check('quietForearm',Math.abs(palm.position.distanceTo(joint.position)-.403),.001)
+            const angle=joint.position.clone().sub(shoulder).angleTo(palm.position.clone().sub(joint.position))
+            check('elbowLock',Math.abs(angle-1.36),1.19)
+          }
+          if(age>4 && age<14){
+            rig.fit()
+            // Test the fitted shoe soles, including the heel of the trailing
+            // foot. A clear ankle does not guarantee a clear toe.
+            const model=rig.portrait, point=new V()
+            if(!old.soles){
+              const {position,skinIndex,skinWeight}=model.geometry.attributes
+              old.soles=[[],[]]
+              for(let n=0;n<position.count;n++){
+                if(position.getY(n)>.04)continue
+                const id=skinWeight.getY(n)>.5 ? skinIndex.getY(n) : skinIndex.getX(n)
+                if(id===6 || id===11)old.soles[id===6?0:1].push(n)
+              }
+              if(old.soles.some(row=>row.length<20))throw Error('No fitted shoe sole')
+            }
+            const {left,right,back,front,rise}=looseBoard
+            let support=Infinity
+            for(let j=0;j<2;j++){
+              let gap=Infinity
+              const foot=rig.feet[j].foot.getWorldPosition(new V())
+              track('quietFoot'+j,foot,1.52)
+              for(const n of old.soles[j]){
+                model.getVertexPosition(n,point).applyMatrix4(model.matrixWorld)
+                const {x,y,z}=point
+                if(x>left && x<right && z>back && z<front){
+                  gap=Math.min(gap,y-(.006+rise*(right-x)/(right-left)))
+                }
+                support=Math.min(support,y)
+              }
+              if(gap<.008)throw Error('Shoe struck floorboard '+[hz,age,j,gap])
+              if(Number.isFinite(gap))check('clearFoot'+j,1/gap,125)
+              if(j===1 && age>warning+.38 && age<warning+.69)check('nearMiss',gap,.06)
+              if(j===1 && age>10.5 && age<10.85){
+                if(foot.z>=back-.26 || foot.y<.24)throw Error('Missing withdrawal')
+                check('drawBack',foot.z,back-.26)
+              }
+              if(age>13.8 && foot.z<front+.14)throw Error('Short step over floorboard')
+            }
+            // The rug is .024 above the wood.
+            check('support',support,.031)
+          }
+          if(age>17.3){
+            const head=rig.head.getWorldPosition(new V())
+            const direction=infant.parent.userData.head.getWorldPosition(new V()).sub(head)
+            const face=new V(0,0,1).applyQuaternion(rig.head.getWorldQuaternion(new T.Quaternion()))
+            check('lookBack',face.angleTo(direction),.17)
+            track('quietEnd',head,.005)
+          }
+        }
       }
       if(C===8 && grand?.root.visible && i%6===0)checkFit(grand)
       if(C===8 && t>=30)break
@@ -846,7 +905,7 @@ window.motionCheck=hz=>{
  }
  for(const key of ['baby','wrist','lunch','seatedCup','keepsake','bedside'])
    if(!(counts[key]>hz*10))throw Error('Missing motion samples '+key)
- for(const key of ['sleeve','behind','across','torso','carton','temple','teapot','walkDrop','walkTilt','walkKnee','turnGrip','rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
+ for(const key of ['sleeve','behind','across','torso','carton','temple','teapot','walkDrop','walkTilt','walkKnee','turnGrip','rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','nearMiss','drawBack','clearFoot0','clearFoot1','lookBack','quietEnd','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
    if(!(counts[key]>=hz*.25))throw Error('Missing pose samples '+key)
  return peak
 }
