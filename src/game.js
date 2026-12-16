@@ -44,7 +44,7 @@ function persist() {
     localStorage.world3 = JSON.stringify(save)
   } catch {storageWarning(noStorage)}
 }
-for (let id of ['vol', 'hints', 'toggle', 'soft', 'still', 'role', 'narrate', 'subtitles', 'speech']) {
+for (let id of ['vol', 'hints', 'toggle', 'soft', 'still', 'role', 'narrate', 'subtitles', 'speech', 'instant', 'extras']) {
   let el = $(id),
     key = el.type == 'checkbox' ? 'checked' : 'value'
   const saved = save[id]
@@ -2226,6 +2226,8 @@ function cradleLife() {
     })
   }
 }
+// Stay with the three generations, then widen to the whole street.
+const finalVistaAt=28, finalMenuAt=43
 function finishStory() {
   if (mode !== 'game') return
   save.completed = save.done = true
@@ -2858,7 +2860,14 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   // Follow the actual path, even when the child glances back.
   // Two short backward moves retain eye contact with the object.
   const backing = o===P && ((C===2 && visitName()==='admire') || (C===1 && visitName()==='roll'))
-  if (traveling && !rider && !backing) yaw = Math.atan2(dx, dz)
+  // Short side steps keep both hands facing the tower, even on the
+  // way back for another block. Project the stride into the feet's frame.
+  const shuffle = o===K && visitName()==='rebuild'
+  if (traveling && !rider && !backing && !shuffle) yaw = Math.atan2(dx, dz)
+  if (shuffle && traveling) {
+    m.across = dz/(dist*s)
+    m.ahead = -dx/(dist*s)
+  }
   // On the second morning a run has a flight phase and a longer
   // stride. Build up from a walk and take shorter steps at the gate.
   const dash = C===3 && o===K && stage===4 && !visitName()
@@ -2867,6 +2876,7 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   const stride = young ? .62 : C>=6 && o===P ? .765 : .937+.32*dash,
     prev = m.phase
   m.stride=backing ? -stride : stride
+  m.shuffle=shuffle
   if (traveling) m.phase += dist / stride
   // Ease the first push and decelerate the swing foot before both
   // feet return to rest. Keep the toddler's separate crawl cadence.
@@ -2989,10 +2999,11 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
     bendLeg(
       leg,
       0.747 - 0.041 * m.lift + 0.034 * bounce + 0.006 * breath - (young ? 0.164 : 0.13) * swing * m.lift - 0.108 * liftFoot,
-      z - i * 0.085 * liftFoot,
+      z * (shuffle ? m.ahead ?? 1 : 1) - i * 0.085 * liftFoot,
       0.32 * sin(2 * pi * q) * m.lift + 0.17 * liftFoot,
       m.sit,
     )
+    if(shuffle && m.across)leg.rotation.z = m.across*z*1.07
     // The schoolchild has a lunchbox in the right hand. Wave with the
     // free arm, the elbow just below shoulder height and the wrist leading.
     const waveHand = C===3 && o===K && stage<4 ? 0 : 1
@@ -3062,7 +3073,12 @@ function walkingContacts(o) {
       // Plan the whole stance at touchdown, even on the first step.
       // Scaling the landing by the current blend shortens the first
       // stride at higher frame rates and drags the rear foot forward.
-      const point=new V(leg.position.x,.093,(.5*stance-f)*m.stride)
+      const stepSize=(.5*stance-f)*m.stride
+      const point=new V(leg.position.x,.093,stepSize)
+      if(m.shuffle){
+        point.x+=stepSize*(m.across || 0)
+        point.z*=m.ahead ?? 1
+      }
       plant=leg.userData.plant={step:Math.floor(step),point:o.root.localToWorld(point.multiplyScalar(o.s))}
     }
     const target=o.root.worldToLocal(plant.point.clone()).divideScalar(o.s)
@@ -3098,7 +3114,8 @@ function settle(o) {
     const arc = Math.max(a.last.angleTo(arm.quaternion), a.lower.angleTo(f.quaternion), 0.001)
     // The two hands on the bars must track the front wheel through a
     // tight turn. Give the rider's wave and the parent's reach time to land.
-    const followingBar = C===4 && o===K && a.aim && a.wasAiming && arc<.24
+    const freeHand = visitName()==='highFive' && arm===o.arms[0]
+    const followingBar = C===4 && o===K && !freeHand && a.aim && a.wasAiming && arc<.24
     const speed = followingBar ? 13 : C===7 ? 3.5 : C===5 ? 4.7 : 6.2
     const gain = Math.min(response(a.aim ? (a.wasAiming ? (a.clasp ? 40 : 24) : 10) : 8), dt*speed/arc)
     a.last.slerp(arm.quaternion, gain)
@@ -3130,7 +3147,7 @@ function settle(o) {
       v.last.copy(end)
       v.ready=true
     }
-    const openPalm = C === 4 && visitName()==='highFive' && arm===o.arms[0]
+    const openPalm = C === 4 && freeHand
     const gripping = C === 4 && o===K && a.aim && !openPalm
     const lettingGo = C===3 && visitName()==='courage' && visit.age>(o===K?6.42:7.36)
     const squeeze = follow(a, 'squeeze', gripping ? 1 : a.aim && !release && !openPalm && !lettingGo ? (held ? 1 : .62) : 0,14)
@@ -3883,7 +3900,7 @@ function neighbourhood() {
       glowMat(o,0xffcf88)
       return
     }
-    panes.push({o,start:36.1+Math.hypot(x-address.x,z-address.z)*.23+.43*sin(x*3+z)})
+    panes.push({o,start:finalMenuAt+3.1+Math.hypot(x-address.x,z-address.z)*.23+.43*sin(x*3+z)})
   }
   function finishWindows(){
     world.updateMatrixWorld(true)
@@ -4502,7 +4519,11 @@ function hush() {
   $('words').textContent = ''
   if (duck) duck.gain.setTargetAtTime(1, audio.currentTime, 0.16)
 }
+// Leave the teenager's answer, the goodbye and the recognition at
+// the cot to the actors. Keep the fuller reading available in Settings.
+const extraLines = new Set(['noHurry','bear','door','last'])
 function say(id, force = false) {
+  if (extraLines.has(id) && !$('extras').checked) return
   if (!audio || !$('narrate').checked || (!force && heard.has(id))) return
   if (!force && (speaking || pendingLine)) return
   if (force) hush()
@@ -4767,8 +4788,8 @@ function lullaby() {
       props.struck=n
       bells[target].life=1
     }
-  } else if ((C === 5 && stage === 3) || (C === 8 && t >= 8.7)) {
-    n = Math.floor((C === 8 ? t - 8.7 : u) / 0.861)
+  } else if ((C === 5 && stage === 3) || (C === 8 && t >= familyAt)) {
+    n = Math.floor((C === 8 ? t - familyAt : u) / 0.861)
     if (n !== melodyStep && n < 8) {
       let key = save.song?.[n] ?? phrase[n]
       melodyStep = n
@@ -5611,7 +5632,7 @@ function cameraBeat(birth, street, fixed) {
   if(C===4 && visitName()==='returnRide')vista=ease(visit.age/5.6)*(1-ease((visit.age-11.6)/6.35))
   if(C===5 && stage===3)vista=ease((u-6)/6.5)
   if(C===6 && stage===6)vista=ease((u-9)/6.4)
-  if(C===8)vista=ease((t-22)/9)
+  if(C===8)vista=ease((t-finalVistaAt)/12)
   if(fixed || reducedMotion.matches)vista=0
   if(vista>0){
     const focus=birth?new V(0,1.13,-.45):p.clone().lerp(k,K.root.visible ? .5 : 0)
@@ -5624,7 +5645,7 @@ function cameraBeat(birth, street, fixed) {
     size=mix(size,fit,vista)
   }
   // Reserve the full neighbourhood for the background of the closing menu.
-  const shift = C===8 && mode==='loop' ? (fixed || reducedMotion.matches ? 1 : ease((t-33)/7)) : 0
+  const shift = C===8 && mode==='loop' ? (fixed || reducedMotion.matches ? 1 : ease((t-finalMenuAt)/7)) : 0
   if(shift){
     const [width,depth]=reachOfWorld[C]
     const wide=2*Math.max(.51*depth+.26*width+4.3,(width*.92+depth*.51+1.3)*H/W)
@@ -5915,6 +5936,37 @@ function updateLight() {
   sky.groundColor.copy(bounce).multiplyScalar(amount).add(bottom)
   sun.intensity = strength * (1 + 0.24 * amount)
 }
+// Wait before demonstrating a new touch. A player who regularly finds
+// it unaided gets longer to watch, while a missed invitation brings the
+// next one forward. Do not delay feedback after a press or a retry.
+const guidance = { key:null, elapsed:0, confidence:0, gleam:0, delay:0 }
+function invitation(pending) {
+  const g=guidance
+  g.gleam=0
+  if (!pending) {
+    if (g.key && held && g.delay>0) {
+      const early=g.elapsed<g.delay
+      g.confidence=T.MathUtils.clamp(g.confidence+(early ? .35 : -.45),-1,1)
+    }
+    g.key=null
+    return false
+  }
+  const action=visitName()
+  const key=C+'/'+stage+'/'+(action||'')
+  if (g.key!==key) {
+    g.key=key
+    g.elapsed=0
+    const retry=progress>0 || recover>0 || (C===7 && stage===1 && u>0)
+    // The hands are already at the eyelids after the long lead-in.
+    const guided=retry || inSong() || action==='rain' || action==='surprise'
+    g.delay=guided ? 0 : (C===1 && stage===3 && !action ? 1.04 : 1.74+.82*g.confidence)
+  }
+  g.elapsed+=dt
+  if ($('instant').checked || reducedMotion.matches || $('still').checked) g.delay=0
+  if (g.elapsed>=g.delay) return true
+  g.gleam=ease((g.elapsed/g.delay-.49)/.41)
+  return false
+}
 function updateCue() {
   let kind = ''
   if (mode === 'game' && !fade && C < 8 && $('hints').checked && t > (C ? 1.75 : 6)) {
@@ -5927,6 +5979,7 @@ function updateCue() {
     else if (sustaining && held) kind = dragAction() ? 'drag' : 'hold'
     else if (hint && !held && ((!speaking && !pendingLine) || (!C && (stage === 0 || visitName()==='sway')))) kind = 'touch'
   }
+  if (!invitation(kind==='touch') && kind==='touch') kind=''
   if (kind !== cue.kind) {
     cue.age = 0
     cue.lift = kind === 'release' && !release ? cue.last : null
@@ -5942,6 +5995,8 @@ function cueAnchor() {
   if(inSong()) return bells[songNote(Math.min(7,Math.floor(progress*8)))].star.getWorldPosition(new V())
   if (!C) return gripCenter()
   if (name === 'rain' || name === 'surprise') return P.head.getWorldPosition(new V())
+  if (name==='highFive') return K.arms[0].userData.fore.localToWorld(new V(0,-.294,0))
+  if (C===6 && stage===2 && !name) return K.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
   if (name === 'measure') return new V(2.28, 1.08, -2.69)
   if (name === 'garden') return new V(4.54, 0.34, 1.76)
   if (name === 'picture' && props.picture) return props.picture.getWorldPosition(new V())
@@ -6297,6 +6352,15 @@ function drawMelody(){
 
 function guiding() {
   if (mode !== 'game' || fade || C === 8) return
+  if (guidance.gleam && $('hints').checked) {
+    // A pool of light at the actual contact, before the full hand demo.
+    const pt=cuePoint()
+    v.save()
+    v.globalAlpha=.56*guidance.gleam
+    v.globalCompositeOperation='screen'
+    oval(v,pt.x,pt.y,27,27,glow(v,pt.x,pt.y,27,'#ffeaa4','#ffba4200'))
+    v.restore()
+  }
   if(inSong() && $('hints').checked) drawMelody()
   else drawCue()
   if (ghost > 0) {
@@ -6323,7 +6387,11 @@ function guiding() {
 // Let each miniature play once. Leave breathing room between the recorded
 // performance, the live star song and the quieter, touch-responsive reprise.
 const pieces = ['cradle', 'playroom', 'playroom', 'avenue', 'avenue', 'home', 'home', null, 'theme']
-const entrances = [5, 4, 32, 5, 28, 6, 36, 0, 16.2]
+// Give both nurseries exactly the same opening phrase. The family
+// answers it on the return, before the closing arrangement comes in.
+const nurseryNotes = [5, 6.03, 7.06, 8.35]
+const familyAt = 10.3
+const entrances = [familyAt, 4, 32, 5, 28, 6, 36, 0, familyAt+7.7]
 const tempos = [0.93, 0.56, 0.437, 0.526, 0.42, 1.064, 0.873, 0.94, 0.93]
 const reprise = [
   4,
@@ -6366,8 +6434,16 @@ function score() {
   }
   music?.shape(warmth)
   beatGlow *= Math.exp(-dt * 4)
-  if (C === 7 || mode === 'loop' || fade || ((!C || C === 8) && t < 5)) return
-  const singing = (!C && stage === 2 && !visitName()) || (C === 5 && stage === 3) || (C === 8 && t < 16.2)
+  if (C === 7 || mode === 'loop' || fade) return
+  if ((!C || C === 8) && t < familyAt) {
+    const n = props.nurseryStep ?? 0
+    if (n < nurseryNotes.length && t >= nurseryNotes[n]) {
+      piano(523.25*2**(pentatonic[phrase[n]]/12), 2.85, .067)
+      props.nurseryStep = n+1
+    }
+    return
+  }
+  const singing = (!C && stage === 2 && !visitName()) || (C === 5 && stage === 3) || (C === 8 && t < entrances[8])
   if (singing && music) {
     music.fade(1)
     music = null
@@ -6499,6 +6575,9 @@ function init(c) {
   props = {}
   visit = {}
   cue.kind = ''
+  guidance.key=null
+  guidance.gleam=0
+  if (c===0) guidance.confidence=0
   cue.last = cue.lift = null
   openness = discovered = 0
   startMotion()
@@ -7054,6 +7133,7 @@ function actList() {
     ],
     '2/4': [
       ['mess', 9, 'copy', 1.25],
+      ['rebuild', 34],
       ['garden', 15],
       ['petals', 12],
     ],
@@ -7098,7 +7178,7 @@ function actList() {
       ['lastLook', 10],
     ],
     '6/5': [
-      ['empty', 10, 'tidy', 2.55],
+      ['empty', 15, 'tidy', 7.55],
       ['marks', 11, 'door', 2.6],
       ['picture', 12],
       ['chair', 11],
@@ -7135,6 +7215,7 @@ function interlude() {
     'listen',
     'sleeping',
     'mess',
+    'rebuild',
     'beckon',
     'nestle',
   ].includes(name)
@@ -7347,11 +7428,17 @@ function interlude() {
         k.y = 0
         break
       case 'beckon':
-        reach = 1.35 * (0.6 + 0.4 * sin(age * 2))
-        tilt = 0.38
-        kr = 1.13
-        kWave = +(r < 0.38)
-        lean = 0.14 * sin(age * 2)
+        // The toddler spots the parent, offers both arms and takes the
+        // first uncertain step back before the adult can reach for them.
+        ky = facing(k,p)
+        yaw = facing(p,k)
+        kWave = +(r < .21)
+        kr = .54 + .99 * through(.16,.42)
+        kn = -.29 * through(.13,.39)
+        lean = .12 * sin(age * 2)
+        reach = 1.15 * through(.53,.85)
+        tilt = .38 * through(.49,.86)
+        if (age > 2.62) childTo(p.x+.39,p.z,.16*ease((age-2.62)/.53))
         break
       case 'nestle':
         tilt = .43+.058*arc
@@ -7433,6 +7520,34 @@ function interlude() {
         kWave = 1
         kn = -0.24
         break
+      case 'rebuild': {
+        // Keep the actual landing positions and the player's colour order.
+        visit.pieces ??= blocks.map(block=>({
+          start:block.position.clone(), spin:block.quaternion.clone(),
+          // Preserve the face that landed on the rug. Turn only about up.
+          square:squareBlock(block)
+        }))
+        const j=Math.min(2,Math.floor(age/10))
+        const {start}=visit.pieces[j], beat=age-10*j
+        const from=j ? new V(-.39,0,.26) : b
+        const along=(a,d)=>ease((beat-a)/(d-a))
+        // Back away first, find the next block, then come in square.
+        k.x=mix(from.x,.36,along(0,.97))
+        k.z=mix(from.z,start.z,along(j ? .89 : 0,2.17))
+        k.x=mix(k.x,start.x+.31,along(1.92,2.48))
+        k.z=mix(k.z,.26,along(4.68,6.53))
+        k.x=mix(k.x,-.39,along(6.41,7.68))
+        k.x=mix(k.x,.56,along(10,11.65))
+        kw=1
+        ky=mix(-pi/2,facing(k,p),along(11.1,12.35))
+        yaw=facing(p,k)
+        nod=.41-.17*along(3.41,4.95)+.09*sin(3*age)*along(11,14)
+        kn=.46*(1-along(3.1,4.7))-.23*along(11,12.3)
+        kWave=beat>12.22 && beat<13.58
+        if(cross(10*j+8.65))here('clack',.069,1+.08*j,false,blocks[j].position)
+        if(cross(32.25))here('giggle',.062)
+        break
+      }
       case 'garden':
       case 'petals': {
         const out = name === 'garden'
@@ -7674,7 +7789,7 @@ function interlude() {
         K.body.rotation.z = .27*q
         // Meet over the lap. Start both reaches during the lean and
         // carry the same clasp through the cut to the playable hold.
-        grip = r>.42
+        grip = r>.19
         break
       case 'album':
       case 'wrap': {
@@ -7709,10 +7824,14 @@ function interlude() {
         kn = 0.24
         tilt = 0.15
         if (name === 'lastLook') {
-          kr = 1.17
-          reach = 0.88
-          lean = 0.16
-          grip = r > 0.66
+          // Look back from the door and open the free arm around the
+          // parent before the embrace. The keepsake stays in arm zero.
+          ky = facing(k,p)
+          yaw = facing(p,k)
+          kr = .24 + 1.12*through(.29,.49)
+          reach = .88*through(.59,.79)
+          kn -= .28*through(.18,.32)
+          lean = .16*through(.46,.72)
         }
         break
       }
@@ -7894,6 +8013,14 @@ function interlude() {
       }
       carryKeepsake(visit.from,name==='pick' ? through(.39,.67) : 1)
     }
+    if (name==='lastLook') {
+      const offer = through(.39,.68)
+      const palm = K.arms[1].userData.fore.localToWorld(new V(0,-.294,0))
+      const shoulder = P.body.localToWorld(new V(-.24,1.15,.055))
+      touch(K,1,palm.lerp(shoulder,offer))
+      K.head.rotation.z -= .18*offer
+    }
+    if (name==='rebuild') rebuildTower(age)
     if (name==='nestle') embraceToddler()
     if (name==='rain') rubEyes(age-4.92,4.42)
     if (name==='surprise') {
@@ -7939,6 +8066,13 @@ function interlude() {
         K.head.rotation.x = mix(K.head.rotation.x,-.12+.14*sin(pi*through(.37,.58)),look)
       }
       if(name==='steady') K.head.rotation.y = mix(K.head.rotation.y,-.52,ease(visit.wait/.42)*(1-q))
+      // Offer the high five while waiting. Keep the other palm on the bar.
+      if (name==='highFive' && r <= .12) {
+        const offer = ease((visit.wait-.12)/.54)
+        const bar = bike.localToWorld(new V(.391,1.26,.211))
+        const raised = K.body.localToWorld(new V(-.52,1.61,.21))
+        touch(K,0,bar.lerp(raised,offer))
+      }
       if (name === 'highFive' && grip) {
         const meet = through(0.284,0.346) * (1-through(0.356,0.425))
         const rebound = sin(pi*through(0.37,0.55))
@@ -7947,7 +8081,10 @@ function interlude() {
         point.y += 0.154 + 0.059*meet
         const gap = 0.033 + 0.121*(1-meet) + 0.048*rebound
         const rise = through(0.12,0.25)*(1-through(0.47,0.61))
-        const free = bike.localToWorld(new V(0.391,1.26,0.211))
+        // Return to the grip as the hands separate. Ending the gesture
+        // on the raised target would snap the wrist back in one frame.
+        const free = K.body.localToWorld(new V(-.52,1.61,.21))
+        free.lerp(bike.localToWorld(new V(.391,1.26,.211)),through(.42,.58))
         touch(K,0,free.lerp(point.clone().add(new V(0,0,-gap)),rise))
         const offer = P.arms[0].userData.fore.localToWorld(new V(0,-.298,0))
         touch(P,0,offer.lerp(point.add(new V(0,0,gap)),rise))
@@ -8339,6 +8476,34 @@ function toddlerBalance(risen = 1) {
   }
 }
 
+function squareBlock(block) {
+  // Pick whichever horizontal edge points closest to the positive X axis.
+  const axes=[new V(1,0,0),new V(0,1,0),new V(0,0,1)]
+  const edge=axes.map(v=>v.applyQuaternion(block.quaternion)).sort((a,b)=>Math.abs(b.x)-Math.abs(a.x))[0]
+  return new T.Quaternion().setFromAxisAngle(new V(0,1,0),Math.atan(edge.z/edge.x)).multiply(block.quaternion)
+}
+function rebuildTower(age) {
+  const j=Math.min(2,Math.floor(age/10)), beat=age-j*10
+  const block=blocks[j], {start,spin,square}=visit.pieces[j]
+  const lift=ease((beat-3.45)/1.18), lower=ease((beat-7.77)/.88)
+  const grasp=ease((beat-2.56)/.73)*(1-ease((beat-8.82)/.62))
+  const stoop=ease((beat-2.5)/.76)*(1-lift) + (j ? 0 : lower*(1-ease((beat-8.97)/.91)))
+  childBend(.96*stoop,.68*stoop)
+  if(beat>=3.45 && beat<10){
+    const carry=[.576,.697,1.045][j]
+    // Move sideways before stepping over the base. The top block
+    // is supported low down, with the thumbs resting under the rim.
+    block.position.set(K.pos.x-.31,mix(mix(start.y,carry,lift),.22+j*.38,lower),K.pos.z)
+    block.quaternion.copy(spin).slerp(square,ease((beat-3.82)/.74))
+  }
+  if(!grasp)return
+  const offset=mix(.095,[.073,-.016,-.147][j],lift)
+  for(let i=0;i<2;i++){
+    const palm=K.arms[i].userData.fore.localToWorld(new V(0,-.294,0))
+    const target=block.position.clone().add(new V(.082,offset,(i?1:-1)*.198))
+    touch(K,i,palm.lerp(target,grasp))
+  }
+}
 function childBend(weight, angle) {
   if(!weight && !angle)return
   const drop = (C===2 && stage>=5 ? .422 : .29)*weight
@@ -8615,12 +8780,14 @@ function join(i, j, ratio = 0.53) {
     pt.z += .074 * rub
   }
   if (C===5 && visitName()==='shoulder') {
-    const reach=ease((visit.age-5.5)/2.23)
+    // The teenager searches for a hand first. The parent answers
+    // a beat later without dislodging the cup in the other hand.
     for (const [actor,side] of [[P,i],[K,j]]) {
+      const reach = actor===K ? ease((visit.age-2.8)/2.24) : ease((visit.age-5)/2.35)
       const hand=actor.arms[side].userData.fore.localToWorld(new V(0,-.298,0))
       touch(actor,side,hand.lerp(pt,reach))
     }
-    joined=reach>.92 ? pt : null
+    joined=visit.age>7.1 ? pt : null
     return
   }
   if ((C === 1 || C === 3 || C === 5 || C === 6) && !visitName()) {
@@ -8979,18 +9146,20 @@ function stepStory() {
       }
       if (u > 5.22) advance(3)
     } else if (stage === 3) {
+      // A welcoming hand quickens the reunion. Let the child finish
+      // the approach even when the player simply watches.
       ky = -1.34
-      kr = 1.18
-      hint = !h
-      if (h || u > 7) {
-        sustaining = h
-        reach = 1.1
-        bow = 0.38
-        yaw = 1.72
-        const speed = follow(props,'toddle',.47,10)
-        kw = +move(K, p.x + .39, p.z, speed)
-        if (!kw) change(4)
-      }
+      kr = 1.48
+      kn = -.22
+      if (h) props.welcomed = true
+      hint = !props.welcomed && u < 1.9
+      sustaining = h
+      reach = 1.13
+      bow = .38
+      yaw = 1.72
+      const speed = follow(props,'toddle',props.welcomed ? .43 : .18,8)
+      kw = +move(K, p.x + .39, p.z, speed)
+      if (!kw) change(4)
     } else {
       yaw = 1.53
       ky = -1.55
@@ -9354,6 +9523,7 @@ function stepStory() {
       kw = +move(K, 2.91, -1.81, 0.96)
       ky = kw ? 2.54 : -0.53
       kr = kw ? 0 : 1.42
+      if (!kw && !h && Math.hypot(p.x-k.x,p.z-k.z)<.61) yaw=facing(p,k)
       if (approach(2.56, -1.405, 2.54) && !kw) {
         connected = true
         if (charge(3.02)) change(3)
@@ -9406,16 +9576,20 @@ function stepStory() {
       nod *= 1 - 0.71 * ease(u / 24)
       connected = h || props.bedReach>.001
       sustaining = h && u < 24
+      // The invitation to let go can go unanswered. Their hands rest
+      // either way, then the room stays still for a few more breaths.
       if (u >= 24) {
-        release = h
-        if (h) u = 24
-        if (u > 28.6) end()
+        if (!h || u >= 28.8) {
+          props.restAt ??= u
+          h = held = buttonDown = false
+        } else release = true
+        if (props.restAt && u-props.restAt >= 12) end()
       }
     }
   } else if (C === 8) {
     if (t > 15.6) remember(7)
     if (t > 17.2) say('last')
-    if (t > 33 && !speaking && !pendingLine) finishStory()
+    if (t > finalMenuAt && !speaking && !pendingLine) finishStory()
     return
   }
   pose(P, yaw, walk, reach, wave, sit, 0, C == 1 ? 0.343 : C == 7 ? 0.19 : 0.076)
@@ -9536,6 +9710,8 @@ function stepStory() {
   }
   // The child takes their keepsake during "pick", never on the parent's
   // final frame of packing. Before that beat both objects stay in the box.
+  if (C===6 && stage===2 && !connected && !kw && k.distanceTo(p)<.61)
+    touch(K,1,P.body.localToWorld(new V(-.24,1.15,.055)))
   if (C === 6 && stage >= 2 && stage <= 4 && props.taken) {
     carryKeepsake(null,1)
   }
@@ -10296,7 +10472,7 @@ $('restart').onclick = () => {
   $('cancel').focus()
 }
 function down() {
-  if (mode !== 'game' || panel.open || album.open || fade || C === 8) return
+  if (mode !== 'game' || panel.open || album.open || fade || C === 8 || (C===7 && props.restAt)) return
   if (!held && hint && !visitName()) props.tapEcho = 0.64
   buttonDown = true
   if (!held) {

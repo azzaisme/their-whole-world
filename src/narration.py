@@ -9,6 +9,7 @@ window.watch=async({role,fast,interrupt})=>{
  $('role').value=role
  $('narrate').checked=$('subtitles').checked=$('hints').checked=true
  $('toggle').checked=role==='Father'
+ $('extras').checked=!fast
  unlock();await audio.resume();await Promise.all(Object.values(loads))
  const errors=[]
  // The last 12 ms of the recorded tail are faded in say().
@@ -95,9 +96,9 @@ with tempfile.TemporaryDirectory(dir='.') as tmp, sync_playwright() as pw:
   p.set_content(html)
   events=p.evaluate('opt=>watch(opt)',dict(role=role,fast=bool(fast),interrupt=not fast))
   assert not errors,errors
-  excluded={'guide','bear'} if fast else {'finger'}
+  excluded={'guide','bear','noHurry','door','last'} if fast else {'finger'}
   assert [e['id'] for e in events]==[k if k!='guide' or not fast else 'finger'
-    for k in expected if k!='finger' and (k!='bear' or not fast)]
+    for k in expected if k!='finger' and (k=='guide' or k not in excluded)]
   for e in events:
    k=e['id']
    assert k not in excluded and e['scene'].rsplit('/',1)[0]==expected[k],e

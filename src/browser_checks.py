@@ -55,12 +55,12 @@ with sync_playwright() as pw:
  p.click('#gear')
  p.locator('#vol').press('Home')
  p.locator('#speech').press('End')
- for key in ['narrate','subtitles','hints','toggle','soft','still']:
+ for key in ['narrate','subtitles','extras','hints','instant','toggle','soft','still']:
   p.locator('#'+key).press('Space')
  p.select_option('#role',label='Father')
  p.reload()
  p.click('#gear')
- assert p.evaluate('[vol.value,speech.value,narrate.checked,subtitles.checked,hints.checked,toggle.checked,soft.checked,still.checked,role.value]')==['0','100',False,True,False,True,True,True,'Father']
+ assert p.evaluate('[vol.value,speech.value,narrate.checked,subtitles.checked,extras.checked,hints.checked,instant.checked,toggle.checked,soft.checked,still.checked,role.value]')==['0','100',False,True,True,False,True,True,True,True,'Father']
  p.click('#restart');p.click('#cancel');assert p.is_visible('#back')
  p.close()
  p=load('''localStorage.world3=JSON.stringify({vol:'bad',speech:999,narrate:[],subtitles:'false',role:'unknown'})''')

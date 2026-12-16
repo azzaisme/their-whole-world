@@ -12,6 +12,9 @@ for key, line in dialogue.items():
  lengths.extend(len(sentence.split()) for sentence in re.split(r"[.!?]+", line) if sentence.strip())
 assert min(lengths) == 1 and max(lengths) >= 16, "Check the rhythm of the candle dialogue"
 src=Path('game.js').read_text().replace("from './","from '../").replace('requestAnimationFrame(frame)','void 0')
+# Observe actual score calls without changing the shipping audio graph.
+src=src.replace('function piano(f, d, amp) {',
+ 'function piano(f, d, amp) { window.noteTrace?.push([t,f,d,amp]);')
 src+="""
 let released=new Set(),history=[],duration=0,paused=0,records=[],lastId,stuck=0
 window.levelCheck=async()=>{
@@ -755,6 +758,159 @@ window.physicsCheck=()=>{
   return results
 }
 
+window.initiative=()=>{
+ $('narrate').checked=$('toggle').checked=false
+ const report={}
+ for(const chapter of [1,4,5,6]){
+  mode='game';init(chapter);dt=1/30
+  const palm=(o,j)=>o.arms[j].userData.fore.localToWorld(new V(0,-.294,0))
+  for(let i=0;i<30*210&&!fade;i++){
+   let name=visitName()
+   if(release&&held)up()
+   else if(hint&&!held && !(C===1 && stage===3 && !name) && !(name==='highFive'&&visit.wait<2.2))down()
+   time+=dt;playScene();shot=-1
+   if(name==='beckon' && name===visitName()){
+    report.start??=K.pos.distanceTo(P.pos)
+    report.return=K.pos.distanceTo(P.pos)
+   }
+   if(name==='nestle' && visit.age>1)report.hug=true
+   if(name==='highFive'&&visit.wait>1.4&&!visit.running)report.raised=palm(K,0).y-K.arms[0].getWorldPosition(new V()).y
+   if(name==='shoulder' && visit.age>2.8 && visit.age<5.05){
+     const target=P.arms[1].getWorldPosition(new V()).lerp(K.arms[0].getWorldPosition(new V()),.53)
+     target.y-=.253;target.z+=.238
+     const gap=palm(K,0).distanceTo(target)
+     report.adultGap=palm(P,1).distanceTo(target)
+     report.teenStart??=gap
+     report.offer=gap
+   }
+   if(name==='lastLook'&&Math.abs(visit.age-8)<.02)report.goodbye=palm(K,1).distanceTo(P.body.localToWorld(new V(-.24,1.15,.055)))
+  }
+ }
+ if(!report.hug || !(report.start-report.return>.16 && report.raised>.12 &&
+    report.teenStart-report.offer>.08 && report.adultGap>.14 && report.goodbye<.03))throw Error('Child initiative '+JSON.stringify(report))
+ return report
+}
+window.cueTrial=()=>{
+ const out=[]
+ $('narrate').checked=false
+ $('hints').checked=true
+ $('still').checked=false
+ for(const [confidence,instant] of [[0,false],[1,false],[-1,false],[0,true]]){
+   $('instant').checked=instant
+   mode='game';init(0);dt=1/30;guidance.confidence=confidence
+   let ready,light,full,reply,releaseAt
+   for(let i=0;i<40*30;i++){
+     time+=dt;playScene();shot=-1
+     if(hint)ready??=t
+     if(guidance.gleam)light??=t
+     if(cue.kind==='touch' && !full){full=t;down()}
+     if(cue.kind==='hold')reply??=t
+     if(release){if(cue.kind!=='release')throw Error('Missing release');releaseAt=t;up();break}
+   }
+   if(!releaseAt||reply-full>.04||!instant&&!(ready<light&&light<full))throw Error('Hint sequence '+[ready,light,full,reply])
+   out.push([confidence,instant,full-ready,reply-full,guidance.confidence])
+ }
+ $('instant').checked=false
+ if(!(out[1][2]>out[0][2] && out[0][2]>out[2][2] && !out[3][2]))throw Error('Adaptive hint timing '+out)
+ return out
+}
+window.rebuildCheck=({hz,colors})=>{
+ $('narrate').checked=$('toggle').checked=false
+ pointer=null;mode='game';init(2);dt=1/hz
+ const row=blocks.slice()
+ let order,prev,speed=0,miss=0,heldAt,frames=0
+ for(let i=0;i<hz*180;i++){
+  if(visitName()!=='rebuild'){
+    if(release&&held)up()
+    else if(hint&&!held){
+      if(!visitName()&&stage<3)choice=blocks.indexOf(row[+colors[stage]])-stage
+      down()
+    }
+  }
+  time+=dt;playScene();shot=-1
+  if(visitName()==='mess')order=blocks.slice()
+  if(visitName()==='garden')break
+  if(visitName()!=='rebuild'||!visit.pieces)continue
+  if(held||hint)throw Error('Rebuild needs input')
+  frames++
+  let j=Math.min(2,Math.floor(visit.age/10)),beat=visit.age-j*10
+  if(prev)for(let n=0;n<3;n++)speed=Math.max(speed,prev[n].distanceTo(blocks[n].position)*hz)
+  prev=blocks.map(b=>b.position.clone())
+  if(beat>=3.45 && beat<8.66){
+    const block=blocks[j]
+    for(let n=0;n<j;n++) {
+      const d=block.position.clone().sub(blocks[n].position)
+      if(Math.max(Math.abs(d.x),Math.abs(d.y),Math.abs(d.z))<.379)throw Error('Overlap '+visit.age)
+    }
+    for(const arm of K.arms){
+      const local=block.worldToLocal(arm.userData.fore.localToWorld(new V(0,-.294,0)))
+      let gap=Math.abs(Math.max(...local.toArray().map(Math.abs))-.19)
+      if(gap>miss){miss=gap;heldAt=[visit.age,local.toArray()]}
+    }
+  }
+ }
+ for(let j=0;j<3;j++)if(blocks[j]!==row[+colors[j]]||blocks[j]!==order[j]||blocks[j].position.distanceTo(new V(-.7,.22+j*.38,.26))>.001)throw Error('Tower incomplete')
+ if(speed>1.32 || miss>.047 || frames<hz*33)throw Error('Pickup '+[hz,speed,miss,heldAt,frames])
+ return {hz,colors,speed,miss,frames}
+}
+window.bedCheck=(route,wait)=>{
+ $('role').value=route
+ $('narrate').checked=$('toggle').checked=false
+ $('hints').checked=true
+ mode='game';init(7);dt=1/30
+ let pauseAt,credit,offer,part
+ for(let i=0;i<30*210&&!fade&&C===7;i++){
+   if(!pauseAt && stage===1 && u>7){pauseAt=t;credit=u;up()}
+   else if(pauseAt && t-pauseAt<1.6){
+     if(u!==credit)throw Error('Lost contact credit')
+   }else if(release&&held){
+      if(stage===1)offer??=t
+      if(!wait||!stage)up()
+   }else if(hint&&!held)down()
+   if(props.restAt && !part){part=t;down();if(held)throw Error('Hand reclaimed')}
+   time+=dt;playScene();shot=-1
+ }
+ if(!fade || !offer || !part || t-part<11.95 || wait && part-offer<4.7 || !wait && part-offer>.1)
+   throw Error('Failed bedside '+[offer,part,fade,t])
+ return [route,wait,part-offer,t-part]
+}
+window.finalCheck=()=>{
+ mode='game';init(8);dt=1/30
+ $('narrate').checked=false
+ for(let i=0;i<30*50&&mode==='game';i++){
+  time+=dt;playScene();cameraBeat(true,false,false);cradleMotion()
+  if(t<28&&lens.vista>.01)throw Error('Early wide shot')
+ }
+ if(t<43||t>43.1||mode!=='loop'||!save.done)throw Error('Finale '+[mode,t])
+ return [mode,t]
+}
+
+window.nurseryCheck=()=>{
+ const family=[4,3,2,1,0,4,2,0]
+ const takes=[]
+ for(const chapter of [0,8]){
+   mode='game';init(chapter);dt=1/30
+   save.song=family.slice()
+   window.noteTrace=[]
+   let start
+   for(let i=0;i<19*30;i++){
+     time+=dt;playScene();shot=-1
+     if(musicStarted)start??=t
+   }
+   takes.push({notes:window.noteTrace,start})
+   delete window.noteTrace
+ }
+ const [first,last]=takes
+ if(first.notes.length!==4 || last.notes.length!==12 ||
+    JSON.stringify(first.notes)!==JSON.stringify(last.notes.slice(0,4)) ||
+    !(first.start>first.notes[3][0] && last.start>last.notes[11][0]))
+   throw Error('Unmatched nursery music '+JSON.stringify(takes))
+ for(let i=0;i<8;i++){
+   if(Math.abs(last.notes[i+4][1]-523.25*2**(pentatonic[family[i]]/12))>.01)
+      throw Error('Lost family note '+i)
+ }
+ return takes.map(({notes,start})=>[notes.length,start])
+}
 window.runStart=(r)=>{
  $('role').value=r;mode='menu';start();menu.hidden=true;mode='game';init(0)
  released.clear();duration=0;paused=0;history=[];records=[];lastId='';stuck=0
@@ -1100,5 +1256,14 @@ with sync_playwright() as w:
   print('Physics',p.evaluate('physicsCheck()'),flush=True)
   print('Tower',p.evaluate('towerCheck()'),flush=True)
   for hz in (30,60):print('Motion',hz,p.evaluate('motionCheck',hz),flush=True)
+  print('Initiative',p.evaluate('initiative()'),flush=True)
+  print('Hint delay',p.evaluate('cueTrial()'),flush=True)
+  for i,colors in enumerate(['012','021','102','120','201','210']):
+   print('Rebuild',p.evaluate('rebuildCheck',dict(hz=(30,60,120)[i%3],colors=colors)),flush=True)
+  for route in ('Mother','Father'):
+   for wait in ('true','false'):
+    print('Bedside',p.evaluate(f"bedCheck('{route}',{wait})"),flush=True)
+  print('Music',p.evaluate('nurseryCheck()'),flush=True)
+  print('Ending',p.evaluate('finalCheck()'),flush=True)
  b.close()
 temp.cleanup()
