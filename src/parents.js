@@ -107,14 +107,32 @@ function form(role,age,bed,cradle,spine){
     indices[i*4+1]=to
     weights[i*4]=1-w
     weights[i*4+1]=w
+    if(dress && part===1 && y<1.64){
+      // Release the locks below the ears from the rigid head rotation.
+      indices[4*i]=16
+      indices[4*i+1]=1
+      weights[4*i+1]=T.MathUtils.smoothstep(y,1.20,1.64)
+      weights[4*i]=1-weights[4*i+1]
+    }
+    if((from===2 || from===7) && to===from+1 && w>0 && w<1){
+      // Linear blends flatten a bent elbow. Preserve the cross section
+      // at the crease with a frame halfway around the bend.
+      const mid=3.4*w*(1-w)
+      indices[4*i+2]=from===2 ? 17 : 18
+      weights[4*i]*=1-mid
+      weights[4*i+1]*=1-mid
+      weights[4*i+2]=mid
+    }
     if(part===3 && w>0){
       const side=T.MathUtils.smoothstep(x,-.21,.21)
       indices[i*4+1]=12
       indices[i*4+2]=13
       weights[i*4+1]=(1-side)*w
       weights[i*4+2]=side*w
-      if(y<.55){
-        const drape=1-T.MathUtils.smoothstep(y,.432,.55)
+      if(y<.76){
+        // Leave more fabric free on the back. The front follows the
+        // thigh until just above the knee, then hangs from the lap.
+        const drape=1-T.MathUtils.smoothstep(y,.447,.74-.15*T.MathUtils.smoothstep(z,-.13,.15))
         indices.set([12,13,14,15],4*i)
         weights.set([(1-side)*(1-drape),side*(1-drape),(1-side)*drape,side*drape],4*i)
       }
@@ -285,7 +303,7 @@ export function fitParent(actor,role,{years=25,bed=false,cradle=false}={}){
   model.castShadow=model.receiveShadow=true
   model.frustumCulled=false
   root.add(model)
-  const bones=Array.from({length:16},()=>new T.Bone())
+  const bones=Array.from({length:19},()=>new T.Bone())
   const skeleton=new T.Skeleton(bones)
   model.bindMode=T.DetachedBindMode
   model.bind(skeleton,new M())
@@ -363,11 +381,34 @@ export function fitParent(actor,role,{years=25,bed=false,cradle=false}={}){
     if(side)m.multiply(local.makeRotationZ(-side*Math.PI/2))
     return m.multiply(offset.makeTranslation(-x,-y,-z))
   }
+  const qa=new T.Quaternion(),qb=new T.Quaternion(),sc=new V(),v=new V()
+  const hinge=new V(),vert=new V(0,1,0)
+  function crease(j,i,side){
+    const upper=matrices[j],lower=matrices[j+1]
+    upper.decompose(a,qa,s)
+    lower.decompose(b,qb,sc)
+    hinge.set(side*.48,1.358,0)
+    a.copy(hinge).applyMatrix4(upper)
+    b.copy(hinge).applyMatrix4(lower)
+    matrices[17+i].compose(a.lerp(b,.5),qa.slerp(qb,.5),s.lerp(sc,.5))
+      .multiply(offset.makeTranslation(-hinge.x,-hinge.y,0))
+  }
   rig.fit=()=>{
     updatePortrait()
     root.updateWorldMatrix(true,true)
     inverse.copy(root.matrixWorld).invert()
     place(1,head,0,1.708,0)
+    if(mother){
+      // Bend around the nape. Gravity keeps the ends hanging when
+      // looking down at the baby, or tipping forward to pick up a toy.
+      const hair=matrices[16]
+      matrices[1].decompose(a,qa,s)
+      a.set(0,1.642,-.154).applyMatrix4(matrices[1])
+      v.copy(vert).applyQuaternion(qa)
+      qb.setFromUnitVectors(v,vert)
+      q.identity().slerp(qb,.72).multiply(qa)
+      hair.compose(a,q,s).multiply(offset.makeTranslation(0,-1.642,.154))
+    }
     if(cradle){
       matrices[0].multiplyMatrices(inverse,rig.pivot.matrixWorld)
         .multiply(offset.makeTranslation(0,0,-.032)).multiply(local.makeRotationX(.195))
@@ -400,6 +441,7 @@ export function fitParent(actor,role,{years=25,bed=false,cradle=false}={}){
         place(j+3,leg.userData.knee,side*.106,.455,0)
         place(j+4,leg.userData.shoe,side*.106,.059,0)
       }
+      crease(j,i,side)
       if(mother){
         matrices[12+i].copy(matrices[j+2])
         const hem=matrices[14+i].copy(matrices[12+i])
@@ -414,6 +456,19 @@ export function fitParent(actor,role,{years=25,bed=false,cradle=false}={}){
           local.copy(matrices[0]).multiply(offset.makeTranslation(0,.716,.374))
             .multiply(offset.makeScale(1.02,.77,.73)).multiply(offset.makeTranslation(0,-.409,0))
           for(let n=0;n<16;n++)hem.elements[n]=T.MathUtils.lerp(hem.elements[n],local.elements[n],actor.motion.sit)
+        }else{
+          // When squatting, drop the hem around the knees. Rotating
+          // it with the thigh lifts the front and exposes the legs.
+          const leg=actor.legs[i]
+          a.set(0,0,0).applyMatrix4(leg.matrixWorld).applyMatrix4(inverse)
+          b.set(0,0,0).applyMatrix4(leg.userData.knee.matrixWorld).applyMatrix4(inverse)
+          const bend=T.MathUtils.smoothstep((b.z-a.z)/actor.s,.21,.338)
+          if(bend){
+            const size=actor.s
+            local.makeScale(1.04*size,.83*size,1.18*size)
+            local.setPosition(a.x-side*.106*size,a.y-.578*size,a.z+.50*(b.z-a.z))
+            for(let n=0;n<16;n++)hem.elements[n]=T.MathUtils.lerp(hem.elements[n],local.elements[n],bend)
+          }
         }
       }
     }

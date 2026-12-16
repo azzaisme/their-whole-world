@@ -490,8 +490,35 @@ window.towerCheck=()=>{
 }
 window.motionCheck=hz=>{
  const peak={},counts={}
+ const seams=new WeakMap()
+ // Follow real vertices on both sides of each elbow. Angles alone
+ // cannot catch a detached sleeve or a broken bind matrix.
+ function checkFit(actor){
+   const mesh=actor.root.userData.portrait
+   if(!mesh)return
+   actor.root.userData.fit()
+   if(!seams.has(mesh)){
+     const {skinIndex,skinWeight}=mesh.geometry.attributes
+     const edge=[[],[]]
+     for(let j=0;j<skinIndex.count;j++){
+       const arm=skinIndex.getZ(j)-17
+       if(arm>=0 && arm<2 && skinWeight.getZ(j)>.47)edge[arm].push(j)
+     }
+     if(edge.some(row=>row.length<3))throw Error('Unbound elbow '+mesh.name)
+     seams.set(mesh,edge)
+   }
+   const point=new V()
+   for(const [j,row] of seams.get(mesh).entries()){
+     const elbow=actor.arms[j].userData.fore.getWorldPosition(new V())
+     for(let k=0;k<row.length;k+=Math.max(1,Math.floor(row.length/12))){
+       mesh.getVertexPosition(row[k],point).applyMatrix4(mesh.matrixWorld)
+       check('sleeve',point.distanceTo(elbow)/actor.s,.17)
+     }
+   }
+ }
  $('narrate').checked=$('toggle').checked=$('hints').checked=false
  $('role').value=hz===60?'Father':'Mother'
+ $('firstParent').value=hz===60?'Mother':'Father'
  const palm=(actor,i)=>actor.arms[i].userData.fore.localToWorld(new V(0,-.294,0))
  // Measure world-space constraints, including the intervals in which
  // nothing should move. A continuous but sliding foot can pass a speed test.
@@ -544,6 +571,7 @@ window.motionCheck=hz=>{
         for(const {palm} of hero.userData.sleeves)
           check('rail',Math.abs(palm.getWorldPosition(new V()).y-1.277),.025)
       }
+      if(C===8 && grand?.root.visible && i%6===0)checkFit(grand)
       if(C===8 && t>=30)break
       continue
     }
@@ -578,7 +606,39 @@ window.motionCheck=hz=>{
         const upper=e.clone().sub(arm.getWorldPosition(new V()))
         const fore=palm(actor,j).sub(e)
         check('elbow',upper.angleTo(fore)*180/pi,146)
+        // A legal bend can still put the whole forearm through the
+        // chest. Test against an inner torso in the actor's own frame.
+        const end=actor.body.worldToLocal(palm(actor,j))
+        const mid=actor.body.worldToLocal(e.clone())
+        const direction=mid.clone().sub(arm.position).normalize()
+        check('behind',-direction.z,.825)
+        check('across',direction.x*(j?-1:1),.85)
+        const id=(actor===P?'parent':actor===K?'child':'partner')+j
+        track(id+'Elbow',e,4.25)
+        for(const f of [0,.25,.5,.75,1]){
+          const pt=mid.clone().lerp(end,f)
+          const dy=Math.max(.84-pt.y,pt.y-1.30,0)
+          check('torso',.22-Math.hypot(.86*pt.x,pt.z,dy),.068)
+        }
+        if(C===6){
+          const leg=actor.legs[j]
+          for(const node of [leg.userData.knee,leg.userData.shoe]){
+            const p=node.getWorldPosition(new V())
+            const d=Math.hypot(Math.max(0,Math.abs(p.x-.149)-.344),
+              Math.max(0,Math.abs(p.z-.77)-.435),Math.max(0,p.y-.63))
+            check('carton',.11-d,.012)
+          }
+        }
       }
+      if(i%6===0)checkFit(actor)
+    }
+    if(C===1 && stage<=1 && stage>=0 && !action && joined && !release){
+      const hand=K.head.worldToLocal(palm(P,1))
+      check('temple',.315-hand.length(),.047)
+    }
+    if(C===5 && action==='brew' && visit.age>3.4 && visit.age<12.8){
+      const handle=props.pot.localToWorld(new V(-.276,.164,0))
+      check('teapot',palm(P,1).distanceTo(handle),.036)
     }
     // Mid-stance, on straight sections only. Check each supporting
     // shoe through an actual stride, excluding toe-off and turns.
@@ -673,7 +733,7 @@ window.motionCheck=hz=>{
  }
  for(const key of ['baby','wrist','lunch','seatedCup','keepsake','bedside'])
    if(!(counts[key]>hz*10))throw Error('Missing motion samples '+key)
- for(const key of ['walkDrop','walkTilt','walkKnee','turnGrip','rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
+ for(const key of ['sleeve','behind','across','torso','carton','temple','teapot','walkDrop','walkTilt','walkKnee','turnGrip','rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
    if(!(counts[key]>=hz*.25))throw Error('Missing pose samples '+key)
  return peak
 }
@@ -1341,6 +1401,9 @@ with sync_playwright() as w:
    print('Skin',p.evaluate('skinCheck()'),flush=True)
    print('Light',p.evaluate('lightCheck()'),flush=True)
    p.evaluate("runStart('Mother')")
+  else:
+   print('Mother transfer',p.evaluate('transferCheck()'),flush=True)
+   p.evaluate("runStart('Father')")
   export='export' in sys.argv and name=='Mother'
   result=p.evaluate("run('album')" if export else "run('skip')")
   print(name,result,flush=True)

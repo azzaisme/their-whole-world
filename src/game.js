@@ -2886,7 +2886,11 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   // Short side steps keep both hands facing the tower, even on the
   // way back for another block. Project the stride into the feet's frame.
   const shuffle = o===K && visitName()==='rebuild'
-  if (traveling && !rider && !backing && !shuffle) yaw = Math.atan2(dx, dz)
+  // The last steps into a cuddle are side steps. Keep the child's
+  // chest facing the parent as the feet close the remaining gap.
+  const gathering = C===1 && o===K && stage===3 && !visitName()
+  if (gathering) yaw = facing(o.pos,P.pos)
+  if (traveling && !rider && !backing && !shuffle && !gathering) yaw = Math.atan2(dx, dz)
   if (shuffle && traveling) {
     m.across = dz/(dist*s)
     m.ahead = -dx/(dist*s)
@@ -3139,7 +3143,7 @@ function settle(o) {
     // tight turn. Give the rider's wave and the parent's reach time to land.
     const freeHand = visitName()==='highFive' && arm===o.arms[0]
     const followingBar = C===4 && o===K && !freeHand && a.aim && a.wasAiming && arc<.24
-    const speed = followingBar ? 13 : C===7 ? 3.5 : C===5 ? 4.7 : 6.2
+    const speed = followingBar ? 13 : C===7 ? 3.5 : C===5 ? 4.7 : a.clasp || C===2 || C===4 ? 6.2 : 5.2
     const gain = Math.min(response(a.aim ? (a.wasAiming ? (a.clasp ? 40 : 24) : 10) : 8), dt*speed/arc)
     a.last.slerp(arm.quaternion, gain)
     arm.quaternion.copy(a.last)
@@ -3155,7 +3159,7 @@ function settle(o) {
       const v=a.travel??={last:new V(),end:new V(),pivot:new V(),from:new V(),to:new V(),
         turn:new T.Quaternion(),basis:new T.Quaternion(),ready:false}
       const end=f.localToWorld(v.end.set(0,-.294,0))
-      const gap=v.last.distanceTo(end),limit=(C===7 ? 2.42 : C===5 ? 3.4 : 4.75)*dt
+      const gap=v.last.distanceTo(end),limit=(C===7 ? 2.42 : C===5 ? 3.4 : 3.96)*dt
       if(v.ready && gap>limit && gap<1.6){
         arm.getWorldPosition(v.pivot)
         v.from.subVectors(end,v.pivot).normalize()
@@ -5937,7 +5941,7 @@ function heldFraction() {
     return stage === 0 ? progress * 0.13 : 0.13 + 0.87 * progress
   if (C === 6 && (stage < 2 || stage >= 10)) return (stage >= 10 ? 0.5 : 0) + 0.5 * progress
   if (C === 7 && stage === 1) return cl(u / 24)
-  if (C === 1 && stage === 3) return cl(1 - Math.abs(K.pos.x - P.pos.x - .39) / 1.23)
+  if (C === 1 && stage === 3) return cl(1 - Math.abs(K.pos.x - P.pos.x - .515) / 1.23)
   if (C === 5 && stage === 1) return cl(u / 6.2)
   return progress
 }
@@ -6595,9 +6599,15 @@ function prepareNursery() {
     C = 8
     reachAmt = 0
   }
+  prepared.parent=currentParent()
+  prepared.child=role
   world = new T.Scene()
 }
 function init(c) {
+  // A restart during the ward can leave a prebuilt nursery from
+  // another family. Never restore that family's models or joints.
+  if(prepared && (prepared.parent!==currentParent() || prepared.child!==$('role').value))
+    prepared=null
   if (menu.classList.contains('listening')) stopPrologue()
   if (c === 7 && !prepared) prepareNursery()
   hush()
@@ -6785,7 +6795,7 @@ function init(c) {
       [-1.54, 1],
       [-1.74, 0.88],
       [-5, 0.95],
-      [-5, 0.7],
+      [-5.17, 1.04],
       [-1.9, 1],
       [-1.93, 1.34],
       [-2.6, 1.51],
@@ -6834,12 +6844,17 @@ function init(c) {
   }
   if (C == 2 || C == 5 || C == 6) {
     blocks = [rust, green, honey].map((c, i) => box(-0.37 + i * 0.47, 0.22, 1.42, 0.38, 0.38, 0.38, c))
+    // Enough room to get a hand behind the first cube without
+    // pulling it through the knees on the way up.
+    if(C===2){blocks[0].position.z=1.735;blocks[1].position.z=1.537}
     if (C >= 5) blocks.forEach((b, i) => b.position.set(-2.55 + i * 0.4, 0.2, -0.1))
     if (C == 6) {
-      props.slots = [new V(0.021, 0.682, 0.974), new V(0.129, 0.863, 0.554)]
-      box(0.18, 0.3, 0.77, 1, 0.6, 0.87, 0xbe8651)
-      box(0.18, 0.61, 0.77, 0.91, 0.04, 0.78, oak)
-      for (let i of [-1, 1]) box(0.18 + i * 0.62, 0.72, 0.77, 0.36, 0.04, 0.87, honey).rotation.z = i * 0.6
+      props.slots = [new V(.083,.682,.974), new V(.098,.863,.554)]
+      // Fold the flaps down the unoccupied sides. Both people can
+      // lean in from the ends without cutting through a flap.
+      box(.149,.3,.77,.688,.6,.87,0xbe8651)
+      box(.149,.61,.77,.635,.04,.78,oak)
+      for(const i of [-1,1])box(.149,.465,.77+i*.49,.688,.312,.032,honey).rotation.x=-i*.302
     }
   }
   decorate()
@@ -7008,7 +7023,8 @@ function propSet() {
 // A little paper sky lives indoors while the child is small. The same
 // five notes as the nursery window hang from the cloud like raindrops.
 function paperSky() {
-  const mobile = group(1.91, 3.04, -2.166)
+  // Leave headroom on the walk to the height chart, even at full swing.
+  const mobile = group(1.18, 3.28, -2.166)
   const cloud = group(0, -0.27, 0, mobile)
   const blueGrey = 0x9dbfc1
   for (const [x, y, r] of [
@@ -7481,7 +7497,7 @@ function interlude() {
         lean = .12 * sin(age * 2)
         reach = 1.15 * through(.53,.85)
         tilt = .38 * through(.49,.86)
-        if (age > 2.62) childTo(p.x+.39,p.z,.16*ease((age-2.62)/.53))
+        if (age > 2.62) childTo(p.x+.515,p.z,.16*ease((age-2.62)/.53))
         break
       case 'nestle':
         tilt = .43+.058*arc
@@ -7490,15 +7506,18 @@ function interlude() {
         reach = 1.18
         break
       case 'measure':
-        ky=facing(k,new V(2.3,0,-2.19))
-        if(age>.86) childTo(2.3,-2.19,.414*ease((age-.86)/.53))
-        walkTo(1.91, -2.235, 0.61)
+        ky=age<.68 ? facing(k,p) : facing(k,new V(2.3,0,-2.19))
+        tilt=.45*(1-ease((age-.27)/.48))
+        // Unfold both arms before turning away from the child's face.
+        if(age>.94) childTo(2.3,-2.19,.414*ease((age-.94)/.53))
+        if(age>.67)walkTo(1.91, -2.235, .61*ease((age-.67)/.45))
+        else yaw=1.54
         if (r > 0.5 && !kw) {
           ky = 0.75
           yaw = 2.46
           tilt = .32*through(.46,.56)*(1-through(.78,.89))
           nod = .06-.15*through(.62,.84)
-          if (r<.84) pt = new V(2.21+.14*through(.649,.69),1.08,-2.67)
+          if (r<.84 && !pw && cos(P.root.rotation.y-yaw)>.93) pt = new V(2.21+.14*through(.649,.69),1.08,-2.67)
         }
         if (cross(11)) {
           props.newMark.visible = true
@@ -7610,9 +7629,11 @@ function interlude() {
           if(gather>.35) kt = new V(4.54,.34,1.76)
         }
         if (!out) {
-          kr = 0.89
-          reach = 0.85
-          grip = r < 0.26
+          // Wait for both turns before reaching across the path.
+          const turn=through(.075,.15)*(1-through(.215,.29))
+          kr = .23 + .56*turn
+          reach = .13 + .56*turn
+          grip = r>.12 && r<.245
         }
         break
       }
@@ -7687,11 +7708,11 @@ function interlude() {
           m.rotation.y = heading * through(0.31, 0.43) + (give ? direction * (1 - through(0.31, 0.43)) : 0)
         if (give && !food && r > 0.85) m.scale.setScalar(Math.max(0.001, 1 - through(0.85, 1)))
         const link = m.position.clone().add(new V(0, gripOffset, 0))
-        if (!pw && (!give || r < 0.817)) pt = link
         // Set the feet, then sink through the knees before picking up
         // lunch or the daisy. The shoulders lead the turn back to the child.
         if (!pw && visit.running) visit.arrived ??= age
         const bend = ease((age-(visit.arrived ?? age))/.63)
+        if (!pw && (give ? r<.817 : bend>.52 && cos(P.root.rotation.y-yaw)>.88)) pt = link
         tilt = give ? .104+.39*f : bend*mix(.914,.108,f)
         kr = give ? 1.2 : 0.45
         kn = 0.23
@@ -7800,7 +7821,7 @@ function interlude() {
         if (brew) walkTo(-1.79, 1.37, 0.54)
         else if (r>.204) walkTo(.217,-.925,.63)
         if (brew) {
-          yaw = -0.84
+          yaw = -.56
           tilt = .34+.256*through(.925,1)
           // A level lift, a sustained pour, then return the pot before
           // reaching for the cup. Anchor the stream at the moving lip.
@@ -7810,12 +7831,14 @@ function interlude() {
           pot.position.set(-1.89+.098*tiltPot,.829+.45*lift,1.95+.13*lift)
           pot.rotation.z = -.76*tiltPot
           pourTea(age-6.91)
-          pt = pot.localToWorld(new V(-.276,.164,0))
-          pt.lerp(m.localToWorld(new V(.106,0,0)),through(.94,1))
+          if (!pw && cos(P.root.rotation.y-yaw)>.9) {
+            pt = pot.localToWorld(new V(-.276,.164,0))
+            pt.lerp(m.localToWorld(new V(.106,0,0)),through(.94,1))
+          }
         } else {
           // Finish the reach facing the table, then turn with the cup.
           if (!visit.from) visit.from = m.position.clone()
-          if (r < .204) yaw = -.84
+          if (r < .204) yaw = -.56
           tilt = (.34+.256*(1-through(.065,.154)))*(1-through(.07,.2))
           kn = 0.49 - 0.3 * q
         }
@@ -7838,8 +7861,8 @@ function interlude() {
       case 'wrap': {
         const m = props.frame
         focus = m
-        walkTo(name === 'album' ? -1.3 : -0.55, name === 'album' ? 1.38 : 0.99, 0.46)
-        childTo(0.71, 1.21, 0.47)
+        walkTo(name === 'album' ? -1.3 : -.645, name === 'album' ? 1.38 : 0.99, 0.46)
+        childTo(.941,1.19,.47)
         if (!visit.from) visit.from = m.position.clone()
         if (name==='album') {
           yaw = mix(-.55,facing(p,k),through(.43,.73))
@@ -7861,10 +7884,13 @@ function interlude() {
         const m = save.keepsake === 'bear' ? toy : blocks[1]
         if (!visit.from) visit.from = m.position.clone()
         // Let the child take the last step back from the doorway.
-        if(name==='pick') childTo(.67,.781,.53)
+        if(name==='pick') childTo(.939,save.keepsake==='bear'?1.117:.722,.53)
         else if(name==='carry' || r<.33)childTo(3.036,-1.955,.56)
         else childTo(2.873,-1.767,.32)
-        walkTo(name === 'pick' ? -0.46 : 2.56, name === 'pick' ? 1.06 : -1.405, 0.51)
+        // Round the back corner of the carton before joining the child.
+        if(name==='pick')walkTo(-.58,1.06,.51)
+        else if(name==='carry' && p.z>.017)walkTo(-.58,.005,.61)
+        else walkTo(2.56,-1.405,.57)
         // Resolve the keepsake after posing the child, including the
         // turn at the door. One arm stays wrapped around it in the hug.
         kn = 0.24
@@ -7909,7 +7935,7 @@ function interlude() {
         if (visit.running || !pw) yaw = pw ? facing(p, new V(x, 0, z)) : name === 'picture' ? -1.55 : name==='marks' ? 3.04 : 2.7
         nod = name === 'chair' ? 0.43 : 0.08
         if (name === 'marks' && !pw) pt = new V(2.28,1.34+.45*through(.24,.5),-2.66)
-        if (name === 'picture' && !pw) {
+        if (name === 'picture' && !pw && cos(P.root.rotation.y-yaw)>.95) {
           tilt=.12
           pt=props.board.localToWorld(new V(.092,-.084,.104))
         }
@@ -7980,7 +8006,9 @@ function interlude() {
       const wall = props.board.localToWorld(new V(0, 0, 0.079))
       drawPad.position.set(0, 0.053, 1.03).lerp(center, lift).lerp(wall, press)
       drawPad.position.y += 0.088 * sin(pi * lift)
-      drawPad.rotation.set((-pi / 2) * (1 - lift), mix(-pi / 2, P.root.rotation.y - pi, lift), 0, 'YXZ')
+      // Root yaw is continuous over multiple revolutions. Use the
+      // shortest turn while lifting so the two edges never swap hands.
+      drawPad.rotation.set((-pi / 2) * (1 - lift), -pi/2 + Math.atan2(-cos(P.root.rotation.y),sin(P.root.rotation.y))*lift, 0, 'YXZ')
       drawPad.quaternion.slerp(props.board.getWorldQuaternion(new T.Quaternion()), press)
       props.scrap.visible = press < 0.57
       if (r < 0.964) {
@@ -8044,9 +8072,9 @@ function interlude() {
       const m = props.frame, lift = name==='album' ? through(.23,.406) : 1
       const lower = name==='wrap' ? through(.49,.84) : 0
       const carry = P.root.localToWorld(new V(0,1.196,.39))
-      m.position.lerpVectors(visit.from,carry,lift).lerp(new V(.07,.664,.88),lower)
+      m.position.lerpVectors(visit.from,carry,lift).lerp(new V(.038,.664,.88),lower)
       m.rotation.set(mix(-.19*lift,-pi/2,lower),pi+mix(-.55,Math.atan2(sin(P.root.rotation.y),cos(P.root.rotation.y)),lift),0,'YXZ')
-      if ((name==='album' && r>.135) || (name==='wrap' && r<.907)) {
+      if ((name==='album' && r>.135 && !pw && cos(P.root.rotation.y-yaw)>.96) || (name==='wrap' && r<.907)) {
         pc = [.213,-.213].map(x=>m.localToWorld(new V(x,-.043,.022)))
       }
     }
@@ -8061,6 +8089,7 @@ function interlude() {
     }
     if (name==='rebuild') rebuildTower(age)
     if (name==='nestle') embraceToddler()
+    if (name==='measure' && age<.63) embraceToddler(1-ease(age/.63))
     if (name==='rain') rubEyes(age-4.92,4.42)
     if (name==='surprise') {
       const wonder=through(0,.055)*(1-through(.11,.18))+.72*through(.73,.8)*(1-through(.88,.99))
@@ -8209,7 +8238,9 @@ function stackBlock(block, layer, amount) {
     // from the shoulder as the second hand comes under the far edge.
     const swing=ease((q-.213)/.273)
     block.position.x=mix(block.userData.from.x,block.position.x+(.432-.078*layer)*arc,swing)
-    block.position.z+=.187*sin(pi*cl(q/.56))**2
+    block.position.z+=.091*sin(pi*cl(q/.56))**2
+    // Only sweep forward once the lower edge is above its neighbour.
+    block.position.x+=.145*ease((q-.174)/.15)*(1-ease((q-.32)/.146))
   } else if(block.userData.from.x<.3) {
     block.position.x+=.197*arc*ease((q-.128)/.22)
   } else {
@@ -8256,7 +8287,7 @@ function goodbyeHug(offer,answer,squeeze){
     const body=person.body
     const pivot=new V(0,.82*person.s,0)
     const before=body.quaternion.clone()
-    const roll=(.139+.055*amount)*side
+    const roll=(.149+.067*amount)*side
     const delta=new T.Quaternion().setFromEuler(new T.Euler(pitch*amount,0,-roll,'ZXY'))
     body.quaternion.premultiply(delta)
     body.position.add(pivot.clone().applyQuaternion(before).sub(pivot.applyQuaternion(body.quaternion)))
@@ -8395,13 +8426,21 @@ function toddlerRise(progress, kneel=0) {
   }
 }
 
-function embraceToddler(){
+function embraceToddler(weight=1){
   // Face to face, the child's left shoulder meets the adult's right.
   // The child can reach the hem of the jumper, never the adult shoulders.
   for (let j=0;j<2;j++) {
     const side = j ? 1 : -1
-    touch(P,j,K.body.localToWorld(new V(-side*.224,1.238,-.035)))
-    touch(K,j,P.body.localToWorld(new V(-side*.154,.99,.154)))
+    const hug=(actor,point)=>{
+      const from=actor.arms[j].userData.fore.localToWorld(new V(0,-.294,0))
+      from.lerp(point,weight)
+      // Lead with open palms around the outside of each shoulder.
+      from.add(new V(side*.098,.045,0).applyQuaternion(actor.root.quaternion).multiplyScalar(sin(pi*weight)))
+      touch(actor,j,from,new V(side,-.68,.08))
+      actor.arms[j].userData.open=true
+    }
+    hug(P,K.body.localToWorld(new V(-side*.224,1.238,-.035)))
+    hug(K,P.body.localToWorld(new V(-side*.154,.99,.188)))
   }
 }
 
@@ -8620,7 +8659,7 @@ function crouch(bow) {
     (C === 2 && (stage < 6 || visitName() === 'pin')) ||
     (C === 6 && stage < 2) ||
     (C === 3 && !stage)
-  const gathering = C===1 && (stage===4 && visitName()!=='measure' || stage===3 && !visitName() && bow>0)
+  const gathering = C===1 && (stage===4 && (visitName()!=='measure' || visit.age<.34) || stage===3 && !visitName() && bow>0)
   const depth = gathering ? .348 : low ? ease((bow-.25)/.42)*(C===1 && stage>=0 ? .29 : .498) : 0
   // The legs straighten over the planted feet before the first stride.
   // Include scripted travel and the last short step onto a mark.
@@ -8790,21 +8829,47 @@ function touch(o, i, target, elbowPole) {
     axis = d.normalize(),
     down = new V(0, -1, 0)
   const pole = elbowPole || new V(i ? 0.54 : -0.54, -1, -0.32)
-  // During the near pickup the hand passes across the outward
-  // direction of the elbow. Sweep the elbow back to clear the block.
+  // The near cube starts beside the elbow. Keep the elbow outside
+  // the load until the other hand has taken the weight.
   if(C===2 && stage<3 && !visitName() && o===P && !i && blocks[stage]?.userData.from?.x<0)
-    pole.set(-.33,-.44,-1.3)
-  pole.addScaledVector(axis, -axis.dot(pole)).normalize()
+    pole.set(-.88,-.62,-.32)
+  // An arm aimed along its own elbow guide has no preferred bend.
+  // Steer around that singularity before it can reverse the elbow.
+  const side=i ? 1 : -1
+  if(!elbowPole){
+    const parallel=axis.dot(pole)/pole.length()
+    if(parallel>.82)pole.z-=.58*ease((parallel-.82)/.14)
+  }
+  pole.addScaledVector(axis,-axis.dot(pole))
+  if(pole.lengthSq()<1e-8)pole.set(side,0,0).addScaledVector(axis,-side*axis.x)
+  pole.normalize()
   // Leave room for the forearm and sleeve when a target comes in close.
   // At .18, these two links still have about 37 degrees between them.
   const a = 0.265,
     b = 0.298,
     r = T.MathUtils.clamp(len, .18, .561)
   const along = (r * r + a * a - b * b) / (2 * r)
-  const bend = axis
-    .clone()
-    .multiplyScalar(along)
-    .addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along)))
+  const radius=Math.sqrt(Math.max(0,a*a-along*along))
+  const bend=axis.clone().multiplyScalar(along).addScaledVector(pole,radius)
+  // When the hand crosses the chest, swivel around the reach axis.
+  // The hand stays on its target and both bone lengths stay constant.
+  const outer=side*(arm.position.x+bend.x)
+  if(!elbowPole && outer<.221 && bend.z<.215 && radius>.001){
+    const clear=new V(side,0,0).addScaledVector(axis,-side*axis.x)
+    const width=clear.length()
+    if(width>.02){
+      clear.divideScalar(width)
+      const margin=.219-.168*ease((Math.abs(bend.z)-.038)/.185)
+      const need=T.MathUtils.clamp((margin-side*(arm.position.x+axis.x*along))/(radius*width),-1,1)
+      const lateral=pole.dot(clear)
+      if(lateral<need){
+        pole.addScaledVector(clear,-lateral)
+        if(pole.lengthSq()<1e-6)pole.crossVectors(axis,clear)
+        pole.setLength(Math.sqrt(1-need*need)).addScaledVector(clear,need)
+        bend.copy(axis).multiplyScalar(along).addScaledVector(pole,radius)
+      }
+    }
+  }
   const wrist = axis.clone().multiplyScalar(r).sub(bend)
   arm.quaternion.setFromUnitVectors(down, bend.normalize())
   fore.quaternion.setFromUnitVectors(
@@ -8945,18 +9010,30 @@ function join(i, j, ratio = 0.53) {
     const axis = childShoulder.clone().sub(parentShoulder)
     const distance = axis.length()
     axis.normalize()
-    const a = P.s * 0.551, b = K.s * 0.551
+    // Keep the grip beside the reaching hand, away from the temple.
+    if(C===1)pt.z+=.084
+    const a = P.s * (C===1 ? .573 : .551), b = K.s * 0.551
     const along = distance * a / (a + b)
     const side = pt.clone().sub(parentShoulder)
     side.addScaledVector(axis, -side.dot(axis))
     const limit = Math.min(a,b) * Math.sqrt(Math.max(0, 1 - (distance / (a+b))**2))
     pt.copy(parentShoulder).addScaledVector(axis, along).add(side.clampLength(0, limit))
+    if(C===1){
+      // The toddler turns almost a quarter turn underneath this grip.
+      // Follow the outside shoulder instead of dragging a wrist over
+      // the face. Project onto both arms' reach as the feet wobble.
+      const hand=K.body.localToWorld(new V(-.392,1.762,.211))
+      pt.lerp(hand,.88)
+      pt.sub(parentShoulder).clampLength(0,.595).add(parentShoulder)
+      pt.sub(childShoulder).clampLength(0,b).add(childShoulder)
+    }
     P.arms[i].userData.clasp = K.arms[j].userData.clasp = true
   }
   joined = pt.clone()
   const open = (C === 1 || C === 3) && stage === 1 && release ? ease(waiting / 0.52) : 0
   touch(P, i, pt.clone().add(new V(-0.113 * open, 0.086 * open, 0)))
-  touch(K, j, pt.add(new V(0.136 * open, -0.044 * open, 0)))
+  touch(K, j, pt.add(new V(0.136 * open, -0.044 * open, 0)),
+    C===1 ? new V(-1,-.25,.57) : undefined)
 }
 let hint,
   focus,
@@ -9062,6 +9139,7 @@ function stepStory() {
           if (p.z >= front) nz = Math.max(nz, front)
         }
       }
+      if (C===6)avoid(-.54,.84,.027,1.523)
       if (C === 5 || C === 6) avoid(-3.35, -1.28, 1.42, 2.58)
       if (C === 7) {
         // Leave the visitor's swinging arms outside the side rails.
@@ -9242,7 +9320,7 @@ function stepStory() {
       ky = pi/2 * ease((progress-.07)/.82)
       kn = -.26*(1-ease(progress/.62))
       kr = 1.3
-      if (approach(-.09, .85, 1.72)) {
+      if (approach(-.09, .85, 1.72, .12)) {
         bow = .15
         connected = true
         if (charge(1.7)) change(1)
@@ -9294,7 +9372,7 @@ function stepStory() {
       bow = .38
       yaw = 1.72
       const speed = follow(props,'toddle',props.welcomed ? .43 : .18,8)
-      kw = +move(K, p.x + .39, p.z, speed)
+      kw = +move(K, p.x + .515, p.z, speed)
       if (!kw) change(4)
     } else {
       yaw = 1.53
@@ -9315,7 +9393,10 @@ function stepStory() {
       // parent away from the tower or pull the block back to the floor.
       if (progress>0 || approach(-0.52, 1.015, 1.89)) {
         hint = !h
-        yaw = 1.89
+        // Face the near cube before lifting it. Follow the load around
+        // to the tower rather than reaching backwards from the shoulder.
+        const nearSide=(m.userData.from ?? m.position).x<0
+        yaw = 1.89 - (nearSide ? .97 : .34)*(1-ease((progress-.37)/.31))
         reach = 1.3
         // Get the palm down to the block before moving it. Transfer the
         // load between hands at the crest instead of switching at the midline.
@@ -9415,8 +9496,10 @@ function stepStory() {
     if (!stage) {
       ky = mix(-0.98,1.67,ease((progress-0.07)/0.76))
       kr = 1.21
-      if (approach(k.x - 0.57, 0.86, 1.82)) {
-        connected = true
+      // Walk on the child's free side. Leave room for the lunchbox
+      // and let the child turn before closing the two inside hands.
+      if (approach(k.x - .34, k.z + .565, 1.55, .12)) {
+        connected = progress>.4
         if (charge(1.42)) change(1)
       }
     } else if (stage === 1) {
@@ -9430,7 +9513,8 @@ function stepStory() {
       }
       k.x = mix(props.schoolX ?? -4, 1.27, progress)
       k.z = mix(props.schoolZ ?? 0.44, 0.44, progress)
-      p.x = k.x - 0.57
+      p.x = k.x - .34
+      p.z = k.z + .565
       bow = 0.145 + 0.046 * sin(progress * pi)
       if (progress >= 1) {
         release = h
@@ -9642,8 +9726,8 @@ function stepStory() {
       props.carry = mix(props.carry, h && turn === 1 ? 1 : 0, response(9))
       if (h && turn === 1 && progress < 1) {
         const standZ = props.slots[j].z - 0.086
-        const remaining = Math.hypot(p.x + 0.47, p.z - standZ)
-        walk = +move(P, -0.47, standZ, Math.min(1.12 * props.carry, 0.115 + remaining * 3.4))
+        const remaining = Math.hypot(p.x + .565, p.z - standZ)
+        walk = +move(P, -.565, standZ, Math.min(1.12 * props.carry, 0.115 + remaining * 3.4))
         if (!walk) packStroke('lower', 3.45)
         if (progress === 1) here(j ? 'cloth' : 'paper', 0.14)
       }
@@ -9685,7 +9769,9 @@ function stepStory() {
       K.root.visible = false
       focus = props.frame
       if (stage === 5) {
-        if (approach(-0.44, 0.693, 1.46, 0.22) && charge(1.65)) change(6)
+        // Pass the back edge first on the return from the empty chair.
+        if(p.x>-.525 && p.z<.29)approach(-.554,-.11,1.46,0)
+        else if (approach(-.56,.693,1.46,.22) && charge(1.65)) change(6)
       } else {
         yaw = 1.45
         free()
@@ -9770,6 +9856,10 @@ function stepStory() {
       if(prepare)touch(P,1,palm.lerp(ready,prepare),new V(1,-.23,-.22))
     }
   }
+  if (C===1 && stage===3 && !visitName() && K.motion.balance) {
+    const close=ease((.815-p.distanceTo(k))/.295)
+    if(close)embraceToddler(close)
+  }
   if (connected) {
     join(1, 0, C == 1 ? 0.67 : 0.53)
   }
@@ -9790,13 +9880,20 @@ function stepStory() {
   if (C === 2 && stage < 3 && reach) {
     const m=blocks[stage]
     const q=ease((progress-.174)/.826)
-    const give=ease((q-.51)/.29), take=ease((q-.13)/.32)
+    // Keep the far hand clear until the block has cleared the chest.
+    const nearSide=m.userData.from?.x<0
+    const give=ease((q-.51)/.29), take=ease((q-(nearSide ? .25 : .2))/.24)
     for(let j=0;j<2;j++){
       const palm=P.arms[j].userData.fore.localToWorld(new V(0,-.294,0))
-      const near = m.userData.from?.x<0 ? mix(.032,-.184,ease((q-.239)/.242)) : -.188
-      const edge=m.localToWorld(new V(near,.153,j ? -.086 : m.userData.from?.x>.3 ? -.008 : .017))
+      const near = nearSide ? mix(.016,-.197,ease((q-.22)/.256)) : -.197
+      const edge=m.localToWorld(new V(near,.19,j ? -.086 : m.userData.from?.x>.3 ? -.008 : .017))
       const amount=j ? take : 1-give
-      if(amount>0) touch(P,j,palm.lerp(edge,amount))
+      if(amount>0){
+        // Lift the releasing hand over the top edge before unfolding.
+        palm.lerp(edge,amount)
+        if(!j)palm.y+=.108*sin(pi*give)
+        touch(P,j,palm)
+      }
     }
   }
   if (C===2 && stage===6 && visit.stage===5) {
