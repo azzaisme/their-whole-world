@@ -1,0 +1,421 @@
+// The source T-poses and garments were separate, unrigged meshes. The
+// offline fit uses a common bind pose for both actors. Keep the existing
+// solved palms, eye motion, foot contacts and nursery cloth simulation.
+import * as T from 'three'
+import models from './parents.json'
+import { skinShader,skinMaterial } from './skin.js'
+const V=T.Vector3, M=T.Matrix4
+// Packed bind mesh per role, little endian, base64. Positions are signed
+// 16-bit XYZ in 1/12500 world units. Faces are uint16 triangle indices.
+// Each skin record is seven bytes: sRGB, joint pair, blend, part ID
+// (base, hair, lower body, dress, face). The runtime adds the hem weights.
+function unpack(str,type){
+  const raw=atob(str), bytes=new Uint8Array(raw.length)
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+  return new type(bytes.buffer)
+}
+// Years of the parent we follow. The grown child begins the next
+// generation at 25. The hospital and final nursery share a birthday.
+export const parentYears=[25,26,28,30,32,39,46,55,55]
+
+function backCurve(age){
+  // A gently rounded upper spine, independent of the pelvis and knees.
+  const amount=age**1.68, angle=.205*amount
+  const sn=Math.sin(angle), cs=Math.cos(angle), pivot=1.058
+  const bend=point=>{
+    const y=point.y-pivot,z=point.z
+    point.y=pivot+y*cs-z*sn-.017*amount
+    point.z=y*sn+z*cs
+  }
+  return {amount,angle,bend}
+}
+
+function spectacles(head){
+  const metal=new T.MeshStandardMaterial({color:0x665044,roughness:.39,metalness:.44})
+  const ring=new T.TorusGeometry(.058,.0048,7,36)
+  const bar=(a,b)=>{
+    const span=b.clone().sub(a)
+    const part=new T.Mesh(new T.CylinderGeometry(.004,.004,span.length(),8),metal)
+    part.position.lerpVectors(a,b,.5)
+    part.quaternion.setFromUnitVectors(new V(0,1,0),span.normalize())
+    head.add(part)
+  }
+  for(const side of [-1,1]){
+    const lens=new T.Mesh(ring,metal)
+    lens.scale.y=.82
+    lens.position.set(side*.082,-.036,.202)
+    lens.rotation.y=side*.21
+    head.add(lens)
+    bar(new V(.139*side,-.031,.191),new V(.217*side,-.026,.003))
+  }
+  bar(new V(-.025,-.034,.215),new V(.025,-.034,.215))
+}
+
+function form(role,age,bed,cradle,spine){
+  const data=models[role], dress=role==='Mother'
+  const pos=Float32Array.from(unpack(data.position,Int16Array),x=>x/12500)
+  const attributes=unpack(data.skin,Uint8Array), faces=unpack(data.faces,Uint16Array)
+  const count=pos.length/3, indices=new Uint16Array(4*count), weights=new Float32Array(4*count)
+  const colors=new Float32Array(3*count), color=new T.Color()
+  const hide=new Uint8Array(count), faceMask=new Float32Array(count)
+  const tissueDepth=new Float32Array(count)
+  const vertex=new V()
+  const gown=new T.Color(0x86aab0)
+  const grey=new T.Color(dress?0xb8a59a:0xb8ada0)
+  for(let i=0;i<count;i++){
+    const a=7*i,x=pos[3*i],y=pos[3*i+1],part=attributes[a+6]
+    const from=attributes[a+3],to=attributes[a+4],w=attributes[a+5]/255
+    color.setRGB(attributes[a]/255,attributes[a+1]/255,attributes[a+2]/255,T.SRGBColorSpace)
+    const z=pos[3*i+2]
+    if(part===1){
+      // Grey begins at the temples. Vary adjacent locks less at the
+      // crown and leave some of the original colour even at 55.
+      const temple=T.MathUtils.smoothstep(Math.abs(x),.083,.195)
+      const lock=.5+.5*Math.cos(54*x+18*z-4*y)
+      const silver=T.MathUtils.clamp(age**1.78*(.258+.383*temple+.24*lock)+age*(1-age)*temple*.30,0,1)
+      color.lerp(grey,silver)
+    }
+    if(part===4){
+      tissueDepth[i]=2.28-1.34*T.MathUtils.smoothstep(z,.179,.236)
+      color.multiplyScalar(1-.069*age)
+    }else if(!part && to===1)tissueDepth[i]=.34
+    else if(dress && !part && (from===2 || from===7))tissueDepth[i]=1.52
+    else if(dress && part===2 && (from===4 || from===9))tissueDepth[i]=1.87
+    // Curve the garment and shoulder attachments before IK. Taper the
+    // rotation through the waist, leaving the hip and leg bind pose alone.
+    if(age && from===0 && to!==1 && y>1.029){
+      vertex.set(x,y,z)
+      spine.bend(vertex)
+      const bend=T.MathUtils.smoothstep(y,1.029,1.32)*(1-w)
+      pos[3*i+1]=T.MathUtils.lerp(y,vertex.y,bend)
+      pos[3*i+2]=T.MathUtils.lerp(z,vertex.z,bend)
+    }
+    if(dress && (from===2 || from===7) && Math.abs(x)<.272){
+      color.setHex(bed?0x8a96a1:0x996080)
+      tissueDepth[i]=0
+    }
+    faceMask[i]=part===4 ? 1 : 0
+    // Taper the cut ends of the forearms into the animated wrists.
+    if(dress && cradle && (from===2 || from===7) && Math.abs(x)>.715){
+      pos[3*i]=Math.sign(x)*.721
+      pos[3*i+1]=1.358+(y-1.364)*.81
+      pos[3*i+2]*=.74
+    }
+    if(bed && part===3)color.lerp(gown,.72)
+    color.toArray(colors,3*i)
+    indices[i*4]=from
+    indices[i*4+1]=to
+    weights[i*4]=1-w
+    weights[i*4+1]=w
+    if(part===3 && w>0){
+      const side=T.MathUtils.smoothstep(x,-.21,.21)
+      indices[i*4+1]=12
+      indices[i*4+2]=13
+      weights[i*4+1]=(1-side)*w
+      weights[i*4+2]=side*w
+      if(y<.55){
+        const drape=1-T.MathUtils.smoothstep(y,.432,.55)
+        indices.set([12,13,14,15],4*i)
+        weights.set([(1-side)*(1-drape),side*(1-drape),(1-side)*drape,side*drape],4*i)
+      }
+    }
+    if(bed && (part===2 || y<.82))hide[i]=1
+    if(cradle && !dress && y>1.16 && y<1.48 && Math.abs(x)>.272 && !part)hide[i]=1
+  }
+  const visible=[]
+  for(let i=0;i<faces.length;i+=3){
+    const a=faces[i],b=faces[i+1],c=faces[i+2]
+    if(!(hide[a]&&hide[b]&&hide[c]))visible.push(a,b,c)
+  }
+  const g=new T.BufferGeometry()
+  g.setIndex(visible)
+  g.setAttribute('tissueDepth',new T.BufferAttribute(tissueDepth,1))
+  g.setAttribute('faceMask',new T.BufferAttribute(faceMask,1))
+  g.setAttribute('position',new T.BufferAttribute(pos,3))
+  g.setAttribute('color',new T.BufferAttribute(colors,3))
+  g.setAttribute('skinIndex',new T.BufferAttribute(indices,4))
+  g.setAttribute('skinWeight',new T.BufferAttribute(weights,4))
+  g.computeVertexNormals()
+  return g
+}
+const skin=0xe1b695
+function patch(owner,x,y,z,w,h,d,tint){
+  const o=new T.Mesh(new T.SphereGeometry(1,12,8),tint===skin ? skinMaterial(tint,1.2,true) : new T.MeshStandardMaterial({color:tint,roughness:.93,flatShading:true}))
+  o.position.set(x,y,z)
+  o.scale.set(w,h,d)
+  o.castShadow=o.receiveShadow=true
+  owner.add(o)
+  return o
+}
+// Paint the expression in the skin's bind coordinates, so an eyelid or
+// a brow can never detach from a turning cheek. Only the
+// resurfaced head has this mask. Hair and glasses keep their own depth.
+const portraitInk=`
+varying vec3 vFace;
+uniform vec4 gaze;
+uniform vec3 mood;
+uniform vec2 portraitStyle;
+float ink(float d,float aa){return 1.-smoothstep(-aa,aa,d);}
+vec3 portrait(vec3 base,vec2 pt,inout float inkMask){
+  float m=portraitStyle.x;
+  float side=sign(pt.x);
+  float x=abs(pt.x);
+  float aa=clamp(.5*length(fwidth(pt)),.00045,.036);
+  float lift=mix(mood.x,mood.y,step(0.,pt.x));
+  vec3 brown=vec3(.045,.018,.014);
+  vec3 dark=vec3(.048,.023,.014);
+  vec3 brows=mix(brown,vec3(.212,.14,.094),portraitStyle.y);
+  // The father's broad, low brow and the mother's fine arch follow
+  // the landmarks of the two different source heads.
+  float bx=(x-mix(.084,.095,m))/.054;
+  float taper=sqrt(max(0.,1.-bx*bx));
+  float arch=lift*.67+mix(.001,.002,m)+mix(.004,.010,m)*(1.-bx*bx)
+             +(mood.z-.037-m*.012)*bx*.042;
+  float weight=mix(.009,.006,m)*taper*(1.-.13*bx);
+  float brow=ink(max(abs(pt.y-arch)-weight,(abs(bx)-1.)*.054),aa);
+  base=mix(base,brows,brow);
+  // A fine crease below the eye and two at the outer corner. These
+  // fade away at small screen sizes before they turn into dark pixels.
+  float aged=smoothstep(.26,1.,portraitStyle.y)*(1.-smoothstep(.007,.021,aa));
+  float under=pt.y+.071-.17*(x-.08)-3.8*(x-.08)*(x-.08);
+  float crease=ink(abs(under)-.0021,aa)*(1.-smoothstep(.014,.04,abs(x-.083)));
+  float corner=pt.y+.044-.24*(x-.105);
+  float fold=ink(min(abs(corner),abs(corner+.61*(x-.104)))-.00185,aa);
+  fold*=smoothstep(.10,.112,x)*(1.-smoothstep(.119,.14,x));
+  base*=1.-aged*(crease*.21+fold*.26);
+  // Both parents share this one eye shape, including spacing, eyelid
+  // curvature, catchlight, gaze and the transition into a blink.
+  vec2 q=pt-vec2(side*.079,-.039);
+  vec2 pupil=q-vec2(gaze.x,gaze.y*.43);
+  float open=clamp((gaze.z-.09)/.88,0.,1.18);
+  float ex=q.x/.028;
+  float seam=.0035*ex*ex-.006+.004*open+side*q.x*.055;
+  float cutoff=max(abs(q.y-seam)-open*.024,abs(q.x)-.027);
+  float edge=length(pupil)-.015;
+  float eye=ink(max(edge,cutoff),aa)*smoothstep(.04,.33,open);
+  float rim=smoothstep(-.008,-.0024,edge)*smoothstep(-.004,.014,-pupil.y);
+  base=mix(base,mix(dark,vec3(.115,.048,.02),rim),eye);
+  float highlight=ink(length(pupil-vec2(-.005,.007))-.0048,aa);
+  base=mix(base,vec3(.99,.92,.814),highlight*eye*gaze.w*.05);
+  float stroke=.004*(1.-.46*abs(ex));
+  float lid=ink(max(abs(q.x)-.028,abs(q.y-seam)-stroke),aa)*(1.-smoothstep(.16,.42,open));
+  base=mix(base,brown,lid);
+  inkMask=max(brow,max(eye,lid));
+  return base;
+}
+`
+function animatePortrait(material,features,mother,age){
+  const gaze=new T.Vector4(),mood=new T.Vector3()
+  const portraitStyle=new T.Vector2(+mother,age)
+  material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{gaze:{value:gaze},mood:{value:mood},portraitStyle:{value:portraitStyle}})
+    shader.vertexShader='attribute float faceMask; varying vec3 vFace;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n vFace=vec3(position.x,position.y-1.708,position.z*faceMask);')
+    shader.fragmentShader=portraitInk+shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\n float inkMask=0.; if(vFace.z>.071)diffuseColor.rgb=portrait(diffuseColor.rgb,vFace.xy,inkMask);')
+      .replace('#include <normal_fragment_begin>',`
+        #include <normal_fragment_begin>
+        vec3 planeNormal=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
+        normal=normalize(mix(normal,planeNormal,.79*(1.-inkMask)));
+      `)
+  }
+  const [left,right]=features.eyes
+  const [a,b]=features.brows
+  return ()=>{
+    gaze.set((left.position.x+right.position.x)*.5,left.position.y+.045,
+      left.scale.y/.022,+left.userData.glint.visible)
+    mood.set(a.position.y,b.position.y,b.rotation.z)
+  }
+}
+
+export function fitParent(actor,role,{years=25,bed=false,cradle=false}={}){
+  const {root,head}=actor, rig=root.userData, mother=role==='Mother'
+  const age=T.MathUtils.clamp((years-25)/30,0,1)
+  const spine=backCurve(age)
+  rig.years=years
+  const scale=cradle?1.28:1
+  if(!cradle){
+    head.scale.multiplyScalar(.935)
+    if(!mother){head.position.y+=.012;head.position.z+=.026}
+    actor.motion.curve=spine.amount
+    spine.bend(head.position)
+    for(const arm of actor.arms)spine.bend(arm.position)
+  }
+  const face=head.userData
+  // Centre and slope of each fitted cheekbone at the eyelid in head space.
+  face.lidDepth=mother ? x=>.177-.5*(Math.abs(x)-.079) : x=>.162-.33*(Math.abs(x)-.079)
+  // Keep the rig's expression tracks and touch targets as controls.
+  for(const eye of face.eyes)eye.userData.glint.layers.disable(0)
+  const hands=new Set()
+  if(cradle){
+    head.scale.setScalar(1.16)
+    for(const {palm,cloth} of rig.sleeves){
+      palm.traverse(node=>hands.add(node))
+      if(!mother) {
+        hands.add(cloth)
+        cloth.material.color.setHex(0xcdaf8a)
+        cloth.material.flatShading=true
+      }
+    }
+  }else{
+    for(const arm of actor.arms){
+      for(const part of arm.userData.fore.children)
+        if(part.position.y<-.26)hands.add(part)
+    }
+  }
+  // Use the skin colour on the solved hand meshes too. Only change the
+  // material here so their local finger coordinates still match the IK.
+  const handSkin=skinMaterial(skin,.64,!cradle,years)
+  for(const o of hands){
+    if(!o.isMesh || o===rig.sleeves?.[0]?.cloth || o===rig.sleeves?.[1]?.cloth)continue
+    o.material=cradle && o.parent.userData.bend ? skinMaterial(skin,.42) : handSkin
+  }
+  root.traverse(o=>{
+    if(!o.isMesh || o.material.transparent)return
+    if(hands.has(o))return
+    o.visible=false
+  })
+  if(years>=50)spectacles(head)
+  const geometry=form(role,age,bed,cradle,spine)
+  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.94,side:T.DoubleSide})
+  const model=new T.SkinnedMesh(geometry,material)
+  model.name=role
+  model.castShadow=model.receiveShadow=true
+  model.frustumCulled=false
+  root.add(model)
+  const bones=Array.from({length:16},()=>new T.Bone())
+  const skeleton=new T.Skeleton(bones)
+  model.bindMode=T.DetachedBindMode
+  model.bind(skeleton,new M())
+  rig.portrait=model
+  const matrices=bones.map(b=>b.matrixWorld)
+  let torso=cradle ? rig.sleeves[0].palm.parent : actor.body
+  if(age){
+    const chest=new T.Group()
+    chest.rotation.x=spine.angle
+    spine.bend(chest.position)
+    torso.add(chest)
+    torso=chest
+  }
+  patch(torso,0,cradle?1.96:1.456,cradle?.151:.015,.079*scale,.16*scale,.082*scale,skin)
+  if(mother){
+    // Cover the open armholes with a fitted yoke and cap sleeves. The
+    // elbow and wrist pieces move with the existing solved joints.
+    const plum=bed?0x8a96a1:0x996080
+    const bodice=new T.LatheGeometry([[0,1.065],[.173,1.065],[.21,1.23],[.224,1.32],[.225,1.366],[.202,1.398],[.104,1.439],[.098,1.441],[0,1.435]].map(([x,y])=>new T.Vector2(x,y)),28)
+    const cloth=new T.Mesh(bodice,new T.MeshStandardMaterial({color:plum,roughness:.91,flatShading:true}))
+    cloth.scale.set(scale,scale,.85*scale)
+    if(cradle){cloth.rotation.x=.195;cloth.position.set(0,.11,-.235)}
+    cloth.castShadow=cloth.receiveShadow=true
+    torso.add(cloth)
+    for(let j=0;j<2;j++){
+      const arm=cradle ? rig.sleeves[j] : actor.arms[j]
+      const shoulder=cradle ? arm.shoulder : new V()
+      const owner=cradle ? torso : arm
+      const capShape=new T.LatheGeometry([[0,-.092],[.088,-.092],[.097,-.056],[.099,-.003],[.085,.046],[.054,.076],[0,.094]]
+        .map(([x,y])=>new T.Vector2(x,y)),12)
+      const cap=new T.Mesh(capShape,cloth.material)
+      cap.scale.setScalar(scale)
+      cap.position.copy(shoulder)
+      cap.castShadow=cap.receiveShadow=true
+      owner.add(cap)
+      if(cradle)arm.cap=cap
+      if(cradle){
+        const joint=patch(torso,0,0,0,.063,.063,.063,skin)
+        arm.bridge=joint
+        patch(arm.palm,0,0,-.022,.05,.042,.052,skin)
+      }else{
+        patch(arm.userData.fore,0,0,0,.053,.056,.055,skin)
+        patch(arm.userData.fore,0,-.233,0,.044,.046,.046,skin)
+      }
+    }
+    // The dress has an open yoke and a tied collar.
+    patch(torso,0,cradle?1.894:1.417,cradle?.135:0,.113*scale,.043*scale,.113*scale,0xeb9d7a)
+    for(const sign of [-1,1]){
+      const tip=patch(torso,.037*scale*sign,cradle?1.846:1.362,cradle?.353:.19,.027*scale,.066*scale,.013*scale,0xf6b18b)
+      tip.rotation.z=sign*.61
+      tip.rotation.x=cradle?-.38:-.45
+    }
+  }
+  // The low-poly hair has narrow openings along the parted locks.
+  if(!mother){
+    const cap=patch(head,0,.115,-.026,.185,.134,.169,0x443127)
+    if(age)cap.material.color.lerp(new T.Color(0xb8ada0),.47*age**1.78)
+  }
+  const updatePortrait=animatePortrait(material,face,mother,age)
+  skinShader(material,null,years)
+  // Root-relative palette. Normal poses have articulated joints. The
+  // close-up has independent world targets for its knees and elbows.
+  const inverse=new M(),offset=new M(),local=new M()
+  const a=new V(),b=new V(),c=new V(),dir=new V(),down=new V(0,-1,0),q=new T.Quaternion(),s=new V()
+  const place=(index,node,x,y,z,turn=0)=>{
+    const m=matrices[index].multiplyMatrices(inverse,node.matrixWorld)
+    if(turn)m.multiply(local.makeRotationZ(turn))
+    return m.multiply(offset.makeTranslation(-x,-y,-z))
+  }
+  const link=(index,start,end,x,y,z,length,side)=>{
+    dir.subVectors(end,start)
+    const ratio=dir.length()/length
+    q.setFromUnitVectors(down,dir.normalize())
+    const m=matrices[index].compose(start,q,side?s.set(1.23,ratio,1.23):s.set(1.27,ratio,1.27))
+    if(side)m.multiply(local.makeRotationZ(-side*Math.PI/2))
+    return m.multiply(offset.makeTranslation(-x,-y,-z))
+  }
+  rig.fit=()=>{
+    updatePortrait()
+    root.updateWorldMatrix(true,true)
+    inverse.copy(root.matrixWorld).invert()
+    place(1,head,0,1.708,0)
+    if(cradle){
+      matrices[0].multiplyMatrices(inverse,rig.pivot.matrixWorld)
+        .multiply(offset.makeTranslation(0,0,-.032)).multiply(local.makeRotationX(.195))
+        .scale(s.setScalar(1.28)).multiply(offset.makeTranslation(0,-.82,0))
+    }else place(0,actor.body,0,0,0)
+    for(let i=0;i<2;i++){
+      const side=i*2-1, j=2+5*i
+      if(cradle){
+        const {shoulder,joint,palm,bridge,cap}=rig.sleeves[i]
+        if(cap)cap.quaternion.setFromUnitVectors(down,dir.subVectors(joint.position,shoulder).normalize())
+        if(bridge)bridge.position.copy(joint.position)
+        local.multiplyMatrices(inverse,palm.parent.matrixWorld)
+        a.copy(shoulder).applyMatrix4(local)
+        b.copy(joint.position).applyMatrix4(local)
+        c.copy(palm.position).applyMatrix4(local)
+        link(j,a,b,side*.215,1.358,0,.265,side)
+        link(j+1,b,c,side*.48,1.358,0,.248,side)
+        const {knee,foot}=rig.feet[i]
+        a.set(side*.134,rig.pivot.position.y+.026,-.042)
+        c.copy(foot.position);c.y+=.104
+        link(j+2,a,knee.position,side*.106,.82,0,.365)
+        link(j+3,knee.position,c,side*.106,.455,0,.396)
+        matrices[j+4].multiplyMatrices(inverse,foot.matrixWorld).scale(s.setScalar(1.23))
+          .multiply(offset.makeTranslation(-side*.106,.019,0))
+      }else{
+        const arm=actor.arms[i],leg=actor.legs[i]
+        place(j,arm,side*.215,1.358,0,-side*Math.PI/2)
+        place(j+1,arm.userData.fore,side*.48,1.358,0,-side*Math.PI/2)
+        place(j+2,leg,side*.106,.82,0)
+        place(j+3,leg.userData.knee,side*.106,.455,0)
+        place(j+4,leg.userData.shoe,side*.106,.059,0)
+      }
+      if(mother){
+        matrices[12+i].copy(matrices[j+2])
+        const hem=matrices[14+i].copy(matrices[12+i])
+        // As she sits the fabric falls over the knees instead of
+        // rotating out like a rigid extension of the upper legs.
+        if(cradle){
+          // Let the hem hang under the hips as the knees bend over the cot.
+          local.makeScale(1.27,1.28,1.28)
+          local.setPosition(0,rig.pivot.position.y-1.05,.029)
+          for(let n=0;n<16;n++)hem.elements[n]=T.MathUtils.lerp(hem.elements[n],local.elements[n],.42)
+        }else if(actor.motion.sit>.001){
+          local.copy(matrices[0]).multiply(offset.makeTranslation(0,.716,.374))
+            .multiply(offset.makeScale(1.02,.77,.73)).multiply(offset.makeTranslation(0,-.409,0))
+          for(let n=0;n<16;n++)hem.elements[n]=T.MathUtils.lerp(hem.elements[n],local.elements[n],actor.motion.sit)
+        }
+      }
+    }
+  }
+}

@@ -4,7 +4,8 @@ Created by Azza. [ElevenLabs](https://elevenlabs.io/) generated all 70 audio rec
 
 | Path | Use and attribution | Rights and changes |
 |---|---|---|
-| src/game.js, src/shell.html | Characters, sets, rigs, lights, mist, shaders, animation, interface, interactive music arrangement and Web Audio mixing | Project work. No external environment or character models. |
+| src/game.js, src/shell.html, src/skin.js | Characters, sets, rigs, lights, mist, shaders, animation, interface, interactive music arrangement and Web Audio mixing | Project work. |
+| src/parents.json, src/parents.js, src/bake_parents.py | Seven Tripo model exports supplied by the creator. Two figures, a dress, jumper, trousers and two pairs of shoes. | Adapted the original meshes, sampled and graded the colours, fitted the clothes and rigged both characters for the game. The hands and expressions use the game’s animation controls. |
 | src/title.webp, src/still-life.js, nursery.png, family-album.jpg | Candle backdrop, reference render and example photographs | The game supplied the original still life and photographs. OpenAI image generation adapted the supplied reference for the candlelit table, star china and plush bear. The game animates steam, reflected light and the speaking flame. |
 | src/candle.json and the matching 39 keys in src/sounds.json | Original candle dialogue performed with ElevenLabs Adam Stone, Eleven v3 for the first release, the extinguished candle and the toddler catch and Eleven Multilingual v2 for the remaining lines | Loudness matched and peak limited before MP3 encoding. Captions use the same script. |
 | src/sounds.json, cradle, playroom, avenue, home, theme | Five instrumental pieces generated with Eleven Music | Levelled and faded for scene changes, with brightness and volume following the hold. The closing piece follows the player's own tune. |

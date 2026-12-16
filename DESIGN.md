@@ -6,7 +6,13 @@ The newborn sees a pool of light around the parent and cot. As the player holds 
 
 The family house keeps the same plot, orientation and scale relative to the footpath and pond. The gravel loop passes the front garden. A paved walk leads through the hedge and gate to the steps. The lane for cars stays beyond the park. The sofa and packing scenes take place downstairs. The last nursery occupies the upper floor. A timber frame appears beyond the park during the bike ride. Each later return shows completed homes on earlier plots, then new side streets and gardens. At the end the light spreads from the cot through the windows of seventeen neighbouring homes.
 
-The golden thread follows the family through the handhold, first steps, school gate and solo ride. It draws together when the hands meet. The strand sags under gravity. Each contact supports a new span so the light can rest on the cot rail or a toy, then lift free. Simple collision shapes follow the moving props and wheels. The strand does not wrap around people or simulate knots. During the lap it links the parent's palm to the child just above the saddle. The light remains visible when gesture hints are off. Reduced motion keeps the curve steady and soft lighting dims it.
+The first grip warms the baby's hand. After release the room settles while the baby keeps the warmth. Each footfall spreads the light across the rug. The train carries it into the play area. The child takes it through the school gate and around both bends on the bike. On the sofa, two patches of light meet as the teenager leans in. After the grown child leaves, the doorway and keepsakes stay warm. In the hospital the warmth gathers at the hands. In the final nursery the new parent passes the light to the newborn.
+
+The lighting follows the characters and falls on visible surfaces in the scene. It works with gesture hints turned off. Reduced motion removes the brief footfall pulses. Reduced flicker also softens the pools of light.
+
+Choose a starting parent before beginning a new family. The grown child’s role is independent. In the hospital the father stands beside the mother on either route. The player follows the grown child into the next nursery and takes over as that parent on continuing.
+
+The original parent is 25 in the nursery, 26 at the first steps, 28 in the playroom, 30 at the school gate, 32 on the bike ride, 39 on the sofa and 46 on moving day. At 55, the same parent visits the hospital and the new nursery. Silver appears first at the temples. The shoulders roll forward and the upper back rounds a little more each time. The family resemblance comes through in the eyes. Both adults use the same gaze and blink, with brows and head movement carrying the expression. The new parent starts at 25.
 
 | Moment | Interaction and memory |
 |---|---|

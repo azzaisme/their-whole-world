@@ -173,21 +173,35 @@ window.checkRock=()=>{
    throw Error('Unstable cradle '+JSON.stringify(report))
  return report
 }
-window.cordCheck=()=>{
- const solve=hangingString(96),surfaces=world.userData.stringSurfaces()
- const a=new V(.34,1.32,-1.07),b=new V(.34,1.32,-.08)
- const free=solve(a,b,[],0,true)[48].y
- const rail=solve(a,b,surfaces,0,true)[48].y
- a.y=b.y=1.9
- const raised=solve(a,b,surfaces,1/60)[48].y
- if(!(free<1.15 && rail>1.22 && rail<1.26 && raised>1.6))throw Error('Cot contact '+[free,rail,raised])
- a.set(-2,.23,0);b.set(2,.23,0)
- const slat={box:new T.Box3(new V(.021,0,-.1),new V(.023,.34,.1))}
- const line=solve(a,b,[slat],0,true)
- if(line[48].y<.35||line[49].y<.35||line.some(p=>p.y<.0219))throw Error('Narrow slat or floor')
- slat.box.translate(new V(0,0,1))
- if(solve(a,b,[slat],1/60)[48].y>.03)throw Error('String stuck')
- return {free,rail,raised}
+// Probe real pixels with a white backlight and white albedo. Thin skin
+// should pass more red, thick skin less, and darkness should stay black.
+window.skinCheck=()=>{
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,4)
+ camera.position.z=2
+ const target=new T.WebGLRenderTarget(8,8),prior=R.getRenderTarget()
+ const lamp=new T.DirectionalLight(0xffffff,3)
+ lamp.position.set(0,0,-1)
+ const thin=skinMaterial(0xffffff,.34),thick=skinMaterial(0xffffff,2.28)
+ const swatch=new T.Mesh(new T.PlaneGeometry(2,2),thin)
+ scene.add(swatch,lamp)
+ const read=(mat,brightness)=>{
+   lamp.intensity=brightness
+   swatch.material=mat
+   R.setRenderTarget(target)
+   R.render(scene,camera)
+   const rgba=new Uint8Array(4)
+   R.readRenderTargetPixels(target,4,4,1,1,rgba)
+   return Array.from(rgba.slice(0,3))
+ }
+ try{
+   const a=read(thin,3),b=read(thick,3),dark=read(thin,0)
+   if(!(a[0]>a[1] && a[1]>a[2] && a[0]>b[0]+30 && dark.every(c=>c===0)))
+     throw Error('Unexpected skin transmission '+JSON.stringify({a,b,dark}))
+   return {thin:a,thick:b,dark}
+ }finally{
+   R.setRenderTarget(prior)
+   for(const o of [swatch.geometry,thin,thick,target])o.dispose()
+ }
 }
 window.lightCheck=()=>{
  const {sky,sun,top,bottom,strength}=lightRig
@@ -234,6 +248,8 @@ window.lightCheck=()=>{
  if(reachAmt>.01)throw Error('Hand did not withdraw')
  if(!reducedMotion.matches && !(previousSize>startSize*1.25 && lens.size>startSize && lens.size<previousSize))
    throw Error('Camera lost the wider nursery framing')
+ illuminateFamily()
+ if(lightRig.family.carried.strength<.38)throw Error('Baby lost the warmth of the first grip')
  if(last<.95||warmth>.005||sky.color.r-top.r>.005)throw Error('Invalid release')
  $('hints').checked=true
  return {peak:last,rest:warmth,startSize,peakSize:previousSize,restSize:lens.size}
@@ -243,6 +259,9 @@ window.continuity=()=>{
  const past=JSON.stringify([save.colors,save.song,save.keepsake,save.sketch])
  start()
  const legacy=save.inherited
+ illuminateFamily()
+ if(hero.userData.portrait.name!==role || currentParent()!==role ||
+    lightRig.family.carried.strength<.4)throw Error('Lost the new parent or the light in the next generation')
  if(past!==JSON.stringify([legacy.colors,legacy.song,legacy.keepsake,legacy.sketch]))throw Error('Lost inherited keepsake')
  return lightRig.sky.parent===world&&lightRig.sun.parent===world&&C===0&&mode==='game'&&hero===current&&save.parentRole===role&&save.generation>0&&cradleAge>9&&menu.hidden
 }
@@ -912,6 +931,8 @@ window.nurseryCheck=()=>{
  return takes.map(({notes,start})=>[notes.length,start])
 }
 window.runStart=(r)=>{
+ save.generation=0;save.done=false;save.parentRole=null
+ $('firstParent').value=r==='Mother'?'Father':'Mother'
  $('role').value=r;mode='menu';start();menu.hidden=true;mode='game';init(0)
  released.clear();duration=0;paused=0;history=[];records=[];lastId='';stuck=0
 }
@@ -921,7 +942,8 @@ window.run=(stop,wait=1)=>{
  const drags=new Set()
  let pourFrames=0,litNotes=0
  const spans=Array(9).fill(0)
- let litRide=false
+ const lit=new Set(),fitted=new Set()
+ let lastRadius=0
  let left=Infinity,right=-Infinity,swayLeft=false, swayRight=false, trainLeft=false,trainReverse=false
  const rubRange=new Map()
  let rose=false,walked=false,notes=new Set()
@@ -1090,27 +1112,71 @@ window.run=(stop,wait=1)=>{
   if(C===5&&stage>=2&&P.motion.sit<.99)throw Error("Lost seated pose")
  }
  cameraBeat(!C||C===8,C===3||C===4,$('still').checked);if(!C||C===8)cradleMotion()
- if(cues && (C===0 || (C===4 && stage===2 && !visitName() && u>1 && u<2))){
-   cam.updateMatrixWorld()
-   connectingLight()
-   if(C===4){
-     const light=world.getObjectByName('Family light')
-     if(!light?.visible || light.material.uniforms.strength.value<.4 ||
-        !light.geometry.attributes.position.array.every(Number.isFinite))throw Error('Lost light during solo ride')
-     if(!litRide){
-       const tyres=world.userData.stringSurfaces().filter(o=>o.tyre)
-       if(tyres.length!==2)throw Error('Wheel supports '+tyres.length)
-       for(const tyre of tyres){
-         const a=tyre.box.getCenter(new V())
-         a.x-=.65;a.y=tyre.box.max.y+.12
-         const b=a.clone();b.x+=1.3
-         const mid=hangingString(96)(a,b,[tyre],0,true)[48].y
-         if(Math.abs(mid-tyre.box.max.y-.019)>.001)throw Error('Wheel contact')
+ if(!fitted.has(C)){
+   const check=(root,expected)=>{
+     const rig=root.userData
+     rig.fit()
+     const mesh=rig.portrait
+     if(!mesh.isSkinnedMesh || mesh.name!==expected || !mesh.visible ||
+       mesh.skeleton.bones.some(b=>!b.matrixWorld.elements.every(Number.isFinite)))
+       throw Error('Missing parent or invalid pose '+[C,expected])
+     if(root.userData.portrait.parent!==root)throw Error('Detached parent model')
+     const {skinIndex,skinWeight,position,faceMask,tissueDepth}=mesh.geometry.attributes
+     if(!tissueDepth || !tissueDepth.array.some(d=>d===0) || faceMask.array.some((m,i)=>m && !(tissueDepth.array[i]>0)))
+       throw Error('Invalid face or clothing skin mask '+expected)
+     if(!faceMask.array.some(v=>v===1))throw Error('Missing face surface')
+     const point=new V()
+     for(let i=0;i<position.count;i++){
+       let sum=0
+       for(let j=0;j<4;j++){
+         if(skinIndex.array[4*i+j]>=mesh.skeleton.bones.length)throw Error('Unknown parent joint')
+         sum+=skinWeight.array[4*i+j]
        }
+       if(Math.abs(sum-1)>1e-5 || !Number.isFinite(mesh.getVertexPosition(i,point).lengthSq()))
+         throw Error('Invalid parent vertex '+[expected,C,i])
      }
-     litRide=true
    }
+   if(C===0 || C===8)check(hero,C===0?$('firstParent').value:role)
+   else check(P.root,currentParent())
+   if(C===6 || C===7)check(K.root,role)
+   if(C===7){
+     check(partner.root,role==='Father'?'Mother':'Father')
+     const standing=role==='Father'?K:partner
+     if(standing.root.userData.portrait.name!=='Father' || !standing.legs[0].visible)throw Error('Missing bedside father')
+   }
+   if(C===8)check(grand.root,currentParent())
+   const original=C===8?grand.root:C===0?hero:P.root
+   if(original.userData.years!==[25,26,28,30,32,39,46,55,55][C])throw Error('Parent age '+C)
+   if(C===8 && hero.userData.years!==25)throw Error('New parent age')
+   if(C>0 && C<8 && !(P.motion.curve>0 && P.motion.curve<=1))throw Error('Spine curve '+C)
+   if(world.getObjectByName('Family light'))throw Error('Unexpected connecting strand')
+   fitted.add(C)
  }
+ illuminateFamily()
+ const {carried,reflected,detail,steps,play}=lightRig.family
+ for(const source of [carried,reflected,detail]){
+   if(!Number.isFinite(source.strength+source.centre.length()+source.scale.length()))
+     throw Error('Invalid family light '+[C,stage,t])
+ }
+ if(C===0 && motion.squeeze>.95 && detail.strength>.5)lit.add(C)
+ if(C===1 && steps){
+   const radius=1/reflected.scale.x
+   if(radius<lastRadius-.0001 || steps>4)throw Error('Incorrect footfall lighting')
+   lastRadius=radius
+   if(steps===4 && radius>3.35)lit.add(C)
+ }
+ if(C===2 && play===1 && reflected.scale.x<.3)lit.add(C)
+ if((C===3||C===4) && stage===2 && !held && u>1 && !fade){
+   const centre=K.body.localToWorld(new V(0,1.22,.018))
+   if(carried.strength<.45 || carried.centre.distanceTo(centre)>.001 ||
+     Math.hypot(reflected.centre.x-K.pos.x,reflected.centre.z-K.pos.z)>.001)
+     throw Error('Lost light after release '+[C,u,carried.strength])
+   lit.add(C)
+ }
+ if(C===5 && visitName()==='shoulder' && visit.age>10 && reflected.centre.distanceTo(carried.centre)<.01)lit.add(C)
+ if(C===6 && visitName()==='empty' && !K.root.visible && reflected.strength>.45 && detail.strength>.4)lit.add(C)
+ if(C===7 && detail.strength>.4)lit.add(C)
+ if(C===8 && t>18 && carried.strength>.4 && detail.strength>.3)lit.add(C)
  if(cues && C>=3 && C!==7 && !spans[C]){
    cam.updateMatrixWorld()
    const bounds=new T.Box3().setFromObject(world.userData.district)
@@ -1179,7 +1245,7 @@ window.run=(stop,wait=1)=>{
  if(shot>=0){records.push(shot);if(!cues&&stop!=='skip')render();else shot=-1}
  if(fade){fade+=dt;if(fade>2.05){init(C+1)}}
  }
- if(cues && !litRide)throw Error('No solo ride sampled')
+ if(lit.size!==9 || fitted.size!==9)throw Error('Missing chapter coverage '+JSON.stringify({lit:[...lit],fitted:[...fitted]}))
  if(cues && spans.some(span=>!span))throw Error('Missing chapter framing sample')
  for(const i of [1,2,3,4,5,6,8]){
    if(reachOfWorld[i][0]<=reachOfWorld[i===8?6:i-1][0])throw Error('World did not grow '+i)
@@ -1194,7 +1260,7 @@ window.run=(stop,wait=1)=>{
  if(walkSamples<200)throw Error('Incomplete shared stride check')
  if(cycling.samples<85||cycling.saddle>.047||cycling.bar>.028||cycling.highFive>.092||
     cycling.contacts<1||cycling.contacts>7)throw Error('Bike contact '+JSON.stringify(cycling))
- return {mode,spans,cycling,walkGap,walkSamples,cues:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
+ return {mode,lit:[...lit],fitted:[...fitted],spans,cycling,walkGap,walkSamples,cues:[...seen],released:[...released],history,duration,records,stuck,progress,held,hint,release}
 }
 """
 temp=tempfile.TemporaryDirectory(dir='.')
@@ -1221,7 +1287,7 @@ with sync_playwright() as w:
    p.evaluate("runStart('Mother')")
    print('Cradle',p.evaluate('checkRock()'),flush=True)
    p.evaluate("runStart('Mother')")
-   print('Cable',p.evaluate('cordCheck()'),flush=True)
+   print('Skin',p.evaluate('skinCheck()'),flush=True)
    print('Light',p.evaluate('lightCheck()'),flush=True)
    p.evaluate("runStart('Mother')")
   export='export' in sys.argv and name=='Mother'
