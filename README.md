@@ -8,7 +8,7 @@ A floating home, eight chapters and a very opinionated candle. Raise a child fro
 
 Download **index.html** and open it in a current WebGL 2 browser. The art, font, voice, music and effects are embedded. The game needs no account, downloads during play or installation. For hosting, **their-whole-world-itch.zip** contains the same page at the archive root. Use a resizable HTML embed with fullscreen available.
 
-Allow about 15–25 minutes. A scripted run responding promptly to cues takes around 16½ minutes of simulated time. Actual play time depends on the player and device. The browser saves chapter checkpoints, choices, settings and photographs locally where storage is available. Stay on the same browser and site to resume. Export favourite pictures before starting another generation, as new photos replace the same album slots.
+Allow about 15–25 minutes. A scripted run responding promptly to cues takes around 16½ minutes of simulated time. Actual play time depends on the player and device. The browser saves chapter checkpoints, choices, settings and photographs locally where storage is available. In the first nursery, Resume also remembers the grasp, rocking, completed notes in the window and settling the baby. Start over clears progress and keeps your album. Stay on the same browser and site to resume. Export favourite pictures before starting another generation, as new photos replace the same album slots.
 
 When you let go, the room settles and a pool of golden light stays with the child. Watch where the light lands as the child walks through the school gate and rides around the bend.
 
@@ -33,7 +33,7 @@ Use Node.js 22 with npm and Python 3. Run these commands from the repository roo
     npm ci
     python3 build.py
 
-The build writes index.html in the repository root. Run **python3 jam.py** from src to update the upload archive. Edit game.js for the scenes, animation, camera, sound and chapter logic. The menus are in shell.html. See [the design notes](DESIGN.md) and [asset credits](CREDITS.md).
+The build writes index.html in the repository root. Run **python3 jam.py** from src to update the upload archive. With Chromium and Python Playwright installed, run **python3 browser_checks.py --nursery** from src to exercise the real opening, rapid taps on the stars and three reloads. Edit game.js for the scenes, animation, camera, sound and chapter logic. The menus are in shell.html. See [the design notes](DESIGN.md) and [asset credits](CREDITS.md).
 
 The father and mother use fitted meshes in **src/parents.json**. **src/parents.js** maps their bones to the same poses that drive the palms, eyes and feet. The animation solver keeps the elbow outside the ribs as a hand crosses the chest. A joint halfway around the bend helps retain the shape of the sleeve. The ends of the mother’s hair hang from the nape, and the skirt falls around the knees when she crouches. Both models are embedded in the page. A normal build needs no modelling tools or GLB files.
 

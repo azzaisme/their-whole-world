@@ -1,7 +1,9 @@
 let seed = 54,
   random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 import * as T from 'three'
-import { fitParent, parentYears } from './parents.js'
+import { fitParent, parentYears, infantSkin } from './parents.js'
+import { departure, placeShoe, releaseRail, looseBoard, warning, settleTime } from './quiet-step.js'
+import { babyPortrait, babySleeve, sleepsuit } from './newborn.js'
 import { skinMaterial } from './skin.js'
 import { topple } from './tower.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -40,8 +42,23 @@ try {
   for(const key of ['song','colors'])if(!Array.isArray(save[key]))delete save[key]
   if(typeof save.sketch!=='string'||!save.sketch.startsWith('data:image/jpeg;base64,'))delete save.sketch
   if(save.colors)save.colors=save.colors.slice(0,3).map((x,i)=>[0,1,2].includes(x)?x:i)
-  if(save.inherited && !Array.isArray(save.inherited.song))delete save.inherited
+  // A stale or incomplete family melody must never index a missing star.
+  const validTune = notes => notes.length <= 8 && notes.every(n=>Number.isInteger(n) && n>=0 && n<5)
+  if(save.song && !validTune(save.song)) delete save.song
+  if(save.inherited && (!Array.isArray(save.inherited.song) || !validTune(save.inherited.song)))delete save.inherited
+  for(const key of ['done','completed','measured']) if(typeof save[key]!=='boolean') save[key]=false
+  if(!Number.isSafeInteger(save.generation) || save.generation<0) save.generation=0
+  if(!(Number(save.unmuted)>0 && Number(save.unmuted)<=100)) delete save.unmuted
 } catch {storageWarning(noStorage)}
+const nurseryMarks=['arrival','grip','sway','window','settle']
+if(save.chapter || save.done || !nurseryMarks.includes(save.nursery)) delete save.nursery
+function nurseryMark(mark) {
+  if(save.nursery!==mark){
+    delete save.windowBeat
+    save.nursery=mark
+    persist()
+  }
+}
 function persist() {
   try {
     localStorage.world3 = JSON.stringify(save)
@@ -65,12 +82,13 @@ for (let id of ['vol', 'hints', 'toggle', 'soft', 'still', 'role', 'narrate', 's
 }
 function title() {
   stopPrologue()
+  menu.inert=false
   menu.style.opacity = 0
   menu.classList.remove('legacy')
   stopSceneAudio()
   hush()
   prepared = null
-  play.innerText = save.done ? 'Continue your journey' : save.chapter ? 'Resume' : 'Start'
+  play.innerText = save.done ? 'Continue your journey' : save.chapter || save.nursery ? 'Resume' : 'Start'
   menu.hidden = false
   requestAnimationFrame(() => (menu.style.opacity = 1))
 }
@@ -1115,7 +1133,8 @@ function bear(x, y, z, s, rot = 0.25, parent = world) {
 function rocking(x, z, s = 1) {
   let g = group(x, 0, z)
   animateSet(g, (t) => {
-    const a = 0.047 * sin(2.23 * t) * (0.53 + 0.47 * cos(0.43 * t))
+    const still=!C ? ease((hero.userData.exitTime||0)/4) : 0
+    const a = 0.047 * sin(2.23 * t) * (0.53 + 0.47 * cos(0.43 * t)) * (1-still)
     g.rotation.order = 'YXZ'
     g.rotation.x = a
     g.position.y = 0.86 * a * a
@@ -1564,13 +1583,13 @@ function palmSurface(root,baby){
   shape.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   shape.setIndex(indices)
   shape.computeVertexNormals()
-  const surface=mesh(root,shape,baby?skin:peach,0,0,0,1,1,1)
-  surface.material=skinMaterial(baby?skin:peach,.91)
+  const surface=mesh(root,shape,baby?infantSkin:peach,0,0,0,1,1,1)
+  surface.material=skinMaterial(baby?infantSkin:peach,.91)
   if(baby)surface.rotation.x=-pi/2
 }
 // One continuous skin per digit. Integrate the bend along its length,
 // carrying the section normal through the curl and rounding the pad.
-function fingerSurface(root,length,width,baby){
+function fingerSurface(root,length,width,baby,wrap=false){
   const sides=16, rings=22, geometry=new T.BufferGeometry(), indices=[]
   const pos=new T.BufferAttribute(new Float32Array((rings+1)*sides*3),3)
   geometry.setAttribute('position',pos.setUsage(T.DynamicDrawUsage))
@@ -1579,8 +1598,8 @@ function fingerSurface(root,length,width,baby){
     indices.push(n,m,n+sides,m,m+sides,n+sides)
   }
   geometry.setIndex(indices)
-  const digit=mesh(root,geometry,baby?skin:peach,0,0,0,1,1,1)
-  digit.material=skinMaterial(baby?skin:peach,baby?.34:.48)
+  const digit=mesh(root,geometry,baby?infantSkin:peach,0,0,0,1,1,1)
+  digit.material=skinMaterial(baby?infantSkin:peach,baby?.34:.48)
   digit.frustumCulled=false
   if(baby)digit.rotation.x=-pi/2
   let previous
@@ -1590,9 +1609,14 @@ function fingerSurface(root,length,width,baby){
     let y=0,z=0
     for(let i=0;i<=rings;i++){
       const q=Math.min(i/16,1)
-      const turn=angle*(.6*ease((q-.10)/.57)+.4*ease((q-.54)/.45))
+      const turn=angle*(wrap ? q : .6*ease((q-.10)/.57)+.4*ease((q-.54)/.45))
       const r=width*(baby?1.06-.15*q:1.08-.23*q)
-      if(i && i<=16){
+      // A grasping digit bends along a circular arc of fixed length.
+      // At full flexion the centre of that arc is the parent's index.
+      if(wrap && angle){
+        y=(cos(turn)-1)*length/angle
+        z=sin(turn)*length/angle
+      }else if(i && i<=16){
         z+=length/16*cos(turn)
         y-=length/16*sin(turn)
       }
@@ -1609,16 +1633,34 @@ function fingerSurface(root,length,width,baby){
   }
   root.userData.bend(0)
 }
-function babyHand(parent,height){
+// Local to the baby's wrist. X runs along the offered index. Each
+// fingertip travels around the same axis, with space for both pads.
+const grasp = { y:.068, z:.0355, base:-.094, rootAngle:.32 }
+function babyHand(parent,height,active=false){
   const wrist=group(0,height,0,parent)
+  wrist.scale.setScalar(.87)
   palmSurface(wrist,true)
   wrist.userData.digits=[]
   for(let j=0;j<4;j++){
     const digit=group((j-1.5)*.023,.050-.001*j,-.010,wrist)
-    fingerSurface(digit,[.064,.069,.063,.052][j],j===3 ? .014:.0155,true)
+    // The thumb sits on the positive X side, beside the index finger.
+    const width=j===0 ? .0144 : .0155
+    if(active){
+      // Allow for the taper towards the tip and the smaller little finger.
+      const radius=[.0318,.031,.0302,.0284][j]
+      const length=[.074,.083,.086,.079][j]
+      digit.position.set((j-1.5)*.027,grasp.y-radius*sin(grasp.rootAngle),grasp.z-radius*cos(grasp.rootAngle))
+      digit.userData.wrap=length/radius
+      fingerSurface(digit,length,width,true,true)
+    }else fingerSurface(digit,[.052,.063,.069,.064][j],width,true)
     wrist.userData.digits.push(digit)
   }
   const thumb=wrist.userData.thumb=group(.032,.024,.011,wrist)
+  if(active){
+    // Round the base of the thumb into the palm, including at full spread.
+    ball(.032,.021,.016,.021,.023,.017,infantSkin,wrist).material=skinMaterial(infantSkin,.57)
+    thumb.position.set(.04,.015,.019)
+  }
   fingerSurface(thumb,.048,.017,true)
   thumb.userData.bend(.57)
   return wrist
@@ -1695,6 +1737,75 @@ function knittedSleeve(parent) {
   }
   return cloth
 }
+// The loose end catches a sliver of window light. Match the surrounding
+// grain so the dark gap, worn lip and old nails identify a real board.
+function raisedBoard() {
+  const {left,right,back,front,rise}=looseBoard
+  const span=right-left, depth=front-back-.009
+  const g=group((left+right)/2,.006+rise/2,(front+back)/2)
+  g.rotation.z=-Math.atan(rise/span)
+  shade(left+.18,g.position.z+.026,.81,.46,.93,.0035)
+  box(g.position.x,.004,g.position.z,span+.014,.004,.249,0x43222a,world,0)
+  const tex=paint(512,128,(c,w,h)=>{
+    c.fillStyle='#b57650'
+    c.fillRect(0,0,w,h)
+    for(let i=0;i<155;i++){
+      const y=64+64*sin(i*17.411)
+      c.lineWidth=.54+.87*(1+cos(i*21.37))
+      c.strokeStyle=i%3?'#662a2441':'#ffcc9b57'
+      c.beginPath()
+      c.moveTo(46+96*sin(i),y)
+      c.bezierCurveTo(128,y+11*sin(i*.34),327,y+6*cos(i*.25),w-22+120*sin(i*3.3),y-3)
+      c.stroke()
+    }
+    c.fillStyle='#edb076'
+    c.fillRect(0,0,w,3)
+    c.fillRect(0,h-4,w,4)
+    c.fillRect(0,0,4,h)
+    for(const y of [24,97]){
+      c.fillStyle='#76442d'
+      c.beginPath()
+      c.moveTo(0,y-4);c.lineTo(59,y);c.lineTo(0,y+3);c.fill()
+    }
+  })
+  // Project the grain onto the bevelled timber itself. A second sheet
+  // above the board used to fight the top face as the camera turned.
+  const strip=box(0,-.032,0,span,.064,depth,0x935836,g,.008)
+  strip.geometry=strip.geometry.clone()
+  const {position,uv}=strip.geometry.attributes
+  for(let i=0;i<position.count;i++)
+    uv.setXY(i,.5+position.getX(i)/span,.5-position.getZ(i)/depth)
+  strip.material=new T.MeshLambertMaterial({map:tex})
+  // The small gap under the toe reads best against its own shadow.
+  // Project it in board space, so the dark patch stops at the seam.
+  const shoes=[new T.Vector3(),new T.Vector3()]
+  const inverse=new T.Matrix4()
+  g.updateWorldMatrix(true,false)
+  inverse.copy(g.matrixWorld).invert()
+  strip.material.onBeforeCompile=shader=>{
+    shader.uniforms.soles={value:shoes}
+    shader.fragmentShader='uniform vec3 soles[2];\n'+shader.fragmentShader.replace(
+      '#include <map_fragment>',`#include <map_fragment>
+      for(int i=0;i<2;i++){
+        vec3 p=soles[i];
+        vec2 delta=(vMapUv-p.xy)*vec2(${span},${depth});
+        float stretch=1.+p.z*1.6;
+        delta/=vec2(.19,.306)*stretch;
+        float penumbra=1.-smoothstep(.02,1.,dot(delta,delta));
+        diffuseColor.rgb*=1.-.62*penumbra/(1.+4.*p.z);
+      }`)
+  }
+  strip.onBeforeRender=()=>{
+    for(const [i,{foot}] of hero.userData.feet.entries()){
+      const v=shoes[i].set(0,0,.114).applyMatrix4(foot.matrixWorld).applyMatrix4(inverse)
+      v.set(.5+v.x/span,.5-v.z/depth,Math.max(0,v.y))
+    }
+  }
+  for(const z of [-.067,.067]){
+    cyl(-span/2+.075,.004,z,.018,.008,0x583638,g)
+    cyl(-span/2+.075,.009,z,.01,.003,0xa97f57,g)
+  }
+}
 function nursery() {
   seed = 623
   reachAmt = 0
@@ -1728,12 +1839,13 @@ function nursery() {
     pictureOn(frame,0,0,0.034,0.803,legacy.sketch)
   }
   for (let i=-8;i<=8;i++) cyl(i*0.055,-0.493,0.012,0.014,0.114+0.022*cos(i*3),linen,hanging)
-  woven(0.458, 0.46, 0.916)
+  woven(.621,.292,.837)
+  raisedBoard()
   for (let i = 0; i < 5; i++) {
     box(1.08, 0.958, -1.07 + i * 0.176, 0.049, 0.021, 0.141, 0xe0b882, world, 0.009)
   }
   shade(0.37, 0.415, 2.06, 2.06, 0.82, 0.013)
-  rocking(-1.299, 1.126, 0.96)
+  rocking(-1.372,1.103,.884)
   lamp(-1.54, 0.013)
   surface(world, -1.899, 1.205, 0, 2.42, 2.37, halo, pi / 2, 0.59)
   surface(world, 0.075, 1.075, -1.897, 3.92, 2.95, halo, 0, 0.484)
@@ -1757,7 +1869,7 @@ function nursery() {
     [1.66, -0.387, -0.41, oat, 0.12],
     [1.493, -0.27, 0.36, green, 0.334],
     [1.47, 0.013, 0.27, oat, 0.106],
-    [0.16, 1.611, -0.56, rust, 0.062],
+    [1.179, 1.375, -0.56, rust, 0.062],
   ]) {
     box(x, h, z, 0.211, h < 0.1 ? 0.11 : 0.214, 0.207, c, world, 0.018).rotation.y = r
     shade(x, z, 0.53, 0.51, 0.72)
@@ -1780,13 +1892,13 @@ function nursery() {
     1,
   ).rotation.y = 0.785
   shade(1.387, 0.68, 0.82, 0.55)
-  let toy = group(-0.138, 0, 1.57)
+  let toy = group(.779, 0, 1.631)
   toy.rotation.y = -0.64
   box(0, 0.164, 0, 0.36, 0.17, 0.159, oat, toy)
   box(0.108, 0.297, 0, 0.148, 0.181, 0.14, timber, toy).rotation.z = 0.25
   for (let i of [-1, 1])
     for (let j of [-1, 1]) cyl(0.115 * i, 0.084, 0.106 * j, 0.074, 0.06, walnut, toy).rotation.x = pi / 2
-  shade(-0.14, 1.57, 0.8, 0.52)
+  shade(.779, 1.631, 0.8, 0.52)
   let g = (hero = group(-0.617, 0, 0.226))
   hero.userData.sleeves = []
   g.rotation.y = 2.257
@@ -1795,7 +1907,7 @@ function nursery() {
   shade(0, 0, 1.32, 0.85, 0.52, 0.026, g)
   for (const side of [-1, 1]) {
     const foot = group(0, 0, 0, g)
-    shade(0, 0.07, 0.34, 0.63, 0.81, 0.033, foot)
+    const shadow=shade(0, 0.07, 0.34, 0.63, 0.81, 0.033, foot)
     ball(0, 0.094, 0.07, 0.102, 0.079, 0.201, 0x8d563b, foot)
     ball(0, 0.055, 0.07, 0.105, 0.041, 0.203, walnut, foot)
     cyl(0, 0.168, 0, 0.079, 0.154, cream, foot)
@@ -1803,7 +1915,7 @@ function nursery() {
     const shin = taper(g, [0, 0, 0], [0, 1, 0], 0.089, 0.111, slacks)
     const thigh = taper(g, [0, 0, 0], [0, 1, 0], 0.111, 0.129, slacks)
     const knee = ball(0, 0, 0, 0.113, 0.115, 0.115, slacks, g)
-    rig.feet.push({ side, foot, shin, thigh, knee })
+    rig.feet.push({ side, foot, shin, thigh, knee, shadow })
   }
   ball(0, 1.076, -0.041, 0.268, 0.194, 0.21, slacks, g)
   let pivot = (rig.pivot = group(0, 1.14, 0, g))
@@ -1869,7 +1981,7 @@ function nursery() {
     palm.userData.digits=[]
     for(let j=0;j<4;j++){
       const finger=group((j-1.5)*.026*i,0,.106-.004*j,palm)
-      fingerSurface(finger,[.108,.103,.094,.072][j],j===3 ? .011:.013,false)
+      fingerSurface(finger,[i < 0 ? .125 : .108,.103,.094,.072][j],j===3 ? .011:.013,false)
       palm.userData.digits.push(finger)
     }
     const thumb=palm.userData.thumb=group(-i*.037,-.008,.042,palm)
@@ -1885,66 +1997,35 @@ function nursery() {
   let kid = group(0.254, 0.858, -1.163)
   const newbornHead = group(-0.419,0.058,0,kid)
   kid.userData.head = newbornHead
-  kid.userData.eyes = []
   kid.userData.moving = true
-  ball(-0.045, 0.007, 0, 0.185, 0.174, 0.176, skin, newbornHead).material=skinMaterial(skin,1.89)
-  ball(-0.123, -0.004, 0, 0.155, 0.18, 0.18, cream, newbornHead)
-  const brim = mesh(newbornHead,(geo.bonnet ??= new T.TorusGeometry(0.17,0.016,8,36)),
-    0xffe9c3,-0.101,0,0,1,1,1)
-  brim.rotation.y = pi/2
-  brim.rotation.x = 0.13
-  for (const side of [-1,1]) {
-    ball(-0.046,0.023,side*0.17,0.035,0.038,0.02,peach,newbornHead).material=skinMaterial(peach,.46)
-    ball(-0.047,0.025,side*0.184,0.019,0.023,0.01,0xe98e74,newbornHead)
-  }
-  for (let i of [-1, 1]) {
-    kid.userData.eyes.push(ball(0.001, 0.174, 0.061 * i, 0.016, 0.01, 0.014, dark, newbornHead))
-    ball(0.050, 0.143, 0.09 * i, 0.026, 0.013, 0.024, pink, newbornHead).material=skinMaterial(pink,.46)
-  }
-  ball(0.037, 0.159, 0, 0.016, 0.021, 0.014, peach, newbornHead).material=skinMaterial(peach,.46)
-  const sleepsuit = 0x9abeb2
-  kid.userData.blanket = ball(-.012, 0, 0, .326, .176, .198, sleepsuit, kid)
-  kid.userData.legs = []
-  // Footed sleepsuit. A pair of loosely bent legs, cuffs and covered toes.
-  for (const side of [-1,1]) {
-    const leg=group(.162,0,side*.088,kid)
-    leg.rotation.z=side*.08
-    ball(.091,.002,0,.182,.119,.107,sleepsuit,leg)
-    const ankle=group(.215,0,0,leg)
-    ball(.011,-.017,0,.079,.098,.09,cream,ankle)
-    ball(.057,.006,0,.073,.123,.087,sleepsuit,ankle)
-    kid.userData.legs.push({leg,ankle,side})
-  }
+  // Portrait +Y points towards the crown and +Z faces the viewer.
+  const features=group(-.023,.009,0,newbornHead)
+  features.scale.setScalar(1.035)
+  features.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new V(0,0,-1),new V(-1,0,0),new V(0,1,0)))
+  kid.userData.expression=babyPortrait(features)
+  sleepsuit(kid)
   box(-0.234, 0.716, -1.112, 0.83, 0.182, 0.877, 0xead3af, world, 0.087)
   box(0.132, 0.798, -1.112, 0.112, 0.042, 0.869, cream, world, 0.02)
-  ball(-0.162, 0.019, 0, 0.119, 0.181, 0.179, cream, newbornHead)
-  for (let i=0;i<4;i++){
-    const x=-.119+.075*i
-    ball(x,.175*Math.sqrt(1-((x+.012)/.326)**2),.01,.013,.012,.013,cream,kid)
+  // The shoulders sit either side of the collar. Both sleeves have
+  // a rounded shoulder, an upper arm, a hinged elbow and a cuff.
+  function newbornArm(side) {
+    const active=side>0
+    const upper=group(-.164,.026,side*.15,kid)
+    const length=.107*1.18, fore=.115*1.18
+    const elbow=upper.userData.elbow=group(0,length,0,upper)
+    babySleeve(upper,elbow,length,fore)
+    const wrist=upper.userData.wrist=babyHand(elbow,fore,active)
+    if(!active){
+      wrist.scale.multiply(new V(-.93,.93,.93))
+      wrist.userData.thumb.rotation.z=-.8
+      for(const finger of wrist.userData.digits)finger.userData.bend(1.44)
+    }
+    return upper
   }
-  ball(-0.029, 0.156, 0, 0.013, 0.015, 0.016, peach, newbornHead).material=skinMaterial(peach,.46)
-  kid.userData.lip = ball(0.062, 0.148, 0, 0.006, 0.007, 0.023, 0x95534c, newbornHead)
-  const other = group(-0.16, 0.08, -0.106, kid)
-  cyl(0, 0.064, 0, 0.049, 0.128, sleepsuit, other)
-  cyl(0,.122,0,.05,.033,cream,other)
-  const restingHand=babyHand(other,.13)
-  restingHand.scale.set(-.93,.93,.93)
-  restingHand.userData.thumb.rotation.z=-.8
-  for(const finger of restingHand.userData.digits)finger.userData.bend(1.44)
-  other.rotation.x = 0.78
-  other.rotation.z = -0.86
-  kid.userData.other = other
+  kid.userData.other = newbornArm(-1)
   rig.contact = shade(0.21, -1.112, 1.58, 0.72, 0.01, 0.731)
-  infant = group(-0.158, 0.109, 0.024, kid)
-  const babyElbow=infant.userData.elbow=group(0,.107,0,infant)
-  cyl(0,.0535,0,.053,.107,sleepsuit,infant)
-  ball(0,0,0,.054,.054,.054,sleepsuit,babyElbow)
-  cyl(0,.0575,0,.052,.115,sleepsuit,babyElbow)
-  cyl(0,.097,0,.055,.045,cream,babyElbow)
-  // Across the palm is the long axis of the offered finger. The thumb
-  // approaches from the opposite side of the four curling fingertips.
-  infant.userData.wrist=babyHand(babyElbow,.115)
-  handspark = shine(0, .204, 0, .61, .82, babyElbow)
+  infant = newbornArm(1)
+  handspark = shine(0, .078, 0, .61, .82, infant.userData.wrist)
 }
 let grand,
   delivery,
@@ -1963,7 +2044,10 @@ function bookend(c) {
   heir = c === 8 || !!save.generation
   C = 0
   nursery()
-  fitParent({root:hero,head:hero.userData.head},c===8 ? role : currentParent(),{cradle:true})
+  const parent=c===8 ? role : currentParent()
+  // Front contact of each fitted shoe, measured from the ankle.
+  hero.userData.toeLength=parent==='Mother'?.253:.263
+  fitParent({root:hero,head:hero.userData.head},parent,{cradle:true})
   sparkleWindow()
   P = K = { pos: new V(), head: hand }
   sparks()
@@ -2022,6 +2106,7 @@ function cradleLife() {
     rise = phase(14.97, 1.23)
   const rig = hero.userData,
     child = infant.parent
+  const exit=rig.exitTime>0 ? departure(rig.exitTime,rig.toeLength) : null
   // The rail takes the weight after the second transfer. Rest the hands
   // one at a time while the player follows the notes in the window.
   if(!C && stage===2 && visit.stage===2 && visit.index>=2) rig.restAt ??= t
@@ -2031,7 +2116,7 @@ function cradleLife() {
   // Open the baby's fingers and lift the adult wrist at the release beat.
   // Time from the actual release survives the change from listening to rocking.
   const since = !C && props.liftTime != null && stage>=2 ? t-props.liftTime : -1
-  const opening = since<0 ? 0 : ease(since/1.1)
+  const opening = since<0 ? 0 : ease((since-.58)/1.14)
   const supported = since<0 ? 0 : 1-ease((since-5.35)/1.65)
   const reach = Math.max(reachAmt,supported)*rise
   const cradle = ease((pickup - .84) / .16)
@@ -2054,18 +2139,32 @@ function cradleLife() {
   rig.pivot.rotation.z = .084 * swayByHand
   rig.pivot.rotation.x = bow
   rig.pivot.position.y = 1.14 + bounce - 0.037 * (lower - rise) - 0.026 * sin(pi * step) ** 2
-  for (const { side, foot, shin, thigh, knee } of rig.feet) {
-    const f = phase(side < 0 ? 10.07 : 10.99, 1.01)
-    const start = new V(side * 0.144, 0, -side * 0.061)
-      .applyAxisAngle(new V(0, 1, 0), 2.17)
-      .add(new V(-0.57, 0, 0.195))
-    const end = new V(-0.217 - side * 0.154, 0, -0.167 - side * 0.073)
-    foot.position.copy(hero.worldToLocal(start.lerp(end, f)))
-    foot.position.y = 0.087 * sin(pi * f)
-    foot.rotation.y = mix(2.17, 2.67, f) - turn - side * 0.09
-    const ankle = foot.position.clone().add(new V(0, 0.226, 0)),
+  if(exit){
+    const {leave,watch,balance,listen,relief}=exit
+    hero.rotation.y=exit.yaw
+    hero.position.set(exit.x,0,exit.z)
+    rig.pivot.position.y=exit.height
+    rig.pivot.rotation.x=mix(bow,-.146+.119*watch-.024*relief,leave)
+    rig.pivot.rotation.z=.067*balance-.024*exit.arms
+    rig.pivot.rotation.y=-.205*sin(pi*ease((exit.t-3.41)/2.84))+.73*listen
+  }
+  for (const leg of rig.feet) {
+    const { side, foot, shin, thigh, knee }=leg
+    if(exit)placeShoe(hero,leg,exit)
+    else {
+      const f = phase(side < 0 ? 10.07 : 10.99, 1.01)
+      const start = new V(side * 0.144, 0, -side * 0.061)
+        .applyAxisAngle(new V(0, 1, 0), 2.17)
+        .add(new V(-0.57, 0, 0.195))
+      const end = new V(-0.217 - side * 0.154, 0, -0.167 - side * 0.073)
+      foot.position.copy(hero.worldToLocal(start.lerp(end, f)))
+      foot.position.y = 0.087 * sin(pi * f) + .023*f
+      foot.rotation.y = mix(2.17, 2.67, f) - turn - side * 0.09
+    }
+    const standing=exit?.leave||0
+    const ankle = foot.position.clone().add(new V(0, mix(.226,.104,standing), 0)),
       hip = new V(side * 0.134, rig.pivot.position.y + 0.026, -0.042)
-    knee.position.copy(hinge(ankle, hip, 0.475, 0.511, new V(side * 0.19, 0, 1)))
+    knee.position.copy(hinge(ankle,hip,mix(.475,.545,standing),mix(.511,.535,standing),new V(side*.19,0,1)))
     spanLink(shin, ankle, knee.position)
     spanLink(thigh, knee.position, hip)
   }
@@ -2073,7 +2172,7 @@ function cradleLife() {
   const gaze = follow(rig,'windowLook',windowLook,2.7)
   rig.head.rotation.x = .42-.36*lower+.24*rise+.044*sin(t*1.6)-.41*gaze
   const fondness = follow(rig, 'fondness', 0.42 + 0.46 * reach + 0.11 * lower, 3.6)
-  expression(rig.head, eyelids(t + 0.52), fondness, 0.36 * sin(pi * lower), -0.32, 0.89)
+  if(!exit)expression(rig.head, eyelids(t + 0.52), fondness, 0.36 * sin(pi * lower), -0.32, 0.89)
   rig.head.rotation.y = -.25-.2*extend-.12*reach+.35*gaze
   rig.head.rotation.z = 0.071 + 0.033 * sin(t * 1.21) - 0.055 * swayByHand
   const start = hero.localToWorld(new V(.007-.142*swayByHand, 1.535 + sway + .009*breath + bounce, .598))
@@ -2089,6 +2188,21 @@ function cradleLife() {
   child.rotation.y += .32 * cradle
   child.scale.setScalar(0.91)
   rig.contact.material.opacity = 0.45 * ease((lower - 0.78) / 0.22)
+  if(exit){
+    const {t:age,leave,watch,listen,relief,balance}=exit
+    const scan=ease((age-3.8)/1.48)*(1-ease((age-6.24)/1.24))
+    rig.head.rotation.x=mix(rig.head.rotation.x,.191+.427*watch-.139*listen+.075*relief,leave)
+    rig.head.rotation.y+=leave*(.42-.52*scan+.12*watch+1.205*listen)
+    rig.head.rotation.z=-.041*balance+.053*listen
+    // Turn first, then lower the chin towards the sleeping face.
+    // Pitching in the old forward direction would look above the cot.
+    if(listen){
+      const look=new T.Quaternion().setFromEuler(new T.Euler(.426+.047*relief,1.20,.034,'YXZ'))
+      rig.head.quaternion.slerp(look,listen)
+    }
+    expression(rig.head,eyelids(t+.52),mix(fondness,.31+.38*relief,leave),.22*leave+.57*watch,
+      mix(-.32,-.3*scan+.54*listen,leave),mix(.89,.63+.29*watch,leave))
+  }
   // Leave the crown supported. Only the cheek and chin follow the
   // change of direction, a fraction after the crook of the elbow.
   const still = reducedMotion.matches || $('still').checked
@@ -2100,50 +2214,66 @@ function cradleLife() {
   child.userData.head.rotation.x = -0.19 - 0.19 * sin(extend * pi) + 0.084 * asleep + 0.033 * breath * (1-.6*sleepy) + .021*nest
   const yawn = pickup ? 0 : phase(13.94,0.65)*(1-phase(14.72,0.77))
   child.userData.head.rotation.z = 0.08 * (1 - lower) + 0.024 * sin(1.12 * t) + 0.06 * yawn + .046*nest
-  child.userData.lip.scale.set(0.007+0.015*yawn+.002*sleepy,0.009,0.024-0.006*yawn)
-  child.userData.lip.position.x = 0.062+0.006*yawn
-  for (const eye of child.userData.eyes) eye.scale.y = 0.01 * (1 - 0.9 * Math.max(blink, asleep, yawn))
+  child.userData.expression(Math.max(blink,asleep,yawn),-.53+.38*reach+.14*sin(t*.79),reach-.61*yawn)
   const released = !C && stage >= 2
   const droop = released ? ease((since-1.15)/3.75) : 0
   const rest = follow(motion,'armRest',released ? Math.max(.89*droop,asleep) : 0,4)
-  infant.rotation.z = mix(
-    -1.07 + 0.096 * sin(t * 2.4),
-    -0.23 + 0.46 * reach + 0.13 * sin(t * 2.24) * (1 - reach),
-    phase(14.84, 1.43),
-  )
-  // After the grasp, let gravity take the arm, then relax the wrist.
-  infant.rotation.z = mix(infant.rotation.z,-1.07-.31*asleep,rest)
-  infant.rotation.x = mix(.18+.18*reach,.37,rest)
-  // The forearm folds in towards the chest. Counter-rotate the wrist
-  // so the palm still meets the offered finger on its original axis.
-  const elbow = infant.userData.elbow
-  const flex = .29 + .65*(1-reach)*(1-.22*rest) + .31*yawn + .08*sleepy
-  const balance = Math.atan2(.115*sin(flex),.107+.115*cos(flex))
-  infant.rotation.z -= balance
-  elbow.rotation.z = flex
+  // Swing the upper arm out from the shoulder, then unfold the
+  // forearm. Both directions are in the baby's frame, so turning or
+  // lowering the swaddle carries the whole arm without changing length.
   const wrist = infant.userData.wrist
-  wrist.rotation.set(.14*rest,-1.88+.54*rest,-.44*reach-.19*rest,'YXZ')
-  wrist.rotateOnWorldAxis(new V(0,0,1),balance-flex)
+  const upAxis = new V(0,1,0)
+  function poseArm(upper, shoulderDir, foreDir){
+    const elbow = upper.userData.elbow
+    upper.quaternion.setFromUnitVectors(upAxis,shoulderDir.normalize())
+    const fore = new T.Quaternion().setFromUnitVectors(upAxis,foreDir.normalize())
+    elbow.quaternion.copy(upper.quaternion).invert().multiply(fore)
+    return fore
+  }
+  const awake=phase(14.84,1.43)*(1-rest)
+  const stirring=(.08*sin(t*2.24)*(1-reach)+.013*breath*reach)*(1-asleep)
+  const fore=poseArm(infant,
+    new V(.74,.45,.50).lerp(new V(.38-.15*reach,.83+.08*reach,.41-.06*reach),awake),
+    new V(.04+stirring-.15*yawn,.83,-.56).lerp(new V(-.337+stirring-.153*reach,.906-.036*reach,-.23+.134*reach),awake))
+  // Turn the palm to receive the finger without twisting the elbow.
+  const receive=new T.Quaternion().setFromEuler(new T.Euler(.08-.06*reach,0,-.23+.46*reach))
+    .multiply(new T.Quaternion().setFromEuler(new T.Euler(0,-1.88,-.44*reach,'YXZ')))
+  wrist.rotation.set(.16,-1.16,-.28-.14*rest,'YXZ')
+  wrist.quaternion.slerp(fore.invert().multiply(receive),awake)
+  const other=child.userData.other
+  poseArm(other,new V(.76,.42,-.54),new V(.015+.049*sin(t*2.11)*(1-asleep),.84,.54))
+  other.userData.wrist.rotation.set(-.16,-1.08,-.31,'ZXY')
   // One heel draws up during the yawn and the toes uncurl a beat later.
   // Keep the supporting palm underneath the pelvis throughout the lift.
-  for(const {leg,ankle,side} of child.userData.legs){
+  for(const {leg,knee,ankle,side} of child.userData.legs){
     const delay = side>0 ? 0 : .32
     const stir = still ? 0 : born
       ? sin(pi*ease((t-15-delay)/2.5))**2
       : pickup ? 0 : sin(pi*ease((age-13.58-delay)/1.84))**2
-    leg.rotation.z = .064 + .24*stir + .026*(1-asleep)*tuck
-    ankle.rotation.z = -.13-.29*stir + .042*sleepy
+    // The hips open and the knees fold back, keeping the heels close.
+    const bend=.55+.085*side+.61*stir+.034*(1-asleep)*tuck
+    leg.rotation.set(0,-side*(.41+.24*stir),bend,'YZX')
+    knee.rotation.set(0,side*(.42+.29*stir),-1.77*bend,'ZYX')
+    ankle.rotation.set(.33*side,0,.21-.19*stir+.042*sleepy,'ZXY')
   }
-  child.userData.other.rotation.z = -.86 + .13*sin(t*2.11)*(1-asleep)-.43*rest
   const target = gripCenter()
-  if (opening) {
-    // The offered index slides beneath the heel of the palm. Carry it
-    // to the chest, pause there, then lift away without tugging the wrist.
-    const support = elbow.localToWorld(new V(.012,.132,-.043))
-    target.lerp(support,opening)
+  // Clear the pads before sliding out sideways, then return to the
+  // outside of the wrist to guide the arm down without crossing the palm.
+  const guide = since < 0 ? 0 : ease((since-1.36)/.65)
+  if (since >= 0) {
+    const slide = ease((since-.52)/1.03)
+    const lift = ease((since-.43)/.48)
+    target.copy(wrist.localToWorld(new V(
+      -.145*slide+.0168*guide,
+      mix(grasp.y,.022,guide),
+      mix(grasp.z+.021*lift,.012,guide),
+    )))
     target.y += .094*ease((since-5.35)/.76)
+  } else if (reach > 0) {
+    target.add(new V(0,0,.021*ease((1-reach)/.16)).applyQuaternion(wrist.getWorldQuaternion(new T.Quaternion())))
   }
-  for (const { palm, upper, joint, shoulder, sleeve, cloth, side } of rig.sleeves) {
+  for (const arm of rig.sleeves) {
+    const {palm,upper,joint,shoulder,sleeve,cloth,side}=arm
     const head = side < 0,
       parent = palm.parent
     // Keep the base of each palm against the swaddle until the mattress takes the weight.
@@ -2158,7 +2288,6 @@ function cradleLife() {
       idle.y += 0.085 * offer
       idle.z += 0.09 * (1 - reach)
       idle.lerp(target, reach)
-      idle.y += .043 * reach * (1-motion.squeeze) * (1-opening)
     }
     const onRail = head ? ease((resting-.13)/.87) : ease(resting/.81)
     if (onRail) {
@@ -2171,17 +2300,26 @@ function cradleLife() {
     palm.rotation.set(pitch - bow, -side * 0.17, side * 0.17 * (1 - clear), 'XYZ')
     const pointWeight = head ? reach : 0
     palm.rotateZ(-side*.72*pointWeight)
-    palm.userData.thumb.rotation.set(.27+.26*pointWeight,-side*(.48-.18*pointWeight),0)
+    palm.userData.thumb.rotation.set(.27+.19*pointWeight,-side*(.48+.039*pointWeight),0)
     palm.userData.digits.forEach((finger,j) => {
       const offer = head ? rise*(1-onRail) : 0
-      finger.rotation.x = mix(-.31+.035*j,.15+.049*j,clear)+offer*(j ? .32+.035*j:-.15)
+      finger.rotation.x = mix(-.31+.035*j,.15+.049*j,clear)+offer*(j ? .32+.035*j+.065*reach:-.15)
       finger.rotation.y = side*(j-1.5)*(.050+.021*opening)
-      finger.userData.bend(j ? .24+(.32+.27*j)*offer+.056*j:.19*(1-offer))
+      finger.userData.bend(j ? .24+(.32+.27*j+.19*reach)*offer+.056*j:.19*(1-offer))
     })
     const offset = new V(0,0,mix(.084,head ? .175 : .109,rise*(1-onRail))).applyQuaternion(palm.quaternion)
     if (head && !C && reach > 0) {
       const index = palm.userData.digits[0]
-      const point = new V(0,0,.098).applyQuaternion(index.quaternion).add(index.position)
+      // Preserve the wrist roll while aligning the actual index shaft.
+      // Use a point on the shaft so the fingertip clears the little finger.
+      const contact = reach * (1-guide)
+      const axis = new V(1,0,0).applyQuaternion(wrist.getWorldQuaternion(new T.Quaternion()))
+        .applyQuaternion(parent.getWorldQuaternion(new T.Quaternion()).invert())
+      const forward = new V(0,0,1).applyQuaternion(index.quaternion).applyQuaternion(palm.quaternion)
+      const align = new T.Quaternion().setFromUnitVectors(forward,axis)
+      palm.quaternion.premultiply(new T.Quaternion().slerp(align,contact))
+      const depth = mix(.098,-grasp.base*child.scale.x*wrist.scale.x,reach)
+      const point = new V(0,0,depth).applyQuaternion(index.quaternion).add(index.position)
       offset.lerp(point.applyQuaternion(palm.quaternion), reach)
     }
     palm.position.copy(parent.worldToLocal(anchor)).sub(offset)
@@ -2196,13 +2334,21 @@ function cradleLife() {
       .applyQuaternion(parent.getWorldQuaternion(new T.Quaternion()).invert())
     bend.lerp(pole, over)
     if(onRail) bend.lerp(new V(side*.46,-.37,-1),onRail)
+    const off=exit ? releaseRail(arm,exit) : 0
+    if(off)bend.lerp(new V(side*.53,-.16,-1),off)
     const mid = hinge(shoulder, palm.position, 0.43, 0.403, bend)
+    if(off){
+      const forward=new V(0,0,1).applyQuaternion(palm.quaternion)
+      const axis=palm.position.clone().sub(mid).normalize()
+      const align=new T.Quaternion().setFromUnitVectors(forward,axis)
+      palm.quaternion.premultiply(new T.Quaternion().slerp(align,.71*off))
+    }
     joint.position.copy(mid)
     spanLink(upper, shoulder, mid)
     spanLink(sleeve, mid, palm.position)
     cloth.userData.fit(shoulder,mid,palm.position)
   }
-  handspark.material.opacity = 0.27 * reach * (1 - opening)
+  handspark.material.opacity = 0.27 * reach * (1 - opening) * (1-(lens?.gripShot||0))
   L.position.copy(child.position).add(new V(0.91, 0.62, 0.21))
   L.intensity = 0.22 + reach * 0.08 + 0.06 * beatGlow + 0.04 * sin(rock)
   if (grand) {
@@ -2251,11 +2397,13 @@ function cradleLife() {
 const finalVistaAt=28, finalMenuAt=43
 function finishStory() {
   if (mode !== 'game') return
+  delete save.nursery
   save.completed = save.done = true
   save.chapter = 0
   persist()
   mode = 'loop'
   held = false
+  menu.inert=false
   menu.classList.add('legacy')
   menu.hidden = false
   play.textContent = 'Continue your journey'
@@ -2276,6 +2424,7 @@ function continueStory() {
   save.inherited = { sketch: save.sketch, song: save.song?.slice(0,8), colors: save.colors?.slice(0,3), keepsake: save.keepsake }
   save.parentRole = role
   save.measured = false
+  save.nursery = 'arrival'
   save.generation = (save.generation || 0) + 1
   save.done = false
   save.chapter = 0
@@ -2295,11 +2444,12 @@ function continueStory() {
 }
 
 function gripCenter(){
-  return infant.userData.wrist.localToWorld(new V(.010,.078,.016))
+  return infant.userData.wrist.localToWorld(new V(0,grasp.y,grasp.z))
 }
 function cradleMotion() {
   const time = t
-  const offering = C===0 && held && !fade && stage<2
+  // An interrupted hold opens the fingers before the hand draws back.
+  const offering = C===0 && !fade && stage<2 && (held || motion.squeeze>.06 || motion.cup>.06)
   reachAmt = follow(hero.userData,'offer',offering ? 1 : 0,offering ? 8.4 : 5.4)
   const caress = !C && visitName() === 'sway'
   const manual = held ? ease(motion.recent / .34) * ease(motion.reach / .12) : 0
@@ -2323,21 +2473,27 @@ function cradleMotion() {
   const pulse = sin(rig.breathPhase)
   // Keep the hand open through the release. A new sweep should never
   // reset the grip, even if the player lifts before the fingers uncurl.
-  const softening = .91
-  const squeeze = !C && cradleAge > 16 && held && !fade
-    ? stage === 0 ? 1 - softening * ease((progress - .57) / .38) : stage === 1 ? (1 - softening) * (1 - ease(u / 0.46)) : 0
-    : 0
-  const grip = follow(motion, 'squeeze', squeeze, squeeze > 0.95 ? 7 : 15)
-  infant.parent.userData.blanket.scale.y = 0.176 + (0.008-.003*(rig.sleep || 0)) * pulse
+  // Let the finger seat before the first curl. Tighten the grasp as
+  // the camera comes close, then leave a loose hold for the release cue.
+  const seated = !C && held && !fade && cradleAge > 16.2 ? ease((reachAmt-.89)/.108) : 0
+  const squeeze = stage===0 ? .54 + .46*ease((progress-.26)/.18) - .91*ease((progress-.57)/.38)
+    : stage===1 ? .09*(1-ease(u/.46)) : 0
+  const grip = follow(motion, 'squeeze', seated*squeeze, squeeze > .95 ? 7 : 15)
+  const cupped = stage===0 ? ease((progress-.47)/.1) : stage===1 ? 1 : 0
+  const loose = follow(motion, 'cup', seated*cupped, 12)
+  infant.parent.userData.blanket.scale.y = 1 + (.045-.017*(rig.sleep || 0)) * pulse
   const wrist=infant.userData.wrist
   const relax=follow(motion,'relax',motion.armRest || 0,3.1)
   wrist.userData.digits.forEach((finger,j)=>{
-    const curl=ease((grip-.1-.055*j)/.63)
-    finger.rotation.set(.015+.115*curl+.35*relax+.048*(1-curl)*(1-relax)*sin(3*time+j),
-      0,(1.5-j)*(.18-.155*curl-.085*relax))
-    finger.userData.bend(.17+2.35*curl+.75*relax)
+    const curl=mix(loose*(.744-.062*j),1,ease((grip-.075-.08*j)/.69))
+    finger.rotation.set(mix(-.205+.46*relax+.027*(1-relax)*sin(3*time+j),-grasp.rootAngle,curl),
+      0,(1.5-j)*(.135-.07*relax)*(1-curl))
+    finger.userData.bend(mix(.16+.75*relax,finger.userData.wrap,curl))
   })
-  wrist.userData.thumb.rotation.set(.37-.24*grip,0,-.71+1.09*grip)
+  const tuck=Math.max(grip,.56*loose)
+  // The thumb comes across last, pressing underneath the index.
+  const oppose=tuck**4
+  wrist.userData.thumb.rotation.set(.52+.15*tuck-.169*oppose,0,-.71+.99*tuck+.343*oppose)
   cradleLife()
 }
 function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : green, bun = false, bedsideMan = false) {
@@ -3198,12 +3354,10 @@ function cradle(o) {
   baby.scale.setScalar(0.877)
   baby.rotation.z = 1.12
   ball(0, -0.074, 0, 0.202, 0.38, 0.193, milk, baby)
-  ball(0, 0.174, 0, 0.198, 0.204, 0.199, skin, baby).material=skinMaterial(skin,1.89)
-  ball(0, 0.273, -0.016, 0.208, 0.139, 0.216, 0xffd88e, baby)
-  for (let i of [-1, 1]) {
-    ball(i * 0.071, 0.18, 0.186, 0.017, 0.011, 0.012, dark, baby)
-    ball(i * 0.164, 0.032, 0.124, 0.052, 0.067, 0.055, skin, baby).material=skinMaterial(skin,.46)
-  }
+  const head=group(0,.206,.026,baby)
+  babyPortrait(head)
+  for (const i of [-1,1])
+    ball(i*.164,.032,.124,.052,.067,.055,infantSkin,baby).material=skinMaterial(infantSkin,.46)
 }
 function plant(x, y, z, s = 1) {
   let g = group(x, y, z)
@@ -3284,6 +3438,10 @@ function fabric(o, pattern) {
   return o
 }
 function strand(x, y, z, w, n, sag) {
+  for(const end of [x,x+w]){
+    rod(world,[end,y,-2.934],[end,y,z],.016,walnut)
+    ball(end,y,z,.033,.033,.033,honey)
+  }
   let last
   for (let i = 0; i <= n; i++) {
     const f = i / n,
@@ -4060,6 +4218,7 @@ function neighbourhood() {
     for(let j=0;j<count;j++){
       const a=j*2.4, r=Math.sqrt(j/count)*.71
       leaf(land,x+r*sin(a),.143,z+r*cos(a),.18+.1*random(),.147+random()*.23,j%2?0x819940:0x507846)
+      cyl(x+r*sin(a),.334,z+r*cos(a),.01,.185,0x507846,land)
       daisy(land,x+r*sin(a),.424,z+r*cos(a),[0xe48b71,cream,honey][j%3],j)
     }
   }
@@ -4080,7 +4239,7 @@ function neighbourhood() {
   }
   cottage(address.x,address.z,1,true)
   gardenCircuit(land)
-  border(-2.65,-5.94,12)
+  border(-2.81,-6.36,12)
   tree(-2.48,-7.18,.92,2)
   border(-3.17,-7.72,8)
   bench(-2.09,-5.24,-.19)
@@ -4098,7 +4257,9 @@ function neighbourhood() {
       ball(a*.2,.29,b*.62,.077,.06,.027,b>0?milk:rust,car)
     }
   }
-  border(-7.96,-4.97,9)
+  // Leave the floor and the blanket chest clear when the cutaway
+  // expands to the full room. Keep the same bed beside the garden gate.
+  border(-8.08,-4.03,9)
   if(C===3){
     tree(-8.66,-8.35,.74,1)
     tree(.59,-6.4,1.08,2)
@@ -4144,7 +4305,7 @@ function neighbourhood() {
   }
   bench(6.39,-5.83,-.13)
   bench(1.26,-7.78,1.32)
-  for(const [i,[x,z]] of [[C>=5?-9.37:-8.8,-6.15],[-9.26,-4.93],[-.61,-9.54],[2.6,-10.28],[7.99,-9.56],[9.14,-6.16],[9.54,-2.42]].entries())
+  for(const [i,[x,z]] of [[-9.37,-6.15],[-9.26,-4.93],[-.61,-9.54],[2.6,-10.28],[7.99,-9.56],[9.14,-6.16],[9.54,-2.42]].entries())
     tree(x,z,.8+.33*random(),i)
   if(C>=5){
     // A garden walk links the open room to the same park seen on the first lap.
@@ -4554,9 +4715,12 @@ function hush() {
 // Leave the teenager's answer, the goodbye and the recognition at
 // the cot to the actors. Keep the fuller reading available in Settings.
 const extraLines = new Set(['noHurry','bear','door','last'])
+function narrationEnabled(){
+  return $('narrate').checked && (+$('vol').value * +$('speech').value > 0 || $('subtitles').checked)
+}
 function say(id, force = false) {
   if (extraLines.has(id) && !$('extras').checked) return
-  if (!audio || !$('narrate').checked || (!force && heard.has(id))) return
+  if (!audio || !narrationEnabled() || (!force && heard.has(id))) return
   if (!force && (speaking || pendingLine)) return
   if (force) hush()
   pendingLine = id
@@ -4708,7 +4872,7 @@ function chime(f, d, gain) {
 function quietMenu() {
   if (mode !== 'menu' || panel.open || album.open) return
   unlock()
-  if (!save.done && !save.chapter && !heard.has('idle')) say('idle')
+  if (!save.done && !save.chapter && !save.nursery && !heard.has('idle')) say('idle')
 }
 document.addEventListener(
   'pointerdown',
@@ -4740,8 +4904,8 @@ for (const dialog of [panel, $('album')]) {
 function volume() {
   if (voice) {
     voice.gain.value = ($('vol').value * $('speech').value) / 10000
-    if (!$('narrate').checked) hush()
-    if (!$('subtitles').checked) $('words').textContent = ''
+    if (!narrationEnabled()) hush()
+    $('words').textContent = $('subtitles').checked && speaking?.lineId ? script[speaking.lineId] : ''
   }
   if (master) master.gain.value = $('vol').value / 100
   $('sound').setAttribute('aria-label',+$('vol').value?'Mute sound':'Unmute sound')
@@ -4784,23 +4948,35 @@ function windowPoint(i){
   const point=bells[i].star.getWorldPosition(new V()).project(cam)
   return {x:W*(1+point.x)/2,y:H*(1-point.y)/2}
 }
+function readyStars(){
+  return $('still').checked || reducedMotion.matches || u>=2.65
+}
+function nearestStar(point) {
+  let best=T.MathUtils.clamp(Math.min(W,H)*.072,22,42), over=-1
+  for(let i=0;i<bells.length;i++){
+    const pt=windowPoint(i)
+    const d=Math.hypot(pt.x-point.x,pt.y-point.y)
+    if(d<best){best=d;over=i}
+  }
+  return over
+}
 function lullaby() {
   let n = -1
   if (inSong()) {
     n=Math.min(7,Math.floor(progress*8))
+    const taps=props.starTaps
+    const tapped=taps?.length ? taps.shift() : null
+    const over=tapped ?? (held && pointer ? nearestStar(pointer) : -1)
+    // The next note may arrive before this one's ring has finished.
+    // Advance only for a deliberate hit on the neighbouring note. A
+    // stationary fingertip must not re-trigger a repeated family note.
+    if(props.struck===n && n<7 && over===songNote(n+1) && (tapped!==null || over!==songNote(n))){
+      n++
+      progress=n/8
+    }
     const target=songNote(n)
-    let pick=target, over=-1
-    const contact=held ? pointer : props.starTap
-    props.starTap=null
-    if(contact){
-      let best=T.MathUtils.clamp(Math.min(W,H)*.072,22,42)
-      for(let i=0;i<bells.length;i++){
-        const pt=windowPoint(i)
-        const distance=Math.hypot(pt.x-contact.x,pt.y-contact.y)
-        if(distance<best){best=distance;over=i}
-      }
-      if(over!==-1)pick=over
-    } else if(held && Math.abs(axisInput())>.25){
+    let pick=over!==-1 ? over : target
+    if(over===-1 && held && !pointer && Math.abs(axisInput())>.25){
       pick=T.MathUtils.clamp(target+Math.sign(axisInput()),0,4)
     }
     // Keep the player's variations. A fingertip resting on the last
@@ -4819,6 +4995,10 @@ function lullaby() {
     if(over===target && props.struck!==n){
       props.struck=n
       bells[target].life=1
+      if(n<7 && save.nursery==='window'){
+        save.windowBeat=n+1
+        persist()
+      }
     }
   } else if ((C === 5 && stage === 3) || (C === 8 && t >= familyAt)) {
     n = Math.floor((C === 8 ? t - familyAt : u) / 0.861)
@@ -4835,7 +5015,7 @@ function lullaby() {
       gold.scale.setScalar(0.011 + 0.045 * life + 0.023 * k)
       shinePoint.material.opacity = k + life * 0.62
       shinePoint.scale.setScalar(0.14 + 0.26 * life)
-      if(inSong() && $('hints').checked && i===songNote(n)){
+      if(inSong() && readyStars() && $('hints').checked && i===songNote(n)){
         gold.scale.setScalar(.049+.016*life)
         shinePoint.scale.setScalar(.49+.14*life)
         shinePoint.material.opacity=.82
@@ -5082,6 +5262,7 @@ function showAlbum(i = moments.findLastIndex(Boolean)) {
 }
 $('revisit').onclick = () => {
   if (page < 0 || mode !== 'menu') return
+  delete save.nursery
   save.chapter = page
   save.done = false
   persist()
@@ -5183,13 +5364,13 @@ function pause() {
   $('leave').hidden = mode === 'menu'
   $('back').innerText = mode === 'menu' ? 'Back' : 'Resume'
   $('role').disabled = mode === 'game' && C >= 7
-  $('firstParent').disabled = mode!=='menu' || !!save.chapter || !!save.generation || !!save.done
+  $('firstParent').disabled = mode!=='menu' || !!save.chapter || !!save.nursery || !!save.generation || !!save.done
   $('confirm').hidden = true
   $('restart').hidden = false
   buttonDown = false
   audio?.suspend().catch(() => {})
   // Native dialogs restore the opener synchronously. Space must return to gameplay.
-  if (document.activeElement === $('pause')) $('pause').blur()
+  if (document.activeElement === $('pause') || document.activeElement === $('skip')) document.activeElement.blur()
   $('settingsTitle').textContent = mode === 'menu' ? 'Settings' : 'Paused'
   panel.showModal()
   $('options').scrollTop=0
@@ -5205,6 +5386,8 @@ $('again').onclick = () => {
   save.measured = false
   save.parentRole = null
   save.generation = 0
+  delete save.nursery
+  save.song = []
   save.inherited = null
   save.keepsake = null
   save.colors = null
@@ -5753,22 +5936,42 @@ function cameraBeat(birth, street, fixed) {
     goal.lerp(new V(-.05,1.93,-1.83),close)
     size=mix(size,Math.max(1.96,1.75*H/W),close)
   }
+  // Look down with the parent at the warning, then let the cot come
+  // back into frame before the parent turns to check on the baby.
+  const leaving=!C && hero.userData.exitTime || 0
+  const detail=!fixed && !reducedMotion.matches
+    ? ease((leaving-6.18)/2.78)*(1-ease((leaving-12.26)/3.56)) : 0
+  if(leaving && !fixed && !reducedMotion.matches){
+    const crossing=ease((leaving-2.26)/4.75)*(1-ease((leaving-12.1)/3.8))
+    const returnView=ease((leaving-12.83)/3.42)
+    goal.lerp(new V(-.26,1.04,.24),ease(leaving/3.4))
+    size=mix(size,Math.max(4.29,3.75*H/W),returnView)
+    goal.lerp(new V(-.29,1.09,.79),crossing)
+    size=mix(size,Math.max(3.62,2.84*H/W),crossing)
+    // On a phone in portrait keep the face and the foot in frame.
+    // Leave the lower strip of the landscape shot clear for captions.
+    const tall=ease((H/W-.93)/.56)
+    goal.lerp(new V(-.258,mix(.198,.974,tall),1.05),detail)
+    size=mix(size,Math.max(1.58+1.91*tall,1.786*H/W),detail)
+  }
   if (!lens) lens = { at: goal.clone(), size, up: 10.5 }
-  const rate = C===8 && mode==='loop' && (fixed || reducedMotion.matches) ? 1 : response(street ? 3.85 : 2.35)
+  const lockWindow=inSong() && !fixed && !reducedMotion.matches ? ease((u-2.12)/.53) : 0
+  const rate = C===8 && mode==='loop' && (fixed || reducedMotion.matches) ? 1 : mix(response(street ? 3.85 : 2.35),1,lockWindow)
   lens.at.lerp(goal, rate)
   lens.size = mix(lens.size, size, rate)
   // Move around the action only on wide screens. Drawing stays registered to the pointer.
   const moving = !fixed && !portrait && !reducedMotion.matches
   const beat = moving ? ease((t - 2) / 5) * (1 - ease(fade / 1.8)) : 0
   const cradleShot = C === 0 ? ease((cradleAge-8.1)/5.4) * (1 - ease((cradleAge-17)/6)) : 0
-  const orbit = birth ? 0.064 * (1 - ease((t - 9) / 6)) - 0.23 * cradleShot
+  const orbit = birth ? 0.064 * (1 - ease((t - 9) / 6)) - 0.23 * cradleShot + .595*detail
     : railway ? -.39 * (visitName()==='train' ? ease(visit.age/4) : 1-ease((visit.age-8)/3))
     : C === 7 ? -0.104 * ease(u / 7)
     : C === 5 ? 0.098 * ease((stage + 1) / 3)
     : street ? 0.049 * Math.tanh(k.x * 0.55) : 0
   let dir = pi / 4 - .12*vista - .20*shift + follow(lens, 'orbit', beat * orbit, 3)
+  if(leaving && !fixed && !reducedMotion.matches)dir-=.267*ease((leaving-12.37)/3.9)
   const intimacy = birth ? ease((t-8)/5) : C === 7 ? 0.84 : C === 5 ? 0.53 : 0
-  lens.up = mix(lens.up, 10.5 + beat * (4.05 * cradleShot - 1.42 * intimacy), response(1.4))
+  lens.up = mix(lens.up, 10.5 + beat * (4.05 * cradleShot - 1.42 * intimacy - 1.71*detail), response(1.4))
   // Frame the fingers during the first squeeze, then return to the
   // continuously widening nursery as the two hands part.
   let framing = lens.size
@@ -5787,16 +5990,17 @@ function cameraBeat(birth, street, fixed) {
     // Let the camera settle before the fingers open. The return starts
     // after the actual lift, leaving a beat for the empty palm.
     const returning = stage === 2 && props.liftTime != null
-    const close = stage === 0 ? ease((progress - .035) / .43) : stage === 1 ? 1
+    const close = stage === 0 ? ease((progress - .025) / .39) : stage === 1 ? 1
       : returning ? 1 - ease((t - props.liftTime - 1.4) / 4.5) : 0
     lens.gripShot = close
     if (close > 0) {
-      const target = gripCenter()
-      const detail = Math.min(.46 * Math.max(1,H/W),lens.size*.9)
+      // Leave the elbow and the side of the onesie in the shot.
+      const target = gripCenter().lerp(infant.getWorldPosition(new V()),.57)
+      const detail = Math.min(Math.max(.495,.435*H/W),lens.size*.9)
       // Interpolate magnification logarithmically to avoid rushing the last inch.
       framing *= Math.pow(detail / framing, close)
       center.lerp(target, (lens.size-framing)/(lens.size-detail))
-      dir = mix(dir, 1.46, close)
+      dir = mix(dir, 1.43, close)
     }
   }
   cam.top = framing / 2
@@ -5804,7 +6008,7 @@ function cameraBeat(birth, street, fixed) {
   cam.right = (cam.top * W) / H
   cam.left = -cam.right
   cam.updateProjectionMatrix()
-  cam.position.copy(center).add(new V(15 * sin(dir), mix(lens.up-1.49*vista, 7.25, lens.gripShot), 15 * cos(dir)).multiplyScalar(1+vista*(homeInterior()?2.05:.7)))
+  cam.position.copy(center).add(new V(15 * sin(dir), mix(lens.up-1.49*vista, 14.6, lens.gripShot), 15 * cos(dir)).multiplyScalar(1+vista*(homeInterior()?2.05:.7)))
   // Orthographic scale is independent of distance. Keep the whole expanded
   // district inside the depth range even when framing a single room.
   if(world.userData.district)cam.position.sub(center).setLength(54).add(center)
@@ -5928,6 +6132,12 @@ function dragAction() {
 // Different silhouettes keep the cues legible with colour or motion disabled.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const coarse = matchMedia('(pointer: coarse)')
+let keyboardGuide=false
+function guideDevice(keys){
+  keyboardGuide=keys
+  $('skip').classList.toggle('keyboard',keys)
+}
+document.addEventListener('pointerdown',()=>guideDevice(false),true)
 const cue = { kind: '', age: 0, last: null, lift: null }
 const pointing = new Path2D(
   'M-3 14V2C-3 -2 3 -2 3 2V10C4 7 8 8 9 11C10 9 14 10 14 13C17 11 20 13 20 16V20Q20 26 16 30H1L-10 18Q-12 14 -8 13Q-6 13 -3 17Z',
@@ -6125,6 +6335,30 @@ function guidePlacement(kind, x, y, size) {
     : Math.max(y + gap, pointer.y + offset)
   return { x: px, y: T.MathUtils.clamp(py, pad, H - pad), size: scale, raised: true }
 }
+function spaceKey(x,y,down,colour){
+  v.save()
+  v.translate(x,y)
+  v.lineWidth=2
+  v.strokeStyle='#422330'
+  v.fillStyle='#6b4732'
+  v.beginPath()
+  v.roundRect(-29,-10,58,23,5)
+  v.fill()
+  v.stroke()
+  v.translate(0,down?3:-1)
+  v.fillStyle=colour
+  v.beginPath()
+  v.roundRect(-29,-10,58,19,5)
+  v.fill()
+  v.stroke()
+  v.beginPath()
+  v.moveTo(-15,-2)
+  v.lineTo(-15,3)
+  v.lineTo(15,3)
+  v.lineTo(15,-2)
+  v.stroke()
+  v.restore()
+}
 function drawCue() {
   const { age } = cue
   const kind = cue.kind
@@ -6133,7 +6367,7 @@ function drawCue() {
   const still = $('soft').checked || $('still').checked || reducedMotion.matches
   const base = Math.max(cue.touch || coarse.matches ? 1 : .84, Math.min(1.26, Math.min(W, H) / 710))
   const { x, y, size, offset } = guidePlacement(kind, target.x, target.y, base)
-  const radius = coarse.matches ? 38 : 25
+  const radius = keyboardGuide ? 42 : coarse.matches ? 38 : 25
   const ink = '#422330df',
     gold = '#ffcf76',
     ivory = '#fff8d9'
@@ -6181,6 +6415,7 @@ function drawCue() {
     }
   }
   if (kind === 'release') {
+    if(keyboardGuide) spaceKey(0,39,false,'#a4ffdf')
     // The silhouette stays visible even between waves. A flattened
     // contact mark remains on the glass as the palm peels away.
     const tapAgain = $('toggle').checked
@@ -6235,8 +6470,11 @@ function drawCue() {
     v.restore()
     return
   }
-  if (kind === 'drag') {
+  const invite=kind==='touch'
+  const preview=invite && dragAction()
+  if (kind === 'drag' || preview) {
     const action = dragAction()
+    if(keyboardGuide)spaceKey(0,action==='rub'?68:55,!invite,invite?ivory:gold)
     const oneWay = action === 'pedal' || action === 'pull' || action === 'push' || action === 'lift' || action === 'lower'
     const sketch = action === 'sketch'
     const angle =
@@ -6262,7 +6500,10 @@ function drawCue() {
     // Step back as soon as the player starts moving. The actual hand,
     // wheels or crayon take over from the demonstration.
     v.globalAlpha = motion.reach > 0.12 ? 1 - 0.28 * ease(motion.recent / 0.35) : 1
-    progressArc(0, 39)
+    if(invite){
+      const q=still ? .56 : age%1.55/1.55
+      ring(39+9*(1-ease(q)),2.3,ivory)
+    }else progressArc(0, 39)
     v.rotate(angle)
     v.beginPath()
     for (let j = -16; j <= (oneWay ? 0 : 16); j++) v.lineTo((distance * j) / 16, curve(j / 16))
@@ -6293,6 +6534,34 @@ function drawCue() {
     v.restore()
     return
   }
+  const holdDemo=invite && !$('toggle').checked && !visitName()
+  if (holdDemo) {
+    // The hand arrives, stays planted and fills the ring, then repeats.
+    // Real progress still comes exclusively from a live press.
+    const q=still ? .67 : age%2.65/2.65
+    const press=ease(q/.24)*(1-ease((q-.86)/.14))
+    ring(radius+10*(1-press),2.5,ivory)
+    v.beginPath()
+    v.arc(0,0,radius,-pi/2,-pi/2+pi*1.69*ease((q-.17)/.68))
+    v.globalAlpha=1-ease((q-.89)/.11)
+    stroke(7,ink)
+    stroke(4,gold)
+    v.globalAlpha=1
+    if(keyboardGuide)spaceKey(0,0,press>.68,press>.68?gold:ivory)
+    else {
+      oval(v,0,0,7,7,ink)
+      oval(v,0,0,5,5,press>.7?gold:ivory)
+      v.translate(18*(1-press),18*(1-press))
+      v.rotate(-.44)
+      v.lineWidth=3.8
+      v.strokeStyle=ink
+      v.stroke(pointing)
+      v.fillStyle=press>.7?gold:ivory
+      v.fill(pointing)
+    }
+    v.restore()
+    return
+  }
   if (kind === 'touch') {
     // A stationary pearl keeps a receding signal easy to find.
     const q = still ? 0.44 : (age / 1.38) % 1
@@ -6310,11 +6579,18 @@ function drawCue() {
     stroke(5, ink)
     stroke(2.7, ivory)
   } else {
-    ring(radius - 6, 2.5, gold)
+    // One contact ring. The fingertip does not point at a second target.
     progressArc(0, radius)
+    oval(v,0,0,10,10,glow(v,0,0,10,'#ffe499','#ffb34300'))
+  }
+  if(keyboardGuide){
+    v.globalAlpha=1
+    spaceKey(0,0,kind==='hold',kind==='hold'?gold:ivory)
+    v.restore()
+    return
   }
   const phase = still ? .5 : (age / 1.38) % 1
-  const travel = kind === 'hold' ? radius - 6 : 7 + 27 * (1 - ease(phase))
+  const travel = kind === 'hold' ? 0 : 7 + 27 * (1 - ease(phase))
   const side = x > W - 80 ? -1 : 1
   v.globalAlpha = 1
   v.translate(side * travel * .71, travel * .71)
@@ -6366,7 +6642,9 @@ function drawMelody(){
     v.fill()
     v.restore()
   }
+  const struck=props.struck===beat
   if(to && next!==active){
+    v.globalAlpha=struck ? .95 : .49
     v.beginPath()
     v.moveTo(from.x,from.y)
     v.lineTo(to.x,to.y)
@@ -6374,26 +6652,29 @@ function drawMelody(){
     path(1.7,glow)
     const f=ease(phase)
     star(mix(from.x,to.x,f),mix(from.y,to.y,f),6*scale,'white')
+    v.globalAlpha=1
   }
   pts.forEach(({x,y},i)=>{
-    if(i!==active)star(x,y,(i===next?10:6)*scale,i===next?glow:'#e5e7ff')
+    if(i!==active)star(x,y,(i===next && struck?10:6)*scale,i===next && struck?glow:'#e5e7ff')
   })
   v.beginPath()
   v.arc(from.x,from.y,(quiet?26:33-11*ease(phase))*scale,0,2*pi)
   path(5,ink)
-  path(2.6,lit)
-  star(from.x,from.y,scale*(16+3*sin(pi*phase)),lit)
+  const colour=struck ? '#a4ffdf' : lit
+  path(2.6,colour)
+  star(from.x,from.y,scale*(16+3*sin(pi*phase)),colour)
   const y=Math.min(H-22*scale,Math.max(...pts.map(p=>p.y))+62*scale)
   const cx=T.MathUtils.clamp((Math.min(...pts.map(p=>p.x))+Math.max(...pts.map(p=>p.x)))/2,100*scale,W-100*scale)
   for(let j=0;j<8;j++){
     const x=cx+(j-3.5)*21*scale
-    if(j===beat)star(x,y,10*scale,lit)
+    if(j===beat && !struck)star(x,y,10*scale,lit)
     else {
       oval(v,x,y,5*scale,5*scale,ink)
-      oval(v,x,y,3.4*scale,3.4*scale,j<beat?glow:'#9892a3')
+      oval(v,x,y,3.4*scale,3.4*scale,j<beat || (j===beat && struck)?glow:'#9892a3')
     }
   }
-  if(!held && hint){
+  if(keyboardGuide && !struck)spaceKey(cx,Math.min(H-20,y+30),held,held?glow:lit)
+  if(!held && hint && !struck && !keyboardGuide){
     v.translate(from.x+10*scale,from.y+(quiet?17:23-9*ease(phase))*scale)
     v.scale(scale,scale)
     v.rotate(-.41)
@@ -6417,8 +6698,9 @@ function guiding() {
     oval(v,pt.x,pt.y,27,27,glow(v,pt.x,pt.y,27,'#ffeaa4','#ffba4200'))
     v.restore()
   }
-  if(inSong() && $('hints').checked) drawMelody()
-  else drawCue()
+  if(inSong()){
+    if($('hints').checked && readyStars())drawMelody()
+  }else drawCue()
   if (ghost > 0) {
     let count = flashback.length
     flashback.forEach((img, i) => {
@@ -6617,7 +6899,7 @@ function prepareNursery() {
   prepared.child=role
   world = new T.Scene()
 }
-function init(c) {
+function init(c, keepSong=false) {
   // A restart during the ward can leave a prebuilt nursery from
   // another family. Never restore that family's models or joints.
   if(prepared && (prepared.parent!==currentParent() || prepared.child!==$('role').value))
@@ -6631,7 +6913,7 @@ function init(c) {
   if (finalRoom) c = 0
   bells = []
   melodyStep = -1
-  if (!c && !finalRoom && mode !== 'loop') save.song = []
+  if (!c && !finalRoom && mode !== 'loop' && !keepSong) save.song = []
   lens = null
   pointer = null
   props = {}
@@ -6644,7 +6926,7 @@ function init(c) {
   openness = discovered = 0
   startMotion()
   motion.armRest = motion.armRestSpeed = motion.relax = motion.relaxSpeed = 0
-  motion.squeeze = motion.squeezeSpeed = 0
+  motion.squeeze = motion.squeezeSpeed = motion.cup = motion.cupSpeed = 0
   motion.sway = motion.pull = motion.open = 0
   motion.swaySpeed = motion.pullSpeed = motion.openSpeed = 0
   motion.pack = null
@@ -6707,6 +6989,7 @@ function init(c) {
   baby = bike = partner = null
   if (!finalRoom && C < 8) {
     if (mode !== 'loop') save.done = false
+    if (C) delete save.nursery
     save.chapter = C
     persist()
   }
@@ -7039,6 +7322,9 @@ function propSet() {
 function paperSky() {
   // Leave headroom on the walk to the height chart, even at full swing.
   const mobile = group(1.18, 3.28, -2.166)
+  // Fixed cantilever reaches the pivot of the swinging cloud.
+  rod(world,[1.18,3.22,-2.928],[1.18,3.32,-2.166],.027,oak)
+  cyl(1.18,3.254,-2.166,.012,.14,honey)
   const cloud = group(0, -0.27, 0, mobile)
   const blueGrey = 0x9dbfc1
   for (const [x, y, r] of [
@@ -7183,7 +7469,7 @@ function actList() {
       ['sway', 14],
     ],
     '0/3': [
-      ['settle', 12, 'sleep', 8.7],
+      ['settle', settleTime, 'sleep', warning],
       ['sleeping', 7],
     ],
     '1/-3': [
@@ -7350,7 +7636,7 @@ function interlude() {
       dt *
       (name === 'sway'
           ? 1 + Math.min(.85, visit.swings * .22) * (1 - ease((before - 8) / 1.6))
-          : 1 + (held && !automatic ? 0.23 * cl(pointerSpeed + Math.abs(axisInput())) : 0))
+          : 1 + (held && !automatic && name!=='settle' ? 0.23 * cl(pointerSpeed + Math.abs(axisInput())) : 0))
     // Keep the child in both arms until the player lifts. A short tap
     // still completes the movement without needing a sustained hold.
     if (held && (name === 'sway' || name === 'train') && visit.age >= releasePoint(name, duration)) {
@@ -7426,12 +7712,15 @@ function interlude() {
   if (!C) {
     focus = hand
     rock += dt * (1.16 + pointerSpeed * 0.34)
-    if (name === 'sway' || name === 'settle') {
-      if (visit.running) {
-        if (cross(1) || cross(6) || cross(11)) here('creak', 0.046, 1 + 0.2 * sin(time))
-        if (name === 'sway') rock += dt * 0.61
-        if (name === 'settle') progress = q
-      }
+    if (name==='sway' && visit.running) {
+      if (cross(1) || cross(6) || cross(11)) here('creak', .046, 1+.2*sin(time))
+      rock+=dt*.61
+    }
+    // A successful step makes no creak. Stay in the last pose through
+    // the quiet interval and fade, even after the visits have ended.
+    if(name==='settle' || name==='sleeping'){
+      hero.userData.exitTime=name==='settle'?Math.min(age,settleTime):settleTime+age
+      if(name==='settle')progress=q
     }
   } else {
     faceEach()
@@ -8192,6 +8481,7 @@ function interlude() {
     visit.from = null
     u = 0
     if (name === 'carry') persist()
+    if (name === 'sway') nurseryMark('window')
     if (name === 'sleeping') progress = 1
   }
   return true
@@ -9244,6 +9534,7 @@ function stepStory() {
         say(h ? 'finger' : 'guide')
       }
       hint = cradleAge > 16.6 && !h
+      if(cradleAge>16.6 && save.nursery==='arrival')nurseryMark('grip')
       // A hand already in place needs acknowledgement rather than an invitation.
       if (!teach && h && cradleAge > 16 && progress < .1 && !props.introduced && $('narrate').checked) {
         props.introduced = true
@@ -9262,6 +9553,7 @@ function stepStory() {
       }
       if (h && cradleAge > 16 && charge(explaining ? 12 : (props.holdSeconds || 9.6)) && !speaking && !pendingLine) {
         remember(0)
+        nurseryMark('sway')
         change(1)
         say('letGo')
       }
@@ -9281,7 +9573,7 @@ function stepStory() {
         progress=Math.min((beat+1)/8,progress+dt/8)
       } else if(h) charge(25.6)
       if(progress>=1){
-        persist()
+        nurseryMark('settle')
         change(3)
       }
     } else if (u > 3.8) end()
@@ -10207,7 +10499,10 @@ function nurseryLight() {
     for (const entry of lights) {
       const light = entry.light
       entry.intensity = light.intensity
-      light.intensity *= light.userData.lantern ? lamp : ambient
+      // A trace of the same window light stays on the swaddle through
+      // the rest between heartbeats, even on a slow first draw.
+      const outside = light===lightRig.sky ? Math.max(.018,ambient) : ambient
+      light.intensity *= light.userData.lantern ? lamp : outside
     }
     // Reuse the hand light for a softer reflection off the blanket.
     F.position.copy(lightRig.family.child).add(bounce)
@@ -10424,7 +10719,11 @@ const film = (() => {
     uniforms.cameraBasis.value.copy(cam.matrixWorld)
     const birth = !C || C === 8
     const subject = birth ? infant.parent.getWorldPosition(new V()) : joined?.clone() ?? lens.at.clone()
-    if (!C) subject.lerp(gripCenter(), lens.gripShot || 0)
+    if (!C){
+      subject.lerp(gripCenter(),lens.gripShot||0)
+      const age=hero.userData.exitTime||0
+      if(age>5.7)subject.lerp(hero.userData.feet[1].foot.getWorldPosition(new V()),ease((age-5.7)/2.88)*(1-ease((age-13)/3.42)))
+    }
     if (C === 8 && grand) subject.lerp(grand.head.getWorldPosition(new V()),ease((t-9)/5))
     if ((C===3 || C===4) && stage===2) subject.lerp(K.head.getWorldPosition(new V()),ease(u/2))
     if (C===2 && stage===5 && crayon) subject.copy(crayon.position)
@@ -10439,7 +10738,8 @@ const film = (() => {
     uniforms.wind.value = breezeTime
     uniforms.warmth.value = ambient * warmth * ($('soft').checked ? 0.46 : 1)
     const family=lightRig.family
-    uniforms.softLight.value = ambient * ($('soft').checked ? .62 : 1)
+    // Keep the edges of the separate pads visible under the warm spill.
+    uniforms.softLight.value = ambient * (1-.49*lens.gripShot) * ($('soft').checked ? .62 : 1)
     uniforms.carried.value=family.carried
     uniforms.reflected.value=family.reflected
     uniforms.detail.value=family.detail
@@ -10460,7 +10760,7 @@ const film = (() => {
     uniforms.shoulder.value = C === 3 ? 1 : C === 4 ? 0.76 : !C ? .32 + .55 * lens.gripShot : 0
     uniforms.nurseryPool.value = C===0 ? cl(.61*discovered + .31*openness + .31*warmth + .14*ease(stage/2)) : -1
     uniforms.aperture.value *= 1-lens.vista
-    uniforms.power.value = [1.04,.89,1.02,1.06,1.1,1.19,1.13,1.14,1.25][C]
+    uniforms.power.value = [1.04,.89,1.02,1.06,1.1,1.19,1.13,1.14,1.25][C] * (1-.26*lens.gripShot)
     uniforms.centre.value.set(0.5, 0.49)
     if (birth) {
       hero.userData.syncFigure()
@@ -10521,6 +10821,11 @@ function render() {
   if (birth) cradleMotion()
   const ambient = birth ? ease((t - 4.25) / 3.75) : 1
   film(ambient)
+  if(!C && !menu.hidden && mode==='game'){
+    // Keep the extinguished wick visible until the first real light.
+    if(t>=.23)menu.style.opacity=0
+    if(t>=1.85){menu.hidden=true;menu.classList.remove('listening')}
+  }
   photograph()
   v.clearRect(0, 0, W, H)
   const r = Math.hypot(W, H) * 0.55
@@ -10593,7 +10898,7 @@ function candleBeat() {
     if (speaking || pendingLine) return
     if (save.chapter) return extinguish()
     story.rest += dt
-    const voiced = $('narrate').checked && (+$('vol').value * +$('speech').value > 0 || $('subtitles').checked)
+    const voiced = narrationEnabled()
     if (!voiced || audio.state !== 'running') {
       if (clock > 2.75) extinguish()
       return
@@ -10611,19 +10916,53 @@ function candleBeat() {
   } else if (mode === 'out') {
     if (clock >= 0.84 && !heard.has('out') && !pendingLine) say('out')
     if (!save.chapter && clock > 2.46 && !speaking && !pendingLine && !heard.has('dark')) say('dark')
-    const audible = $('narrate').checked && (+$('vol').value * +$('speech').value > 0 || $('subtitles').checked)
+    const audible = narrationEnabled()
     const last = save.chapter ? 'out' : 'dark'
     const finished = !audible || heard.has(last) && !speaking && !pendingLine
     if (finished || (clock > 7 && !speaking && !pendingLine)) story.rest += dt
-    if (clock > 1.58 && story.rest > 0.12 && menu.style.opacity !== '0') menu.style.opacity = 0
+    if (clock > 1.58 && story.rest > 0.12) menu.style.opacity = save.chapter ? 0 : .42
     if (clock > 2.95 && story.rest > 1.52) {
-      menu.hidden = true
+      menu.hidden = !!save.chapter
+      menu.inert = true
       mode = 'game'
       init(save.chapter)
+      if(!save.chapter){
+        menu.classList.add('listening')
+        nurseryMark('arrival')
+      }
     }
   }
 }
 $('skip').onclick = extinguish
+// Restore a stable pose rather than replaying the candle or a completed
+// gesture. A new contact always begins with the player's next press.
+function resumeNursery(mark) {
+  menu.hidden=true
+  mode='game'
+  init(0,!!save.song && (mark==='settle' || mark==='window'))
+  if(mark==='arrival')return
+  cradleAge=t=16.5
+  if(mark==='grip')return
+  // The first grip permanently lights the child and opens the room.
+  cradleAge=t=32
+  lightRig.family.given=discovered=1
+  openness=.32
+  marked=true
+  props.liftTime=t-10
+  motion.relax=motion.armRest=.89
+  props.introduced=true
+  if(mark==='settle'){
+    stage=3
+    hero.userData.restAt=t-3
+    hero.userData.sleep=1
+    motion.relax=motion.armRest=1
+    return
+  }
+  stage=2
+  if(mark==='window' && Number.isInteger(save.windowBeat) && save.windowBeat>0 &&
+      save.windowBeat<8 && save.windowBeat<=save.song.length)progress=save.windowBeat/8
+  visit={stage,list:actList(),index:mark==='sway'?1:2,age:0}
+}
 function start() {
   if (mode === 'loop') {
     continueStory()
@@ -10643,6 +10982,10 @@ function start() {
   // Direct Play often supplies the very first audio activation.
   const greeted = heard.has('idle') || pendingLine === 'idle'
   heard.clear()
+  if(save.nursery && !save.chapter){
+    resumeNursery(save.nursery)
+    return
+  }
   if (!save.chapter && !greeted) say('idle')
   mode = 'story'
   clock = 0
@@ -10676,7 +11019,10 @@ function down() {
   if (!held) {
     motion.pack = null
     startMotion()
-    if(inSong() && pointer) props.starTap={...pointer}
+    if(inSong() && pointer){
+      const note=nearestStar(pointer)
+      if(note>=0)(props.starTaps??=[]).push(note)
+    }
     if (visit.stage === stage && visit.start && (!visit.running || (hint && visit.eyeStroke)) && visit.list?.[visit.index])
       visit.tapped = true
     if (selectObject()) {
@@ -10733,6 +11079,7 @@ window.onpointercancel = veil.onlostpointercapture = e=>{
 }
 onkeydown = (e) => {
   if (e.repeat || graphicsLost || $('problem').open) return
+  if (['Space','Enter','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)) guideDevice(true)
   if (album.open) {
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); browse(e.code === 'ArrowLeft' ? -1 : 1) }
     return
@@ -10750,7 +11097,7 @@ onkeydown = (e) => {
     if (document.activeElement?.matches('button:not([hidden])') && document.activeElement.getClientRects().length) return
     e.preventDefault()
     if (mode === 'story') {
-      if (story.ready || document.activeElement === $('skip')) extinguish()
+      if (e.code==='Enter' || story.ready || document.activeElement === $('skip')) extinguish()
       else if (document.activeElement === $('pause')) pause()
     } else if (mode === 'menu' || mode === 'loop') start()
     else down()
@@ -10783,6 +11130,7 @@ function poll() {
     return
   }
   axis = [0, 1].map((i) => (Math.abs(pad.axes[i]) > 0.2 ? pad.axes[i] : 0))
+  if (keyboardGuide && pad.buttons.some(b=>b?.pressed)) guideDevice(false)
   let press = pad.buttons[0]?.pressed,
     esc = pad.buttons[9]?.pressed
   const mask=[1,12,13,14,15,4,5].reduce((m,k,j)=>m|(pad.buttons[k]?.pressed?1<<j:0),0)
@@ -10832,7 +11180,7 @@ function frame(now) {
   dt = Math.min(0.33, elapsed)
   if (mode === 'game' && !panel.open && !album.open && !document.hidden) {
     lag = Math.max(0, lag + (elapsed > 0.088 ? 1 : -0.3))
-    if (lag > 8 && factor === 1) {
+    if (lag > (low ? 2 : 8) && factor === 1) {
       factor = low ? 0.6 : 0.79
       R.setPixelRatio(renderRatio())
       lag = 0
@@ -10867,6 +11215,9 @@ Object.defineProperty(window, '__og', {value: Object.freeze({
   get state() {
     return Object.freeze({
       mode, chapter: C, stage, progress, held, release, hint, t, cradleAge,
+      action: mode==='game' ? visitName() || (inSong() ? 'lullaby' : null) : null,
+      cue: mode==='game' ? cue.kind : '',
+      starsReady: mode==='game' && inSong() && readyStars(),
       paused: panel.open || album.open || graphicsLost || document.hidden,
       line: speaking?.lineId || null, decoded: Object.keys(clips).length,
       audio: audio?.state, frames: R.info.render.frame,

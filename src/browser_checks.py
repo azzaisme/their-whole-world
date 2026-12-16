@@ -1,6 +1,6 @@
 """Exercise the actual standalone build in Chromium. Run after build.py."""
 from pathlib import Path
-import shutil
+import shutil,sys
 from zipfile import ZipFile
 from playwright.sync_api import sync_playwright
 url='http://localhost:9983/'
@@ -17,7 +17,7 @@ with sync_playwright() as pw:
   if script:p.add_init_script(script)
   p.goto(url)
   return p
- p=load("""localStorage.world3=JSON.stringify({chapter:99,vol:43,sketch:'data:image/jpeg;base64,/9j/'})
+ p=load("""localStorage.world3=JSON.stringify({chapter:99,done:'false',nursery:'bad',vol:43,sketch:'data:image/jpeg;base64,/9j/'})
  localStorage.worldPhotos='null'""")
  p.wait_for_selector('#play')
  assert p.locator('#play').inner_text()=='Start'
@@ -127,4 +127,56 @@ with sync_playwright() as pw:
  assert p.evaluate("JSON.parse(localStorage.world3).chapter===4")
  assert not errors,errors
  print('Touch, context recovery and resume OK',flush=True)
+ if '--nursery' in sys.argv:
+  # Exercise real key presses, reloads and touch. Coordinates were read
+  # from the rendered 812 x 375 window, independently of the hit test.
+  p.close()
+  p=load(touch=True)
+  p.set_viewport_size({'width':812,'height':375})
+  def wait(expr):
+   p.wait_for_function('()=>{const s=__og.state;return '+expr+'}',timeout=120000)
+  def resume():
+   p.reload()
+   assert p.inner_text('#play')=='Resume'
+   p.tap('#play')
+   wait("s.mode==='game' && !s.paused")
+  p.keyboard.press('Enter')
+  wait("s.mode==='story' && s.line!==null")
+  p.click('#pause')
+  p.locator('#subtitles').check()
+  assert p.inner_text('#words')
+  p.click('#back')
+  p.keyboard.press('Enter')
+  wait("s.mode==='game' && s.cue==='touch'")
+  p.keyboard.down('Space')
+  wait("s.release")
+  p.keyboard.up('Space')
+  wait("s.stage===2")
+  assert p.evaluate("JSON.parse(localStorage.worldPhotos)[0].length>500")
+  resume()
+  wait("s.action==='sway' && s.cue==='touch'")
+  p.touchscreen.tap(450,170)
+  wait("s.action==='lullaby'")
+  # Taps within a beat should carry into the next note, even when
+  # down and up both occur between two draws.
+  points=[(346,76),(361,173),(378,73),(423,125),(453,216)]
+  tune=[0,1,2,4,3,2,1,0]
+  for i,n in enumerate(tune):
+   if i==3:
+    wait("s.progress>=.25 && JSON.parse(localStorage.world3).windowBeat===3")
+    resume()
+    wait("s.action==='lullaby' && s.progress===.375")
+   if i in [0,3]:p.wait_for_function("()=>__og.state.action==='lullaby' && __og.state.starsReady",timeout=60000)
+   p.touchscreen.tap(*points[n])
+   p.wait_for_timeout(310)
+  wait("s.stage===3")
+  resume()
+  wait("s.action==='settle' && s.cue==='touch'")
+  assert p.evaluate("JSON.parse(localStorage.world3).song")==tune
+  p.tap('#pause')
+  p.click('#restart');p.click('#again')
+  assert p.inner_text('#play')=='Start'
+  assert not p.evaluate("JSON.parse(localStorage.world3).nursery")
+  assert not errors,errors
+  print('Keyboard skip, live captions, saved grip, rapid notes, mid-song resume and restart OK')
  b.close()
