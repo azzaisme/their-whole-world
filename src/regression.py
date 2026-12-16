@@ -231,6 +231,91 @@ window.firstLightCheck=()=>{
   return {dark,beat,blocked,rest,lit,rise}
  } finally {soft.checked=previous}
 }
+// Measure the rendered hand geometry, independently of the grip targets.
+// Use the straight section of the parent's index and its rounded tip.
+window.graspCheck=(hz)=>{
+ dt=1/hz;t=cradleAge=17
+ const child=infant.parent
+ const face=child.userData.head.getObjectByName('Newborn')?.geometry
+ if(!face?.index || !face.attributes.faceMask || !face.attributes.tissueDepth ||
+    !face.attributes.position.array.every(Number.isFinite) ||
+    !face.index.array.every(i=>i<face.attributes.position.count))
+   throw Error('Invalid newborn portrait')
+ const wrist=infant.userData.wrist, index=hand.userData.digits[0]
+ const pads=[...wrist.userData.digits,wrist.userData.thumb].map(d=>d.children[0])
+ const finger=index.children[0].geometry.attributes.position
+ const length=finger.getZ(16*16), base=finger.getX(0), tip=finger.getX(16*16)
+ const point=new V(), transform=new T.Matrix4(), toIndex=new T.Matrix4()
+ const separation=mesh=>{
+  transform.multiplyMatrices(toIndex,mesh.matrixWorld)
+  const pos=mesh.geometry.attributes.position
+  let gap=Infinity
+  for(let i=0;i<pos.count;i++){
+   point.fromBufferAttribute(pos,i).applyMatrix4(transform)
+   const q=cl(point.z/length)
+   const distance=Math.sqrt(point.x**2+point.y**2+(point.z-q*length)**2)
+   gap=Math.min(gap,distance-mix(base,tip,q))
+  }
+  return gap
+ }
+ const values={hz,closed:0,soft:0,withdrawn:0,deepest:0,bend:0}
+ const start=new V(),end=new V()
+ for(let i=0;i<hz*16;i++){
+  if(i===0 || i===6*hz)down()
+  if(i===5*hz || i===13*hz)up()
+  time+=dt;playScene();cradleMotion();shot=-1
+  if(i%Math.max(1,hz/30))continue
+  // Both shoulders belong beside the collar, with the elbow outside
+  // the onesie even when the baby folds the arm back towards the chest.
+  child.updateWorldMatrix(true,true)
+  for(const {ankle,side} of child.userData.legs){
+   const heel=child.worldToLocal(ankle.getWorldPosition(new V()))
+   if(heel.z*side<.087 || heel.y<-.045 || heel.x<.26)
+     throw Error('Newborn heel outside pose '+[hz,i,side,...heel.toArray()])
+  }
+  for(const [arm,side] of [[infant,1],[child.userData.other,-1]]){
+    const {elbow,wrist:hand}=arm.userData
+    const shoulder=arm.position
+    const joint=child.worldToLocal(elbow.getWorldPosition(new V()))
+    const cuff=child.worldToLocal(hand.getWorldPosition(new V()))
+    const out=child.worldToLocal(hand.localToWorld(new V(0,1,0))).sub(cuff)
+    const upper=joint.clone().sub(shoulder), fore=cuff.clone().sub(joint)
+    const bend=fore.angleTo(out)*180/pi
+    values.bend=Math.max(values.bend,bend)
+    if(side*shoulder.z<.13 || side*shoulder.z>.18 || Math.abs(shoulder.y)>.065 ||
+        Math.abs(shoulder.x+.16)>.04 || side*joint.z<.172 || bend>52 ||
+        Math.abs(upper.length()-.12626)>.001 || Math.abs(fore.length()-.1357)>.001)
+      throw Error('Newborn shoulder or wrist '+[hz,i,side,...joint.toArray(),bend])
+  }
+  index.updateWorldMatrix(true,false)
+  toIndex.copy(index.matrixWorld).invert()
+  const gaps=pads.map(separation), palm=separation(wrist.children[0])
+  values.deepest=Math.max(values.deepest,-Math.min(palm,...gaps))
+  if(values.deepest>.002)throw Error('Index through baby hand '+[hz,i,palm,...gaps])
+  const closed=motion.squeeze>.96,soft=stage===1 && u>.6
+  if(closed || soft){
+   start.set(0,0,0);end.set(0,0,length)
+   wrist.worldToLocal(index.localToWorld(start))
+   wrist.worldToLocal(index.localToWorld(end))
+   if(start.x>-.064 || end.x<.054 || ![palm,...gaps].every(d=>d<.003))
+     throw Error('Lost contact across the palm '+[hz,i,palm,...gaps])
+   // Each digit must pass from behind the shaft to its near side.
+   for(const mesh of pads.slice(0,4)){
+    const pos=mesh.geometry.attributes.position
+    transform.copy(wrist.matrixWorld).invert().multiply(mesh.matrixWorld)
+    const root=point.set(0,0,0).applyMatrix4(transform).z
+    const pad=point.fromBufferAttribute(pos,pos.count-1).applyMatrix4(transform)
+    if(root>start.z-.019 || (closed && pad.z<start.z+.023) || (soft && pad.y<start.y+.026))
+      throw Error('Incorrect finger wrap '+[hz,i,root,pad.y,pad.z])
+   }
+   if(closed)values.closed++
+   if(soft)values.soft++
+  }
+  if(stage===2 && t-props.liftTime>1.42 && Math.min(...gaps)>.005)values.withdrawn++
+ }
+ if(values.closed<12 || values.soft<10 || values.withdrawn<20)throw Error('Incomplete grasp '+JSON.stringify(values))
+ return values
+}
 window.lightCheck=()=>{
  const {sky,sun,top,bottom,strength}=lightRig
  $('hints').checked=false
@@ -1430,6 +1515,9 @@ with sync_playwright() as w:
    print('First light',p.evaluate('firstLightCheck()'),flush=True)
    p.evaluate("runStart('Mother')")
    print('Light',p.evaluate('lightCheck()'),flush=True)
+   for hz in (30,60,120):
+    p.evaluate("runStart('Father')" if hz==60 else "runStart('Mother')")
+    print('Grasp',p.evaluate('graspCheck',hz),flush=True)
    p.evaluate("runStart('Mother')")
   else:
    print('Mother transfer',p.evaluate('transferCheck()'),flush=True)

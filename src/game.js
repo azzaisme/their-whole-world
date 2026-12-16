@@ -1,7 +1,8 @@
 let seed = 54,
   random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 import * as T from 'three'
-import { fitParent, parentYears } from './parents.js'
+import { fitParent, parentYears, infantSkin } from './parents.js'
+import { babyPortrait, babySleeve, sleepsuit } from './newborn.js'
 import { skinMaterial } from './skin.js'
 import { topple } from './tower.js'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -1564,13 +1565,13 @@ function palmSurface(root,baby){
   shape.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   shape.setIndex(indices)
   shape.computeVertexNormals()
-  const surface=mesh(root,shape,baby?skin:peach,0,0,0,1,1,1)
-  surface.material=skinMaterial(baby?skin:peach,.91)
+  const surface=mesh(root,shape,baby?infantSkin:peach,0,0,0,1,1,1)
+  surface.material=skinMaterial(baby?infantSkin:peach,.91)
   if(baby)surface.rotation.x=-pi/2
 }
 // One continuous skin per digit. Integrate the bend along its length,
 // carrying the section normal through the curl and rounding the pad.
-function fingerSurface(root,length,width,baby){
+function fingerSurface(root,length,width,baby,wrap=false){
   const sides=16, rings=22, geometry=new T.BufferGeometry(), indices=[]
   const pos=new T.BufferAttribute(new Float32Array((rings+1)*sides*3),3)
   geometry.setAttribute('position',pos.setUsage(T.DynamicDrawUsage))
@@ -1579,8 +1580,8 @@ function fingerSurface(root,length,width,baby){
     indices.push(n,m,n+sides,m,m+sides,n+sides)
   }
   geometry.setIndex(indices)
-  const digit=mesh(root,geometry,baby?skin:peach,0,0,0,1,1,1)
-  digit.material=skinMaterial(baby?skin:peach,baby?.34:.48)
+  const digit=mesh(root,geometry,baby?infantSkin:peach,0,0,0,1,1,1)
+  digit.material=skinMaterial(baby?infantSkin:peach,baby?.34:.48)
   digit.frustumCulled=false
   if(baby)digit.rotation.x=-pi/2
   let previous
@@ -1590,9 +1591,14 @@ function fingerSurface(root,length,width,baby){
     let y=0,z=0
     for(let i=0;i<=rings;i++){
       const q=Math.min(i/16,1)
-      const turn=angle*(.6*ease((q-.10)/.57)+.4*ease((q-.54)/.45))
+      const turn=angle*(wrap ? q : .6*ease((q-.10)/.57)+.4*ease((q-.54)/.45))
       const r=width*(baby?1.06-.15*q:1.08-.23*q)
-      if(i && i<=16){
+      // A grasping digit bends along a circular arc of fixed length.
+      // At full flexion the centre of that arc is the parent's index.
+      if(wrap && angle){
+        y=(cos(turn)-1)*length/angle
+        z=sin(turn)*length/angle
+      }else if(i && i<=16){
         z+=length/16*cos(turn)
         y-=length/16*sin(turn)
       }
@@ -1609,16 +1615,34 @@ function fingerSurface(root,length,width,baby){
   }
   root.userData.bend(0)
 }
-function babyHand(parent,height){
+// Local to the baby's wrist. X runs along the offered index. Each
+// fingertip travels around the same axis, with space for both pads.
+const grasp = { y:.068, z:.0355, base:-.094, rootAngle:.32 }
+function babyHand(parent,height,active=false){
   const wrist=group(0,height,0,parent)
+  wrist.scale.setScalar(.87)
   palmSurface(wrist,true)
   wrist.userData.digits=[]
   for(let j=0;j<4;j++){
     const digit=group((j-1.5)*.023,.050-.001*j,-.010,wrist)
-    fingerSurface(digit,[.064,.069,.063,.052][j],j===3 ? .014:.0155,true)
+    // The thumb sits on the positive X side, beside the index finger.
+    const width=j===0 ? .0144 : .0155
+    if(active){
+      // Allow for the taper towards the tip and the smaller little finger.
+      const radius=[.0318,.031,.0302,.0284][j]
+      const length=[.074,.083,.086,.079][j]
+      digit.position.set((j-1.5)*.027,grasp.y-radius*sin(grasp.rootAngle),grasp.z-radius*cos(grasp.rootAngle))
+      digit.userData.wrap=length/radius
+      fingerSurface(digit,length,width,true,true)
+    }else fingerSurface(digit,[.052,.063,.069,.064][j],width,true)
     wrist.userData.digits.push(digit)
   }
   const thumb=wrist.userData.thumb=group(.032,.024,.011,wrist)
+  if(active){
+    // Round the base of the thumb into the palm, including at full spread.
+    ball(.032,.021,.016,.021,.023,.017,infantSkin,wrist).material=skinMaterial(infantSkin,.57)
+    thumb.position.set(.04,.015,.019)
+  }
   fingerSurface(thumb,.048,.017,true)
   thumb.userData.bend(.57)
   return wrist
@@ -1869,7 +1893,7 @@ function nursery() {
     palm.userData.digits=[]
     for(let j=0;j<4;j++){
       const finger=group((j-1.5)*.026*i,0,.106-.004*j,palm)
-      fingerSurface(finger,[.108,.103,.094,.072][j],j===3 ? .011:.013,false)
+      fingerSurface(finger,[i < 0 ? .125 : .108,.103,.094,.072][j],j===3 ? .011:.013,false)
       palm.userData.digits.push(finger)
     }
     const thumb=palm.userData.thumb=group(-i*.037,-.008,.042,palm)
@@ -1885,66 +1909,35 @@ function nursery() {
   let kid = group(0.254, 0.858, -1.163)
   const newbornHead = group(-0.419,0.058,0,kid)
   kid.userData.head = newbornHead
-  kid.userData.eyes = []
   kid.userData.moving = true
-  ball(-0.045, 0.007, 0, 0.185, 0.174, 0.176, skin, newbornHead).material=skinMaterial(skin,1.89)
-  ball(-0.123, -0.004, 0, 0.155, 0.18, 0.18, cream, newbornHead)
-  const brim = mesh(newbornHead,(geo.bonnet ??= new T.TorusGeometry(0.17,0.016,8,36)),
-    0xffe9c3,-0.101,0,0,1,1,1)
-  brim.rotation.y = pi/2
-  brim.rotation.x = 0.13
-  for (const side of [-1,1]) {
-    ball(-0.046,0.023,side*0.17,0.035,0.038,0.02,peach,newbornHead).material=skinMaterial(peach,.46)
-    ball(-0.047,0.025,side*0.184,0.019,0.023,0.01,0xe98e74,newbornHead)
-  }
-  for (let i of [-1, 1]) {
-    kid.userData.eyes.push(ball(0.001, 0.174, 0.061 * i, 0.016, 0.01, 0.014, dark, newbornHead))
-    ball(0.050, 0.143, 0.09 * i, 0.026, 0.013, 0.024, pink, newbornHead).material=skinMaterial(pink,.46)
-  }
-  ball(0.037, 0.159, 0, 0.016, 0.021, 0.014, peach, newbornHead).material=skinMaterial(peach,.46)
-  const sleepsuit = 0x9abeb2
-  kid.userData.blanket = ball(-.012, 0, 0, .326, .176, .198, sleepsuit, kid)
-  kid.userData.legs = []
-  // Footed sleepsuit. A pair of loosely bent legs, cuffs and covered toes.
-  for (const side of [-1,1]) {
-    const leg=group(.162,0,side*.088,kid)
-    leg.rotation.z=side*.08
-    ball(.091,.002,0,.182,.119,.107,sleepsuit,leg)
-    const ankle=group(.215,0,0,leg)
-    ball(.011,-.017,0,.079,.098,.09,cream,ankle)
-    ball(.057,.006,0,.073,.123,.087,sleepsuit,ankle)
-    kid.userData.legs.push({leg,ankle,side})
-  }
+  // Portrait +Y points towards the crown and +Z faces the viewer.
+  const features=group(-.023,.009,0,newbornHead)
+  features.scale.setScalar(1.035)
+  features.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new V(0,0,-1),new V(-1,0,0),new V(0,1,0)))
+  kid.userData.expression=babyPortrait(features)
+  sleepsuit(kid)
   box(-0.234, 0.716, -1.112, 0.83, 0.182, 0.877, 0xead3af, world, 0.087)
   box(0.132, 0.798, -1.112, 0.112, 0.042, 0.869, cream, world, 0.02)
-  ball(-0.162, 0.019, 0, 0.119, 0.181, 0.179, cream, newbornHead)
-  for (let i=0;i<4;i++){
-    const x=-.119+.075*i
-    ball(x,.175*Math.sqrt(1-((x+.012)/.326)**2),.01,.013,.012,.013,cream,kid)
+  // The shoulders sit either side of the collar. Both sleeves have
+  // a rounded shoulder, an upper arm, a hinged elbow and a cuff.
+  function newbornArm(side) {
+    const active=side>0
+    const upper=group(-.164,.026,side*.15,kid)
+    const length=.107*1.18, fore=.115*1.18
+    const elbow=upper.userData.elbow=group(0,length,0,upper)
+    babySleeve(upper,elbow,length,fore)
+    const wrist=upper.userData.wrist=babyHand(elbow,fore,active)
+    if(!active){
+      wrist.scale.multiply(new V(-.93,.93,.93))
+      wrist.userData.thumb.rotation.z=-.8
+      for(const finger of wrist.userData.digits)finger.userData.bend(1.44)
+    }
+    return upper
   }
-  ball(-0.029, 0.156, 0, 0.013, 0.015, 0.016, peach, newbornHead).material=skinMaterial(peach,.46)
-  kid.userData.lip = ball(0.062, 0.148, 0, 0.006, 0.007, 0.023, 0x95534c, newbornHead)
-  const other = group(-0.16, 0.08, -0.106, kid)
-  cyl(0, 0.064, 0, 0.049, 0.128, sleepsuit, other)
-  cyl(0,.122,0,.05,.033,cream,other)
-  const restingHand=babyHand(other,.13)
-  restingHand.scale.set(-.93,.93,.93)
-  restingHand.userData.thumb.rotation.z=-.8
-  for(const finger of restingHand.userData.digits)finger.userData.bend(1.44)
-  other.rotation.x = 0.78
-  other.rotation.z = -0.86
-  kid.userData.other = other
+  kid.userData.other = newbornArm(-1)
   rig.contact = shade(0.21, -1.112, 1.58, 0.72, 0.01, 0.731)
-  infant = group(-0.158, 0.109, 0.024, kid)
-  const babyElbow=infant.userData.elbow=group(0,.107,0,infant)
-  cyl(0,.0535,0,.053,.107,sleepsuit,infant)
-  ball(0,0,0,.054,.054,.054,sleepsuit,babyElbow)
-  cyl(0,.0575,0,.052,.115,sleepsuit,babyElbow)
-  cyl(0,.097,0,.055,.045,cream,babyElbow)
-  // Across the palm is the long axis of the offered finger. The thumb
-  // approaches from the opposite side of the four curling fingertips.
-  infant.userData.wrist=babyHand(babyElbow,.115)
-  handspark = shine(0, .204, 0, .61, .82, babyElbow)
+  infant = newbornArm(1)
+  handspark = shine(0, .078, 0, .61, .82, infant.userData.wrist)
 }
 let grand,
   delivery,
@@ -2031,7 +2024,7 @@ function cradleLife() {
   // Open the baby's fingers and lift the adult wrist at the release beat.
   // Time from the actual release survives the change from listening to rocking.
   const since = !C && props.liftTime != null && stage>=2 ? t-props.liftTime : -1
-  const opening = since<0 ? 0 : ease(since/1.1)
+  const opening = since<0 ? 0 : ease((since-.58)/1.14)
   const supported = since<0 ? 0 : 1-ease((since-5.35)/1.65)
   const reach = Math.max(reachAmt,supported)*rise
   const cradle = ease((pickup - .84) / .16)
@@ -2100,48 +2093,63 @@ function cradleLife() {
   child.userData.head.rotation.x = -0.19 - 0.19 * sin(extend * pi) + 0.084 * asleep + 0.033 * breath * (1-.6*sleepy) + .021*nest
   const yawn = pickup ? 0 : phase(13.94,0.65)*(1-phase(14.72,0.77))
   child.userData.head.rotation.z = 0.08 * (1 - lower) + 0.024 * sin(1.12 * t) + 0.06 * yawn + .046*nest
-  child.userData.lip.scale.set(0.007+0.015*yawn+.002*sleepy,0.009,0.024-0.006*yawn)
-  child.userData.lip.position.x = 0.062+0.006*yawn
-  for (const eye of child.userData.eyes) eye.scale.y = 0.01 * (1 - 0.9 * Math.max(blink, asleep, yawn))
+  child.userData.expression(Math.max(blink,asleep,yawn),-.53+.38*reach+.14*sin(t*.79),reach-.61*yawn)
   const released = !C && stage >= 2
   const droop = released ? ease((since-1.15)/3.75) : 0
   const rest = follow(motion,'armRest',released ? Math.max(.89*droop,asleep) : 0,4)
-  infant.rotation.z = mix(
-    -1.07 + 0.096 * sin(t * 2.4),
-    -0.23 + 0.46 * reach + 0.13 * sin(t * 2.24) * (1 - reach),
-    phase(14.84, 1.43),
-  )
-  // After the grasp, let gravity take the arm, then relax the wrist.
-  infant.rotation.z = mix(infant.rotation.z,-1.07-.31*asleep,rest)
-  infant.rotation.x = mix(.18+.18*reach,.37,rest)
-  // The forearm folds in towards the chest. Counter-rotate the wrist
-  // so the palm still meets the offered finger on its original axis.
-  const elbow = infant.userData.elbow
-  const flex = .29 + .65*(1-reach)*(1-.22*rest) + .31*yawn + .08*sleepy
-  const balance = Math.atan2(.115*sin(flex),.107+.115*cos(flex))
-  infant.rotation.z -= balance
-  elbow.rotation.z = flex
+  // Swing the upper arm out from the shoulder, then unfold the
+  // forearm. Both directions are in the baby's frame, so turning or
+  // lowering the swaddle carries the whole arm without changing length.
   const wrist = infant.userData.wrist
-  wrist.rotation.set(.14*rest,-1.88+.54*rest,-.44*reach-.19*rest,'YXZ')
-  wrist.rotateOnWorldAxis(new V(0,0,1),balance-flex)
+  const upAxis = new V(0,1,0)
+  function poseArm(upper, shoulderDir, foreDir){
+    const elbow = upper.userData.elbow
+    upper.quaternion.setFromUnitVectors(upAxis,shoulderDir.normalize())
+    const fore = new T.Quaternion().setFromUnitVectors(upAxis,foreDir.normalize())
+    elbow.quaternion.copy(upper.quaternion).invert().multiply(fore)
+    return fore
+  }
+  const awake=phase(14.84,1.43)*(1-rest)
+  const stirring=(.08*sin(t*2.24)*(1-reach)+.013*breath*reach)*(1-asleep)
+  const fore=poseArm(infant,
+    new V(.74,.45,.50).lerp(new V(.38-.15*reach,.83+.08*reach,.41-.06*reach),awake),
+    new V(.04+stirring-.15*yawn,.83,-.56).lerp(new V(-.337+stirring-.153*reach,.906-.036*reach,-.23+.134*reach),awake))
+  // Turn the palm to receive the finger without twisting the elbow.
+  const receive=new T.Quaternion().setFromEuler(new T.Euler(.08-.06*reach,0,-.23+.46*reach))
+    .multiply(new T.Quaternion().setFromEuler(new T.Euler(0,-1.88,-.44*reach,'YXZ')))
+  wrist.rotation.set(.16,-1.16,-.28-.14*rest,'YXZ')
+  wrist.quaternion.slerp(fore.invert().multiply(receive),awake)
+  const other=child.userData.other
+  poseArm(other,new V(.76,.42,-.54),new V(.015+.049*sin(t*2.11)*(1-asleep),.84,.54))
+  other.userData.wrist.rotation.set(-.16,-1.08,-.31,'ZXY')
   // One heel draws up during the yawn and the toes uncurl a beat later.
   // Keep the supporting palm underneath the pelvis throughout the lift.
-  for(const {leg,ankle,side} of child.userData.legs){
+  for(const {leg,knee,ankle,side} of child.userData.legs){
     const delay = side>0 ? 0 : .32
     const stir = still ? 0 : born
       ? sin(pi*ease((t-15-delay)/2.5))**2
       : pickup ? 0 : sin(pi*ease((age-13.58-delay)/1.84))**2
-    leg.rotation.z = .064 + .24*stir + .026*(1-asleep)*tuck
-    ankle.rotation.z = -.13-.29*stir + .042*sleepy
+    // The hips open and the knees fold back, keeping the heels close.
+    const bend=.55+.085*side+.61*stir+.034*(1-asleep)*tuck
+    leg.rotation.set(0,-side*(.41+.24*stir),bend,'YZX')
+    knee.rotation.set(0,side*(.42+.29*stir),-1.77*bend,'ZYX')
+    ankle.rotation.set(.33*side,0,.21-.19*stir+.042*sleepy,'ZXY')
   }
-  child.userData.other.rotation.z = -.86 + .13*sin(t*2.11)*(1-asleep)-.43*rest
   const target = gripCenter()
-  if (opening) {
-    // The offered index slides beneath the heel of the palm. Carry it
-    // to the chest, pause there, then lift away without tugging the wrist.
-    const support = elbow.localToWorld(new V(.012,.132,-.043))
-    target.lerp(support,opening)
+  // Clear the pads before sliding out sideways, then return to the
+  // outside of the wrist to guide the arm down without crossing the palm.
+  const guide = since < 0 ? 0 : ease((since-1.36)/.65)
+  if (since >= 0) {
+    const slide = ease((since-.52)/1.03)
+    const lift = ease((since-.43)/.48)
+    target.copy(wrist.localToWorld(new V(
+      -.145*slide+.0168*guide,
+      mix(grasp.y,.022,guide),
+      mix(grasp.z+.021*lift,.012,guide),
+    )))
     target.y += .094*ease((since-5.35)/.76)
+  } else if (reach > 0) {
+    target.add(new V(0,0,.021*ease((1-reach)/.16)).applyQuaternion(wrist.getWorldQuaternion(new T.Quaternion())))
   }
   for (const { palm, upper, joint, shoulder, sleeve, cloth, side } of rig.sleeves) {
     const head = side < 0,
@@ -2158,7 +2166,6 @@ function cradleLife() {
       idle.y += 0.085 * offer
       idle.z += 0.09 * (1 - reach)
       idle.lerp(target, reach)
-      idle.y += .043 * reach * (1-motion.squeeze) * (1-opening)
     }
     const onRail = head ? ease((resting-.13)/.87) : ease(resting/.81)
     if (onRail) {
@@ -2171,17 +2178,26 @@ function cradleLife() {
     palm.rotation.set(pitch - bow, -side * 0.17, side * 0.17 * (1 - clear), 'XYZ')
     const pointWeight = head ? reach : 0
     palm.rotateZ(-side*.72*pointWeight)
-    palm.userData.thumb.rotation.set(.27+.26*pointWeight,-side*(.48-.18*pointWeight),0)
+    palm.userData.thumb.rotation.set(.27+.19*pointWeight,-side*(.48+.039*pointWeight),0)
     palm.userData.digits.forEach((finger,j) => {
       const offer = head ? rise*(1-onRail) : 0
-      finger.rotation.x = mix(-.31+.035*j,.15+.049*j,clear)+offer*(j ? .32+.035*j:-.15)
+      finger.rotation.x = mix(-.31+.035*j,.15+.049*j,clear)+offer*(j ? .32+.035*j+.065*reach:-.15)
       finger.rotation.y = side*(j-1.5)*(.050+.021*opening)
-      finger.userData.bend(j ? .24+(.32+.27*j)*offer+.056*j:.19*(1-offer))
+      finger.userData.bend(j ? .24+(.32+.27*j+.19*reach)*offer+.056*j:.19*(1-offer))
     })
     const offset = new V(0,0,mix(.084,head ? .175 : .109,rise*(1-onRail))).applyQuaternion(palm.quaternion)
     if (head && !C && reach > 0) {
       const index = palm.userData.digits[0]
-      const point = new V(0,0,.098).applyQuaternion(index.quaternion).add(index.position)
+      // Preserve the wrist roll while aligning the actual index shaft.
+      // Use a point on the shaft so the fingertip clears the little finger.
+      const contact = reach * (1-guide)
+      const axis = new V(1,0,0).applyQuaternion(wrist.getWorldQuaternion(new T.Quaternion()))
+        .applyQuaternion(parent.getWorldQuaternion(new T.Quaternion()).invert())
+      const forward = new V(0,0,1).applyQuaternion(index.quaternion).applyQuaternion(palm.quaternion)
+      const align = new T.Quaternion().setFromUnitVectors(forward,axis)
+      palm.quaternion.premultiply(new T.Quaternion().slerp(align,contact))
+      const depth = mix(.098,-grasp.base*child.scale.x*wrist.scale.x,reach)
+      const point = new V(0,0,depth).applyQuaternion(index.quaternion).add(index.position)
       offset.lerp(point.applyQuaternion(palm.quaternion), reach)
     }
     palm.position.copy(parent.worldToLocal(anchor)).sub(offset)
@@ -2202,7 +2218,7 @@ function cradleLife() {
     spanLink(sleeve, mid, palm.position)
     cloth.userData.fit(shoulder,mid,palm.position)
   }
-  handspark.material.opacity = 0.27 * reach * (1 - opening)
+  handspark.material.opacity = 0.27 * reach * (1 - opening) * (1-(lens?.gripShot||0))
   L.position.copy(child.position).add(new V(0.91, 0.62, 0.21))
   L.intensity = 0.22 + reach * 0.08 + 0.06 * beatGlow + 0.04 * sin(rock)
   if (grand) {
@@ -2295,11 +2311,12 @@ function continueStory() {
 }
 
 function gripCenter(){
-  return infant.userData.wrist.localToWorld(new V(.010,.078,.016))
+  return infant.userData.wrist.localToWorld(new V(0,grasp.y,grasp.z))
 }
 function cradleMotion() {
   const time = t
-  const offering = C===0 && held && !fade && stage<2
+  // An interrupted hold opens the fingers before the hand draws back.
+  const offering = C===0 && !fade && stage<2 && (held || motion.squeeze>.06 || motion.cup>.06)
   reachAmt = follow(hero.userData,'offer',offering ? 1 : 0,offering ? 8.4 : 5.4)
   const caress = !C && visitName() === 'sway'
   const manual = held ? ease(motion.recent / .34) * ease(motion.reach / .12) : 0
@@ -2323,21 +2340,27 @@ function cradleMotion() {
   const pulse = sin(rig.breathPhase)
   // Keep the hand open through the release. A new sweep should never
   // reset the grip, even if the player lifts before the fingers uncurl.
-  const softening = .91
-  const squeeze = !C && cradleAge > 16 && held && !fade
-    ? stage === 0 ? 1 - softening * ease((progress - .57) / .38) : stage === 1 ? (1 - softening) * (1 - ease(u / 0.46)) : 0
-    : 0
-  const grip = follow(motion, 'squeeze', squeeze, squeeze > 0.95 ? 7 : 15)
-  infant.parent.userData.blanket.scale.y = 0.176 + (0.008-.003*(rig.sleep || 0)) * pulse
+  // Let the finger seat before the first curl. Tighten the grasp as
+  // the camera comes close, then leave a loose hold for the release cue.
+  const seated = !C && held && !fade && cradleAge > 16.2 ? ease((reachAmt-.89)/.108) : 0
+  const squeeze = stage===0 ? .54 + .46*ease((progress-.26)/.18) - .91*ease((progress-.57)/.38)
+    : stage===1 ? .09*(1-ease(u/.46)) : 0
+  const grip = follow(motion, 'squeeze', seated*squeeze, squeeze > .95 ? 7 : 15)
+  const cupped = stage===0 ? ease((progress-.47)/.1) : stage===1 ? 1 : 0
+  const loose = follow(motion, 'cup', seated*cupped, 12)
+  infant.parent.userData.blanket.scale.y = 1 + (.045-.017*(rig.sleep || 0)) * pulse
   const wrist=infant.userData.wrist
   const relax=follow(motion,'relax',motion.armRest || 0,3.1)
   wrist.userData.digits.forEach((finger,j)=>{
-    const curl=ease((grip-.1-.055*j)/.63)
-    finger.rotation.set(.015+.115*curl+.35*relax+.048*(1-curl)*(1-relax)*sin(3*time+j),
-      0,(1.5-j)*(.18-.155*curl-.085*relax))
-    finger.userData.bend(.17+2.35*curl+.75*relax)
+    const curl=mix(loose*(.744-.062*j),1,ease((grip-.075-.08*j)/.69))
+    finger.rotation.set(mix(-.205+.46*relax+.027*(1-relax)*sin(3*time+j),-grasp.rootAngle,curl),
+      0,(1.5-j)*(.135-.07*relax)*(1-curl))
+    finger.userData.bend(mix(.16+.75*relax,finger.userData.wrap,curl))
   })
-  wrist.userData.thumb.rotation.set(.37-.24*grip,0,-.71+1.09*grip)
+  const tuck=Math.max(grip,.56*loose)
+  // The thumb comes across last, pressing underneath the index.
+  const oppose=tuck**4
+  wrist.userData.thumb.rotation.set(.52+.15*tuck-.169*oppose,0,-.71+.99*tuck+.343*oppose)
   cradleLife()
 }
 function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : green, bun = false, bedsideMan = false) {
@@ -3198,12 +3221,10 @@ function cradle(o) {
   baby.scale.setScalar(0.877)
   baby.rotation.z = 1.12
   ball(0, -0.074, 0, 0.202, 0.38, 0.193, milk, baby)
-  ball(0, 0.174, 0, 0.198, 0.204, 0.199, skin, baby).material=skinMaterial(skin,1.89)
-  ball(0, 0.273, -0.016, 0.208, 0.139, 0.216, 0xffd88e, baby)
-  for (let i of [-1, 1]) {
-    ball(i * 0.071, 0.18, 0.186, 0.017, 0.011, 0.012, dark, baby)
-    ball(i * 0.164, 0.032, 0.124, 0.052, 0.067, 0.055, skin, baby).material=skinMaterial(skin,.46)
-  }
+  const head=group(0,.206,.026,baby)
+  babyPortrait(head)
+  for (const i of [-1,1])
+    ball(i*.164,.032,.124,.052,.067,.055,infantSkin,baby).material=skinMaterial(infantSkin,.46)
 }
 function plant(x, y, z, s = 1) {
   let g = group(x, y, z)
@@ -5787,16 +5808,17 @@ function cameraBeat(birth, street, fixed) {
     // Let the camera settle before the fingers open. The return starts
     // after the actual lift, leaving a beat for the empty palm.
     const returning = stage === 2 && props.liftTime != null
-    const close = stage === 0 ? ease((progress - .035) / .43) : stage === 1 ? 1
+    const close = stage === 0 ? ease((progress - .025) / .39) : stage === 1 ? 1
       : returning ? 1 - ease((t - props.liftTime - 1.4) / 4.5) : 0
     lens.gripShot = close
     if (close > 0) {
-      const target = gripCenter()
-      const detail = Math.min(.46 * Math.max(1,H/W),lens.size*.9)
+      // Leave the elbow and the side of the onesie in the shot.
+      const target = gripCenter().lerp(infant.getWorldPosition(new V()),.21)
+      const detail = Math.min(.415 * Math.max(1,H/W),lens.size*.9)
       // Interpolate magnification logarithmically to avoid rushing the last inch.
       framing *= Math.pow(detail / framing, close)
       center.lerp(target, (lens.size-framing)/(lens.size-detail))
-      dir = mix(dir, 1.46, close)
+      dir = mix(dir, 1.54, close)
     }
   }
   cam.top = framing / 2
@@ -5804,7 +5826,7 @@ function cameraBeat(birth, street, fixed) {
   cam.right = (cam.top * W) / H
   cam.left = -cam.right
   cam.updateProjectionMatrix()
-  cam.position.copy(center).add(new V(15 * sin(dir), mix(lens.up-1.49*vista, 7.25, lens.gripShot), 15 * cos(dir)).multiplyScalar(1+vista*(homeInterior()?2.05:.7)))
+  cam.position.copy(center).add(new V(15 * sin(dir), mix(lens.up-1.49*vista, 9.1, lens.gripShot), 15 * cos(dir)).multiplyScalar(1+vista*(homeInterior()?2.05:.7)))
   // Orthographic scale is independent of distance. Keep the whole expanded
   // district inside the depth range even when framing a single room.
   if(world.userData.district)cam.position.sub(center).setLength(54).add(center)
@@ -6644,7 +6666,7 @@ function init(c) {
   openness = discovered = 0
   startMotion()
   motion.armRest = motion.armRestSpeed = motion.relax = motion.relaxSpeed = 0
-  motion.squeeze = motion.squeezeSpeed = 0
+  motion.squeeze = motion.squeezeSpeed = motion.cup = motion.cupSpeed = 0
   motion.sway = motion.pull = motion.open = 0
   motion.swaySpeed = motion.pullSpeed = motion.openSpeed = 0
   motion.pack = null
@@ -10439,7 +10461,8 @@ const film = (() => {
     uniforms.wind.value = breezeTime
     uniforms.warmth.value = ambient * warmth * ($('soft').checked ? 0.46 : 1)
     const family=lightRig.family
-    uniforms.softLight.value = ambient * ($('soft').checked ? .62 : 1)
+    // Keep the edges of the separate pads visible under the warm spill.
+    uniforms.softLight.value = ambient * (1-.49*lens.gripShot) * ($('soft').checked ? .62 : 1)
     uniforms.carried.value=family.carried
     uniforms.reflected.value=family.reflected
     uniforms.detail.value=family.detail
@@ -10460,7 +10483,7 @@ const film = (() => {
     uniforms.shoulder.value = C === 3 ? 1 : C === 4 ? 0.76 : !C ? .32 + .55 * lens.gripShot : 0
     uniforms.nurseryPool.value = C===0 ? cl(.61*discovered + .31*openness + .31*warmth + .14*ease(stage/2)) : -1
     uniforms.aperture.value *= 1-lens.vista
-    uniforms.power.value = [1.04,.89,1.02,1.06,1.1,1.19,1.13,1.14,1.25][C]
+    uniforms.power.value = [1.04,.89,1.02,1.06,1.1,1.19,1.13,1.14,1.25][C] * (1-.26*lens.gripShot)
     uniforms.centre.value.set(0.5, 0.49)
     if (birth) {
       hero.userData.syncFigure()

@@ -172,7 +172,7 @@ const portraitInk=`
 varying vec3 vFace;
 uniform vec4 gaze;
 uniform vec3 mood;
-uniform vec2 portraitStyle;
+uniform vec3 portraitStyle;
 float ink(float d,float aa){return 1.-smoothstep(-aa,aa,d);}
 vec3 portrait(vec3 base,vec2 pt,inout float inkMask){
   float m=portraitStyle.x;
@@ -185,11 +185,12 @@ vec3 portrait(vec3 base,vec2 pt,inout float inkMask){
   vec3 brows=mix(brown,vec3(.212,.14,.094),portraitStyle.y);
   // The father's broad, low brow and the mother's fine arch follow
   // the landmarks of the two different source heads.
-  float bx=(x-mix(.084,.095,m))/.054;
+  brows=mix(brows,vec3(.17,.077,.038),.65*portraitStyle.z);
+  float bx=(x-mix(.084,.095,m))/(.054-.009*portraitStyle.z);
   float taper=sqrt(max(0.,1.-bx*bx));
   float arch=lift*.67+mix(.001,.002,m)+mix(.004,.010,m)*(1.-bx*bx)
              +(mood.z-.037-m*.012)*bx*.042;
-  float weight=mix(.009,.006,m)*taper*(1.-.13*bx);
+  float weight=mix(.009,.006,m)*taper*(1.-.13*bx)*(1.-.31*portraitStyle.z);
   float brow=ink(max(abs(pt.y-arch)-weight,(abs(bx)-1.)*.054),aa);
   base=mix(base,brows,brow);
   // A fine crease below the eye and two at the outer corner. These
@@ -222,14 +223,15 @@ vec3 portrait(vec3 base,vec2 pt,inout float inkMask){
   return base;
 }
 `
-function animatePortrait(material,features,mother,age){
+function portraitUniforms(material,mother,age,newborn=false){
   const gaze=new T.Vector4(),mood=new T.Vector3()
-  const portraitStyle=new T.Vector2(+mother,age)
+  const portraitStyle=new T.Vector3(+mother,age,+newborn)
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{gaze:{value:gaze},mood:{value:mood},portraitStyle:{value:portraitStyle}})
+    const coords = newborn ? 'position.x*1.13,position.y*1.24' : 'position.x,position.y-1.708'
     shader.vertexShader='attribute float faceMask; varying vec3 vFace;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\n vFace=vec3(position.x,position.y-1.708,position.z*faceMask);')
+      '#include <begin_vertex>\n vFace=vec3('+coords+',position.z*faceMask);')
     shader.fragmentShader=portraitInk+shader.fragmentShader.replace(
       '#include <color_fragment>',
       '#include <color_fragment>\n float inkMask=0.; if(vFace.z>.071)diffuseColor.rgb=portrait(diffuseColor.rgb,vFace.xy,inkMask);')
@@ -239,6 +241,11 @@ function animatePortrait(material,features,mother,age){
         normal=normalize(mix(normal,planeNormal,.79*(1.-inkMask)));
       `)
   }
+  return {gaze,mood}
+}
+
+function animatePortrait(material,features,mother,age){
+  const {gaze,mood}=portraitUniforms(material,mother,age)
   const [left,right]=features.eyes
   const [a,b]=features.brows
   return ()=>{
@@ -246,6 +253,74 @@ function animatePortrait(material,features,mother,age){
       left.scale.y/.022,+left.userData.glint.visible)
     mood.set(a.position.y,b.position.y,b.rotation.z)
   }
+}
+
+// Both baked faces use the same ordered landmarks. Keep a small copy
+// of just those vertices. The full adult rig never follows the baby.
+let familyFace
+function familyLandmarks(){
+  if(familyFace)return familyFace
+  function extract(data){
+    const xyz=unpack(data.position,Int16Array), attrs=unpack(data.skin,Uint8Array)
+    const triangles=unpack(data.faces,Uint16Array), remap=new Map(), points=[], indices=[]
+    for(let i=0;i<xyz.length/3;i++)if(attrs[7*i+6]===4){
+      remap.set(i,points.length)
+      points.push(new V(xyz[3*i]/12500,xyz[3*i+1]/12500-1.708,xyz[3*i+2]/12500))
+    }
+    for(let i=0;i<triangles.length;i+=3)if(remap.has(triangles[i])){
+      for(let j=0;j<3;j++)indices.push(remap.get(triangles[i+j]))
+    }
+    return {points,indices}
+  }
+  const mother=extract(models.Mother), father=extract(models.Father)
+  const points=mother.points.map((point,i)=>{
+    const p=point.lerp(father.points[i],.5)
+    // Shorten the jaw and bridge, keeping a high forehead and full cheeks.
+    p.x*=.93+.11*T.MathUtils.smoothstep(-p.y,.065,.16)
+    p.y*=p.y>0 ? .91 : .69
+    p.z*=.84
+    const round=p.clone().multiplyScalar(1/Math.hypot(p.x/.177,p.y/(p.y>0?.2:.159),p.z/.179))
+    p.lerp(round,.88-.49*T.MathUtils.smoothstep(p.z,.075,.15))
+    const cheek=Math.exp(-(((Math.abs(p.x)-.092)/.048)**2+((p.y+.064)/.046)**2))
+    p.z+=.018*cheek*T.MathUtils.smoothstep(p.z,.06,.12)
+    return p
+  })
+  return familyFace={points,indices:mother.indices}
+}
+
+export const infantSkin=0xedb592
+export function newbornPortrait(parent){
+  const {points,indices}=familyLandmarks()
+  const position=[],colour=[],depth=[],mask=[]
+  for(const p of points){
+    const cheek=Math.exp(-(((Math.abs(p.x)-.1)/.043)**2+((p.y+.062)/.034)**2))
+    const tint=new T.Color(infantSkin).lerp(new T.Color(0xe68172),.61*cheek*T.MathUtils.smoothstep(p.z,.06,.12))
+    colour.push(tint.r,tint.g,tint.b)
+    position.push(p.x,p.y,p.z)
+    depth.push(1.91-.96*T.MathUtils.smoothstep(p.z,.148,.192))
+    mask.push(1)
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setIndex(indices)
+  geometry.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colour,3))
+  geometry.setAttribute('faceMask',new T.Float32BufferAttribute(mask,1))
+  geometry.setAttribute('tissueDepth',new T.Float32BufferAttribute(depth,1))
+  geometry.computeVertexNormals()
+  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.87,side:T.DoubleSide})
+  const {gaze,mood}=portraitUniforms(material,.54,0,true)
+  skinShader(material,null,0)
+  material.customProgramCacheKey=()=>'newborn-skin-v1'
+  const face=new T.Mesh(geometry,material)
+  face.castShadow=face.receiveShadow=true
+  face.name='Newborn'
+  parent.add(face)
+  function expression(blink,look,lift){
+    gaze.set(look*.006,.003+.006*lift,1-.95*blink,1-blink)
+    mood.set(.004+.007*lift,.004+.005*lift,.015-.024*lift)
+  }
+  expression(0,0,0)
+  return expression
 }
 
 export function fitParent(actor,role,{years=25,bed=false,cradle=false}={}){
