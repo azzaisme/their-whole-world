@@ -1189,6 +1189,10 @@ function animateSet(root, update) {
   scenery.push(update)
 }
 function lantern(glass, light, halos, phase) {
+  if (light) {
+    light.userData.lantern = true
+    for (const o of [glass, ...halos]) o.material.userData.lantern = true
+  }
   const base = glass.material.color.clone(),
     strength = light?.intensity
   const sprites = halos.map((o) => [o, o.material.opacity, o.scale.x])
@@ -1297,7 +1301,7 @@ function cloudNoise() {
   return tex
 }
 
-function airlight() {
+function airlight(ambient) {
   const time = breezeTime
   let size = Math.min(H, W),
     fx = W / 2,
@@ -1308,7 +1312,7 @@ function airlight() {
     let x = fx + size * (0.64 * sin(i * 523.12) + 0.012 * sin(time * 0.232 + i)),
       y = fy + size * (0.485 * cos(i * 182.77) + 0.032 * sin(i + time * 0.2))
     let r = ((0.4 + 0.51 * (i % 3)) * size) / 960
-    v.globalAlpha = (0.51 + 0.39 * sin(i * 45 + lightTime * 0.716)) * (C ? 0.4 : 0.61)
+    v.globalAlpha = ambient * (0.51 + 0.39 * sin(i * 45 + lightTime * 0.716)) * (C ? 0.4 : 0.61)
     oval(v, x, y, r, r, '#ffd998')
   }
   v.restore()
@@ -1972,6 +1976,7 @@ function bookend(c) {
   }
   neighbourhood()
   batchRoom()
+  lightRig.opening = nurseryLight()
 }
 // Two fixed-length links, with an explicit preferred plane for each elbow and knee.
 function spanLink(mesh, a, b) {
@@ -5768,6 +5773,15 @@ function cameraBeat(birth, street, fixed) {
   // continuously widening nursery as the two hands part.
   let framing = lens.size
   const center = lens.at.clone()
+  // Stay with the swaddle through the first breath, then let the
+  // returning room light lead the camera out to the original wide shot.
+  if (birth && t < 8 && !fixed && !reducedMotion.matches) {
+    const close = 1 - ease((t - 2.96) / 5.04)
+    const detail = Math.min(1.69 * Math.max(1, .83 * H / W), lens.size * .9)
+    framing *= Math.pow(detail / framing, close)
+    center.lerp(new V(-.049, 1.697, -.04), (lens.size - framing) / (lens.size - detail))
+    dir = mix(dir, .26, close)
+  }
   lens.gripShot = 0
   if (!C && !fixed && !reducedMotion.matches) {
     // Let the camera settle before the fingers open. The return starts
@@ -10140,6 +10154,82 @@ function illuminateFamily(){
   }
 }
 
+// Two beats in the arms of the parent. Move the existing key light with
+// the swaddle, then ease it back to its usual place above the cot.
+function nurseryLight() {
+  const lights = [], unlit = new Map()
+  // Shared materials (including window stars) must only be dimmed once.
+  world.traverse(o => {
+    if (o.isLight && o !== L) lights.push({ light: o, intensity: 0 })
+    const m = o.material
+    if (m && (m.isMeshBasicMaterial || m.isSpriteMaterial || m.isPointsMaterial)
+        && !unlit.has(m) && (m.color.r || m.color.g || m.color.b)) unlit.set(m, m.color.clone())
+  })
+  const key = L.color.clone(), first = new T.Color(0xffb668)
+  const range = L.distance, bounceRange = F.distance
+  const offset = new V(-.018, .279, .257), bounce = new V(.23, .47, .52), source = new V()
+  // Keep one lighting program throughout the shot. Stop updating the
+  // six shadow faces once the key has returned to the normal rig.
+  if (R.shadowMap.enabled && !compactGPU) {
+    L.castShadow = true
+    L.shadow.mapSize.setScalar(256)
+    L.shadow.camera.near = .035
+    L.shadow.bias = -.0006
+    L.shadow.normalBias = .008
+  }
+  return function renderNursery(ambient) {
+    const settle = ease((t - 5) / 3)
+    if (L.castShadow) {
+      L.shadow.intensity = .82 * (1 - settle)
+      L.shadow.autoUpdate = (t > 1.6 && t < 8) || !L.shadow.map
+    }
+    if (t >= 8) {
+      R.render(world, cam)
+      return
+    }
+    const quiet = $('soft').checked || $('still').checked || reducedMotion.matches
+    const beat = quiet ? 0 : ease((t - 1.66) / .23) * (1 - ease((t - 1.89) / .43))
+    const wake = quiet ? ease((t - 1.6) / 2) : ease((t - 2.49) / .76)
+    const open = ease((t - 2.6) / 3.6)
+    const flutter = quiet ? 1 : 1 + .068 * sin(7.1*t) + .037 * sin(12.3*t)
+    source.copy(lightRig.family.child).add(offset)
+    source.y += .15 * open
+    L.position.lerp(source, 1 - settle)
+    L.color.lerpColors(first, key, open)
+    L.distance = mix(.73 + .47 * wake + 1.85 * open, range, settle)
+    L.intensity = mix((.132 * beat + (.218 + .093 * open) * wake) * flutter, L.intensity, settle)
+
+    // Stage the actual lamps and the materials that supply their own
+    // light. Save this frame's animated levels, including the lantern.
+    const lamp = ease((t - 3.55) / 2.95)
+    const background = world.backgroundIntensity
+    world.backgroundIntensity *= ambient
+    for (const entry of lights) {
+      const light = entry.light
+      entry.intensity = light.intensity
+      light.intensity *= light.userData.lantern ? lamp : ambient
+    }
+    // Reuse the hand light for a softer reflection off the blanket.
+    F.position.copy(lightRig.family.child).add(bounce)
+    F.distance = 1.21 + .31 * open
+    F.intensity = (.086 * beat + .23 * wake) * (1 - settle)
+    for (const [m, colour] of unlit) {
+      colour.copy(m.color)
+      m.color.multiplyScalar(m.userData.lantern ? lamp : ambient)
+    }
+    try {
+      R.render(world, cam)
+    } finally {
+      world.backgroundIntensity = background
+      for (const { light, intensity } of lights) light.intensity = intensity
+      for (const [m, colour] of unlit) m.color.copy(colour)
+      L.color.copy(key)
+      L.distance = range
+      F.distance = bounceRange
+    }
+  }
+}
+
 // Render in linear light, then shade contact edges and scatter bright light.
 // Opposite samples cancel on slopes. All depth differences are in world units.
 const film = (() => {
@@ -10164,6 +10254,7 @@ const film = (() => {
     mood: { value: new T.Vector3() },
     power: { value: 1 },
     nurseryPool: { value: -1 },
+    ambient: { value: 1 },
     softLight: { value: 1 },
     carried: { value: null }, reflected: { value: null }, detail: { value: null },
     shoulder: { value: 0 },
@@ -10188,7 +10279,7 @@ const film = (() => {
  uniform sampler2D frameTex,zTex,mistTex,clouds;
  uniform float wind;
  uniform vec2 px,centre;
- uniform float span,power,warmth,shoulder,nurseryPool;
+ uniform float span,power,warmth,shoulder,nurseryPool,ambient;
  uniform vec3 mood,shaftTint;
  uniform mat4 cameraBasis;
  uniform float windowMode,focal,aperture;
@@ -10290,7 +10381,7 @@ const film = (() => {
  col*=mood*power;
  col+=shaftTint*windowLight(xy,z,grain)*(.87+.13*sin(.42*wind+xy.y*4.));
  col=mix(col,vec3(luminance),.034);
- col+=shade*(1.-smoothstep(.01,.29,luminance))*.53;
+ col+=ambient*shade*(1.-smoothstep(.01,.29,luminance))*.53;
  col=col*(1.22+.21*col)/(1.+.64*col);
  col*=1.-.20*smoothstep(.09,.53,vig);
  }else{
@@ -10299,10 +10390,10 @@ const film = (() => {
  float a=texture2D(clouds,p*.73-vec2(wind*.019,wind*.004)).r;
  float b=texture2D(clouds,p*1.47+vec2(wind*.013,wind*.009)+.18*a).r;
  float mist=bank*smoothstep(.22,.84,a*.62+b*.38);
- col=mix(col,vec3(.23,.336,.429),mist*.39)+glow*.25;
+ col=mix(col,vec3(.23,.336,.429),mist*.39*ambient)+glow*.25;
  col+=warmth*bank*(.19+mist)*vec3(.063,.031,.011);
  }
- col+=vec3(.008,.003,.0)*max(.0,1.-length(coord-centre)*2.);
+ col+=ambient*vec3(.008,.003,.0)*max(.0,1.-length(coord-centre)*2.);
  // Roll bright pavement and petals into the display range without dimming the figures.
  vec3 highlights=max(col-.55,vec3(0.));
  col-=shoulder*highlights*(1.-1./(1.+2.6*highlights));
@@ -10321,7 +10412,8 @@ const film = (() => {
  gl_FragColor=vec4(col,1.);
  }`)
   const buf = new T.Vector2()
-  return function () {
+  return function (ambient) {
+    uniforms.ambient.value = ambient
     R.getDrawingBufferSize(buf)
     let w = buf.x,
       h = buf.y
@@ -10343,11 +10435,11 @@ const film = (() => {
     uniforms.aperture.value = $('still').checked || reducedMotion.matches ? 0 : birth || C===7 ? 0.69 : 0.46
     uniforms.windowMode.value = C === 3 || C === 4 ? 0 : !C || C === 8 ? 1 : 2
     const night = !C || C === 8 || C === 5 || C === 7
-    uniforms.shaftTint.value.setHex(night ? 0x96c5ff : 0xffdc9e).multiplyScalar(night ? 0.052 : 0.115)
+    uniforms.shaftTint.value.setHex(night ? 0x96c5ff : 0xffdc9e).multiplyScalar(ambient * (night ? 0.052 : 0.115))
     uniforms.wind.value = breezeTime
-    uniforms.warmth.value = warmth * ($('soft').checked ? 0.46 : 1)
+    uniforms.warmth.value = ambient * warmth * ($('soft').checked ? 0.46 : 1)
     const family=lightRig.family
-    uniforms.softLight.value=$('soft').checked?.62:1
+    uniforms.softLight.value = ambient * ($('soft').checked ? .62 : 1)
     uniforms.carried.value=family.carried
     uniforms.reflected.value=family.reflected
     uniforms.detail.value=family.detail
@@ -10382,7 +10474,8 @@ const film = (() => {
     illuminateFamily()
     cullScenery()
     R.setRenderTarget(target)
-    R.render(world, cam)
+    if (birth) lightRig.opening(ambient)
+    else R.render(world, cam)
     quad.material = collect
     R.setRenderTarget(bloom)
     R.render(quad, passCamera)
@@ -10426,47 +10519,24 @@ function render() {
   }
   for (const update of scenery) update(breezeTime, lightTime)
   if (birth) cradleMotion()
-  if (!(birth && t < 1.58)) {
-    film()
-    photograph()
-  }
+  const ambient = birth ? ease((t - 4.25) / 3.75) : 1
+  film(ambient)
+  photograph()
   v.clearRect(0, 0, W, H)
-  let r = Math.hypot(W, H) * 0.55
-  v.fillStyle = glow(v, W / 2, H / 2, r, '#180a1000', '#180a1000', '#100d2138')
-  v.fillRect(0, 0, W, H)
-  airlight()
+  const r = Math.hypot(W, H) * 0.55
+  if (ambient) {
+    v.globalAlpha = ambient
+    v.fillStyle = glow(v, W / 2, H / 2, r, '#180a1000', '#180a1000', '#100d2138')
+    v.fillRect(0, 0, W, H)
+    v.globalAlpha = 1
+    airlight(ambient)
+  }
   // A brief dissolve hides the cut to the second school morning.
   if (C === 3 && (stage === 3 || (stage === 4 && (visit.stage !== 4 || visit.index === 0)))) {
     v.fillStyle = 'rgba(255,225,184,' + (stage === 3 ? ease((u - 4.04) / 0.6) : 1 - ease(u / 0.86)) + ')'
     v.fillRect(0, 0, W, H)
   }
-  if (birth && t < 8) {
-    let pulse = $('soft').checked
-      ? ease((t - 1.6) / 2)
-      : t < 2.49
-        ? 0.48 * Math.max(0, 1 - Math.abs(t - 1.89) * 5)
-        : ease((t - 2.49) / 0.64)
-    let q = ease((t - 3.2) / 4.8),
-      radius = 22 + r * 1.7 * q
-    v.fillStyle = glow(
-      v,
-      W / 2,
-      H / 2,
-      radius,
-      'rgba(0,0,0,' + (1 - pulse) + ')',
-      'rgba(0,0,0,' + (1 - pulse) + ')',
-      '#000',
-    )
-    v.fillRect(0, 0, W, H)
-    oval(
-      v,
-      W / 2,
-      H / 2,
-      radius,
-      radius,
-      glow(v, W / 2, H / 2, radius, 'rgba(255,177,80,' + pulse * (1 - q) + ')', '#ff9d3800'),
-    )
-  } else if (!birth && t < 1.5) {
+  if (!birth && t < 1.5) {
     v.fillStyle = 'rgba(0,0,0,' + (1 - ease(t / 1.5)) + ')'
     v.fillRect(0, 0, W, H)
   }

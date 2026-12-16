@@ -203,6 +203,34 @@ window.skinCheck=()=>{
    for(const o of [swatch.geometry,thin,thick,target])o.dispose()
  }
 }
+// Read the actual 3D buffer separately from the hint canvas. Blocking
+// the two local lights should take every trace of the first beat with it.
+window.firstLightCheck=()=>{
+ const gl=R.getContext(), pixels=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
+ const soft=$('soft'), previous=soft.checked
+ dt=1/30;time=0;playScene()
+ const sample=(at,block=false)=>{
+  t=cradleAge=at
+  const before=world.onBeforeRender
+  if(block)world.onBeforeRender=()=>{L.intensity=F.intensity=0}
+  try {render()} finally {world.onBeforeRender=before}
+  gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+  let lit=0
+  for(let i=0;i<pixels.length;i+=4)if(pixels[i]>32)lit++
+  if(at<4 && v.getImageData(W/2,H/2,1,1).data[3])throw Error('Screen overlay during first light')
+  if(L.distance!==6 || F.distance!==4 || world.backgroundIntensity!==1)throw Error('Lighting leaked between frames')
+  return lit
+ }
+ try {
+  soft.checked=false
+  const dark=sample(1),beat=sample(1.89),blocked=sample(1.89,true),rest=sample(2.4),lit=sample(3.36)
+  if(dark || blocked || rest || !beat || lit<=beat)throw Error('First light lost its source or timing')
+  soft.checked=true
+  const rise=[1.89,2.4,3.36].map(at=>sample(at))
+  if(!(rise[0]<rise[1] && rise[1]<rise[2]))throw Error('Reduced flicker still pulses')
+  return {dark,beat,blocked,rest,lit,rise}
+ } finally {soft.checked=previous}
+}
 window.lightCheck=()=>{
  const {sky,sun,top,bottom,strength}=lightRig
  $('hints').checked=false
@@ -1399,6 +1427,8 @@ with sync_playwright() as w:
    print('Cradle',p.evaluate('checkRock()'),flush=True)
    p.evaluate("runStart('Mother')")
    print('Skin',p.evaluate('skinCheck()'),flush=True)
+   print('First light',p.evaluate('firstLightCheck()'),flush=True)
+   p.evaluate("runStart('Mother')")
    print('Light',p.evaluate('lightCheck()'),flush=True)
    p.evaluate("runStart('Mother')")
   else:
