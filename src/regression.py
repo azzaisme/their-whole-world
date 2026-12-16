@@ -215,8 +215,12 @@ window.firstLightCheck=()=>{
   if(block)world.onBeforeRender=()=>{L.intensity=F.intensity=0}
   try {render()} finally {world.onBeforeRender=before}
   gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
-  let lit=0
-  for(let i=0;i<pixels.length;i+=4)if(pixels[i]>32)lit++
+  let lit=0,shape=0
+  for(let i=0;i<pixels.length;i+=4){
+    if(pixels[i]>32)lit++
+    if(pixels[i]>5)shape++
+  }
+  if(at===1 && shape<500)throw Error('No window light during the dark transition')
   if(at<4 && v.getImageData(W/2,H/2,1,1).data[3])throw Error('Screen overlay during first light')
   if(L.distance!==6 || F.distance!==4 || world.backgroundIntensity!==1)throw Error('Lighting leaked between frames')
   return lit

@@ -42,8 +42,23 @@ try {
   for(const key of ['song','colors'])if(!Array.isArray(save[key]))delete save[key]
   if(typeof save.sketch!=='string'||!save.sketch.startsWith('data:image/jpeg;base64,'))delete save.sketch
   if(save.colors)save.colors=save.colors.slice(0,3).map((x,i)=>[0,1,2].includes(x)?x:i)
-  if(save.inherited && !Array.isArray(save.inherited.song))delete save.inherited
+  // A stale or incomplete family melody must never index a missing star.
+  const validTune = notes => notes.length <= 8 && notes.every(n=>Number.isInteger(n) && n>=0 && n<5)
+  if(save.song && !validTune(save.song)) delete save.song
+  if(save.inherited && (!Array.isArray(save.inherited.song) || !validTune(save.inherited.song)))delete save.inherited
+  for(const key of ['done','completed','measured']) if(typeof save[key]!=='boolean') save[key]=false
+  if(!Number.isSafeInteger(save.generation) || save.generation<0) save.generation=0
+  if(!(Number(save.unmuted)>0 && Number(save.unmuted)<=100)) delete save.unmuted
 } catch {storageWarning(noStorage)}
+const nurseryMarks=['arrival','grip','sway','window','settle']
+if(save.chapter || save.done || !nurseryMarks.includes(save.nursery)) delete save.nursery
+function nurseryMark(mark) {
+  if(save.nursery!==mark){
+    delete save.windowBeat
+    save.nursery=mark
+    persist()
+  }
+}
 function persist() {
   try {
     localStorage.world3 = JSON.stringify(save)
@@ -67,12 +82,13 @@ for (let id of ['vol', 'hints', 'toggle', 'soft', 'still', 'role', 'narrate', 's
 }
 function title() {
   stopPrologue()
+  menu.inert=false
   menu.style.opacity = 0
   menu.classList.remove('legacy')
   stopSceneAudio()
   hush()
   prepared = null
-  play.innerText = save.done ? 'Continue your journey' : save.chapter ? 'Resume' : 'Start'
+  play.innerText = save.done ? 'Continue your journey' : save.chapter || save.nursery ? 'Resume' : 'Start'
   menu.hidden = false
   requestAnimationFrame(() => (menu.style.opacity = 1))
 }
@@ -1730,7 +1746,6 @@ function raisedBoard() {
   g.rotation.z=-Math.atan(rise/span)
   shade(left+.18,g.position.z+.026,.81,.46,.93,.0035)
   box(g.position.x,.004,g.position.z,span+.014,.004,.249,0x43222a,world,0)
-  box(0,-.033,0,span,.064,depth,0x935836,g,.008)
   const tex=paint(512,128,(c,w,h)=>{
     c.fillStyle='#b57650'
     c.fillRect(0,0,w,h)
@@ -1753,10 +1768,14 @@ function raisedBoard() {
       c.moveTo(0,y-4);c.lineTo(59,y);c.lineTo(0,y+3);c.fill()
     }
   })
-  const strip=add(g,new T.Mesh(plane,new T.MeshLambertMaterial({map:tex})),0,0,0)
-  strip.scale.set(span-.009,depth-.009,1)
-  strip.rotation.x=-pi/2
-  strip.receiveShadow=true
+  // Project the grain onto the bevelled timber itself. A second sheet
+  // above the board used to fight the top face as the camera turned.
+  const strip=box(0,-.032,0,span,.064,depth,0x935836,g,.008)
+  strip.geometry=strip.geometry.clone()
+  const {position,uv}=strip.geometry.attributes
+  for(let i=0;i<position.count;i++)
+    uv.setXY(i,.5+position.getX(i)/span,.5-position.getZ(i)/depth)
+  strip.material=new T.MeshLambertMaterial({map:tex})
   // The small gap under the toe reads best against its own shadow.
   // Project it in board space, so the dark patch stops at the seam.
   const shoes=[new T.Vector3(),new T.Vector3()]
@@ -1769,7 +1788,7 @@ function raisedBoard() {
       '#include <map_fragment>',`#include <map_fragment>
       for(int i=0;i<2;i++){
         vec3 p=soles[i];
-        vec2 delta=(vMapUv-p.xy)*vec2(1.055,.231);
+        vec2 delta=(vMapUv-p.xy)*vec2(${span},${depth});
         float stretch=1.+p.z*1.6;
         delta/=vec2(.19,.306)*stretch;
         float penumbra=1.-smoothstep(.02,1.,dot(delta,delta));
@@ -1779,7 +1798,7 @@ function raisedBoard() {
   strip.onBeforeRender=()=>{
     for(const [i,{foot}] of hero.userData.feet.entries()){
       const v=shoes[i].set(0,0,.114).applyMatrix4(foot.matrixWorld).applyMatrix4(inverse)
-      v.set(.5+v.x/(span-.009),.5-v.z/(depth-.009),Math.max(0,v.y))
+      v.set(.5+v.x/span,.5-v.z/depth,Math.max(0,v.y))
     }
   }
   for(const z of [-.067,.067]){
@@ -2378,11 +2397,13 @@ function cradleLife() {
 const finalVistaAt=28, finalMenuAt=43
 function finishStory() {
   if (mode !== 'game') return
+  delete save.nursery
   save.completed = save.done = true
   save.chapter = 0
   persist()
   mode = 'loop'
   held = false
+  menu.inert=false
   menu.classList.add('legacy')
   menu.hidden = false
   play.textContent = 'Continue your journey'
@@ -2403,6 +2424,7 @@ function continueStory() {
   save.inherited = { sketch: save.sketch, song: save.song?.slice(0,8), colors: save.colors?.slice(0,3), keepsake: save.keepsake }
   save.parentRole = role
   save.measured = false
+  save.nursery = 'arrival'
   save.generation = (save.generation || 0) + 1
   save.done = false
   save.chapter = 0
@@ -3416,6 +3438,10 @@ function fabric(o, pattern) {
   return o
 }
 function strand(x, y, z, w, n, sag) {
+  for(const end of [x,x+w]){
+    rod(world,[end,y,-2.934],[end,y,z],.016,walnut)
+    ball(end,y,z,.033,.033,.033,honey)
+  }
   let last
   for (let i = 0; i <= n; i++) {
     const f = i / n,
@@ -4192,6 +4218,7 @@ function neighbourhood() {
     for(let j=0;j<count;j++){
       const a=j*2.4, r=Math.sqrt(j/count)*.71
       leaf(land,x+r*sin(a),.143,z+r*cos(a),.18+.1*random(),.147+random()*.23,j%2?0x819940:0x507846)
+      cyl(x+r*sin(a),.334,z+r*cos(a),.01,.185,0x507846,land)
       daisy(land,x+r*sin(a),.424,z+r*cos(a),[0xe48b71,cream,honey][j%3],j)
     }
   }
@@ -4212,7 +4239,7 @@ function neighbourhood() {
   }
   cottage(address.x,address.z,1,true)
   gardenCircuit(land)
-  border(-2.65,-5.94,12)
+  border(-2.81,-6.36,12)
   tree(-2.48,-7.18,.92,2)
   border(-3.17,-7.72,8)
   bench(-2.09,-5.24,-.19)
@@ -4230,7 +4257,9 @@ function neighbourhood() {
       ball(a*.2,.29,b*.62,.077,.06,.027,b>0?milk:rust,car)
     }
   }
-  border(-7.96,-4.97,9)
+  // Leave the floor and the blanket chest clear when the cutaway
+  // expands to the full room. Keep the same bed beside the garden gate.
+  border(-8.08,-4.03,9)
   if(C===3){
     tree(-8.66,-8.35,.74,1)
     tree(.59,-6.4,1.08,2)
@@ -4276,7 +4305,7 @@ function neighbourhood() {
   }
   bench(6.39,-5.83,-.13)
   bench(1.26,-7.78,1.32)
-  for(const [i,[x,z]] of [[C>=5?-9.37:-8.8,-6.15],[-9.26,-4.93],[-.61,-9.54],[2.6,-10.28],[7.99,-9.56],[9.14,-6.16],[9.54,-2.42]].entries())
+  for(const [i,[x,z]] of [[-9.37,-6.15],[-9.26,-4.93],[-.61,-9.54],[2.6,-10.28],[7.99,-9.56],[9.14,-6.16],[9.54,-2.42]].entries())
     tree(x,z,.8+.33*random(),i)
   if(C>=5){
     // A garden walk links the open room to the same park seen on the first lap.
@@ -4686,9 +4715,12 @@ function hush() {
 // Leave the teenager's answer, the goodbye and the recognition at
 // the cot to the actors. Keep the fuller reading available in Settings.
 const extraLines = new Set(['noHurry','bear','door','last'])
+function narrationEnabled(){
+  return $('narrate').checked && (+$('vol').value * +$('speech').value > 0 || $('subtitles').checked)
+}
 function say(id, force = false) {
   if (extraLines.has(id) && !$('extras').checked) return
-  if (!audio || !$('narrate').checked || (!force && heard.has(id))) return
+  if (!audio || !narrationEnabled() || (!force && heard.has(id))) return
   if (!force && (speaking || pendingLine)) return
   if (force) hush()
   pendingLine = id
@@ -4840,7 +4872,7 @@ function chime(f, d, gain) {
 function quietMenu() {
   if (mode !== 'menu' || panel.open || album.open) return
   unlock()
-  if (!save.done && !save.chapter && !heard.has('idle')) say('idle')
+  if (!save.done && !save.chapter && !save.nursery && !heard.has('idle')) say('idle')
 }
 document.addEventListener(
   'pointerdown',
@@ -4872,8 +4904,8 @@ for (const dialog of [panel, $('album')]) {
 function volume() {
   if (voice) {
     voice.gain.value = ($('vol').value * $('speech').value) / 10000
-    if (!$('narrate').checked) hush()
-    if (!$('subtitles').checked) $('words').textContent = ''
+    if (!narrationEnabled()) hush()
+    $('words').textContent = $('subtitles').checked && speaking?.lineId ? script[speaking.lineId] : ''
   }
   if (master) master.gain.value = $('vol').value / 100
   $('sound').setAttribute('aria-label',+$('vol').value?'Mute sound':'Unmute sound')
@@ -4916,23 +4948,35 @@ function windowPoint(i){
   const point=bells[i].star.getWorldPosition(new V()).project(cam)
   return {x:W*(1+point.x)/2,y:H*(1-point.y)/2}
 }
+function readyStars(){
+  return $('still').checked || reducedMotion.matches || u>=2.65
+}
+function nearestStar(point) {
+  let best=T.MathUtils.clamp(Math.min(W,H)*.072,22,42), over=-1
+  for(let i=0;i<bells.length;i++){
+    const pt=windowPoint(i)
+    const d=Math.hypot(pt.x-point.x,pt.y-point.y)
+    if(d<best){best=d;over=i}
+  }
+  return over
+}
 function lullaby() {
   let n = -1
   if (inSong()) {
     n=Math.min(7,Math.floor(progress*8))
+    const taps=props.starTaps
+    const tapped=taps?.length ? taps.shift() : null
+    const over=tapped ?? (held && pointer ? nearestStar(pointer) : -1)
+    // The next note may arrive before this one's ring has finished.
+    // Advance only for a deliberate hit on the neighbouring note. A
+    // stationary fingertip must not re-trigger a repeated family note.
+    if(props.struck===n && n<7 && over===songNote(n+1) && (tapped!==null || over!==songNote(n))){
+      n++
+      progress=n/8
+    }
     const target=songNote(n)
-    let pick=target, over=-1
-    const contact=held ? pointer : props.starTap
-    props.starTap=null
-    if(contact){
-      let best=T.MathUtils.clamp(Math.min(W,H)*.072,22,42)
-      for(let i=0;i<bells.length;i++){
-        const pt=windowPoint(i)
-        const distance=Math.hypot(pt.x-contact.x,pt.y-contact.y)
-        if(distance<best){best=distance;over=i}
-      }
-      if(over!==-1)pick=over
-    } else if(held && Math.abs(axisInput())>.25){
+    let pick=over!==-1 ? over : target
+    if(over===-1 && held && !pointer && Math.abs(axisInput())>.25){
       pick=T.MathUtils.clamp(target+Math.sign(axisInput()),0,4)
     }
     // Keep the player's variations. A fingertip resting on the last
@@ -4951,6 +4995,10 @@ function lullaby() {
     if(over===target && props.struck!==n){
       props.struck=n
       bells[target].life=1
+      if(n<7 && save.nursery==='window'){
+        save.windowBeat=n+1
+        persist()
+      }
     }
   } else if ((C === 5 && stage === 3) || (C === 8 && t >= familyAt)) {
     n = Math.floor((C === 8 ? t - familyAt : u) / 0.861)
@@ -4967,7 +5015,7 @@ function lullaby() {
       gold.scale.setScalar(0.011 + 0.045 * life + 0.023 * k)
       shinePoint.material.opacity = k + life * 0.62
       shinePoint.scale.setScalar(0.14 + 0.26 * life)
-      if(inSong() && $('hints').checked && i===songNote(n)){
+      if(inSong() && readyStars() && $('hints').checked && i===songNote(n)){
         gold.scale.setScalar(.049+.016*life)
         shinePoint.scale.setScalar(.49+.14*life)
         shinePoint.material.opacity=.82
@@ -5214,6 +5262,7 @@ function showAlbum(i = moments.findLastIndex(Boolean)) {
 }
 $('revisit').onclick = () => {
   if (page < 0 || mode !== 'menu') return
+  delete save.nursery
   save.chapter = page
   save.done = false
   persist()
@@ -5315,13 +5364,13 @@ function pause() {
   $('leave').hidden = mode === 'menu'
   $('back').innerText = mode === 'menu' ? 'Back' : 'Resume'
   $('role').disabled = mode === 'game' && C >= 7
-  $('firstParent').disabled = mode!=='menu' || !!save.chapter || !!save.generation || !!save.done
+  $('firstParent').disabled = mode!=='menu' || !!save.chapter || !!save.nursery || !!save.generation || !!save.done
   $('confirm').hidden = true
   $('restart').hidden = false
   buttonDown = false
   audio?.suspend().catch(() => {})
   // Native dialogs restore the opener synchronously. Space must return to gameplay.
-  if (document.activeElement === $('pause')) $('pause').blur()
+  if (document.activeElement === $('pause') || document.activeElement === $('skip')) document.activeElement.blur()
   $('settingsTitle').textContent = mode === 'menu' ? 'Settings' : 'Paused'
   panel.showModal()
   $('options').scrollTop=0
@@ -5337,6 +5386,8 @@ $('again').onclick = () => {
   save.measured = false
   save.parentRole = null
   save.generation = 0
+  delete save.nursery
+  save.song = []
   save.inherited = null
   save.keepsake = null
   save.colors = null
@@ -5904,7 +5955,8 @@ function cameraBeat(birth, street, fixed) {
     size=mix(size,Math.max(1.58+1.91*tall,1.786*H/W),detail)
   }
   if (!lens) lens = { at: goal.clone(), size, up: 10.5 }
-  const rate = C===8 && mode==='loop' && (fixed || reducedMotion.matches) ? 1 : response(street ? 3.85 : 2.35)
+  const lockWindow=inSong() && !fixed && !reducedMotion.matches ? ease((u-2.12)/.53) : 0
+  const rate = C===8 && mode==='loop' && (fixed || reducedMotion.matches) ? 1 : mix(response(street ? 3.85 : 2.35),1,lockWindow)
   lens.at.lerp(goal, rate)
   lens.size = mix(lens.size, size, rate)
   // Move around the action only on wide screens. Drawing stays registered to the pointer.
@@ -5943,12 +5995,12 @@ function cameraBeat(birth, street, fixed) {
     lens.gripShot = close
     if (close > 0) {
       // Leave the elbow and the side of the onesie in the shot.
-      const target = gripCenter().lerp(infant.getWorldPosition(new V()),.21)
-      const detail = Math.min(.415 * Math.max(1,H/W),lens.size*.9)
+      const target = gripCenter().lerp(infant.getWorldPosition(new V()),.57)
+      const detail = Math.min(Math.max(.495,.435*H/W),lens.size*.9)
       // Interpolate magnification logarithmically to avoid rushing the last inch.
       framing *= Math.pow(detail / framing, close)
       center.lerp(target, (lens.size-framing)/(lens.size-detail))
-      dir = mix(dir, 1.54, close)
+      dir = mix(dir, 1.43, close)
     }
   }
   cam.top = framing / 2
@@ -5956,7 +6008,7 @@ function cameraBeat(birth, street, fixed) {
   cam.right = (cam.top * W) / H
   cam.left = -cam.right
   cam.updateProjectionMatrix()
-  cam.position.copy(center).add(new V(15 * sin(dir), mix(lens.up-1.49*vista, 9.1, lens.gripShot), 15 * cos(dir)).multiplyScalar(1+vista*(homeInterior()?2.05:.7)))
+  cam.position.copy(center).add(new V(15 * sin(dir), mix(lens.up-1.49*vista, 14.6, lens.gripShot), 15 * cos(dir)).multiplyScalar(1+vista*(homeInterior()?2.05:.7)))
   // Orthographic scale is independent of distance. Keep the whole expanded
   // district inside the depth range even when framing a single room.
   if(world.userData.district)cam.position.sub(center).setLength(54).add(center)
@@ -6080,6 +6132,12 @@ function dragAction() {
 // Different silhouettes keep the cues legible with colour or motion disabled.
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
 const coarse = matchMedia('(pointer: coarse)')
+let keyboardGuide=false
+function guideDevice(keys){
+  keyboardGuide=keys
+  $('skip').classList.toggle('keyboard',keys)
+}
+document.addEventListener('pointerdown',()=>guideDevice(false),true)
 const cue = { kind: '', age: 0, last: null, lift: null }
 const pointing = new Path2D(
   'M-3 14V2C-3 -2 3 -2 3 2V10C4 7 8 8 9 11C10 9 14 10 14 13C17 11 20 13 20 16V20Q20 26 16 30H1L-10 18Q-12 14 -8 13Q-6 13 -3 17Z',
@@ -6277,6 +6335,30 @@ function guidePlacement(kind, x, y, size) {
     : Math.max(y + gap, pointer.y + offset)
   return { x: px, y: T.MathUtils.clamp(py, pad, H - pad), size: scale, raised: true }
 }
+function spaceKey(x,y,down,colour){
+  v.save()
+  v.translate(x,y)
+  v.lineWidth=2
+  v.strokeStyle='#422330'
+  v.fillStyle='#6b4732'
+  v.beginPath()
+  v.roundRect(-29,-10,58,23,5)
+  v.fill()
+  v.stroke()
+  v.translate(0,down?3:-1)
+  v.fillStyle=colour
+  v.beginPath()
+  v.roundRect(-29,-10,58,19,5)
+  v.fill()
+  v.stroke()
+  v.beginPath()
+  v.moveTo(-15,-2)
+  v.lineTo(-15,3)
+  v.lineTo(15,3)
+  v.lineTo(15,-2)
+  v.stroke()
+  v.restore()
+}
 function drawCue() {
   const { age } = cue
   const kind = cue.kind
@@ -6285,7 +6367,7 @@ function drawCue() {
   const still = $('soft').checked || $('still').checked || reducedMotion.matches
   const base = Math.max(cue.touch || coarse.matches ? 1 : .84, Math.min(1.26, Math.min(W, H) / 710))
   const { x, y, size, offset } = guidePlacement(kind, target.x, target.y, base)
-  const radius = coarse.matches ? 38 : 25
+  const radius = keyboardGuide ? 42 : coarse.matches ? 38 : 25
   const ink = '#422330df',
     gold = '#ffcf76',
     ivory = '#fff8d9'
@@ -6333,6 +6415,7 @@ function drawCue() {
     }
   }
   if (kind === 'release') {
+    if(keyboardGuide) spaceKey(0,39,false,'#a4ffdf')
     // The silhouette stays visible even between waves. A flattened
     // contact mark remains on the glass as the palm peels away.
     const tapAgain = $('toggle').checked
@@ -6387,8 +6470,11 @@ function drawCue() {
     v.restore()
     return
   }
-  if (kind === 'drag') {
+  const invite=kind==='touch'
+  const preview=invite && dragAction()
+  if (kind === 'drag' || preview) {
     const action = dragAction()
+    if(keyboardGuide)spaceKey(0,action==='rub'?68:55,!invite,invite?ivory:gold)
     const oneWay = action === 'pedal' || action === 'pull' || action === 'push' || action === 'lift' || action === 'lower'
     const sketch = action === 'sketch'
     const angle =
@@ -6414,7 +6500,10 @@ function drawCue() {
     // Step back as soon as the player starts moving. The actual hand,
     // wheels or crayon take over from the demonstration.
     v.globalAlpha = motion.reach > 0.12 ? 1 - 0.28 * ease(motion.recent / 0.35) : 1
-    progressArc(0, 39)
+    if(invite){
+      const q=still ? .56 : age%1.55/1.55
+      ring(39+9*(1-ease(q)),2.3,ivory)
+    }else progressArc(0, 39)
     v.rotate(angle)
     v.beginPath()
     for (let j = -16; j <= (oneWay ? 0 : 16); j++) v.lineTo((distance * j) / 16, curve(j / 16))
@@ -6445,6 +6534,34 @@ function drawCue() {
     v.restore()
     return
   }
+  const holdDemo=invite && !$('toggle').checked && !visitName()
+  if (holdDemo) {
+    // The hand arrives, stays planted and fills the ring, then repeats.
+    // Real progress still comes exclusively from a live press.
+    const q=still ? .67 : age%2.65/2.65
+    const press=ease(q/.24)*(1-ease((q-.86)/.14))
+    ring(radius+10*(1-press),2.5,ivory)
+    v.beginPath()
+    v.arc(0,0,radius,-pi/2,-pi/2+pi*1.69*ease((q-.17)/.68))
+    v.globalAlpha=1-ease((q-.89)/.11)
+    stroke(7,ink)
+    stroke(4,gold)
+    v.globalAlpha=1
+    if(keyboardGuide)spaceKey(0,0,press>.68,press>.68?gold:ivory)
+    else {
+      oval(v,0,0,7,7,ink)
+      oval(v,0,0,5,5,press>.7?gold:ivory)
+      v.translate(18*(1-press),18*(1-press))
+      v.rotate(-.44)
+      v.lineWidth=3.8
+      v.strokeStyle=ink
+      v.stroke(pointing)
+      v.fillStyle=press>.7?gold:ivory
+      v.fill(pointing)
+    }
+    v.restore()
+    return
+  }
   if (kind === 'touch') {
     // A stationary pearl keeps a receding signal easy to find.
     const q = still ? 0.44 : (age / 1.38) % 1
@@ -6462,11 +6579,18 @@ function drawCue() {
     stroke(5, ink)
     stroke(2.7, ivory)
   } else {
-    ring(radius - 6, 2.5, gold)
+    // One contact ring. The fingertip does not point at a second target.
     progressArc(0, radius)
+    oval(v,0,0,10,10,glow(v,0,0,10,'#ffe499','#ffb34300'))
+  }
+  if(keyboardGuide){
+    v.globalAlpha=1
+    spaceKey(0,0,kind==='hold',kind==='hold'?gold:ivory)
+    v.restore()
+    return
   }
   const phase = still ? .5 : (age / 1.38) % 1
-  const travel = kind === 'hold' ? radius - 6 : 7 + 27 * (1 - ease(phase))
+  const travel = kind === 'hold' ? 0 : 7 + 27 * (1 - ease(phase))
   const side = x > W - 80 ? -1 : 1
   v.globalAlpha = 1
   v.translate(side * travel * .71, travel * .71)
@@ -6518,7 +6642,9 @@ function drawMelody(){
     v.fill()
     v.restore()
   }
+  const struck=props.struck===beat
   if(to && next!==active){
+    v.globalAlpha=struck ? .95 : .49
     v.beginPath()
     v.moveTo(from.x,from.y)
     v.lineTo(to.x,to.y)
@@ -6526,26 +6652,29 @@ function drawMelody(){
     path(1.7,glow)
     const f=ease(phase)
     star(mix(from.x,to.x,f),mix(from.y,to.y,f),6*scale,'white')
+    v.globalAlpha=1
   }
   pts.forEach(({x,y},i)=>{
-    if(i!==active)star(x,y,(i===next?10:6)*scale,i===next?glow:'#e5e7ff')
+    if(i!==active)star(x,y,(i===next && struck?10:6)*scale,i===next && struck?glow:'#e5e7ff')
   })
   v.beginPath()
   v.arc(from.x,from.y,(quiet?26:33-11*ease(phase))*scale,0,2*pi)
   path(5,ink)
-  path(2.6,lit)
-  star(from.x,from.y,scale*(16+3*sin(pi*phase)),lit)
+  const colour=struck ? '#a4ffdf' : lit
+  path(2.6,colour)
+  star(from.x,from.y,scale*(16+3*sin(pi*phase)),colour)
   const y=Math.min(H-22*scale,Math.max(...pts.map(p=>p.y))+62*scale)
   const cx=T.MathUtils.clamp((Math.min(...pts.map(p=>p.x))+Math.max(...pts.map(p=>p.x)))/2,100*scale,W-100*scale)
   for(let j=0;j<8;j++){
     const x=cx+(j-3.5)*21*scale
-    if(j===beat)star(x,y,10*scale,lit)
+    if(j===beat && !struck)star(x,y,10*scale,lit)
     else {
       oval(v,x,y,5*scale,5*scale,ink)
-      oval(v,x,y,3.4*scale,3.4*scale,j<beat?glow:'#9892a3')
+      oval(v,x,y,3.4*scale,3.4*scale,j<beat || (j===beat && struck)?glow:'#9892a3')
     }
   }
-  if(!held && hint){
+  if(keyboardGuide && !struck)spaceKey(cx,Math.min(H-20,y+30),held,held?glow:lit)
+  if(!held && hint && !struck && !keyboardGuide){
     v.translate(from.x+10*scale,from.y+(quiet?17:23-9*ease(phase))*scale)
     v.scale(scale,scale)
     v.rotate(-.41)
@@ -6569,8 +6698,9 @@ function guiding() {
     oval(v,pt.x,pt.y,27,27,glow(v,pt.x,pt.y,27,'#ffeaa4','#ffba4200'))
     v.restore()
   }
-  if(inSong() && $('hints').checked) drawMelody()
-  else drawCue()
+  if(inSong()){
+    if($('hints').checked && readyStars())drawMelody()
+  }else drawCue()
   if (ghost > 0) {
     let count = flashback.length
     flashback.forEach((img, i) => {
@@ -6769,7 +6899,7 @@ function prepareNursery() {
   prepared.child=role
   world = new T.Scene()
 }
-function init(c) {
+function init(c, keepSong=false) {
   // A restart during the ward can leave a prebuilt nursery from
   // another family. Never restore that family's models or joints.
   if(prepared && (prepared.parent!==currentParent() || prepared.child!==$('role').value))
@@ -6783,7 +6913,7 @@ function init(c) {
   if (finalRoom) c = 0
   bells = []
   melodyStep = -1
-  if (!c && !finalRoom && mode !== 'loop') save.song = []
+  if (!c && !finalRoom && mode !== 'loop' && !keepSong) save.song = []
   lens = null
   pointer = null
   props = {}
@@ -6859,6 +6989,7 @@ function init(c) {
   baby = bike = partner = null
   if (!finalRoom && C < 8) {
     if (mode !== 'loop') save.done = false
+    if (C) delete save.nursery
     save.chapter = C
     persist()
   }
@@ -7191,6 +7322,9 @@ function propSet() {
 function paperSky() {
   // Leave headroom on the walk to the height chart, even at full swing.
   const mobile = group(1.18, 3.28, -2.166)
+  // Fixed cantilever reaches the pivot of the swinging cloud.
+  rod(world,[1.18,3.22,-2.928],[1.18,3.32,-2.166],.027,oak)
+  cyl(1.18,3.254,-2.166,.012,.14,honey)
   const cloud = group(0, -0.27, 0, mobile)
   const blueGrey = 0x9dbfc1
   for (const [x, y, r] of [
@@ -8347,6 +8481,7 @@ function interlude() {
     visit.from = null
     u = 0
     if (name === 'carry') persist()
+    if (name === 'sway') nurseryMark('window')
     if (name === 'sleeping') progress = 1
   }
   return true
@@ -9399,6 +9534,7 @@ function stepStory() {
         say(h ? 'finger' : 'guide')
       }
       hint = cradleAge > 16.6 && !h
+      if(cradleAge>16.6 && save.nursery==='arrival')nurseryMark('grip')
       // A hand already in place needs acknowledgement rather than an invitation.
       if (!teach && h && cradleAge > 16 && progress < .1 && !props.introduced && $('narrate').checked) {
         props.introduced = true
@@ -9417,6 +9553,7 @@ function stepStory() {
       }
       if (h && cradleAge > 16 && charge(explaining ? 12 : (props.holdSeconds || 9.6)) && !speaking && !pendingLine) {
         remember(0)
+        nurseryMark('sway')
         change(1)
         say('letGo')
       }
@@ -9436,7 +9573,7 @@ function stepStory() {
         progress=Math.min((beat+1)/8,progress+dt/8)
       } else if(h) charge(25.6)
       if(progress>=1){
-        persist()
+        nurseryMark('settle')
         change(3)
       }
     } else if (u > 3.8) end()
@@ -10362,7 +10499,10 @@ function nurseryLight() {
     for (const entry of lights) {
       const light = entry.light
       entry.intensity = light.intensity
-      light.intensity *= light.userData.lantern ? lamp : ambient
+      // A trace of the same window light stays on the swaddle through
+      // the rest between heartbeats, even on a slow first draw.
+      const outside = light===lightRig.sky ? Math.max(.018,ambient) : ambient
+      light.intensity *= light.userData.lantern ? lamp : outside
     }
     // Reuse the hand light for a softer reflection off the blanket.
     F.position.copy(lightRig.family.child).add(bounce)
@@ -10681,6 +10821,11 @@ function render() {
   if (birth) cradleMotion()
   const ambient = birth ? ease((t - 4.25) / 3.75) : 1
   film(ambient)
+  if(!C && !menu.hidden && mode==='game'){
+    // Keep the extinguished wick visible until the first real light.
+    if(t>=.23)menu.style.opacity=0
+    if(t>=1.85){menu.hidden=true;menu.classList.remove('listening')}
+  }
   photograph()
   v.clearRect(0, 0, W, H)
   const r = Math.hypot(W, H) * 0.55
@@ -10753,7 +10898,7 @@ function candleBeat() {
     if (speaking || pendingLine) return
     if (save.chapter) return extinguish()
     story.rest += dt
-    const voiced = $('narrate').checked && (+$('vol').value * +$('speech').value > 0 || $('subtitles').checked)
+    const voiced = narrationEnabled()
     if (!voiced || audio.state !== 'running') {
       if (clock > 2.75) extinguish()
       return
@@ -10771,19 +10916,53 @@ function candleBeat() {
   } else if (mode === 'out') {
     if (clock >= 0.84 && !heard.has('out') && !pendingLine) say('out')
     if (!save.chapter && clock > 2.46 && !speaking && !pendingLine && !heard.has('dark')) say('dark')
-    const audible = $('narrate').checked && (+$('vol').value * +$('speech').value > 0 || $('subtitles').checked)
+    const audible = narrationEnabled()
     const last = save.chapter ? 'out' : 'dark'
     const finished = !audible || heard.has(last) && !speaking && !pendingLine
     if (finished || (clock > 7 && !speaking && !pendingLine)) story.rest += dt
-    if (clock > 1.58 && story.rest > 0.12 && menu.style.opacity !== '0') menu.style.opacity = 0
+    if (clock > 1.58 && story.rest > 0.12) menu.style.opacity = save.chapter ? 0 : .42
     if (clock > 2.95 && story.rest > 1.52) {
-      menu.hidden = true
+      menu.hidden = !!save.chapter
+      menu.inert = true
       mode = 'game'
       init(save.chapter)
+      if(!save.chapter){
+        menu.classList.add('listening')
+        nurseryMark('arrival')
+      }
     }
   }
 }
 $('skip').onclick = extinguish
+// Restore a stable pose rather than replaying the candle or a completed
+// gesture. A new contact always begins with the player's next press.
+function resumeNursery(mark) {
+  menu.hidden=true
+  mode='game'
+  init(0,!!save.song && (mark==='settle' || mark==='window'))
+  if(mark==='arrival')return
+  cradleAge=t=16.5
+  if(mark==='grip')return
+  // The first grip permanently lights the child and opens the room.
+  cradleAge=t=32
+  lightRig.family.given=discovered=1
+  openness=.32
+  marked=true
+  props.liftTime=t-10
+  motion.relax=motion.armRest=.89
+  props.introduced=true
+  if(mark==='settle'){
+    stage=3
+    hero.userData.restAt=t-3
+    hero.userData.sleep=1
+    motion.relax=motion.armRest=1
+    return
+  }
+  stage=2
+  if(mark==='window' && Number.isInteger(save.windowBeat) && save.windowBeat>0 &&
+      save.windowBeat<8 && save.windowBeat<=save.song.length)progress=save.windowBeat/8
+  visit={stage,list:actList(),index:mark==='sway'?1:2,age:0}
+}
 function start() {
   if (mode === 'loop') {
     continueStory()
@@ -10803,6 +10982,10 @@ function start() {
   // Direct Play often supplies the very first audio activation.
   const greeted = heard.has('idle') || pendingLine === 'idle'
   heard.clear()
+  if(save.nursery && !save.chapter){
+    resumeNursery(save.nursery)
+    return
+  }
   if (!save.chapter && !greeted) say('idle')
   mode = 'story'
   clock = 0
@@ -10836,7 +11019,10 @@ function down() {
   if (!held) {
     motion.pack = null
     startMotion()
-    if(inSong() && pointer) props.starTap={...pointer}
+    if(inSong() && pointer){
+      const note=nearestStar(pointer)
+      if(note>=0)(props.starTaps??=[]).push(note)
+    }
     if (visit.stage === stage && visit.start && (!visit.running || (hint && visit.eyeStroke)) && visit.list?.[visit.index])
       visit.tapped = true
     if (selectObject()) {
@@ -10893,6 +11079,7 @@ window.onpointercancel = veil.onlostpointercapture = e=>{
 }
 onkeydown = (e) => {
   if (e.repeat || graphicsLost || $('problem').open) return
+  if (['Space','Enter','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)) guideDevice(true)
   if (album.open) {
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); browse(e.code === 'ArrowLeft' ? -1 : 1) }
     return
@@ -10910,7 +11097,7 @@ onkeydown = (e) => {
     if (document.activeElement?.matches('button:not([hidden])') && document.activeElement.getClientRects().length) return
     e.preventDefault()
     if (mode === 'story') {
-      if (story.ready || document.activeElement === $('skip')) extinguish()
+      if (e.code==='Enter' || story.ready || document.activeElement === $('skip')) extinguish()
       else if (document.activeElement === $('pause')) pause()
     } else if (mode === 'menu' || mode === 'loop') start()
     else down()
@@ -10943,6 +11130,7 @@ function poll() {
     return
   }
   axis = [0, 1].map((i) => (Math.abs(pad.axes[i]) > 0.2 ? pad.axes[i] : 0))
+  if (keyboardGuide && pad.buttons.some(b=>b?.pressed)) guideDevice(false)
   let press = pad.buttons[0]?.pressed,
     esc = pad.buttons[9]?.pressed
   const mask=[1,12,13,14,15,4,5].reduce((m,k,j)=>m|(pad.buttons[k]?.pressed?1<<j:0),0)
@@ -10992,7 +11180,7 @@ function frame(now) {
   dt = Math.min(0.33, elapsed)
   if (mode === 'game' && !panel.open && !album.open && !document.hidden) {
     lag = Math.max(0, lag + (elapsed > 0.088 ? 1 : -0.3))
-    if (lag > 8 && factor === 1) {
+    if (lag > (low ? 2 : 8) && factor === 1) {
       factor = low ? 0.6 : 0.79
       R.setPixelRatio(renderRatio())
       lag = 0
@@ -11027,6 +11215,9 @@ Object.defineProperty(window, '__og', {value: Object.freeze({
   get state() {
     return Object.freeze({
       mode, chapter: C, stage, progress, held, release, hint, t, cradleAge,
+      action: mode==='game' ? visitName() || (inSong() ? 'lullaby' : null) : null,
+      cue: mode==='game' ? cue.kind : '',
+      starsReady: mode==='game' && inSong() && readyStars(),
       paused: panel.open || album.open || graphicsLost || document.hidden,
       line: speaking?.lineId || null, decoded: Object.keys(clips).length,
       audio: audio?.state, frames: R.info.render.frame,
