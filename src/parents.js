@@ -123,16 +123,30 @@ function form(role,age,bed,cradle,spine){
       weights[4*i+1]*=1-mid
       weights[4*i+2]=mid
     }
-    if(part===3 && w>0){
+    // The two sides of the trouser seat share triangles. A hard left
+    // or right assignment stretches their seam as the legs separate.
+    // Blend across the seat only, leaving each trouser leg independent.
+    if(!dress && part===2 && from===0 && (to===4 || to===9)){
+      const side=T.MathUtils.smoothstep(x,-.084,.084)
+      const right=T.MathUtils.lerp(to===9?1:0,side,T.MathUtils.smoothstep(y,.577,.686))
+      indices[4*i+1]=4
+      indices[4*i+2]=9
+      weights[4*i+1]=(1-right)*w
+      weights[4*i+2]=right*w
+    }
+    if(part===3){
       const side=T.MathUtils.smoothstep(x,-.21,.21)
       indices[i*4+1]=12
       indices[i*4+2]=13
-      weights[i*4+1]=(1-side)*w
-      weights[i*4+2]=side*w
-      if(y<.76){
-        // Leave more fabric free on the back. The front follows the
-        // thigh until just above the knee, then hangs from the lap.
-        const drape=1-T.MathUtils.smoothstep(y,.447,.74-.15*T.MathUtils.smoothstep(z,-.13,.15))
+      // Finish the waist-to-lap blend before introducing the free hem.
+      // Switching palettes while still weighted to the waist pulled
+      // the back of the skirt into a sharp shelf on a deep knee bend.
+      const lap=1-T.MathUtils.smoothstep(y,.662,.94)
+      weights[4*i]=1-lap
+      weights[4*i+1]=(1-side)*lap
+      weights[4*i+2]=side*lap
+      if(y<.662){
+        const drape=1-T.MathUtils.smoothstep(y,.369,.662-.012*T.MathUtils.smoothstep(z,-.13,.15))
         indices.set([12,13,14,15],4*i)
         weights.set([(1-side)*(1-drape),side*(1-drape),(1-side)*drape,side*drape],4*i)
       }

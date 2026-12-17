@@ -3054,6 +3054,10 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   const gathering = C===1 && o===K && stage===3 && !visitName()
   if (gathering) yaw = facing(o.pos,P.pos)
   if (traveling && !rider && !backing && !shuffle && !gathering) yaw = Math.atan2(dx, dz)
+  if(m.turnTo!=null){
+    yaw=m.turnTo
+    m.turnTo=null
+  }
   if (shuffle && traveling) {
     m.across = dz/(dist*s)
     m.ahead = -dx/(dist*s)
@@ -3065,8 +3069,7 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   m.dash = dash
   const stride = young ? .62 : C>=6 && o===P ? .765 : .937+.32*dash,
     prev = m.phase
-  m.stride=backing ? -stride : stride
-  m.shuffle=shuffle
+  m.stride=stride
   if (traveling) m.phase += dist / stride
   // Ease the first push and decelerate the swing foot before both
   // feet return to rest. Keep the toddler's separate crawl cadence.
@@ -3096,9 +3099,17 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   }
   // A standing pivot alternates feet. Never add this to the staged first
   // steps, a seated pose, the bike, or a weight-bearing crouch.
-  const plant = !rider && !young && !sit && !walk && m.sit<.03 && m.bow<.33 && C!==7 && !(C===3 && o===K && !stage && !visitName())
+  const plant = !rider && !young && !sit && !traveling && m.sit<.03 && m.bow<.33 && C!==7 && !(C===3 && o===K && !stage && !visitName())
   m.pivotPhase = (m.pivotPhase || 0) + (plant ? Math.abs(root.rotation.y-before) : 0)
   const stepping = follow(m,'pivotLift',plant ? ease(Math.abs(m.yawSpeed)/3.65) : 0,18)
+  // Step along the actual path while the chest is still turning.
+  // Using the facing direction here dragged the planted shoe in an
+  // arc and made the first step after a reversal go backwards.
+  if (traveling && !rider && !shuffle && !(C===1 && o===K)) {
+    const angle=Math.atan2(dx,dz)-root.rotation.y
+    m.across=sin(angle)
+    m.ahead=cos(angle)
+  }
   reach = follow(m, 'extension', reach, 18)
   const breath = sin(time * (young ? 2.95 : 1.94) + offset),
     sway = sin(m.phase * 2 * pi) * m.lift
@@ -3185,15 +3196,24 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
     const pivotStep = turning ? cl((progress - 0.08 - 0.38 * j) / 0.38) : 0
     const stepAround = Math.max(0, i*sin(3.55*m.pivotPhase))
     const liftFoot = Math.max(sin(pi*pivotStep)**2, .49*stepping*stepAround**2)
-    let z = (backing ? -1 : 1) * (f < 0.5 ? 0.25 - f : 0.5 * ease(q) - 0.25) * stride * m.lift
+    // In world space the shoe should leave and arrive with zero
+    // horizontal speed. Subtract the moving root throughout the swing.
+    const stance=.5-.13*dash
+    const swingPhase=cl((f-stance)/(1-stance))
+    const travel=stance*.5-f+ease(swingPhase)
+    const along=travel*stride*m.lift
+    const z=backing ? -along : along
+    const forward=m.ahead ?? 1
+    const lateral=m.across || 0
     bendLeg(
       leg,
-      0.747 - 0.041 * m.lift + 0.034 * bounce + 0.006 * breath - (young ? 0.164 : 0.13) * swing * m.lift - 0.108 * liftFoot,
-      z * (shuffle ? m.ahead ?? 1 : 1) - i * 0.085 * liftFoot,
+      0.747 - 0.041 * m.lift + 0.034 * bounce + 0.006 * breath -
+        (young ? .15 : .121) * sin(pi*swingPhase)**2 * m.lift - .108*liftFoot,
+      along * forward - i * 0.085 * liftFoot,
       0.32 * sin(2 * pi * q) * m.lift + 0.17 * liftFoot,
       m.sit,
     )
-    if(shuffle && m.across)leg.rotation.z = m.across*z*1.07
+    if(lateral)leg.rotation.z = lateral*along*1.31
     // The schoolchild has a lunchbox in the right hand. Wave with the
     // free arm, the elbow just below shoulder height and the wrist leading.
     const waveHand = C===3 && o===K && stage<4 ? 0 : 1
@@ -3218,7 +3238,10 @@ function pose(o, yaw = 0.45, walk = 0, reach = 0, wave = 0, sit = 0, lean = 0, n
   if (C===3 && o===K) {
     const angle=.19*dash
     body.rotation.x=angle
-    body.position.y+=s*(.82*(1-cos(angle))+.081*dash*bounce)
+    // The short flight belongs between footfalls. At mid-stance the
+    // supporting knee needs room to flex rather than locking straight.
+    const flight=.5+.5*cos(4*pi*(m.phase-.434))
+    body.position.y+=s*(.82*(1-cos(angle))+.044*dash*flight**3)
     body.position.z=-s*.82*sin(angle)
     head.rotation.x-=angle*.7
   }
@@ -3251,7 +3274,7 @@ function walkingContacts(o) {
     const leg=o.legs[j], shin=leg.userData.knee, shoe=leg.userData.shoe
     const step=m.phase+j*.5, f=step%1, side=j?1:-1
     const stance=.5-.13*m.dash
-    if(m.sit>.01 || f>stance+.1 || m.lift<.06) {
+    if(m.sit>.01 || f>stance+.09 || m.lift<.06) {
       leg.userData.plant=null
       continue
     }
@@ -3264,20 +3287,20 @@ function walkingContacts(o) {
       // Scaling the landing by the current blend shortens the first
       // stride at higher frame rates and drags the rear foot forward.
       const stepSize=(.5*stance-f)*m.stride
-      const point=new V(leg.position.x,.093,stepSize)
-      if(m.shuffle){
-        point.x+=stepSize*(m.across || 0)
-        point.z*=m.ahead ?? 1
-      }
+      const point=new V(leg.position.x+stepSize*(m.across || 0),.093,stepSize*(m.ahead ?? 1))
       plant=leg.userData.plant={step:Math.floor(step),point:o.root.localToWorld(point.multiplyScalar(o.s))}
     }
     const target=o.root.worldToLocal(plant.point.clone()).divideScalar(o.s)
     // Replant on a sharp change of direction instead of crossing the legs.
     const gap=target.distanceTo(foot)
-    const blend=ease(m.lift)*(1-ease((f-stance)/.1))*(1-ease((gap-.19)/.24))
+    const blend=ease(m.lift)*(1-ease((f-stance)/.09))*(1-ease((gap-.15)/.43))
     if(blend<=.001)continue
     const hip=o.root.worldToLocal(leg.getWorldPosition(new V())).divideScalar(o.s)
-    foot.lerp(target,blend).sub(hip).clampLength(.20,.758).add(hip)
+    // Let the heel lift before it can leave the old footprint.
+    const heel=foot.y*ease((f-stance)/.048)
+    foot.lerp(target,blend)
+    foot.y=Math.max(foot.y,heel)
+    foot.sub(hip).clampLength(.20,.758).add(hip)
     const knee=hinge(hip,foot,.365,.396,new V(.06*side,0,1))
     const down=new V(0,-1,0)
     const upper=new T.Quaternion().setFromUnitVectors(down,knee.clone().sub(hip).normalize())
@@ -7891,7 +7914,8 @@ function interlude() {
         tilt=.45*(1-ease((age-.27)/.48))
         // Unfold both arms before turning away from the child's face.
         if(age>.94) childTo(2.3,-2.19,.414*ease((age-.94)/.53))
-        if(age>.67)walkTo(1.91, -2.235, .61*ease((age-.67)/.45))
+        // Leave room for the near sleeve as the child looks up and waves.
+        if(age>.67)walkTo(1.824, -2.235, .61*ease((age-.67)/.45))
         else yaw=1.54
         if (r > 0.5 && !kw) {
           ky = 0.75
@@ -9162,6 +9186,20 @@ function move(o, x, z, speed = 1.53) {
     d = Math.hypot(a, b),
     p = Math.min(1, (speed * dt) / (d || 1))
   if (d > .00001 && standBeforeStep(o)) return true
+  // Lead a reversal with the hips before pushing off. Leave the
+  // timed backwards steps and the toddler's own footfalls alone.
+  const carryingTea=C===5 && (visitName()==='share' || stage===0 && !visitName())
+  const packing=C===6 && (stage===5 || stage<2 && !visitName())
+  if(o===P && (packing || carryingTea) && d>.001){
+    const m=o.motion
+    const turn=Math.atan2(a,b)-o.root.rotation.y
+    if(d>.15 && Math.cos(turn)<.65 && !m.walking){
+      m.turnTo=Math.atan2(a,b)
+      return true
+    }
+    const drive=Math.min(1, .19+(m.lift||0)*1.24)
+    p=Math.min(1,Math.min(speed*drive,.19+4*d)*dt/d)
+  }
   o.pos.x += a * p
   o.pos.z += b * p
   return d > 0.04
@@ -10160,7 +10198,9 @@ function stepStory() {
       focus = props.frame
       if (stage === 5) {
         // Pass the back edge first on the return from the empty chair.
-        if(p.x>-.525 && p.z<.29)approach(-.554,-.11,1.46,0)
+        // Curve around the corner. A right-angle change of course on
+        // touchdown displaced the forward foot in a single frame.
+        if(p.x>-.525 && p.z<.19)approach(-.554,-.11+.29*ease((-.31-p.x)/.21),1.46,0)
         else if (approach(-.56,.693,1.46,.22) && charge(1.65)) change(6)
       } else {
         yaw = 1.45

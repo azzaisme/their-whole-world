@@ -608,12 +608,40 @@ window.towerCheck=()=>{
 window.motionCheck=hz=>{
  const peak={},counts={}
  const seams=new WeakMap()
+ // Measure both ends of real triangles along the lap and seat. A working
+ // skeleton can still tear the fabric where skin weights change sides.
+ const garments=new WeakMap()
+ function checkGarment(mesh){
+   const geo=mesh.geometry
+   let cloth=garments.get(geo)
+   if(!cloth){
+     const {position}=geo.attributes,index=geo.index.array
+     const edges=[],points=new Map(),a=new V(),b=new V()
+     for(let i=0;i<index.length;i++){
+       const j=index[i],k=index[i%3===2?i-2:i+1]
+       if(j>=k || position.getY(j)<.49 || position.getY(j)>.91)continue
+       a.fromBufferAttribute(position,j);b.fromBufferAttribute(position,k)
+       const rest=a.distanceTo(b)
+       if(rest<.002)continue
+       for(const n of [j,k])if(!points.has(n))points.set(n,new V())
+       edges.push([points.get(j),points.get(k),rest])
+     }
+     garments.set(geo,cloth={edges,points})
+   }
+   if(!cloth.edges.length)return // Hidden beneath the hospital quilt.
+   for(const [j,v] of cloth.points)mesh.getVertexPosition(j,v)
+   const scale=new V().setFromMatrixColumn(mesh.skeleton.bones[0].matrixWorld,0).length()
+   let worst=0
+   for(const [a,b,rest] of cloth.edges)worst=Math.max(worst,a.distanceTo(b)/rest)
+   check('fabric',worst/scale,3)
+ }
  // Follow real vertices on both sides of each elbow. Angles alone
  // cannot catch a detached sleeve or a broken bind matrix.
  function checkFit(actor){
    const mesh=actor.root.userData.portrait
    if(!mesh)return
    actor.root.userData.fit()
+   if(C===2 || C===6)checkGarment(mesh)
    if(!seams.has(mesh)){
      const {skinIndex,skinWeight}=mesh.geometry.attributes
      const edge=[[],[]]
@@ -648,6 +676,8 @@ window.motionCheck=hz=>{
  for(let chapter=0;chapter<9;chapter++){
   mode='game';init(chapter);dt=1/hz
   if(C===6)save.keepsake=hz===60?'block':'bear'
+  let claps=0, closed=false, highFive=0, departed=false
+  const pending=new Set(),seen=new Set()
   const old={}
   const track=(key,point,limit)=>{
     if(old[key]){
@@ -666,6 +696,24 @@ window.motionCheck=hz=>{
     playScene()
     shot=-1
     const action=visitName()
+    if(!seen.has(stage)){
+      seen.add(stage)
+      for(const [name] of actList()||[])pending.add(name)
+    }
+    if(action)pending.delete(action)
+    if(C===2 && stage===3 && !action){
+      const gap=palm(K,0).distanceTo(palm(K,1))
+      if(gap<.067 && !closed){claps++;closed=true}
+      if(gap>.135)closed=false
+    }
+    if(action==='highFive' && palm(P,0).distanceTo(palm(K,0))<.09)highFive++
+    // Check the reversal as the parent turns away from the empty chair.
+    // A mid-stride support test misses the first push after a long pause.
+    if(C===6 && action==='chair')departed=true
+    if(departed && stage===5 && !action){
+      for(const [j,leg] of P.legs.entries())
+        track('returnShoe'+j,leg.userData.shoe.getWorldPosition(new V()),3.85)
+    }
     if(!C || C===8){
       cradleMotion()
       track('baby',infant.parent.userData.head.getWorldPosition(new V()),1.15)
@@ -748,7 +796,7 @@ window.motionCheck=hz=>{
         }
       }
       if(C===8 && grand?.root.visible && i%6===0)checkFit(grand)
-      if(C===8 && t>=30)break
+      if(C===8 && t>=43)break
       continue
     }
     // The second school morning starts behind a full-screen dissolve.
@@ -905,11 +953,14 @@ window.motionCheck=hz=>{
     }
     if(C===7&&stage)track('bedside',palm(P,role==='Father'?0:1),2.8)
   }
+  if(pending.size)throw Error('Missing actions '+[chapter,...pending])
+  if(C===2 && claps!==3)throw Error('Missed clap '+claps)
+  if(C===4 && highFive<hz*.13)throw Error('High five missed '+highFive)
   if(C<8 && !fade)throw Error('Incomplete chapter '+[chapter,stage,visitName()])
  }
  for(const key of ['baby','wrist','lunch','seatedCup','keepsake','bedside'])
    if(!(counts[key]>hz*10))throw Error('Missing motion samples '+key)
- for(const key of ['sleeve','behind','across','torso','carton','temple','teapot','walkDrop','walkTilt','walkKnee','turnGrip','rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','nearMiss','drawBack','clearFoot0','clearFoot1','lookBack','quietEnd','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
+ for(const key of ['fabric','returnShoe0','returnShoe1','sleeve','behind','across','torso','carton','temple','teapot','walkDrop','walkTilt','walkKnee','turnGrip','rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','nearMiss','drawBack','clearFoot0','clearFoot1','lookBack','quietEnd','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
    if(!(counts[key]>=hz*.25))throw Error('Missing pose samples '+key)
  return peak
 }
