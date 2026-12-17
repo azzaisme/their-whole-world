@@ -1,6 +1,7 @@
 let seed = 54,
   random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 import * as T from 'three'
+import { makeVigil } from './vigil.js'
 import { fitParent, parentYears, infantSkin } from './parents.js'
 import { departure, placeShoe, releaseRail, looseBoard, warning, settleTime } from './quiet-step.js'
 import { babyPortrait, babySleeve, sleepsuit } from './newborn.js'
@@ -118,15 +119,18 @@ function path(c, d, color, width) {
     c.fill(p)
   }
 }
-let scale, X, Y
+let scale, X, Y, bleed, vigil
 const cover = new Image()
 cover.onload = () => { if(W && H)base() }
 cover.src = 'data:image/webp;base64,TITLE_WEBP'
 function base() {
-  bg.width = art.width = W
+  art.width=W
+  bleed=Math.ceil(W*.27)
+  bg.width=W+bleed
   bg.height = art.height = H
   b.fillStyle = '#101225'
-  b.fillRect(0, 0, W, H)
+  b.fillRect(0,0,bg.width,H)
+  b.translate(bleed,0)
   // Positions are measured on the 1672 by 941 background plate.
   const fit = portrait ? Math.min(W/1280,H/1280) : Math.min(H/941,W/1130)
   scale = fit
@@ -135,7 +139,7 @@ function base() {
   if (!cover.naturalWidth) return
   const x = X - 1079*fit, y = Y - 372*fit
   b.drawImage(cover,x,y,1672*fit,941*fit)
-  if (x>0) b.drawImage(cover,0,0,2,941,0,y,Math.ceil(x)+1,941*fit)
+  if (x>-bleed) b.drawImage(cover,0,0,2,941,-bleed,y,bleed+Math.ceil(x)+1,941*fit)
   if (x+1672*fit<W) b.drawImage(cover,1670,0,2,941,x+1672*fit-1,y,W,941*fit)
   if (portrait || y > 2*fit) {
     let g = b.createLinearGradient(0, Math.max(0, y), 0, Y)
@@ -143,14 +147,14 @@ function base() {
     g.addColorStop(0.28, '#101225c0')
     g.addColorStop(0.92, '#10122500')
     b.fillStyle = g
-    b.fillRect(0, 0, W, Y)
+    b.fillRect(-bleed,0,bg.width,Y)
   }
   const bottom = Math.min(H,y+941*fit)
   let shadow = b.createLinearGradient(0,bottom-(portrait?122*fit:H*.18),0,bottom)
   shadow.addColorStop(0, '#10122500')
   shadow.addColorStop(1, bottom<H ? '#101225' : '#0c0c1baf')
   b.fillStyle = shadow
-  b.fillRect(0,0,W,bottom+1)
+  b.fillRect(-bleed,0,bg.width,bottom+1)
 }
 // Take a short envelope from the narrator alone. The inner flame responds
 // first, then the same pulse travels up to the tip. Both use the audio
@@ -208,15 +212,50 @@ function bedsideTea(quiet) {
   }
   a.restore()
 }
+// The room ends at the back edge of the table. Keep the block tower
+// in front of the chair even during the camera push and portrait reframe.
+const tabletop=new Path2D('M0 -230H934V609H628L598 597L563 605L565 540L506 517L441 529L441 587L414 594L414 611L0 611Z')
+function nightShift(quiet,amount,light){
+  if(amount<=0)return
+  const role=currentParent()
+  if(!vigil || vigil.role!==role){
+    vigil?.dispose()
+    const adult=actor(0,0,1,false,hairTone,oat,false,false,true)
+    vigil=makeVigil(role,adult,touch,expression)
+  }
+  const room=vigil.draw(R,time,ease(story.settle),light,quiet)
+  a.save()
+  a.translate(X-1079*scale,Y-372*scale)
+  a.scale(scale,scale)
+  a.clip(tabletop)
+  a.globalAlpha=amount
+  a.drawImage(room,169,38,666,666)
+  a.restore()
+}
 function candle() {
   const quiet = $('still').checked || reducedMotion.matches
   const move = quiet ? 0 : story.push
-  const zoom = 1 + move * (portrait ? .06 : .37)
+  const reveal=ease(story.reveal)
+  const room=Math.min(1,Math.max(0,(W/scale-1190)/480))
+  const zoom = 1 + move * (portrait ? .046 : .049+.179*room)
+  const focusX=portrait ? .738*W : Math.max(.754*W-.101*W*room,X)
+  const rise=portrait ? -.017 : .014+.022*room
   a.save()
-  a.translate(X - (portrait ? 0 : Math.min(.108*W, (W-X)*.36)*move), Y + (portrait ? -.026 : .036)*H*move)
+  const pan=quiet && !save.chapter && !save.nursery && !save.done ? 1 : reveal
+  a.translate(mix(X,focusX,pan) - (portrait ? 0 : .024*W*room*move), Y + rise*H*move)
   a.scale(zoom, zoom)
   a.translate(-X,-Y)
-  a.drawImage(bg, 0, 0)
+  a.drawImage(bg,-bleed,0)
+  const k = mode === 'out' ? 1 - ease((clock - 0.1) / 0.69) : 1
+  const soft = $('soft').checked
+  const voiced = !quiet && mode !== 'out' && speaking?.wick && (voice.gain.value > 0 || $('subtitles').checked)
+  const elapsed = voiced ? audio.currentTime - speaking.voiceStart : 0
+  const open = voiced ? speaking.wick(elapsed + .022) : 0
+  const lift = voiced ? speaking.wick(elapsed - .046) : 0
+  const accent = open - lift
+  const f = soft || quiet ? 0 : .045 * sin(time * 7) + .026 * sin(time * 13.7) + .03 * cos(time * 2)
+  const warmth = soft ? 0 : .6 * open + .4 * lift
+  nightShift(quiet,reveal,k*(4.21 + 2.1*f + .36*warmth))
   if (!portrait) {
     const shade = a.createLinearGradient(0,0,W*.58,0)
     shade.addColorStop(0,'#100f20dc')
@@ -225,12 +264,11 @@ function candle() {
     a.fillStyle=shade
     a.globalAlpha = mode==='menu'?1:1-.94*ease(clock/3.6)
     if(mode==='out')a.globalAlpha=.06
-    a.fillRect(0,0,W,H)
+    a.fillRect(-bleed,0,bg.width,H)
     a.globalAlpha=1
   }
   bedsideTea(quiet)
   a.save()
-  let k = mode === 'out' ? 1 - ease((clock - 0.1) / 0.69) : 1
   for (let i = 0; i < 19; i++) {
     const driftTime = quiet ? 0 : time
     let x = W * (0.49 + 0.504 * sin(17 * i + 0.01 * driftTime)),
@@ -240,14 +278,6 @@ function candle() {
   }
   a.translate(X, Y)
   a.scale(scale, scale)
-  const soft = $('soft').checked
-  const voiced = !quiet && mode !== 'out' && speaking?.wick && (voice.gain.value > 0 || $('subtitles').checked)
-  const elapsed = voiced ? audio.currentTime - speaking.voiceStart : 0
-  const open = voiced ? speaking.wick(elapsed + .022) : 0
-  const lift = voiced ? speaking.wick(elapsed - .046) : 0
-  const accent = open - lift
-  const f = soft || quiet ? 0 : .045 * sin(time * 7) + .026 * sin(time * 13.7) + .03 * cos(time * 2)
-  const warmth = soft ? 0 : .6 * open + .4 * lift
   // The wick lights the china, brass and pile of the bear in the same rhythm.
   a.globalCompositeOperation = 'screen'
   a.globalAlpha = k * (.33 + f + .18*warmth)
@@ -2533,8 +2563,8 @@ function cradleMotion() {
   wrist.userData.thumb.rotation.set(.52+.15*tuck-.169*oppose,0,-.71+.99*tuck+.343*oppose)
   cradleLife()
 }
-function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : green, bun = false, bedsideMan = false) {
-  let root = group(x, 0, z),
+function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : green, bun = false, bedsideMan = false, opening = false) {
+  let root = opening ? new T.Group() : group(x, 0, z),
     body = group(0, 0, 0, root),
     head = group(0, 1.708, 0, body),
     arms = [],
@@ -2552,8 +2582,10 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
   } else if (shirt == honey) shirt = 0xd89851
   if (sleeper) shirt=0x95bdad
   body.scale.setScalar(s)
-  shade(0, 0.047, 1.22 * s, 0.68 * s, 0.67, school ? 0.056 : 0.034, root)
-  shade(0.23, -0.21, 1.59 * s, 0.76 * s, 0.35, school ? 0.055 : 0.033, root)
+  if(!opening){
+    shade(0, 0.047, 1.22 * s, 0.68 * s, 0.67, school ? 0.056 : 0.034, root)
+    shade(0.23, -0.21, 1.59 * s, 0.76 * s, 0.35, school ? 0.055 : 0.033, root)
+  }
   taper(body, [0, 0.803, 0], [0, 1.367, 0], 0.24, 0.2, shirt).scale.z = 0.81
   ball(0, 1.345, 0, 0.234, 0.111, 0.167, shirt, body)
   if (sleeper) ball(0,.853,0,.254,.244,.202,shirt,body)
@@ -2675,7 +2707,7 @@ function actor(x, z, s, child = false, hair = 0x512927, shirt = child ? honey : 
     }
     // Each foot gets contact darkening even on devices without shadow maps.
     // Use the resolved ankle after walk, pivot and crouch corrections.
-    if (!(child && C === 4) && C !== 8) {
+    if (!opening && !(child && C === 4) && C !== 8) {
       const floor = school ? 0.055 : 0.032
       const contact = shade(0,0,0.38*s,0.53*s,0.7,floor,root)
       const sole = new V()
@@ -11278,10 +11310,12 @@ const memory = [
   ['wick',1.65], ['littleHand',0.64], ['teaCold',0.94],
   ['stillThere',0.97], ['stayed',1.09], ['humming',0.66], ['passedOn',1.32],
 ]
-const story = { heat:1, index:0, rest:0, push:0, ready:false, fire:null }
+const story = { heat:1, index:0, rest:0, push:0, settle:0, reveal:0, ready:false, fire:null }
 function stopPrologue() {
+  vigil?.dispose()
+  vigil=null
   story.fire?.fade(0.42)
-  Object.assign(story,{heat:1,index:0,rest:0,push:0,ready:false,fire:null})
+  Object.assign(story,{heat:1,index:0,rest:0,push:0,settle:0,reveal:0,ready:false,fire:null})
   menu.classList.remove('listening')
   menu.querySelector('main').inert = false
   $('skip').hidden = true
@@ -11297,8 +11331,15 @@ function extinguish() {
   loads.breath.then(()=>{if(mode==='out') here('breath',0.3)})
 }
 function candleBeat() {
+  // The optional greeting can start before Play. Continue the reveal
+  // across that hand-off, including when the player skips a line.
+  if (!save.chapter && !save.nursery && !save.done &&
+      (mode !== 'menu' || speaking?.lineId === 'idle' || story.reveal)) {
+    story.reveal = Math.min(1,story.reveal + dt/2.12)
+  }
   if (mode === 'story') {
     if (!story.fire && clips.crackle) story.fire = here('crackle',0.87,1,true)
+    if (story.index >= 5) story.settle = Math.min(1,story.settle + dt/3)
     const cold = story.index >= 3
     story.heat = Math.max(0,story.heat - dt * (cold ? .19 : .038))
     story.push = .13 * ease(clock/13) + .87 * ease((clock-23)/16)
@@ -11385,7 +11426,7 @@ function start() {
     continueStory()
     return
   }
-  stopPrologue()
+  if (!story.reveal) stopPrologue()
   // Direct Play often supplies the very first audio activation.
   const greeted = heard.has('idle') || pendingLine === 'idle'
   heard.clear()
