@@ -117,7 +117,7 @@ function form(role,age,bed,cradle,spine){
     if((from===2 || from===7) && to===from+1 && w>0 && w<1){
       // Linear blends flatten a bent elbow. Preserve the cross section
       // at the crease with a frame halfway around the bend.
-      const mid=3.4*w*(1-w)
+      const mid=(dress?3.4:3.06)*w*(1-w)
       indices[4*i+2]=from===2 ? 17 : 18
       weights[4*i]*=1-mid
       weights[4*i+1]*=1-mid
@@ -542,6 +542,16 @@ export function fitParent(actor,role,{years=25,bed=false,cradle=false}={}){
           local.setPosition(0,rig.pivot.position.y-1.05,.029)
           for(let n=0;n<16;n++)hem.elements[n]=T.MathUtils.lerp(hem.elements[n],local.elements[n],.42)
         }else if(actor.motion.sit>.001){
+          if(!bed){
+            // A seated skirt rests on the cushion. Flatten the back of the
+            // fold as the thigh rotates up, keeping the front over the knees.
+            const load=T.MathUtils.smoothstep(actor.motion.sit,.41,.96)
+            matrices[12+i].multiply(offset.makeTranslation(0,0,.043*load))
+              .multiply(offset.makeScale(1,1,1-.361*load))
+            // Compress the hidden back of the thigh against the seat. Leave
+            // the knee pivot intact so the shin and shoe stay planted.
+            matrices[j+2].multiply(offset.makeScale(1,1,1-.23*load))
+          }
           local.copy(matrices[0]).multiply(offset.makeTranslation(0,.716,.374))
             .multiply(offset.makeScale(1.02,.77,.73)).multiply(offset.makeTranslation(0,-.409,0))
           for(let n=0;n<16;n++)hem.elements[n]=T.MathUtils.lerp(hem.elements[n],local.elements[n],actor.motion.sit)

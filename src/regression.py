@@ -641,7 +641,7 @@ window.motionCheck=hz=>{
    const mesh=actor.root.userData.portrait
    if(!mesh)return
    actor.root.userData.fit()
-   if(C===2 || C===6)checkGarment(mesh)
+   if(C===2 || C===5 || C===6)checkGarment(mesh)
    if(!seams.has(mesh)){
      const {skinIndex,skinWeight}=mesh.geometry.attributes
      const edge=[[],[]]
@@ -696,6 +696,47 @@ window.motionCheck=hz=>{
     playScene()
     shot=-1
     const action=visitName()
+    if(C===6 && (action==='picture'||action==='carry') ||
+       C===1 && action==='measure' || C===5 && action==='arrive'){
+      const actor=C===5?K:P
+      for(const obj of [actor.body,...actor.legs.flatMap(l=>[l,l.userData.knee,l.userData.shoe])]){
+        const {x,z}=obj.getWorldPosition(new V())
+        check('sofaAisle',Math.min(x+1.625,1.405-x,z+2.34,-1.10-z),0)
+      }
+    }
+    // A foot can swing through scenery even when every stance is clean.
+    // Test the entire stride, including toe-off, between consecutive frames.
+    if(C===6){
+      for(const [j,leg] of P.legs.entries()){
+        const toe=leg.userData.shoe.localToWorld(new V(0,-.093,.04))
+        track('movingFoot'+j,toe,4.95)
+      }
+    }
+    if(C===5 && action==='share'){
+      const pot=props.pot.worldToLocal(palm(P,1))
+      check('potClearance',.178-Math.hypot(pot.x,pot.z,Math.max(0,Math.abs(pot.y-.164)-.11)),0)
+    }
+    if(C===3 && K.root.visible){
+      const post=schoolPost
+      const dx=Math.max(0,Math.abs(K.pos.x-post.x)-.19)
+      const dz=Math.max(0,Math.abs(K.pos.z-post.z)-.195)
+      check('postClearance',.259-Math.hypot(dx,dz),0)
+    }
+    if(C===3 && (stage===2 || stage===4) && K.root.visible){
+      const mate=props['friend-1'].position
+      check('gate',.41-Math.hypot(mate.x-K.pos.x,mate.z-K.pos.z),0)
+    }
+    if(C===6 && stage===4 && K.root.visible){
+      const angle=props.exitPanel.rotation.y
+      for(const obj of [K.head,K.body,save.keepsake==='bear'?toy:blocks[1]]){
+        const point=obj.getWorldPosition(new V())
+        const dx=point.x-3.685,dz=point.z+2.73
+        const along=T.MathUtils.clamp(-dx*cos(angle)+dz*sin(angle),0,1.25)
+        check('doorClearance',.132-Math.hypot(dx+along*cos(angle),dz-along*sin(angle)),0)
+      }
+    }
+    if(action==='highFive' && visit.age>.3)
+      check('bikeSupport',palm(P,1).distanceTo(K.body.localToWorld(new V(-.21,1.26,-.167))),.08)
     if(!seen.has(stage)){
       seen.add(stage)
       for(const [name] of actList()||[])pending.add(name)
@@ -843,6 +884,7 @@ window.motionCheck=hz=>{
           const pt=mid.clone().lerp(end,f)
           const dy=Math.max(.84-pt.y,pt.y-1.30,0)
           check('torso',.22-Math.hypot(.86*pt.x,pt.z,dy),.068)
+          if(actor===P && C===1 && action==='surprise')check('eyeSweep',.22-Math.hypot(.86*pt.x,pt.z,dy),.022)
         }
         if(C===6){
           const leg=actor.legs[j]
@@ -925,12 +967,78 @@ window.motionCheck=hz=>{
         if(palm(K,1).distanceTo(handle)>.046)throw Error('Tea handle slipped '+[hz,t,stage])
       }
     }
+    // Resolve against each individual upholstered seat, including its
+    // rotation and compression. Checking the wooden base misses the lap.
+    if(props.cushions && (C===1 || C===5 || C===6)){
+      const pads=props.cushions.map(o=>{
+        o.updateWorldMatrix(true,false)
+        if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
+        const half=o.geometry.boundingBox.getSize(new V()).multiplyScalar(.5)
+        return {inverse:o.matrixWorld.clone().invert(),half}
+      })
+      const v=new V(),probe=new V()
+      function testSeat(point){
+        if(point.z>-.97 || point.z< -2.14 || point.y>.59 || point.x>1.31 || point.x< -1.46)return
+        for(const {inverse,half} of pads){
+          const q=probe.copy(point).applyMatrix4(inverse),r=.082
+          const x=Math.abs(q.x)-half.x+r,y=Math.abs(q.y)-half.y+r,z=Math.abs(q.z)-half.z+r
+          const depth=r-Math.hypot(Math.max(0,x),Math.max(0,y),Math.max(0,z))-Math.min(0,Math.max(x,y,z))
+          check('cushionMesh',depth,.006)
+        }
+      }
+      for(const actor of [P,K]){
+        if(!actor.root.visible || actor.pos.z>-.49 || actor.pos.x>1.92 || actor.pos.x< -2)continue
+        const mesh=actor.root.userData.portrait
+        if(mesh){
+          actor.root.userData.fit()
+          for(let j=0;j<mesh.geometry.attributes.position.count;j++)
+            testSeat(mesh.getVertexPosition(j,v).applyMatrix4(mesh.matrixWorld))
+        }else if(C===5){
+          for(const leg of actor.legs){
+            const hip=leg.getWorldPosition(new V()),knee=leg.userData.knee.getWorldPosition(new V())
+            const foot=leg.userData.shoe.getWorldPosition(new V())
+            for(let j=0;j<=10;j++){
+              v.lerpVectors(hip,knee,j/10)
+              v.y-=actor.s*(.116-.0023*j)
+              testSeat(v)
+              v.lerpVectors(knee,foot,j/10)
+              v.z-=actor.s*(.093-.002*j)
+              testSeat(v)
+            }
+          }
+        }
+        for(const arm of actor.arms){
+          const wrist=arm.userData.fore.localToWorld(v.set(0,-.294,-.02))
+          wrist.y-=.065*actor.s
+          testSeat(wrist)
+        }
+      }
+    }
+    if(C===5 && stage===-1 && K.motion.sit>.275 && K.motion.sit<.712){
+      // Weight moves towards the toes before the hips land.
+      const crown=K.root.worldToLocal(K.head.getWorldPosition(new V()))
+      const mid=K.motion.sit>.38 && K.motion.sit<.58
+      check('sitLean',Math.abs(crown.z/K.s-(mid?.26:.197)),.11)
+    }
+    if(C===5)for(const actor of [P,K]){
+      if(actor.motion.sit<.975)continue
+      const pad=props.cushions[actor===K?2:1]
+      pad.geometry.computeBoundingBox()
+      const surface=pad.localToWorld(new V(0,pad.geometry.boundingBox.max.y,0))
+      const hips=actor.legs.map(l=>l.getWorldPosition(new V()))
+      const clearance=.5*(hips[0].y+hips[1].y)-surface.y
+      check('lapClearance',Math.abs(clearance/actor.s-.151),.037)
+      for(const leg of actor.legs){
+        const heel=leg.userData.shoe.getWorldPosition(new V())
+        check('sofaFeet',Math.abs(heel.y-.093*actor.s),.008)
+      }
+    }
     if(C===5 && stage===3 && u>.8){
       const head=K.head.getWorldPosition(new V()),shoulder=P.arms[1].getWorldPosition(new V())
       check('shoulder',Math.abs(head.distanceTo(shoulder)-.306),.056)
       for(const actor of [P,K]){
         const hips=actor.legs.map(j=>j.getWorldPosition(new V()).y)
-        check('seat',Math.abs((hips[0]+hips[1])/2-.803),.037)
+        check('seat',Math.abs((hips[0]+hips[1])/2-.58),.037)
       }
     }
     if(C===6 && ((action==='album' && visit.age>3.1) || (action==='wrap' && visit.age<9.8))){
@@ -960,7 +1068,7 @@ window.motionCheck=hz=>{
  }
  for(const key of ['baby','wrist','lunch','seatedCup','keepsake','bedside'])
    if(!(counts[key]>hz*10))throw Error('Missing motion samples '+key)
- for(const key of ['fabric','returnShoe0','returnShoe1','sleeve','behind','across','torso','carton','temple','teapot','walkDrop','walkTilt','walkKnee','turnGrip','rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','nearMiss','drawBack','clearFoot0','clearFoot1','lookBack','quietEnd','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
+ for(const key of ['postClearance','potClearance','movingFoot0','movingFoot1','sitLean','eyeSweep','cushionMesh','lapClearance','sofaFeet','doorClearance','gate','bikeSupport','sofaAisle','fabric','returnShoe0','returnShoe1','sleeve','behind','across','torso','carton','temple','teapot','walkDrop','walkTilt','walkKnee','turnGrip','rockAcceleration','elbow','trainFoot','schoolFoot','bikeFoot','pictureFoot','pedal','lap','newbornLinks','rail','nearMiss','drawBack','clearFoot0','clearFoot1','lookBack','quietEnd','plant','embrace','paper','wave','carrying','hover','shoulder','seat','photo','visitor','extension'])
    if(!(counts[key]>=hz*.25))throw Error('Missing pose samples '+key)
  return peak
 }
