@@ -1,0 +1,1048 @@
+{
+ "0M": [
+  [
+   0,
+   120,
+   "Arrival"
+  ],
+  [
+   120,
+   330,
+   "Approach the cot"
+  ],
+  [
+   330,
+   488,
+   "Lower the newborn"
+  ],
+  [
+   488,
+   590,
+   "Offer a finger"
+  ],
+  [
+   590,
+   787,
+   "Hold and loosen"
+  ],
+  [
+   787,
+   1030,
+   "Let go and listen"
+  ],
+  [
+   1030,
+   1472,
+   "Lift and sway"
+  ],
+  [
+   1472,
+   2176,
+   "Play the window"
+  ],
+  [
+   2176,
+   2352,
+   "Leave the rail"
+  ],
+  [
+   2352,
+   2557,
+   "Avoid the board"
+  ],
+  [
+   2557,
+   2768,
+   "Look back"
+  ],
+  [
+   2768,
+   2884,
+   "Stillness"
+  ]
+ ],
+ "0F": [
+  [
+   0,
+   120,
+   "Arrival"
+  ],
+  [
+   120,
+   330,
+   "Approach the cot"
+  ],
+  [
+   330,
+   488,
+   "Lower the newborn"
+  ],
+  [
+   488,
+   590,
+   "Offer a finger"
+  ],
+  [
+   590,
+   787,
+   "Hold and loosen"
+  ],
+  [
+   787,
+   1030,
+   "Let go and listen"
+  ],
+  [
+   1030,
+   1472,
+   "Lift and sway"
+  ],
+  [
+   1472,
+   2176,
+   "Play the window"
+  ],
+  [
+   2176,
+   2352,
+   "Leave the rail"
+  ],
+  [
+   2352,
+   2557,
+   "Avoid the board"
+  ],
+  [
+   2557,
+   2768,
+   "Look back"
+  ],
+  [
+   2768,
+   2884,
+   "Stillness"
+  ]
+ ],
+ "1M": [
+  [
+   0,
+   360,
+   "Crawl"
+  ],
+  [
+   360,
+   487,
+   "Peek back"
+  ],
+  [
+   487,
+   524,
+   "Reach the ball"
+  ],
+  [
+   524,
+   597,
+   "Pull back"
+  ],
+  [
+   597,
+   724,
+   "Release the ball"
+  ],
+  [
+   724,
+   1045,
+   "Roll together"
+  ],
+  [
+   1045,
+   1316,
+   "Return the ball"
+  ],
+  [
+   1316,
+   1539,
+   "Rise"
+  ],
+  [
+   1539,
+   1591,
+   "Turn and clasp"
+  ],
+  [
+   1591,
+   1899,
+   "Walk together"
+  ],
+  [
+   1899,
+   2056,
+   "First steps"
+  ],
+  [
+   2056,
+   2332,
+   "Rub eyes"
+  ],
+  [
+   2332,
+   2467,
+   "Beckon"
+  ],
+  [
+   2467,
+   2490,
+   "Catch"
+  ],
+  [
+   2490,
+   2845,
+   "Nestle"
+  ],
+  [
+   2845,
+   3346,
+   "Measure"
+  ],
+  [
+   3346,
+   3392,
+   "Wave"
+  ]
+ ],
+ "1F": [
+  [
+   0,
+   360,
+   "Crawl"
+  ],
+  [
+   360,
+   487,
+   "Peek back"
+  ],
+  [
+   487,
+   524,
+   "Reach the ball"
+  ],
+  [
+   524,
+   597,
+   "Pull back"
+  ],
+  [
+   597,
+   724,
+   "Release the ball"
+  ],
+  [
+   724,
+   1045,
+   "Roll together"
+  ],
+  [
+   1045,
+   1316,
+   "Return the ball"
+  ],
+  [
+   1316,
+   1539,
+   "Rise"
+  ],
+  [
+   1539,
+   1591,
+   "Turn and clasp"
+  ],
+  [
+   1591,
+   1899,
+   "Walk together"
+  ],
+  [
+   1899,
+   2056,
+   "First steps"
+  ],
+  [
+   2056,
+   2332,
+   "Rub eyes"
+  ],
+  [
+   2332,
+   2467,
+   "Beckon"
+  ],
+  [
+   2467,
+   2490,
+   "Catch"
+  ],
+  [
+   2490,
+   2845,
+   "Nestle"
+  ],
+  [
+   2845,
+   3346,
+   "Measure"
+  ],
+  [
+   3346,
+   3392,
+   "Wave"
+  ]
+ ],
+ "2M": [
+  [
+   0,
+   440,
+   "Push train"
+  ],
+  [
+   440,
+   771,
+   "Send it back"
+  ],
+  [
+   771,
+   888,
+   "First block"
+  ],
+  [
+   888,
+   994,
+   "Second block"
+  ],
+  [
+   994,
+   1100,
+   "Last block"
+  ],
+  [
+   1100,
+   1395,
+   "Tumble and clap"
+  ],
+  [
+   1395,
+   1666,
+   "Frown"
+  ],
+  [
+   1666,
+   2686,
+   "Rebuild"
+  ],
+  [
+   2686,
+   3157,
+   "Garden"
+  ],
+  [
+   3157,
+   3538,
+   "Petals"
+  ],
+  [
+   3538,
+   3604,
+   "Approach paper"
+  ],
+  [
+   3604,
+   4329,
+   "Draw"
+  ],
+  [
+   4329,
+   4710,
+   "Pin the picture"
+  ],
+  [
+   4710,
+   5015,
+   "Admire"
+  ]
+ ],
+ "2F": [
+  [
+   0,
+   440,
+   "Push train"
+  ],
+  [
+   440,
+   771,
+   "Send it back"
+  ],
+  [
+   771,
+   888,
+   "First block"
+  ],
+  [
+   888,
+   994,
+   "Second block"
+  ],
+  [
+   994,
+   1100,
+   "Last block"
+  ],
+  [
+   1100,
+   1395,
+   "Tumble and clap"
+  ],
+  [
+   1395,
+   1666,
+   "Frown"
+  ],
+  [
+   1666,
+   2686,
+   "Rebuild"
+  ],
+  [
+   2686,
+   3157,
+   "Garden"
+  ],
+  [
+   3157,
+   3538,
+   "Petals"
+  ],
+  [
+   3538,
+   3604,
+   "Approach paper"
+  ],
+  [
+   3604,
+   4329,
+   "Draw"
+  ],
+  [
+   4329,
+   4710,
+   "Pin the picture"
+  ],
+  [
+   4710,
+   5015,
+   "Admire"
+  ]
+ ],
+ "3M": [
+  [
+   0,
+   380,
+   "Pack lunch"
+  ],
+  [
+   380,
+   671,
+   "Strap"
+  ],
+  [
+   671,
+   1112,
+   "Daisy"
+  ],
+  [
+   1112,
+   1433,
+   "Gift"
+  ],
+  [
+   1433,
+   1495,
+   "Take hand"
+  ],
+  [
+   1495,
+   1896,
+   "School walk"
+  ],
+  [
+   1896,
+   2217,
+   "Gather courage"
+  ],
+  [
+   2217,
+   2344,
+   "Release"
+  ],
+  [
+   2344,
+   2485,
+   "Wave"
+  ],
+  [
+   2485,
+   2786,
+   "Next morning"
+  ],
+  [
+   2786,
+   3208,
+   "Run to school"
+  ]
+ ],
+ "3F": [
+  [
+   0,
+   380,
+   "Pack lunch"
+  ],
+  [
+   380,
+   671,
+   "Strap"
+  ],
+  [
+   671,
+   1112,
+   "Daisy"
+  ],
+  [
+   1112,
+   1433,
+   "Gift"
+  ],
+  [
+   1433,
+   1495,
+   "Take hand"
+  ],
+  [
+   1495,
+   1896,
+   "School walk"
+  ],
+  [
+   1896,
+   2217,
+   "Gather courage"
+  ],
+  [
+   2217,
+   2344,
+   "Release"
+  ],
+  [
+   2344,
+   2485,
+   "Wave"
+  ],
+  [
+   2485,
+   2786,
+   "Next morning"
+  ],
+  [
+   2786,
+   3208,
+   "Run to school"
+  ]
+ ],
+ "4M": [
+  [
+   0,
+   380,
+   "Bicycle check"
+  ],
+  [
+   380,
+   641,
+   "Ring bell"
+  ],
+  [
+   641,
+   1082,
+   "Practise"
+  ],
+  [
+   1082,
+   1136,
+   "Hold saddle"
+  ],
+  [
+   1136,
+   1584,
+   "Ride together"
+  ],
+  [
+   1584,
+   1647,
+   "Steady"
+  ],
+  [
+   1647,
+   1929,
+   "Let go"
+  ],
+  [
+   1929,
+   2468,
+   "Solo lap"
+  ],
+  [
+   2468,
+   2832,
+   "High five"
+  ]
+ ],
+ "4F": [
+  [
+   0,
+   380,
+   "Bicycle check"
+  ],
+  [
+   380,
+   641,
+   "Ring bell"
+  ],
+  [
+   641,
+   1082,
+   "Practise"
+  ],
+  [
+   1082,
+   1136,
+   "Hold saddle"
+  ],
+  [
+   1136,
+   1584,
+   "Ride together"
+  ],
+  [
+   1584,
+   1647,
+   "Steady"
+  ],
+  [
+   1647,
+   1929,
+   "Let go"
+  ],
+  [
+   1929,
+   2468,
+   "Solo lap"
+  ],
+  [
+   2468,
+   2832,
+   "High five"
+  ]
+ ],
+ "5M": [
+  [
+   0,
+   404,
+   "Rain and eye rub"
+  ],
+  [
+   404,
+   795,
+   "Come in"
+  ],
+  [
+   795,
+   1060,
+   "Take a seat"
+  ],
+  [
+   1060,
+   1501,
+   "Pour tea"
+  ],
+  [
+   1501,
+   1944,
+   "Pass cup"
+  ],
+  [
+   1944,
+   2131,
+   "Wait"
+  ],
+  [
+   2131,
+   2552,
+   "Lean together"
+  ],
+  [
+   2552,
+   2731,
+   "Hold hands"
+  ],
+  [
+   2731,
+   3144,
+   "Rest"
+  ]
+ ],
+ "5F": [
+  [
+   0,
+   404,
+   "Rain and eye rub"
+  ],
+  [
+   404,
+   795,
+   "Come in"
+  ],
+  [
+   795,
+   1060,
+   "Take a seat"
+  ],
+  [
+   1060,
+   1501,
+   "Pour tea"
+  ],
+  [
+   1501,
+   1944,
+   "Pass cup"
+  ],
+  [
+   1944,
+   2131,
+   "Wait"
+  ],
+  [
+   2131,
+   2552,
+   "Lean together"
+  ],
+  [
+   2552,
+   2731,
+   "Hold hands"
+  ],
+  [
+   2731,
+   3144,
+   "Rest"
+  ]
+ ],
+ "6M": [
+  [
+   0,
+   470,
+   "Photograph"
+  ],
+  [
+   470,
+   821,
+   "Wrap"
+  ],
+  [
+   821,
+   1021,
+   "Lift first object"
+  ],
+  [
+   1021,
+   1236,
+   "Pack first object"
+  ],
+  [
+   1236,
+   1431,
+   "Lift second object"
+  ],
+  [
+   1431,
+   1621,
+   "Pack second object"
+  ],
+  [
+   1621,
+   2012,
+   "Choose keepsake"
+  ],
+  [
+   2012,
+   2393,
+   "Carry"
+  ],
+  [
+   2393,
+   2694,
+   "Farewell hug"
+  ],
+  [
+   2694,
+   2786,
+   "Hold close"
+  ],
+  [
+   2786,
+   2834,
+   "Release hug"
+  ],
+  [
+   2834,
+   3069,
+   "Walk away"
+  ],
+  [
+   3069,
+   3520,
+   "Empty room"
+  ],
+  [
+   3520,
+   3871,
+   "Height marks"
+  ],
+  [
+   3871,
+   4252,
+   "Picture"
+  ],
+  [
+   4252,
+   4603,
+   "Chair"
+  ],
+  [
+   4603,
+   4738,
+   "Return"
+  ],
+  [
+   4738,
+   5235,
+   "Remember"
+  ]
+ ],
+ "6F": [
+  [
+   0,
+   470,
+   "Photograph"
+  ],
+  [
+   470,
+   821,
+   "Wrap"
+  ],
+  [
+   821,
+   1021,
+   "Lift first object"
+  ],
+  [
+   1021,
+   1236,
+   "Pack first object"
+  ],
+  [
+   1236,
+   1431,
+   "Lift second object"
+  ],
+  [
+   1431,
+   1621,
+   "Pack second object"
+  ],
+  [
+   1621,
+   2012,
+   "Choose keepsake"
+  ],
+  [
+   2012,
+   2393,
+   "Carry"
+  ],
+  [
+   2393,
+   2694,
+   "Farewell hug"
+  ],
+  [
+   2694,
+   2786,
+   "Hold close"
+  ],
+  [
+   2786,
+   2834,
+   "Release hug"
+  ],
+  [
+   2834,
+   3069,
+   "Walk away"
+  ],
+  [
+   3069,
+   3520,
+   "Empty room"
+  ],
+  [
+   3520,
+   3871,
+   "Height marks"
+  ],
+  [
+   3871,
+   4252,
+   "Picture"
+  ],
+  [
+   4252,
+   4603,
+   "Chair"
+  ],
+  [
+   4603,
+   4738,
+   "Return"
+  ],
+  [
+   4738,
+   5235,
+   "Remember"
+  ]
+ ],
+ "7M": [
+  [
+   0,
+   360,
+   "Enter ward"
+  ],
+  [
+   360,
+   681,
+   "Breathe"
+  ],
+  [
+   681,
+   757,
+   "Reach"
+  ],
+  [
+   757,
+   1097,
+   "Comfort"
+  ],
+  [
+   1097,
+   1477,
+   "Bedside hold"
+  ],
+  [
+   1477,
+   1836,
+   "Hands at rest"
+  ]
+ ],
+ "7F": [
+  [
+   0,
+   360,
+   "Enter ward"
+  ],
+  [
+   360,
+   681,
+   "Breathe"
+  ],
+  [
+   681,
+   757,
+   "Reach"
+  ],
+  [
+   757,
+   1097,
+   "Comfort"
+  ],
+  [
+   1097,
+   1477,
+   "Bedside hold"
+  ],
+  [
+   1477,
+   1839,
+   "Hands at rest"
+  ]
+ ],
+ "8M": [
+  [
+   0,
+   210,
+   "A new parent"
+  ],
+  [
+   210,
+   300,
+   "Echo of the sway"
+  ],
+  [
+   300,
+   468,
+   "Grandparent reaches"
+  ],
+  [
+   468,
+   760,
+   "Hand to heart"
+  ],
+  [
+   760,
+   1290,
+   "Family at rest"
+  ]
+ ],
+ "8F": [
+  [
+   0,
+   210,
+   "A new parent"
+  ],
+  [
+   210,
+   300,
+   "Echo of the sway"
+  ],
+  [
+   300,
+   468,
+   "Grandparent reaches"
+  ],
+  [
+   468,
+   760,
+   "Hand to heart"
+  ],
+  [
+   760,
+   1290,
+   "Family at rest"
+  ]
+ ]
+}

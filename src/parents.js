@@ -117,22 +117,36 @@ function form(role,age,bed,cradle,spine){
     if((from===2 || from===7) && to===from+1 && w>0 && w<1){
       // Linear blends flatten a bent elbow. Preserve the cross section
       // at the crease with a frame halfway around the bend.
-      const mid=3.4*w*(1-w)
+      const mid=(dress?3.4:3.06)*w*(1-w)
       indices[4*i+2]=from===2 ? 17 : 18
       weights[4*i]*=1-mid
       weights[4*i+1]*=1-mid
       weights[4*i+2]=mid
     }
-    if(part===3 && w>0){
+    // The two sides of the trouser seat share triangles. A hard left
+    // or right assignment stretches their seam as the legs separate.
+    // Blend across the seat only, leaving each trouser leg independent.
+    if(!dress && part===2 && from===0 && (to===4 || to===9)){
+      const side=T.MathUtils.smoothstep(x,-.084,.084)
+      const right=T.MathUtils.lerp(to===9?1:0,side,T.MathUtils.smoothstep(y,.577,.686))
+      indices[4*i+1]=4
+      indices[4*i+2]=9
+      weights[4*i+1]=(1-right)*w
+      weights[4*i+2]=right*w
+    }
+    if(part===3){
       const side=T.MathUtils.smoothstep(x,-.21,.21)
       indices[i*4+1]=12
       indices[i*4+2]=13
-      weights[i*4+1]=(1-side)*w
-      weights[i*4+2]=side*w
-      if(y<.76){
-        // Leave more fabric free on the back. The front follows the
-        // thigh until just above the knee, then hangs from the lap.
-        const drape=1-T.MathUtils.smoothstep(y,.447,.74-.15*T.MathUtils.smoothstep(z,-.13,.15))
+      // Finish the waist-to-lap blend before introducing the free hem.
+      // Switching palettes while still weighted to the waist pulled
+      // the back of the skirt into a sharp shelf on a deep knee bend.
+      const lap=1-T.MathUtils.smoothstep(y,.662,.94)
+      weights[4*i]=1-lap
+      weights[4*i+1]=(1-side)*lap
+      weights[4*i+2]=side*lap
+      if(y<.662){
+        const drape=1-T.MathUtils.smoothstep(y,.369,.662-.012*T.MathUtils.smoothstep(z,-.13,.15))
         indices.set([12,13,14,15],4*i)
         weights.set([(1-side)*(1-drape),side*(1-drape),(1-side)*drape,side*drape],4*i)
       }
@@ -528,6 +542,16 @@ export function fitParent(actor,role,{years=25,bed=false,cradle=false}={}){
           local.setPosition(0,rig.pivot.position.y-1.05,.029)
           for(let n=0;n<16;n++)hem.elements[n]=T.MathUtils.lerp(hem.elements[n],local.elements[n],.42)
         }else if(actor.motion.sit>.001){
+          if(!bed){
+            // A seated skirt rests on the cushion. Flatten the back of the
+            // fold as the thigh rotates up, keeping the front over the knees.
+            const load=T.MathUtils.smoothstep(actor.motion.sit,.41,.96)
+            matrices[12+i].multiply(offset.makeTranslation(0,0,.043*load))
+              .multiply(offset.makeScale(1,1,1-.361*load))
+            // Compress the hidden back of the thigh against the seat. Leave
+            // the knee pivot intact so the shin and shoe stay planted.
+            matrices[j+2].multiply(offset.makeScale(1,1,1-.23*load))
+          }
           local.copy(matrices[0]).multiply(offset.makeTranslation(0,.716,.374))
             .multiply(offset.makeScale(1.02,.77,.73)).multiply(offset.makeTranslation(0,-.409,0))
           for(let n=0;n<16;n++)hem.elements[n]=T.MathUtils.lerp(hem.elements[n],local.elements[n],actor.motion.sit)

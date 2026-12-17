@@ -61,15 +61,17 @@ export function babyPortrait(head){
     [.079,.187,.194],[.087,.182,.19],[.09,.168,.183],
   ],0xf4d6ac,28)
   edge.rotation.z=cap.rotation.z
-  // A pair of fine locks tucked just inside the turned-up edge.
+  // Keep both wisps between the moving brows. Their roots tuck into
+  // the cap, while the tips sit just proud of the curved forehead.
   garment(head,[
-    [.019,0,0,-.072,.166],[.025,.011,.006,-.055,.17],
-    [.037,.027,.01,-.032,.172],[.054,.028,.01,-.017,.172],
-  ],0x714537,8)
+    [.014,0,0,-.033,.18],[.021,.009,.005,-.022,.18],
+    [.031,.015,.006,-.012,.18],[.044,.016,.007,-.007,.177],
+    [.054,.014,.006,0,.172],
+  ],0x80503b,12)
   garment(head,[
-    [.023,0,0,-.02,.176],[.031,.011,.006,-.01,.175],
-    [.05,.022,.01,.006,.173],
-  ],0x714537,8)
+    [.024,0,0,.009,.182],[.031,.007,.004,.015,.181],
+    [.043,.011,.006,.02,.177],[.054,.011,.005,.021,.172],
+  ],0x80503b,12)
   return expression
 }
 
